@@ -45,6 +45,14 @@ Backend exposes SSE at `GET /studies/{id}/stream` for generation progress — no
   - `src/hooks/` — shared custom hooks. Feature-specific hooks live inside their feature folder.
   - `src/lib/` — pure utilities, API client, constants.
 - Extract a component when it has its own state, is reused, or exceeds ~80 lines of JSX. Each study block renderer (e.g., `TextBlock`, `CalloutBlock`, `DiagramBlock`) gets its own file under `features/study/blocks/`.
+- CSS & Responsiveness:
+  - **CSS-first**: all responsive behavior that is purely visual (show/hide, reflow, spacing) must be done with Tailwind classes — never JS. Use `hidden md:block`, `flex-col md:flex-row`, etc.
+  - **Mobile-first**: the unsuffixed Tailwind classes are the mobile base. Add complexity upward with `sm:`, `md:`, `lg:`. Never write desktop-first and override down.
+  - **Container queries**: use Tailwind v4 `@container` utilities when a component's layout should adapt to its parent's width, not the viewport (e.g., study blocks or cards reused in different layout zones).
+  - **JS for structural changes only**: use a `useMediaQuery` hook only when the DOM tree itself must differ between breakpoints (e.g., `<MobileDrawer>` vs `<DesktopSidebar>`). Hiding via `display: none` still downloads and renders the component — prefer conditional rendering when the hidden tree is heavy.
+  - **Units**: use `rem` for typography and spacing. Use `dvh` (dynamic viewport height) instead of `vh` for full-screen layouts — this avoids the mobile address-bar overlap issue. Avoid fixed `px` except for borders and fine details.
+  - **Media**: images and videos must be fluid by default (`max-w-full h-auto`).
+  - **No separate CSS files**: all styles live in Tailwind classes in JSX. No CSS Modules, no CSS-in-JS, no global stylesheets beyond `index.css` (Tailwind base/reset).
 
 **Backend**
 

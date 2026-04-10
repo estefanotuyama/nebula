@@ -1,16 +1,20 @@
-function App() {
-  return (
-    <div className="flex min-h-screen items-center justify-center bg-background">
-      <div className="text-center">
-        <h1 className="text-4xl font-bold tracking-tight text-foreground">
-          Nebula
-        </h1>
-        <p className="mt-2 text-muted-foreground font-mono text-sm">
-          Transform slides into interactive study content
-        </p>
-      </div>
-    </div>
-  )
-}
+import { createBrowserRouter, Navigate, RouterProvider } from "react-router"
+import AppLayout from "@/components/layout/AppLayout"
+import LibraryPage from "@/pages/LibraryPage"
+import SettingsPage from "@/pages/SettingsPage"
 
-export default App
+const router = createBrowserRouter([
+  {
+    path: "/",
+    element: <AppLayout />,
+    children: [
+      { index: true, element: <Navigate to="/library" replace /> },
+      { path: "library", element: <LibraryPage /> },
+      { path: "settings", element: <SettingsPage /> },
+    ],
+  },
+])
+
+export default function App() {
+  return <RouterProvider router={router} />
+}
