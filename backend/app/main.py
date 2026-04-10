@@ -1,0 +1,34 @@
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from app.core.exceptions import (
+    BadRequestError,
+    NotFoundError,
+    bad_request_handler,
+    not_found_handler,
+)
+from app.folders.router import router as folders_router
+from app.generation.router import router as generation_router
+from app.studies.router import router as studies_router
+
+app = FastAPI(title="Nebula API", version="0.1.0")
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+app.add_exception_handler(NotFoundError, not_found_handler)
+app.add_exception_handler(BadRequestError, bad_request_handler)
+
+app.include_router(folders_router, prefix="/folders", tags=["folders"])
+app.include_router(studies_router, prefix="/studies", tags=["studies"])
+app.include_router(generation_router, prefix="/generation", tags=["generation"])
+
+
+@app.get("/health")
+async def health():
+    return {"status": "ok"}

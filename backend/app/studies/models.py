@@ -1,0 +1,47 @@
+import uuid
+from datetime import datetime
+
+from sqlalchemy import CheckConstraint, ForeignKey, Index, Integer, String, Text, func
+from sqlalchemy.dialects.postgresql import JSONB, UUID
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.core.database import Base
+
+
+class Study(Base):
+    __tablename__ = "studies"
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('processing', 'ready', 'failed')",
+            name="ck_studies_status",
+        ),
+        Index("ix_studies_folder_id", "folder_id"),
+        Index("ix_studies_status", "status"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid.uuid4,
+        server_default=func.gen_random_uuid(),
+    )
+    folder_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("folders.id", ondelete="CASCADE"),
+        nullable=True,
+    )
+    title: Mapped[str | None] = mapped_column(Text, nullable=True)
+    summary: Mapped[str | None] = mapped_column(Text, nullable=True)
+    status: Mapped[str] = mapped_column(String, nullable=False, server_default="processing")
+    language: Mapped[str] = mapped_column(String, nullable=False, server_default="en")
+    source_filename: Mapped[str] = mapped_column(String, nullable=False)
+    source_file_url: Mapped[str] = mapped_column(String, nullable=False)
+    total_slides: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    blocks: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    generated_at: Mapped[datetime | None] = mapped_column(nullable=True)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        server_default=func.now(), onupdate=func.now()
+    )
+
+    folder: Mapped["Folder | None"] = relationship("Folder", back_populates="studies")
