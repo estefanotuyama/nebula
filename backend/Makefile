@@ -1,0 +1,21 @@
+.PHONY: backend-up backend-dev backend-migrate backend-test backend-install
+
+# Start PostgreSQL in the background (http://localhost:5432)
+backend-up:
+	docker compose up -d
+
+# Start FastAPI dev server with hot reload (http://localhost:8000)
+backend-dev:
+	uv run uvicorn app.main:app --reload --port 8000
+
+# Apply all pending Alembic migrations to the database
+backend-migrate:
+	uv run alembic upgrade head
+
+# Run the test suite with verbose output
+backend-test:
+	uv run pytest tests/ -v
+
+# Install/sync all dependencies from pyproject.toml (including dev extras)
+backend-install:
+	uv sync

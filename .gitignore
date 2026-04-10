@@ -51,3 +51,14 @@ coverage/
 
 # AI
 .claude
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+backend/.venv/
+*.egg-info/
+.mypy_cache/
+.pytest_cache/
+backend/uploads/
