@@ -28,6 +28,16 @@
     --color-border: var(--border);
     --color-input: var(--input);
     --color-ring: var(--ring);
+
+    /* Text hierarchy */
+    --color-text-secondary: var(--text-secondary);
+    --color-text-muted: var(--text-muted);
+
+    /* Surfaces */
+    --color-surface: var(--surface);
+    --color-surface-hover: var(--surface-hover);
+    --color-surface-subtle: var(--surface-subtle);
+    --color-surface-avatar: var(--surface-avatar);
     --color-chart-1: var(--chart-1);
     --color-chart-2: var(--chart-2);
     --color-chart-3: var(--chart-3);
@@ -72,6 +82,8 @@
     --foreground: #e0e0e0;
     --surface: #1a1a1a;
     --surface-hover: #1e1e1e;
+    --surface-subtle: rgba(255,255,255,0.03);
+    --surface-avatar: rgba(255,255,255,0.06);
 
     /* shadcn semantic tokens */
     --card: #1a1a1a;

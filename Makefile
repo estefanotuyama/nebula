@@ -1,7 +1,7 @@
-.PHONY: dev lint build install ruff frontend-test backend-up backend-dev backend-migrate backend-test backend-install backend-ruff
+.PHONY: frontend-dev lint build install ruff frontend-test backend-up backend-dev backend-migrate backend-test backend-install backend-ruff
 
 # Start Vite dev server with HMR (http://localhost:5173)
-dev:
+frontend-dev:
 	cd frontend && npm run dev
 
 # Run ESLint on all frontend source files
