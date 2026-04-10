@@ -2,10 +2,11 @@ import asyncio
 from functools import partial
 
 import pytest
-from alembic import command
 from alembic.config import Config
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
+
+from alembic import command
 
 ASYNC_TEST_URL = "postgresql+asyncpg://postgres:postgres@localhost:5432/nebula_test"
 SYNC_TEST_URL = "postgresql+psycopg://postgres:postgres@localhost:5432/nebula_test"
@@ -31,7 +32,8 @@ async def test_migrations_create_tables(alembic_cfg: Config):
         result = await conn.execute(
             text(
                 "SELECT table_name FROM information_schema.tables "
-                "WHERE table_schema = 'public' AND table_name IN ('folders', 'studies') "
+                "WHERE table_schema = 'public' "
+                "AND table_name IN ('folders', 'studies') "
                 "ORDER BY table_name"
             )
         )

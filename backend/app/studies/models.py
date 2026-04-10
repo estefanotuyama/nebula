@@ -1,11 +1,17 @@
+from __future__ import annotations
+
 import uuid
 from datetime import datetime
+from typing import TYPE_CHECKING
 
 from sqlalchemy import CheckConstraint, ForeignKey, Index, Integer, String, Text, func
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
+
+if TYPE_CHECKING:
+    from app.folders.models import Folder
 
 
 class Study(Base):
@@ -32,7 +38,9 @@ class Study(Base):
     )
     title: Mapped[str | None] = mapped_column(Text, nullable=True)
     summary: Mapped[str | None] = mapped_column(Text, nullable=True)
-    status: Mapped[str] = mapped_column(String, nullable=False, server_default="processing")
+    status: Mapped[str] = mapped_column(
+        String, nullable=False, server_default="processing"
+    )
     language: Mapped[str] = mapped_column(String, nullable=False, server_default="en")
     source_filename: Mapped[str] = mapped_column(String, nullable=False)
     source_file_url: Mapped[str] = mapped_column(String, nullable=False)
@@ -44,4 +52,4 @@ class Study(Base):
         server_default=func.now(), onupdate=func.now()
     )
 
-    folder: Mapped["Folder | None"] = relationship("Folder", back_populates="studies")
+    folder: Mapped[Folder | None] = relationship("Folder", back_populates="studies")

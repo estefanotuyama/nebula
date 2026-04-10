@@ -1,11 +1,17 @@
+from __future__ import annotations
+
 import uuid
 from datetime import datetime
+from typing import TYPE_CHECKING
 
 from sqlalchemy import ForeignKey, Index, String, func
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
+
+if TYPE_CHECKING:
+    from app.studies.models import Study
 
 
 class Folder(Base):
@@ -29,14 +35,14 @@ class Folder(Base):
         server_default=func.now(), onupdate=func.now()
     )
 
-    children: Mapped[list["Folder"]] = relationship(
+    children: Mapped[list[Folder]] = relationship(
         "Folder",
         back_populates="parent",
         cascade="all, delete-orphan",
     )
-    parent: Mapped["Folder | None"] = relationship(
+    parent: Mapped[Folder | None] = relationship(
         "Folder",
         back_populates="children",
         remote_side="Folder.id",
     )
-    studies: Mapped[list["Study"]] = relationship("Study", back_populates="folder")
+    studies: Mapped[list[Study]] = relationship("Study", back_populates="folder")
