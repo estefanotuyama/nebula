@@ -34,7 +34,7 @@ Backend exposes SSE at `GET /studies/{id}/stream` for generation progress — no
 **Frontend**
 
 - All imports use `@/` alias (`@/components/ui/button`, `@/lib/utils`)
-- Dark-only: add no light mode styles. Never use purple. Semantic colors (green/amber/red/cyan) only in callouts, badges, and status indicators.
+- Dark-only for now, but all colors go through tokens so adding a light theme later requires only a new `:root` block in `globals.css` — no component changes. Never use purple. Semantic colors (green/amber/red/cyan) only in callouts, badges, and status indicators.
 - Border-radius: `8px` for inputs/small cards, `10-12px` for large cards/panels.
 - UI language is English.
 - Component organization:
@@ -52,7 +52,12 @@ Backend exposes SSE at `GET /studies/{id}/stream` for generation progress — no
   - **JS for structural changes only**: use a `useMediaQuery` hook only when the DOM tree itself must differ between breakpoints (e.g., `<MobileDrawer>` vs `<DesktopSidebar>`). Hiding via `display: none` still downloads and renders the component — prefer conditional rendering when the hidden tree is heavy.
   - **Units**: use `rem` for typography and spacing. Use `dvh` (dynamic viewport height) instead of `vh` for full-screen layouts — this avoids the mobile address-bar overlap issue. Avoid fixed `px` except for borders and fine details.
   - **Media**: images and videos must be fluid by default (`max-w-full h-auto`).
-  - **No separate CSS files**: all styles live in Tailwind classes in JSX. No CSS Modules, no CSS-in-JS, no global stylesheets beyond `index.css` (Tailwind base/reset).
+  - **No separate CSS files**: all styles live in Tailwind classes in JSX. No CSS Modules, no CSS-in-JS, no global stylesheets beyond `globals.css` (Tailwind base/reset).
+- Colors & theming:
+  - **Token-only colors in JSX**: every color must reference a Tailwind token — never use raw `rgba()`, `#hex`, or `var(--*)` in arbitrary brackets (e.g., `bg-[rgba(...)]` or `text-[var(--foo)]`).
+  - **Single source of truth**: all color values live in `:root` in `globals.css`. Tailwind tokens are wired via `@theme inline` (`--color-<name>: var(--<name>)`).
+  - **Adding a new color**: define the CSS var in `:root`, add a `--color-*` entry in `@theme inline`, then use it in JSX as `text-<name>` / `bg-<name>`.
+  - **Why**: this keeps every color definition in one file, so theme changes (including adding light mode) require editing only `globals.css` — zero component changes.
 
 **Backend**
 

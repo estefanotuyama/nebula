@@ -9,7 +9,7 @@ const navItems = [
 
 export default function AppLayout() {
   return (
-    <div className="flex h-dvh bg-background font-sans text-[var(--text-secondary)]">
+    <div className="flex h-dvh bg-background font-sans text-text-secondary">
       {/* Sidebar */}
       <aside className="flex w-[200px] shrink-0 flex-col justify-between border-r border-border px-3 py-5">
         <div>
@@ -28,12 +28,12 @@ export default function AppLayout() {
                   cn(
                     "flex items-center gap-2 rounded-md px-2.5 py-2 text-[13px] font-medium transition-colors",
                     isActive
-                      ? "bg-[rgba(255,255,255,0.03)] text-foreground"
-                      : "text-[var(--text-secondary)] hover:bg-[rgba(255,255,255,0.03)]"
+                      ? "bg-surface-subtle text-foreground"
+                      : "text-text-secondary hover:bg-surface-subtle"
                   )
                 }
               >
-                <Icon className="size-[18px] text-[var(--text-muted)]" />
+                <Icon className="size-[18px] text-text-muted" />
                 {label}
               </NavLink>
             ))}
@@ -42,10 +42,10 @@ export default function AppLayout() {
 
         {/* User */}
         <div className="flex items-center gap-2 px-2.5">
-          <div className="flex size-7 items-center justify-center rounded-full bg-[rgba(255,255,255,0.06)] text-xs font-semibold text-[var(--text-secondary)]">
+          <div className="flex size-7 items-center justify-center rounded-full bg-surface-avatar text-xs font-semibold text-text-secondary">
             E
           </div>
-          <span className="text-xs text-[var(--text-secondary)]">
+          <span className="text-xs text-text-secondary">
             Estéfano
           </span>
         </div>
