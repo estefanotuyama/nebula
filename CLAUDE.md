@@ -1,0 +1,59 @@
+# Nebula
+
+Web app that transforms lecture slides (.pptx, .pdf) into interactive, AI-generated study content. SPA frontend consuming a FastAPI backend — no SSR, no Next.js.
+
+## Commands
+
+| Task | Command |
+|---|---|
+| Frontend dev | `make dev` (Vite on :5173) |
+| Backend dev | `make backend-dev` (uvicorn on :8000) |
+| Start database | `make backend-up` (PostgreSQL 16 via Docker on :5432) |
+| Migrations | `make backend-migrate` |
+| Backend tests | `make backend-test` |
+| Frontend lint | `make lint` |
+| Frontend tests | `make frontend-test` (Vitest) |
+| Python format/lint | `make ruff` (ruff check --fix + ruff format) |
+| Install all deps | `make install && make backend-install` |
+
+After any backend change: `make ruff` then `make backend-test`. After any frontend change: `make lint` then `make frontend-test`.
+
+## Architecture
+
+Monorepo with two apps:
+
+- `frontend/` — React 19 + Vite 8 + TypeScript + Tailwind v4 + shadcn/ui. Path alias `@/` → `src/`.
+- `backend/` — FastAPI + SQLAlchemy 2.0 async + PostgreSQL 16. Domain-first layout: each domain is a self-contained package (`folders/`, `studies/`, `generation/`) with its own `router.py`, `schemas.py`, `models.py`, `service.py`. Shared infrastructure lives in `core/` only.
+
+Key data model: **Folder** (hierarchical, `parent_id` self-ref) → **Study** (generated content from one upload, `blocks` stored as JSONB).
+
+Backend exposes SSE at `GET /studies/{id}/stream` for generation progress — no Celery/Redis in V0.
+
+## Conventions
+
+**Frontend**
+- All imports use `@/` alias (`@/components/ui/button`, `@/lib/utils`)
+- Dark-only: add no light mode styles. Never use purple. Semantic colors (green/amber/red/cyan) only in callouts, badges, and status indicators.
+- Border-radius: `8px` for inputs/small cards, `10-12px` for large cards/panels.
+- UI language is English. Generated content language is user-configurable via `Study.language`.
+
+**Backend**
+- Cross-module SQLAlchemy model imports use `TYPE_CHECKING` guard to avoid circular imports (see `folders/models.py` and `studies/models.py`).
+- `alembic/versions/` is excluded from ruff — never hand-edit migration files.
+- Raise `NotFoundError` / `BadRequestError` from `app.core.exceptions` — never generic HTTP exceptions directly in services. If you feel the need for a new Exception type that will be relevant to the project, you may create it.
+- Services access the DB directly via SQLAlchemy `AsyncSession` — no repository pattern.
+
+**Testing**
+- Write tests after every new feature, before committing.
+- Backend: `backend/tests/`. Use `db_session`/`client` fixtures from `conftest.py` — tests hit a real PostgreSQL test DB, never mock SQLAlchemy. Run with `make backend-test`.
+- Frontend: Vitest + React Testing Library. Test files co-located as `component-name.test.tsx` next to source. Use RTL queries (`getByRole`, `getByText`) — never querySelector or implementation details. Run with `make frontend-test`.
+
+**Git**
+- Conventional commits (`feat:`, `fix:`, `chore:`, etc.).
+- One branch per issue (`feature/issue-N-short-description`).
+
+## Additional context
+
+If you need additional context regarding project philosofy, read the ADR below (its a large file, so only read if you really feel the need to):
+
+- `docs/studyapp-architecture-v2.md` — full ADR: product vision, stack rationale, design system, data model, block schema, generation pipeline, roadmap.

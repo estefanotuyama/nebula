@@ -10,7 +10,9 @@ from app.main import app
 TEST_DATABASE_URL = "postgresql+asyncpg://postgres:postgres@localhost:5432/nebula_test"
 
 engine_test = create_async_engine(TEST_DATABASE_URL, echo=False)
-async_session_test = async_sessionmaker(engine_test, class_=AsyncSession, expire_on_commit=False)
+async_session_test = async_sessionmaker(
+    engine_test, class_=AsyncSession, expire_on_commit=False
+)
 
 
 @pytest_asyncio.fixture(scope="function")

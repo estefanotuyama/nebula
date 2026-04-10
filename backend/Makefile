@@ -1,4 +1,4 @@
-.PHONY: backend-up backend-dev backend-migrate backend-test backend-install
+.PHONY: backend-up backend-dev backend-migrate backend-test backend-install backend-ruff
 
 # Start PostgreSQL in the background (http://localhost:5432)
 backend-up:
@@ -18,4 +18,8 @@ backend-test:
 
 # Install/sync all dependencies from pyproject.toml (including dev extras)
 backend-install:
-	uv sync
+	uv sync --extra dev
+
+# Fix and format all Python source files with ruff
+backend-ruff:
+	uv run ruff check --fix . && uv run ruff format .
