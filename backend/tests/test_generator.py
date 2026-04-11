@@ -73,7 +73,7 @@ def test_generate_study_content_success(mock_genai):
                     id="blk_01",
                     source_slides=[1],
                     order=1,
-                    level=1,
+                    level="1",
                     text="Python Overview",
                 ),
                 TextBlock(
@@ -163,7 +163,7 @@ def test_generate_study_content_with_images(mock_genai):
                     id="blk_01",
                     source_slides=[1],
                     order=1,
-                    level=1,
+                    level="1",
                     text="Test",
                 )
             ],

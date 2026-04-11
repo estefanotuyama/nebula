@@ -9,7 +9,7 @@ describe("HeadingBlock", () => {
       <HeadingBlock
         block={{
           type: "heading",
-          level: 1,
+          level: "1",
           text: "Main Title",
           source_slides: [1],
         }}
@@ -54,7 +54,7 @@ describe("HeadingBlock", () => {
       <HeadingBlock
         block={{
           type: "heading",
-          level: 1,
+          level: "1",
           text: "Title",
           source_slides: [1],
         }}
@@ -69,7 +69,7 @@ describe("HeadingBlock", () => {
       <HeadingBlock
         block={{
           type: "heading",
-          level: 1,
+          level: "1",
           text: "Title",
           source_slides: [1, 2, 3],
         }}

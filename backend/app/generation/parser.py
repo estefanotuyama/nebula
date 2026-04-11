@@ -52,16 +52,7 @@ def _extract_images_from_presentation(
             if hasattr(shape, "image") and shape.image:
                 image = shape.image
                 image_idx += 1
-                mime_type = f"image/{image.format.lower()}"
-                if image.format.lower() == "png":
-                    mime_type = "image/png"
-                elif image.format.lower() in ("jpeg", "jpg"):
-                    mime_type = "image/jpeg"
-                elif image.format.lower() == "gif":
-                    mime_type = "image/gif"
-                elif image.format.lower() in ("bmp",):
-                    mime_type = "image/bmp"
-                yield (slide_idx, image_idx, mime_type, image.blob)
+                yield (slide_idx, image_idx, image.content_type, image.blob)
 
 
 def _extract_speaker_notes(prs: Presentation) -> list[str | None]:

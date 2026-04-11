@@ -23,7 +23,7 @@ class HeadingBlock(BaseModel):
     id: str
     source_slides: list[int] = Field(min_length=1)
     order: int
-    level: Literal[1, 2, 3]
+    level: Literal["1", "2", "3"]
     text: str
 
 

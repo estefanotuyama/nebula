@@ -3,28 +3,28 @@ import { SourceBadge } from "./SourceBadge"
 interface HeadingBlockProps {
   block: {
     type: "heading"
-    level: 1 | 2 | 3
+    level: "1" | "2" | "3"
     text: string
     source_slides: number[]
   }
 }
 
-const headingStyles = {
-  1: {
+const headingStyles: Record<string, { size: string; fontWeight: string; letterSpacing: string; color: string; marginTop: string }> = {
+  "1": {
     size: "text-[28px]",
     fontWeight: "font-bold",
     letterSpacing: "tracking-[-0.03em]",
     color: "text-foreground",
     marginTop: "mt-[52px]",
   },
-  2: {
+  "2": {
     size: "text-[20px]",
     fontWeight: "font-semibold",
     letterSpacing: "tracking-[-0.02em]",
     color: "text-foreground",
     marginTop: "mt-[44px]",
   },
-  3: {
+  "3": {
     size: "text-[16px]",
     fontWeight: "font-semibold",
     letterSpacing: "tracking-[-0.01em]",
