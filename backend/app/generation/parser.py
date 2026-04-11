@@ -1,0 +1,141 @@
+from collections.abc import Iterator
+from dataclasses import dataclass
+from io import BytesIO
+
+import fitz
+from pptx import Presentation
+
+
+@dataclass
+class ImageRef:
+    data: bytes
+    mime_type: str
+    slide_number: int
+    image_index: int
+
+
+@dataclass
+class ParsedSlide:
+    number: int
+    text: str
+    notes: str | None
+    images: list[ImageRef]
+
+
+@dataclass
+class ParsedSlides:
+    slides: list[ParsedSlide]
+    total_slides: int
+
+
+def _extract_text_from_presentation(prs: Presentation) -> list[str]:
+    texts = []
+    for slide in prs.slides:
+        slide_text = []
+        for shape in slide.shapes:
+            if hasattr(shape, "text_frame") and shape.text_frame:
+                for paragraph in shape.text_frame.paragraphs:
+                    text = paragraph.text.strip()
+                    if text:
+                        slide_text.append(text)
+        texts.append("\n".join(slide_text))
+    return texts
+
+
+def _extract_images_from_presentation(
+    prs: Presentation,
+) -> Iterator[tuple[int, int, str, bytes]]:
+    """Yields (slide_number, image_index, mime_type, image_data)."""
+    for slide_idx, slide in enumerate(prs.slides, start=1):
+        image_idx = 0
+        for shape in slide.shapes:
+            if hasattr(shape, "image") and shape.image:
+                image = shape.image
+                image_idx += 1
+                mime_type = f"image/{image.format.lower()}"
+                if image.format.lower() == "png":
+                    mime_type = "image/png"
+                elif image.format.lower() in ("jpeg", "jpg"):
+                    mime_type = "image/jpeg"
+                elif image.format.lower() == "gif":
+                    mime_type = "image/gif"
+                elif image.format.lower() in ("bmp",):
+                    mime_type = "image/bmp"
+                yield (slide_idx, image_idx, mime_type, image.blob)
+
+
+def _extract_speaker_notes(prs: Presentation) -> list[str | None]:
+    notes = []
+    for slide in prs.slides:
+        if slide.has_notes_slide and slide.notes_slide.notes_text_frame:
+            text = slide.notes_slide.notes_text_frame.text.strip()
+            notes.append(text if text else None)
+        else:
+            notes.append(None)
+    return notes
+
+
+def parse_pptx(file_content: bytes) -> ParsedSlides:
+    prs = Presentation(BytesIO(file_content))
+
+    texts = _extract_text_from_presentation(prs)
+    notes_list = _extract_speaker_notes(prs)
+
+    image_map: dict[int, list[ImageRef]] = {}
+    for slide_num, img_idx, mime, data in _extract_images_from_presentation(prs):
+        if slide_num not in image_map:
+            image_map[slide_num] = []
+        image_map[slide_num].append(
+            ImageRef(
+                data=data,
+                mime_type=mime,
+                slide_number=slide_num,
+                image_index=img_idx,
+            )
+        )
+
+    slides = []
+    for idx, (text, notes) in enumerate(zip(texts, notes_list, strict=True), start=1):
+        slides.append(
+            ParsedSlide(
+                number=idx,
+                text=text,
+                notes=notes,
+                images=image_map.get(idx, []),
+            )
+        )
+
+    return ParsedSlides(slides=slides, total_slides=len(slides))
+
+
+def parse_pdf(file_content: bytes) -> ParsedSlides:
+    doc = fitz.open(stream=file_content, filetype="pdf")
+
+    slides = []
+    for page_num, page in enumerate(doc, start=1):
+        text = page.get_text().strip()
+
+        images = []
+        img_list = page.get_images()
+        for img_idx, img in enumerate(img_list, start=1):
+            xref = img[0]
+            base_image = doc.extract_image(xref)
+            images.append(
+                ImageRef(
+                    data=base_image["image"],
+                    mime_type=base_image["ext"],
+                    slide_number=page_num,
+                    image_index=img_idx,
+                )
+            )
+
+        slides.append(
+            ParsedSlide(
+                number=page_num,
+                text=text,
+                notes=None,
+                images=images,
+            )
+        )
+
+    return ParsedSlides(slides=slides, total_slides=len(slides))
