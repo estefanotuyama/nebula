@@ -1,0 +1,42 @@
+from __future__ import annotations
+
+import uuid
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.exceptions import NotFoundError
+from app.folders.models import Folder
+from app.studies.models import Study
+from app.studies.schemas import StudyDetail, StudyListItem
+
+
+async def list_studies(
+    db: AsyncSession,
+    folder_id: uuid.UUID,
+) -> list[StudyListItem]:
+    folder = await db.get(Folder, folder_id)
+    if folder is None:
+        raise NotFoundError("Folder", str(folder_id))
+
+    stmt = (
+        select(Study)
+        .where(Study.folder_id == folder_id)
+        .order_by(Study.created_at.desc())
+    )
+    result = await db.execute(stmt)
+    return [StudyListItem.model_validate(study) for study in result.scalars().all()]
+
+
+async def get_study(
+    db: AsyncSession,
+    study_id: uuid.UUID,
+) -> StudyDetail:
+    study = await db.get(Study, study_id)
+    if study is None:
+        raise NotFoundError("Study", str(study_id))
+
+    detail = StudyDetail.model_validate(study)
+    if study.status == "processing":
+        detail.blocks = None
+    return detail
