@@ -1,0 +1,27 @@
+from __future__ import annotations
+
+import uuid
+from datetime import datetime
+from typing import Any
+
+from pydantic import BaseModel, ConfigDict
+
+
+class StudyListItem(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    title: str | None
+    summary: str | None
+    status: str
+    language: str
+    source_filename: str
+    total_slides: int | None
+    created_at: datetime
+
+
+class StudyDetail(StudyListItem):
+    blocks: Any | None
+    source_file_url: str
+    generated_at: datetime | None
+    updated_at: datetime
