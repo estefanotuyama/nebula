@@ -19,14 +19,14 @@ export function CodeBlock({ block }: CodeBlockProps) {
           {block.title}
         </p>
       )}
-      <div className="overflow-hidden rounded-lg border border-border-subtle bg-[#111]">
+      <div className="overflow-hidden rounded-lg border border-border-subtle bg-surface-code">
         <div className="border-b border-border-subtle px-3.5 py-1.5">
           <span className="font-mono text-[10px] uppercase tracking-widest text-text-muted">
             {block.language}
           </span>
         </div>
         <pre className="m-0 overflow-x-auto whitespace-pre p-[14px_16px]">
-          <code className="font-mono text-[12.5px] leading-[1.7] text-[#aaa]">
+          <code className="font-mono text-[12.5px] leading-[1.7] text-code-text">
             {block.code}
           </code>
         </pre>

@@ -102,10 +102,8 @@ export function InteractiveBlock({ block }: InteractiveBlockProps) {
                     [p.variable]: Number(e.target.value),
                   }))
                 }
-                className="h-1 w-full cursor-pointer appearance-none rounded-sm outline-none [&::-moz-range-thumb]:h-4 [&::-moz-range-thumb]:w-4 [&::-moz-range-thumb]:appearance-none [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-none [&::-moz-range-thumb]:bg-text-muted [&::-moz-range-track]:bg-transparent [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-text-muted"
-                style={{
-                  background: `linear-gradient(to right, var(--text-muted) 0%, var(--text-muted) ${percentage}%, rgba(255,255,255,0.04) ${percentage}%, rgba(255,255,255,0.04) 100%)`,
-                }}
+                className="h-1 w-full cursor-pointer appearance-none rounded-sm bg-[image:linear-gradient(to_right,var(--text-muted)_0%,var(--text-muted)_var(--fill),var(--slider-track)_var(--fill),var(--slider-track)_100%)] outline-none [&::-moz-range-thumb]:h-4 [&::-moz-range-thumb]:w-4 [&::-moz-range-thumb]:appearance-none [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-none [&::-moz-range-thumb]:bg-text-muted [&::-moz-range-track]:bg-transparent [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-text-muted"
+                style={{ "--fill": `${percentage}%` } as React.CSSProperties}
               />
             </div>
           )
