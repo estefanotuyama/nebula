@@ -141,7 +141,7 @@ export default function LibraryPage() {
                 totalSlides={s.total_slides}
                 language={s.language}
                 createdAt={s.created_at}
-                onClick={() => {}}
+                onClick={() => navigate(`/study/${s.id}`)}
               />
             ))}
           </div>

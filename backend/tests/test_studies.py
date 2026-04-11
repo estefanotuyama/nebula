@@ -116,3 +116,38 @@ async def test_get_study_not_found(client: AsyncClient):
     fake_id = str(uuid.uuid4())
     response = await client.get(f"/studies/{fake_id}")
     assert response.status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_get_folder_path(client: AsyncClient, ready_study: Study):
+    response = await client.get(f"/studies/{ready_study.id}/path")
+    assert response.status_code == 200
+    data = response.json()
+    assert len(data) == 1
+    assert data[0]["name"] == "Test Folder"
+
+
+@pytest.mark.asyncio
+async def test_get_folder_path_root_study(
+    client: AsyncClient, db_session: AsyncSession
+):
+    study = Study(
+        title="Root Study",
+        status="ready",
+        language="en",
+        source_filename="test.pdf",
+        source_file_url="/files/test.pdf",
+    )
+    db_session.add(study)
+    await db_session.flush()
+
+    response = await client.get(f"/studies/{study.id}/path")
+    assert response.status_code == 200
+    assert response.json() == []
+
+
+@pytest.mark.asyncio
+async def test_get_folder_path_not_found(client: AsyncClient):
+    fake_id = str(uuid.uuid4())
+    response = await client.get(f"/studies/{fake_id}/path")
+    assert response.status_code == 404

@@ -25,3 +25,8 @@ class StudyDetail(StudyListItem):
     source_file_url: str
     generated_at: datetime | None
     updated_at: datetime
+
+
+class FolderPathItem(BaseModel):
+    id: uuid.UUID
+    name: str
