@@ -1,6 +1,7 @@
 import { NavLink, Outlet } from "react-router"
-import { LayoutGrid, Settings } from "lucide-react"
+import { LayoutGrid, Settings, Sun, Moon } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { useTheme } from "@/hooks/useTheme"
 
 const navItems = [
   { to: "/library", label: "Library", icon: LayoutGrid },
@@ -8,6 +9,8 @@ const navItems = [
 ]
 
 export default function AppLayout() {
+  const { theme, toggleTheme } = useTheme()
+
   return (
     <div className="flex h-dvh bg-background font-sans text-text-secondary">
       {/* Sidebar */}
@@ -40,14 +43,40 @@ export default function AppLayout() {
           </nav>
         </div>
 
-        {/* User */}
-        <div className="flex items-center gap-2 px-2.5">
-          <div className="flex size-7 items-center justify-center rounded-full bg-surface-avatar text-xs font-semibold text-text-secondary">
-            E
+        <div className="flex flex-col gap-3">
+          {/* Theme Toggle */}
+          <button
+            onClick={toggleTheme}
+            className="flex items-center gap-1 rounded-[6px] bg-surface-subtle p-1"
+            aria-label="Toggle theme"
+          >
+            <div
+              className={cn(
+                "flex size-5 items-center justify-center rounded-[4px]",
+                theme === "dark" && "bg-surface hover:bg-surface-hover"
+              )}
+            >
+              <Moon className="size-3.5 text-text-secondary" />
+            </div>
+            <div
+              className={cn(
+                "flex size-5 items-center justify-center rounded-[4px]",
+                theme === "light" && "bg-surface hover:bg-surface-hover"
+              )}
+            >
+              <Sun className="size-3.5 text-text-secondary" />
+            </div>
+          </button>
+
+          {/* User */}
+          <div className="flex items-center gap-2 px-2.5">
+            <div className="flex size-7 items-center justify-center rounded-full bg-surface-avatar text-xs font-semibold text-text-secondary">
+              E
+            </div>
+            <span className="text-xs text-text-secondary">
+              Estéfano
+            </span>
           </div>
-          <span className="text-xs text-text-secondary">
-            Estéfano
-          </span>
         </div>
       </aside>
 
