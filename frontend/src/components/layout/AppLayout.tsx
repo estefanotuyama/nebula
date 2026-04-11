@@ -45,28 +45,34 @@ export default function AppLayout() {
 
         <div className="flex flex-col gap-3">
           {/* Theme Toggle */}
-          <button
-            onClick={toggleTheme}
-            className="flex items-center gap-1 rounded-[6px] bg-surface-subtle p-1"
-            aria-label="Toggle theme"
-          >
-            <div
+          <div className="flex rounded-[6px] bg-surface-subtle p-0.5">
+            <button
+              onClick={toggleTheme}
               className={cn(
-                "flex size-5 items-center justify-center rounded-[4px]",
-                theme === "dark" && "bg-surface hover:bg-surface-hover"
+                "flex flex-1 items-center justify-center gap-1 rounded-[4px] py-1 text-[11px] font-medium transition-all duration-150",
+                "hover:scale-[0.98] active:scale-[0.96]",
+                theme === "dark"
+                  ? "bg-surface ring-1 ring-ring/60 text-foreground"
+                  : "text-text-muted"
               )}
             >
-              <Moon className="size-3.5 text-text-secondary" />
-            </div>
-            <div
+              <Moon className="size-3" />
+              Dark
+            </button>
+            <button
+              onClick={toggleTheme}
               className={cn(
-                "flex size-5 items-center justify-center rounded-[4px]",
-                theme === "light" && "bg-surface hover:bg-surface-hover"
+                "flex flex-1 items-center justify-center gap-1 rounded-[4px] py-1 text-[11px] font-medium transition-all duration-150",
+                "hover:scale-[0.98] active:scale-[0.96]",
+                theme === "light"
+                  ? "bg-surface ring-1 ring-ring/60 text-foreground"
+                  : "text-text-muted"
               )}
             >
-              <Sun className="size-3.5 text-text-secondary" />
-            </div>
-          </button>
+              <Sun className="size-3" />
+              Light
+            </button>
+          </div>
 
           {/* User */}
           <div className="flex items-center gap-2 px-2.5">
