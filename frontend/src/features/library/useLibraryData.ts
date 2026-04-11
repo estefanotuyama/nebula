@@ -7,6 +7,9 @@ interface LibraryData {
   studies: StudyListItem[]
   isLoading: boolean
   error: Error | null
+  addFolder: (folder: FolderResponse) => void
+  updateFolder: (id: string, newName: string) => void
+  removeFolder: (id: string) => void
 }
 
 export function useLibraryData(folderId: string | null): LibraryData {
@@ -61,5 +64,19 @@ export function useLibraryData(folderId: string | null): LibraryData {
     return () => controller.abort()
   }, [folderId])
 
-  return { folders, studies, isLoading, error }
+  function addFolder(folder: FolderResponse) {
+    setFolders((prev) => [...prev, folder])
+  }
+
+  function updateFolder(id: string, newName: string) {
+    setFolders((prev) =>
+      prev.map((f) => (f.id === id ? { ...f, name: newName } : f)),
+    )
+  }
+
+  function removeFolder(id: string) {
+    setFolders((prev) => prev.filter((f) => f.id !== id))
+  }
+
+  return { folders, studies, isLoading, error, addFolder, updateFolder, removeFolder }
 }

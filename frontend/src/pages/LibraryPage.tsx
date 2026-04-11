@@ -6,7 +6,10 @@ import {
   LibraryBreadcrumb,
   type BreadcrumbSegment,
 } from "@/features/library/LibraryBreadcrumb"
+import { DeleteFolderDialog } from "@/features/library/DeleteFolderDialog"
 import { FolderCard } from "@/features/library/FolderCard"
+import { NewFolderDialog } from "@/features/library/NewFolderDialog"
+import { RenameFolderDialog } from "@/features/library/RenameFolderDialog"
 import { StudyCard } from "@/features/library/StudyCard"
 import { useLibraryData } from "@/features/library/useLibraryData"
 
@@ -48,8 +51,12 @@ export default function LibraryPage() {
     { id: null, name: "Library" },
   ])
 
+  const [dialogOpen, setDialogOpen] = useState(false)
+  const [renamingFolder, setRenamingFolder] = useState<{ id: string; name: string } | null>(null)
+  const [deletingFolder, setDeletingFolder] = useState<{ id: string; name: string } | null>(null)
   const currentFolderId = path[path.length - 1].id
-  const { folders, studies, isLoading } = useLibraryData(currentFolderId)
+  const { folders, studies, isLoading, addFolder, updateFolder, removeFolder } =
+    useLibraryData(currentFolderId)
 
   const isRoot = path.length === 1
   const title = isRoot ? "Library" : path[path.length - 1].name
@@ -92,7 +99,9 @@ export default function LibraryPage() {
           {showNewStudy && (
             <Button onClick={() => navigate("/upload")}>New study</Button>
           )}
-          <Button variant="outline">New folder</Button>
+          <Button variant="outline" onClick={() => setDialogOpen(true)}>
+            New folder
+          </Button>
         </div>
       </div>
 
@@ -107,9 +116,12 @@ export default function LibraryPage() {
             {folders.map((f) => (
               <FolderCard
                 key={f.id}
+                id={f.id}
                 name={f.name}
                 itemCount={f.item_count}
                 onClick={() => navigateTo(f.id, f.name)}
+                onRename={(id, name) => setRenamingFolder({ id, name })}
+                onDelete={(id, name) => setDeletingFolder({ id, name })}
               />
             ))}
           </div>
@@ -138,6 +150,23 @@ export default function LibraryPage() {
 
       {/* Empty */}
       {isEmpty && <EmptyState />}
+
+      <NewFolderDialog
+        open={dialogOpen}
+        onOpenChange={setDialogOpen}
+        parentId={currentFolderId}
+        onCreated={addFolder}
+      />
+      <RenameFolderDialog
+        folder={renamingFolder}
+        onOpenChange={(open) => { if (!open) setRenamingFolder(null) }}
+        onRenamed={updateFolder}
+      />
+      <DeleteFolderDialog
+        folder={deletingFolder}
+        onOpenChange={(open) => { if (!open) setDeletingFolder(null) }}
+        onDeleted={removeFolder}
+      />
     </div>
   )
 }
