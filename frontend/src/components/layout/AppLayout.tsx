@@ -1,6 +1,7 @@
 import { NavLink, Outlet } from "react-router"
-import { LayoutGrid, Settings } from "lucide-react"
+import { LayoutGrid, Settings, Sun, Moon } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { useTheme } from "@/hooks/useTheme"
 
 const navItems = [
   { to: "/library", label: "Library", icon: LayoutGrid },
@@ -8,6 +9,8 @@ const navItems = [
 ]
 
 export default function AppLayout() {
+  const { theme, toggleTheme } = useTheme()
+
   return (
     <div className="flex h-dvh bg-background font-sans text-text-secondary">
       {/* Sidebar */}
@@ -40,14 +43,46 @@ export default function AppLayout() {
           </nav>
         </div>
 
-        {/* User */}
-        <div className="flex items-center gap-2 px-2.5">
-          <div className="flex size-7 items-center justify-center rounded-full bg-surface-avatar text-xs font-semibold text-text-secondary">
-            E
+        <div className="flex flex-col gap-3">
+          {/* Theme Toggle */}
+          <div className="flex rounded-[6px] bg-surface-subtle p-0.5">
+            <button
+              onClick={toggleTheme}
+              className={cn(
+                "flex flex-1 items-center justify-center gap-1 rounded-[4px] py-1 text-[11px] font-medium transition-all duration-150",
+                "hover:scale-[0.98] active:scale-[0.96]",
+                theme === "dark"
+                  ? "bg-surface ring-1 ring-ring/60 text-foreground"
+                  : "text-text-muted"
+              )}
+            >
+              <Moon className="size-3" />
+              Dark
+            </button>
+            <button
+              onClick={toggleTheme}
+              className={cn(
+                "flex flex-1 items-center justify-center gap-1 rounded-[4px] py-1 text-[11px] font-medium transition-all duration-150",
+                "hover:scale-[0.98] active:scale-[0.96]",
+                theme === "light"
+                  ? "bg-surface ring-1 ring-ring/60 text-foreground"
+                  : "text-text-muted"
+              )}
+            >
+              <Sun className="size-3" />
+              Light
+            </button>
           </div>
-          <span className="text-xs text-text-secondary">
-            Estéfano
-          </span>
+
+          {/* User */}
+          <div className="flex items-center gap-2 px-2.5">
+            <div className="flex size-7 items-center justify-center rounded-full bg-surface-avatar text-xs font-semibold text-text-secondary">
+              E
+            </div>
+            <span className="text-xs text-text-secondary">
+              Estéfano
+            </span>
+          </div>
         </div>
       </aside>
 

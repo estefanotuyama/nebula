@@ -3,6 +3,7 @@
 @import "shadcn/tailwind.css";
 
 @custom-variant dark (&:is(.dark *));
+@custom-variant light (&:is(.light *));
 
 @theme inline {
     --font-sans: "Satoshi", sans-serif;
@@ -146,11 +147,59 @@
     --sidebar-ring: rgba(255,255,255,0.1);
 }
 
+.light {
+    /* Core surfaces - flipped from dark */
+    --background: #fbfafa;
+    --foreground: #1e1e1e;
+    --surface: #f0f0ee;
+    --surface-hover: #e8e8e5;
+    --surface-subtle: rgba(0,0,0,0.03);
+    --surface-avatar: rgba(0,0,0,0.05);
+    --surface-code: #e5e5e3;
+    --code-text: #666666;
+    --slider-track: rgba(0,0,0,0.04);
+
+    /* shadcn semantic tokens */
+    --card: #f0f0ee;
+    --card-foreground: #1e1e1e;
+    --popover: #f0f0ee;
+    --popover-foreground: #1e1e1e;
+    --primary: #1e1e1e;
+    --primary-foreground: #fbfafa;
+    --secondary: #e8e8e5;
+    --secondary-foreground: #1e1e1e;
+    --muted: #e8e8e5;
+    --muted-foreground: #666666;
+    --accent: #e8e8e5;
+    --accent-foreground: #1e1e1e;
+    --destructive: #c47070;
+    --destructive-foreground: #fbfafa;
+    --border: rgba(0,0,0,0.08);
+    --border-subtle: rgba(0,0,0,0.05);
+    --input: rgba(0,0,0,0.08);
+    --ring: rgba(0,0,0,0.15);
+
+    /* Text hierarchy */
+    --text: #1e1e1e;
+    --text-secondary: #666666;
+    --text-muted: #999999;
+
+    /* Sidebar */
+    --sidebar: #f0f0ee;
+    --sidebar-foreground: #1e1e1e;
+    --sidebar-primary: #1e1e1e;
+    --sidebar-primary-foreground: #fbfafa;
+    --sidebar-accent: #e8e8e5;
+    --sidebar-accent-foreground: #1e1e1e;
+    --sidebar-border: rgba(0,0,0,0.08);
+    --sidebar-ring: rgba(0,0,0,0.15);
+}
+
 @layer base {
     * {
         @apply border-border outline-ring/50;
     }
     body {
-        @apply bg-background text-foreground font-sans;
+        @apply bg-background text-foreground font-sans transition-colors duration-200;
     }
 }
