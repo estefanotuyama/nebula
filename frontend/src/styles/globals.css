@@ -38,6 +38,9 @@
     --color-surface-hover: var(--surface-hover);
     --color-surface-subtle: var(--surface-subtle);
     --color-surface-avatar: var(--surface-avatar);
+    --color-surface-code: var(--surface-code);
+    --color-code-text: var(--code-text);
+    --color-slider-track: var(--slider-track);
     --color-chart-1: var(--chart-1);
     --color-chart-2: var(--chart-2);
     --color-chart-3: var(--chart-3);
@@ -84,6 +87,9 @@
     --surface-hover: #1e1e1e;
     --surface-subtle: rgba(255,255,255,0.03);
     --surface-avatar: rgba(255,255,255,0.06);
+    --surface-code: #111111;
+    --code-text: #aaaaaa;
+    --slider-track: rgba(255,255,255,0.04);
 
     /* shadcn semantic tokens */
     --card: #1a1a1a;

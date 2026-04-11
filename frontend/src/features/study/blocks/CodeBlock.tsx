@@ -1,0 +1,42 @@
+import { SourceBadge } from "./SourceBadge"
+
+interface CodeBlockProps {
+  block: {
+    type: "code"
+    language: string
+    code: string
+    title: string | null
+    explanation: string | null
+    source_slides: number[]
+  }
+}
+
+export function CodeBlock({ block }: CodeBlockProps) {
+  return (
+    <div className="group my-[18px]">
+      {block.title && (
+        <p className="mb-1.5 text-[13px] font-semibold text-text-secondary">
+          {block.title}
+        </p>
+      )}
+      <div className="overflow-hidden rounded-lg border border-border-subtle bg-surface-code">
+        <div className="border-b border-border-subtle px-3.5 py-1.5">
+          <span className="font-mono text-[10px] uppercase tracking-widest text-text-muted">
+            {block.language}
+          </span>
+        </div>
+        <pre className="m-0 overflow-x-auto whitespace-pre p-[14px_16px]">
+          <code className="font-mono text-[12.5px] leading-[1.7] text-code-text">
+            {block.code}
+          </code>
+        </pre>
+      </div>
+      {block.explanation && (
+        <p className="mt-1.5 text-[12.5px] leading-relaxed italic text-text-muted">
+          ↳ {block.explanation}
+        </p>
+      )}
+      <SourceBadge sourceSlides={block.source_slides} />
+    </div>
+  )
+}
