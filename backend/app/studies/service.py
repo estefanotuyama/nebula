@@ -8,7 +8,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.exceptions import NotFoundError
 from app.folders.models import Folder
 from app.studies.models import Study
-from app.studies.schemas import FolderPathItem, StudyDetail, StudyListItem
+from app.studies.schemas import (
+    FolderPathItem,
+    StudyCreateResponse,
+    StudyDetail,
+    StudyListItem,
+)
 
 
 async def list_studies(
@@ -64,3 +69,29 @@ async def get_folder_path(
         current_folder_id = folder.parent_id
 
     return path
+
+
+async def create_study(
+    db: AsyncSession,
+    folder_id: uuid.UUID | None,
+    language: str,
+    file_content: bytes,
+    filename: str,
+) -> StudyCreateResponse:
+    study = Study(
+        id=uuid.uuid4(),
+        folder_id=folder_id,
+        language=language,
+        source_filename=filename,
+        source_file_url="",
+        status="processing",
+    )
+    db.add(study)
+    await db.flush()
+
+    from app.core import supabase
+
+    file_url = await supabase.upload_file(file_content, filename, study.id)
+    study.source_file_url = file_url
+
+    return StudyCreateResponse(study_id=study.id, status=study.status)

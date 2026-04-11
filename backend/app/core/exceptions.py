@@ -20,3 +20,26 @@ async def not_found_handler(request: Request, exc: NotFoundError) -> JSONRespons
 
 async def bad_request_handler(request: Request, exc: BadRequestError) -> JSONResponse:
     return JSONResponse(status_code=400, content={"detail": exc.message})
+
+
+class FileTooLargeError(Exception):
+    def __init__(self, max_size_mb: int = 50):
+        self.max_size_mb = max_size_mb
+        self.message = f"File too large. Maximum size is {max_size_mb}MB"
+
+
+class UnsupportedFileTypeError(Exception):
+    def __init__(self):
+        self.message = "Unsupported file type. Only .pptx and .pdf are allowed"
+
+
+async def file_too_large_handler(
+    request: Request, exc: FileTooLargeError
+) -> JSONResponse:
+    return JSONResponse(status_code=413, content={"detail": exc.message})
+
+
+async def unsupported_file_type_handler(
+    request: Request, exc: UnsupportedFileTypeError
+) -> JSONResponse:
+    return JSONResponse(status_code=422, content={"detail": exc.message})

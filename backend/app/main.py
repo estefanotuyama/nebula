@@ -3,9 +3,13 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.exceptions import (
     BadRequestError,
+    FileTooLargeError,
     NotFoundError,
+    UnsupportedFileTypeError,
     bad_request_handler,
+    file_too_large_handler,
     not_found_handler,
+    unsupported_file_type_handler,
 )
 from app.folders.router import router as folders_router
 from app.generation.router import router as generation_router
@@ -23,6 +27,8 @@ app.add_middleware(
 
 app.add_exception_handler(NotFoundError, not_found_handler)
 app.add_exception_handler(BadRequestError, bad_request_handler)
+app.add_exception_handler(FileTooLargeError, file_too_large_handler)
+app.add_exception_handler(UnsupportedFileTypeError, unsupported_file_type_handler)
 
 app.include_router(folders_router, prefix="/folders", tags=["folders"])
 app.include_router(studies_router, prefix="/studies", tags=["studies"])

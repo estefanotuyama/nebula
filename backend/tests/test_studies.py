@@ -1,4 +1,6 @@
 import uuid
+from io import BytesIO
+from unittest import mock
 
 import pytest
 from httpx import AsyncClient
@@ -151,3 +153,101 @@ async def test_get_folder_path_not_found(client: AsyncClient):
     fake_id = str(uuid.uuid4())
     response = await client.get(f"/studies/{fake_id}/path")
     assert response.status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_create_study_pptx_success(client: AsyncClient, folder: Folder):
+    with mock.patch("app.core.supabase.upload_file") as mock_upload:
+        mock_upload.return_value = "https://example.com/file.pptx"
+
+        response = await client.post(
+            "/studies",
+            data={
+                "folder_id": str(folder.id),
+                "language": "en",
+            },
+            files={
+                "file": (
+                    "lecture.pptx",
+                    BytesIO(b"fake pptx content"),
+                    "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+                )
+            },
+        )
+
+    assert response.status_code == 201
+    data = response.json()
+    assert "study_id" in data
+    assert data["status"] == "processing"
+
+
+@pytest.mark.asyncio
+async def test_create_study_pdf_success(client: AsyncClient, folder: Folder):
+    with mock.patch("app.core.supabase.upload_file") as mock_upload:
+        mock_upload.return_value = "https://example.com/file.pdf"
+
+        response = await client.post(
+            "/studies",
+            data={
+                "folder_id": str(folder.id),
+                "language": "en",
+            },
+            files={
+                "file": ("lecture.pdf", BytesIO(b"fake pdf content"), "application/pdf")
+            },
+        )
+
+    assert response.status_code == 201
+    data = response.json()
+    assert "study_id" in data
+    assert data["status"] == "processing"
+
+
+@pytest.mark.asyncio
+async def test_create_study_unsupported_file_type(client: AsyncClient, folder: Folder):
+    response = await client.post(
+        "/studies",
+        data={
+            "folder_id": str(folder.id),
+            "language": "en",
+        },
+        files={"file": ("lecture.txt", BytesIO(b"text content"), "text/plain")},
+    )
+
+    assert response.status_code == 422
+    assert "Unsupported file type" in response.json()["detail"]
+
+
+@pytest.mark.asyncio
+async def test_create_study_file_too_large(client: AsyncClient, folder: Folder):
+    large_content = b"x" * (51 * 1024 * 1024)
+    response = await client.post(
+        "/studies",
+        data={
+            "folder_id": str(folder.id),
+            "language": "en",
+        },
+        files={
+            "file": (
+                "large.pptx",
+                BytesIO(large_content),
+                "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+            )
+        },
+    )
+
+    assert response.status_code == 413
+    assert "File too large" in response.json()["detail"]
+
+
+@pytest.mark.asyncio
+async def test_create_study_no_file(client: AsyncClient, folder: Folder):
+    response = await client.post(
+        "/studies",
+        data={
+            "folder_id": str(folder.id),
+            "language": "en",
+        },
+    )
+
+    assert response.status_code == 400

@@ -10,7 +10,9 @@ class Settings(BaseSettings):
 
     DATABASE_URL: str = "postgresql+asyncpg://postgres:postgres@localhost:5432/nebula"
     GEMINI_API_KEY: str = ""
-    UPLOAD_DIR: str = "./uploads"
+    SUPABASE_URL: str = ""
+    SUPABASE_SECRET_KEY: str = ""
+    SUPABASE_STORAGE_BUCKET: str = "studydocs"
 
 
 settings = Settings()

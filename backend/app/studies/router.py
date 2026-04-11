@@ -2,14 +2,41 @@ from __future__ import annotations
 
 import uuid
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, UploadFile
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
+from app.core.exceptions import (
+    BadRequestError,
+    FileTooLargeError,
+    UnsupportedFileTypeError,
+)
 from app.studies import service
-from app.studies.schemas import FolderPathItem, StudyDetail, StudyListItem
+from app.studies.schemas import (
+    FolderPathItem,
+    StudyCreateResponse,
+    StudyDetail,
+    StudyListItem,
+)
 
 router = APIRouter()
+
+ALLOWED_EXTENSIONS = {".pptx", ".pdf"}
+MAX_FILE_SIZE_MB = 50
+MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024
+
+
+def validate_file(file: UploadFile) -> bytes:
+    if hasattr(file, "filename"):
+        filename = file.filename or ""
+    else:
+        filename = getattr(file, "filename", "")
+
+    ext = "." + filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
+    if ext not in ALLOWED_EXTENSIONS:
+        raise UnsupportedFileTypeError()
+
+    return file
 
 
 @router.get("", response_model=list[StudyListItem])
@@ -34,3 +61,39 @@ async def get_study_folder_path(
     db: AsyncSession = Depends(get_db),
 ) -> list[FolderPathItem]:
     return await service.get_folder_path(db, study_id)
+
+
+@router.post(
+    "",
+    response_model=StudyCreateResponse,
+    status_code=201,
+)
+async def create_study(
+    folder_id: uuid.UUID | None = None,
+    language: str = "en",
+    file: UploadFile | None = None,
+    db: AsyncSession = Depends(get_db),
+) -> StudyCreateResponse:
+    if file is None:
+        raise BadRequestError("File is required")
+
+    content = await file.read()
+
+    if len(content) > MAX_FILE_SIZE_BYTES:
+        raise FileTooLargeError(MAX_FILE_SIZE_MB)
+
+    ext = (
+        "." + (file.filename or "").rsplit(".", 1)[-1].lower()
+        if "." in (file.filename or "")
+        else ""
+    )
+    if ext not in ALLOWED_EXTENSIONS:
+        raise UnsupportedFileTypeError()
+
+    return await service.create_study(
+        db=db,
+        folder_id=folder_id,
+        language=language,
+        file_content=content,
+        filename=file.filename or "untitled",
+    )

@@ -30,3 +30,8 @@ class StudyDetail(StudyListItem):
 class FolderPathItem(BaseModel):
     id: uuid.UUID
     name: str
+
+
+class StudyCreateResponse(BaseModel):
+    study_id: uuid.UUID
+    status: str
