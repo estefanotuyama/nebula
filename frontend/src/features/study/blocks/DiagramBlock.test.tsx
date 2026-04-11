@@ -27,13 +27,13 @@ describe("DiagramBlock", () => {
     expect(screen.getByText("Node 2")).toBeInTheDocument()
   })
 
-  it("renders hierarchy type", () => {
+  it("renders tree type", () => {
     render(
       <DiagramBlock
         block={{
           type: "diagram",
           title: null,
-          diagram_type: "hierarchy",
+          diagram_type: "tree",
           nodes: [
             { id: "a", label: "Root", description: null, style: "highlight" },
             { id: "b", label: "Child", description: null, style: "default" },
@@ -46,6 +46,50 @@ describe("DiagramBlock", () => {
 
     expect(screen.getByText("Root")).toBeInTheDocument()
     expect(screen.getByText("Child")).toBeInTheDocument()
+  })
+
+  it("renders graph type", () => {
+    render(
+      <DiagramBlock
+        block={{
+          type: "diagram",
+          title: "Graph",
+          diagram_type: "graph",
+          nodes: [
+            { id: "g1", label: "Node A", description: null, style: "default" },
+            { id: "g2", label: "Node B", description: null, style: "default" },
+          ],
+          edges: [{ from: "g1", to: "g2", label: "connects", style: "solid" }],
+          source_slides: [2],
+        }}
+      />
+    )
+
+    expect(screen.getByText("Graph")).toBeInTheDocument()
+    expect(screen.getByText("Node A")).toBeInTheDocument()
+    expect(screen.getByText("Node B")).toBeInTheDocument()
+  })
+
+  it("renders er type", () => {
+    render(
+      <DiagramBlock
+        block={{
+          type: "diagram",
+          title: "ER Diagram",
+          diagram_type: "er",
+          nodes: [
+            { id: "e1", label: "User", description: null, style: "highlight" },
+            { id: "e2", label: "Order", description: null, style: "default" },
+          ],
+          edges: [{ from: "e1", to: "e2", label: "has", style: "solid" }],
+          source_slides: [3],
+        }}
+      />
+    )
+
+    expect(screen.getByText("ER Diagram")).toBeInTheDocument()
+    expect(screen.getByText("User")).toBeInTheDocument()
+    expect(screen.getByText("Order")).toBeInTheDocument()
   })
 
   it("renders cycle type", () => {

@@ -8,6 +8,8 @@ import { DiagramBlock } from "./DiagramBlock"
 import { CodeBlock } from "./CodeBlock"
 import { FormulaBlock } from "./FormulaBlock"
 import { InteractiveBlock } from "./InteractiveBlock"
+import { ImageRefBlock } from "./ImageRefBlock"
+import { QuizBlock } from "./QuizBlock"
 
 type Block =
   | { type: "heading"; level: 1 | 2 | 3; text: string; source_slides: number[] }
@@ -16,10 +18,12 @@ type Block =
   | { type: "key_points"; title: string | null; items: { text: string; icon: string | null }[]; source_slides: number[] }
   | { type: "comparison"; title: string | null; layout: "table" | "cards"; columns: { label: string; color: string | null; items: { dimension: string; value: string }[] }[]; source_slides: number[] }
   | { type: "timeline"; title: string | null; orientation: "horizontal" | "vertical"; steps: { label: string; description: string; icon: string | null }[]; source_slides: number[] }
-  | { type: "diagram"; title: string | null; diagram_type: "flowchart" | "hierarchy" | "cycle"; nodes: { id: string; label: string; description: string | null; style: "default" | "highlight" | "muted" }[]; edges: { from: string; to: string; label: string | null; style: "solid" | "dashed" }[]; source_slides: number[] }
+  | { type: "diagram"; title: string | null; diagram_type: "flowchart" | "tree" | "graph" | "er" | "cycle"; nodes: { id: string; label: string; description: string | null; style: "default" | "highlight" | "muted" }[]; edges: { from: string; to: string; label: string | null; style: "solid" | "dashed" }[]; source_slides: number[] }
   | { type: "code"; language: string; code: string; title: string | null; explanation: string | null; source_slides: number[] }
   | { type: "formula"; latex: string; description: string | null; variables: { symbol: string; meaning: string }[] | null; source_slides: number[] }
-  | { type: "interactive"; title: string; description: string; widget_type: "slider_chart"; config: { parameters: { name: string; variable: string; min: number; max: number; step: number; default: number }[]; outputs: { label: string; expression: string; chart_type: string | null }[] }; source_slides: number[] }
+  | { type: "interactive"; title: string; description: string; widget_type: "slider_chart" | "toggle_comparison" | "input_output" | "step_simulator"; config: Record<string, unknown>; source_slides: number[] }
+  | { type: "image_ref"; slide_number: number; image_index: number; alt_text: string; explanation: string; source_slides: number[] }
+  | { type: "quiz"; question: string; quiz_type: "multiple_choice" | "true_false" | "fill_blank"; options: string[] | null; correct_answer: string; explanation: string; source_slides: number[] }
 
 interface BlockRendererProps {
   block: Block
@@ -36,6 +40,8 @@ const blockMap = {
   code: CodeBlock,
   formula: FormulaBlock,
   interactive: InteractiveBlock,
+  image_ref: ImageRefBlock,
+  quiz: QuizBlock,
 }
 
 export function BlockRenderer({ block }: BlockRendererProps) {
