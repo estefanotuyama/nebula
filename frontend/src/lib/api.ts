@@ -35,3 +35,15 @@ export interface StudyListItem {
   total_slides: number | null
   created_at: string
 }
+
+export interface StudyDetail extends StudyListItem {
+  source_file_url: string
+  blocks: unknown[] | null
+  generated_at: string | null
+  updated_at: string
+}
+
+export interface FolderPathItem {
+  id: string
+  name: string
+}

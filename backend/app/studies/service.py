@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.exceptions import NotFoundError
 from app.folders.models import Folder
 from app.studies.models import Study
-from app.studies.schemas import StudyDetail, StudyListItem
+from app.studies.schemas import FolderPathItem, StudyDetail, StudyListItem
 
 
 async def list_studies(
@@ -40,3 +40,27 @@ async def get_study(
     if study.status == "processing":
         detail.blocks = None
     return detail
+
+
+async def get_folder_path(
+    db: AsyncSession,
+    study_id: uuid.UUID,
+) -> list[FolderPathItem]:
+    study = await db.get(Study, study_id)
+    if study is None:
+        raise NotFoundError("Study", str(study_id))
+
+    if study.folder_id is None:
+        return []
+
+    path: list[FolderPathItem] = []
+    current_folder_id = study.folder_id
+
+    while current_folder_id is not None:
+        folder = await db.get(Folder, current_folder_id)
+        if folder is None:
+            break
+        path.insert(0, FolderPathItem(id=folder.id, name=folder.name))
+        current_folder_id = folder.parent_id
+
+    return path
