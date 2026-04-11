@@ -1,4 +1,4 @@
-.PHONY: backend-up backend-dev backend-migrate backend-test backend-install backend-ruff
+.PHONY: backend-up backend-dev backend-migrate backend-test backend-install backend-ruff backend-seed
 
 # Start PostgreSQL in the background (http://localhost:5432)
 backend-up:
@@ -23,3 +23,7 @@ backend-install:
 # Fix and format all Python source files with ruff
 backend-ruff:
 	uv run ruff check --fix . && uv run ruff format .
+
+# Populate database with sample folders and studies
+backend-seed:
+	uv run python -m scripts.seed
