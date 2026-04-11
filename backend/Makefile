@@ -4,9 +4,9 @@
 backend-up:
 	docker compose up -d
 
-# Start FastAPI dev server with hot reload (http://localhost:8000)
+# Start FastAPI dev server with hot reload (http://localhost:8031)
 backend-dev:
-	uv run uvicorn app.main:app --reload --port 8000
+	uv run uvicorn app.main:app --reload --port 8031
 
 # Apply all pending Alembic migrations to the database
 backend-migrate:

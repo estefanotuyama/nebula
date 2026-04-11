@@ -1,12 +1,143 @@
+import { useState } from "react"
+import { useNavigate } from "react-router"
+
+import { Button } from "@/components/ui/button"
+import {
+  LibraryBreadcrumb,
+  type BreadcrumbSegment,
+} from "@/features/library/LibraryBreadcrumb"
+import { FolderCard } from "@/features/library/FolderCard"
+import { StudyCard } from "@/features/library/StudyCard"
+import { useLibraryData } from "@/features/library/useLibraryData"
+
+function SectionLabel({ children }: { children: React.ReactNode }) {
+  return (
+    <p className="mb-2.5 text-[11px] font-semibold uppercase tracking-wider text-text-muted">
+      {children}
+    </p>
+  )
+}
+
+function LoadingSkeleton() {
+  return (
+    <div className="grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-2.5">
+      {Array.from({ length: 4 }).map((_, i) => (
+        <div
+          key={i}
+          className="h-[110px] animate-pulse rounded-xl bg-surface"
+        />
+      ))}
+    </div>
+  )
+}
+
+function EmptyState() {
+  return (
+    <div className="py-15 text-center">
+      <p className="text-sm text-text-muted">This folder is empty</p>
+      <p className="mt-1 text-[13px] text-text-muted">
+        Upload slides to create your first study
+      </p>
+    </div>
+  )
+}
+
 export default function LibraryPage() {
+  const navigate = useNavigate()
+  const [path, setPath] = useState<BreadcrumbSegment[]>([
+    { id: null, name: "Library" },
+  ])
+
+  const currentFolderId = path[path.length - 1].id
+  const { folders, studies, isLoading } = useLibraryData(currentFolderId)
+
+  const isRoot = path.length === 1
+  const title = isRoot ? "Library" : path[path.length - 1].name
+  const hasFolders = folders.length > 0
+  const hasStudies = studies.length > 0
+  const isEmpty = !hasFolders && !hasStudies && !isLoading
+  const showNewStudy = hasStudies || isEmpty
+  const showSectionLabels = hasFolders && hasStudies
+
+  function navigateTo(folderId: string, folderName: string) {
+    setPath((prev) => [...prev, { id: folderId, name: folderName }])
+  }
+
+  function navigateToPath(folderId: string | null) {
+    setPath((prev) => {
+      const idx = prev.findIndex((s) => s.id === folderId)
+      return idx >= 0 ? prev.slice(0, idx + 1) : prev
+    })
+  }
+
   return (
     <div>
-      <h1 className="text-2xl font-bold tracking-tight text-foreground">
-        Library
-      </h1>
-      <p className="mt-1 text-[13px] text-text-muted">
-        Your folders and studies
-      </p>
+      {!isRoot && (
+        <LibraryBreadcrumb segments={path} onNavigate={navigateToPath} />
+      )}
+
+      {/* Header */}
+      <div className="mb-7 flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">
+            {title}
+          </h1>
+          {isRoot && (
+            <p className="mt-1 text-[13px] text-text-muted">
+              Your folders and studies
+            </p>
+          )}
+        </div>
+        <div className="flex gap-2">
+          {showNewStudy && (
+            <Button onClick={() => navigate("/upload")}>New study</Button>
+          )}
+          <Button variant="outline">New folder</Button>
+        </div>
+      </div>
+
+      {/* Loading */}
+      {isLoading && <LoadingSkeleton />}
+
+      {/* Folders */}
+      {!isLoading && hasFolders && (
+        <div className={hasStudies ? "mb-7" : ""}>
+          {showSectionLabels && <SectionLabel>Folders</SectionLabel>}
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-2.5">
+            {folders.map((f) => (
+              <FolderCard
+                key={f.id}
+                name={f.name}
+                itemCount={f.item_count}
+                onClick={() => navigateTo(f.id, f.name)}
+              />
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Studies */}
+      {!isLoading && hasStudies && (
+        <div>
+          {showSectionLabels && <SectionLabel>Studies</SectionLabel>}
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-2.5">
+            {studies.map((s) => (
+              <StudyCard
+                key={s.id}
+                title={s.title}
+                summary={s.summary}
+                totalSlides={s.total_slides}
+                language={s.language}
+                createdAt={s.created_at}
+                onClick={() => {}}
+              />
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Empty */}
+      {isEmpty && <EmptyState />}
     </div>
   )
 }

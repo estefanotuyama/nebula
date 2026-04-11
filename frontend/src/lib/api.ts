@@ -1,0 +1,34 @@
+const BASE_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8000"
+
+export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(`${BASE_URL}${path}`, {
+    headers: { "Content-Type": "application/json", ...init?.headers },
+    ...init,
+  })
+  if (!res.ok) {
+    throw new Error(`API error: ${res.status} ${res.statusText}`)
+  }
+  return res.json() as Promise<T>
+}
+
+// ─── Types ───
+
+export interface FolderResponse {
+  id: string
+  name: string
+  parent_id: string | null
+  item_count: number
+  created_at: string
+  updated_at: string
+}
+
+export interface StudyListItem {
+  id: string
+  title: string | null
+  summary: string | null
+  status: string
+  language: string
+  source_filename: string
+  total_slides: number | null
+  created_at: string
+}
