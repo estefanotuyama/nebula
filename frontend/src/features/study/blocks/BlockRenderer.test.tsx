@@ -67,6 +67,42 @@ describe("BlockRenderer", () => {
     expect(screen.getByText("Point one")).toBeInTheDocument()
   })
 
+  it("renders image_ref block", () => {
+    render(
+      <BlockRenderer
+        block={{
+          type: "image_ref",
+          slide_number: 1,
+          image_index: 0,
+          alt_text: "Diagram",
+          explanation: "Shows the flow",
+          source_slides: [1],
+        }}
+      />
+    )
+
+    expect(screen.getByText("Diagram")).toBeInTheDocument()
+    expect(screen.getByText("Shows the flow")).toBeInTheDocument()
+  })
+
+  it("renders quiz block", () => {
+    render(
+      <BlockRenderer
+        block={{
+          type: "quiz",
+          question: "What is 1+1?",
+          quiz_type: "multiple_choice",
+          options: ["1", "2", "3"],
+          correct_answer: "2",
+          explanation: "Math.",
+          source_slides: [1],
+        }}
+      />
+    )
+
+    expect(screen.getByText("What is 1+1?")).toBeInTheDocument()
+  })
+
   it("renders nothing for unknown type", () => {
     const { container } = render(
       <BlockRenderer

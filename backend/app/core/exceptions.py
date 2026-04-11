@@ -33,6 +33,11 @@ class UnsupportedFileTypeError(Exception):
         self.message = "Unsupported file type. Only .pptx and .pdf are allowed"
 
 
+class GenerationError(Exception):
+    def __init__(self, message: str = "Failed to generate study content"):
+        self.message = message
+
+
 async def file_too_large_handler(
     request: Request, exc: FileTooLargeError
 ) -> JSONResponse:

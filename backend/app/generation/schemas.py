@@ -1,0 +1,266 @@
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+BlockType = Literal[
+    "heading",
+    "text",
+    "callout",
+    "key_points",
+    "comparison",
+    "timeline",
+    "diagram",
+    "formula",
+    "code",
+    "image_ref",
+    "interactive",
+    "quiz",
+]
+
+
+class HeadingBlock(BaseModel):
+    type: Literal["heading"] = "heading"
+    id: str
+    source_slides: list[int] = Field(min_length=1)
+    order: int
+    level: Literal[1, 2, 3]
+    text: str
+
+
+class TextBlock(BaseModel):
+    type: Literal["text"] = "text"
+    id: str
+    source_slides: list[int] = Field(min_length=1)
+    order: int
+    content: str
+    style: Literal["default", "lead"] = "default"
+
+
+class CalloutBlock(BaseModel):
+    type: Literal["callout"] = "callout"
+    id: str
+    source_slides: list[int] = Field(min_length=1)
+    order: int
+    variant: Literal["info", "warning", "tip", "example", "definition"]
+    title: str | None = None
+    content: str
+
+
+class KeyPointsItem(BaseModel):
+    text: str
+    icon: str | None = None
+
+
+class KeyPointsBlock(BaseModel):
+    type: Literal["key_points"] = "key_points"
+    id: str
+    source_slides: list[int] = Field(min_length=1)
+    order: int
+    title: str | None = None
+    items: list[KeyPointsItem] = Field(min_length=1, max_length=7)
+
+
+class ComparisonColumnItem(BaseModel):
+    dimension: str
+    value: str
+
+
+class ComparisonColumn(BaseModel):
+    label: str
+    color: str | None = None
+    items: list[ComparisonColumnItem]
+
+
+class ComparisonBlock(BaseModel):
+    type: Literal["comparison"] = "comparison"
+    id: str
+    source_slides: list[int] = Field(min_length=1)
+    order: int
+    title: str | None = None
+    layout: Literal["table", "cards"]
+    columns: list[ComparisonColumn] = Field(min_length=2)
+
+
+class TimelineStep(BaseModel):
+    label: str
+    description: str
+    icon: str | None = None
+
+
+class TimelineBlock(BaseModel):
+    type: Literal["timeline"] = "timeline"
+    id: str
+    source_slides: list[int] = Field(min_length=1)
+    order: int
+    title: str | None = None
+    orientation: Literal["horizontal", "vertical"]
+    steps: list[TimelineStep] = Field(min_length=2)
+
+
+class DiagramNode(BaseModel):
+    id: str
+    label: str
+    description: str | None = None
+    style: Literal["default", "highlight", "muted"] = "default"
+
+
+class DiagramEdge(BaseModel):
+    from_: str = Field(alias="from")
+    to: str
+    label: str | None = None
+    style: Literal["solid", "dashed"] = "solid"
+
+    model_config = {"populate_by_name": True}
+
+
+class DiagramBlock(BaseModel):
+    type: Literal["diagram"] = "diagram"
+    id: str
+    source_slides: list[int] = Field(min_length=1)
+    order: int
+    title: str | None = None
+    diagram_type: Literal["flowchart", "tree", "graph", "er", "cycle"]
+    nodes: list[DiagramNode]
+    edges: list[DiagramEdge]
+
+
+class FormulaVariable(BaseModel):
+    symbol: str
+    meaning: str
+
+
+class FormulaBlock(BaseModel):
+    type: Literal["formula"] = "formula"
+    id: str
+    source_slides: list[int] = Field(min_length=1)
+    order: int
+    latex: str
+    description: str | None = None
+    variables: list[FormulaVariable] | None = None
+
+
+class CodeBlock(BaseModel):
+    type: Literal["code"] = "code"
+    id: str
+    source_slides: list[int] = Field(min_length=1)
+    order: int
+    language: str
+    code: str
+    title: str | None = None
+    explanation: str | None = None
+
+
+class ImageRefBlock(BaseModel):
+    type: Literal["image_ref"] = "image_ref"
+    id: str
+    source_slides: list[int] = Field(min_length=1)
+    order: int
+    slide_number: int
+    image_index: int
+    alt_text: str
+    explanation: str
+
+
+class InteractiveParameter(BaseModel):
+    name: str
+    variable: str
+    min: float
+    max: float
+    step: float
+    default: float
+
+
+class InteractiveOutput(BaseModel):
+    label: str
+    expression: str
+    chart_type: Literal["line", "bar"] | None = None
+
+
+class SliderChartConfig(BaseModel):
+    parameters: list[InteractiveParameter]
+    outputs: list[InteractiveOutput]
+
+
+class ToggleContent(BaseModel):
+    label: str
+    content: str
+
+
+class ToggleComparisonConfig(BaseModel):
+    option_a: ToggleContent
+    option_b: ToggleContent
+
+
+class InputOutputCase(BaseModel):
+    input_match: str
+    output: str
+    explanation: str
+
+
+class InputOutputConfig(BaseModel):
+    input_label: str
+    input_type: Literal["text", "number", "select"]
+    options: list[str] | None = None
+    cases: list[InputOutputCase]
+
+
+class StepState(BaseModel):
+    state: str
+    description: str
+    highlight: list[str] = []
+
+
+class StepSimulatorConfig(BaseModel):
+    steps: list[StepState]
+
+
+class InteractiveBlock(BaseModel):
+    type: Literal["interactive"] = "interactive"
+    id: str
+    source_slides: list[int] = Field(min_length=1)
+    order: int
+    title: str
+    description: str
+    widget_type: Literal[
+        "slider_chart", "toggle_comparison", "input_output", "step_simulator"
+    ]
+    config: (
+        SliderChartConfig
+        | ToggleComparisonConfig
+        | InputOutputConfig
+        | StepSimulatorConfig
+    )
+
+
+class QuizBlock(BaseModel):
+    type: Literal["quiz"] = "quiz"
+    id: str
+    source_slides: list[int] = Field(min_length=1)
+    order: int
+    question: str
+    quiz_type: Literal["multiple_choice", "true_false", "fill_blank"]
+    options: list[str] | None = None
+    correct_answer: str
+    explanation: str
+
+
+Block = (
+    HeadingBlock
+    | TextBlock
+    | CalloutBlock
+    | KeyPointsBlock
+    | ComparisonBlock
+    | TimelineBlock
+    | DiagramBlock
+    | FormulaBlock
+    | CodeBlock
+    | ImageRefBlock
+    | InteractiveBlock
+    | QuizBlock
+)
+
+
+class StudyContent(BaseModel):
+    title: str
+    summary: str
+    blocks: list[Block]

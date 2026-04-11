@@ -5,7 +5,7 @@ interface DiagramBlockProps {
   block: {
     type: "diagram"
     title: string | null
-    diagram_type: "flowchart" | "hierarchy" | "cycle"
+    diagram_type: "flowchart" | "tree" | "graph" | "er" | "cycle"
     nodes: {
       id: string
       label: string
@@ -54,12 +54,21 @@ function calculateLayout(
     })
   }
 
-  if (diagramType === "hierarchy") {
+  if (diagramType === "tree" || diagramType === "graph") {
     const cols = Math.ceil(Math.sqrt(nodes.length))
     return nodes.map((node, idx) => ({
       ...node,
       x: padding + (idx % cols) * (nodeWidth + 40),
       y: padding + Math.floor(idx / cols) * (nodeHeight + 40),
+    }))
+  }
+
+  if (diagramType === "er") {
+    const cols = Math.ceil(Math.sqrt(nodes.length))
+    return nodes.map((node, idx) => ({
+      ...node,
+      x: padding + (idx % cols) * (nodeWidth + 60),
+      y: padding + Math.floor(idx / cols) * (nodeHeight + 60),
     }))
   }
 
