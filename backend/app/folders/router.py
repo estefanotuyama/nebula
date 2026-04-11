@@ -12,25 +12,12 @@ from app.folders.schemas import FolderCreate, FolderResponse, FolderUpdate
 router = APIRouter()
 
 
-def _to_response(row) -> FolderResponse:
-    folder, item_count = row
-    return FolderResponse(
-        id=folder.id,
-        name=folder.name,
-        parent_id=folder.parent_id,
-        item_count=item_count,
-        created_at=folder.created_at,
-        updated_at=folder.updated_at,
-    )
-
-
 @router.get("", response_model=list[FolderResponse])
 async def list_folders(
     parent_id: uuid.UUID | None = None,
     db: AsyncSession = Depends(get_db),
 ) -> list[FolderResponse]:
-    rows = await service.list_folders(db, parent_id)
-    return [_to_response(row) for row in rows]
+    return await service.list_folders(db, parent_id)
 
 
 @router.post("", response_model=FolderResponse, status_code=status.HTTP_201_CREATED)
@@ -38,8 +25,7 @@ async def create_folder(
     body: FolderCreate,
     db: AsyncSession = Depends(get_db),
 ) -> FolderResponse:
-    row = await service.create_folder(db, name=body.name, parent_id=body.parent_id)
-    return _to_response(row)
+    return await service.create_folder(db, name=body.name, parent_id=body.parent_id)
 
 
 @router.patch("/{folder_id}", response_model=FolderResponse)
@@ -48,8 +34,7 @@ async def update_folder(
     body: FolderUpdate,
     db: AsyncSession = Depends(get_db),
 ) -> FolderResponse:
-    row = await service.update_folder(db, folder_id=folder_id, name=body.name)
-    return _to_response(row)
+    return await service.update_folder(db, folder_id=folder_id, name=body.name)
 
 
 @router.delete("/{folder_id}", status_code=status.HTTP_204_NO_CONTENT)

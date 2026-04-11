@@ -2,11 +2,12 @@ from __future__ import annotations
 
 import uuid
 
-from sqlalchemy import Row, func, select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import BadRequestError, NotFoundError
 from app.folders.models import Folder
+from app.folders.schemas import FolderResponse
 from app.studies.models import Study
 
 
@@ -29,23 +30,34 @@ def _item_count_subquery():
     return (child_count + study_count).label("item_count")
 
 
+def _to_response(folder: Folder, item_count: int) -> FolderResponse:
+    return FolderResponse(
+        id=folder.id,
+        name=folder.name,
+        parent_id=folder.parent_id,
+        item_count=item_count,
+        created_at=folder.created_at,
+        updated_at=folder.updated_at,
+    )
+
+
 async def list_folders(
     db: AsyncSession,
     parent_id: uuid.UUID | None,
-) -> list[Row]:
+) -> list[FolderResponse]:
     item_count = _item_count_subquery()
     stmt = select(Folder, item_count).where(
         Folder.parent_id == parent_id if parent_id else Folder.parent_id.is_(None)
     )
     result = await db.execute(stmt)
-    return list(result.all())
+    return [_to_response(folder, count) for folder, count in result.all()]
 
 
 async def create_folder(
     db: AsyncSession,
     name: str,
     parent_id: uuid.UUID | None,
-) -> Row:
+) -> FolderResponse:
     if parent_id is not None:
         parent = await db.get(Folder, parent_id)
         if parent is None:
@@ -61,7 +73,7 @@ async def update_folder(
     db: AsyncSession,
     folder_id: uuid.UUID,
     name: str,
-) -> Row:
+) -> FolderResponse:
     folder = await db.get(Folder, folder_id)
     if folder is None:
         raise NotFoundError("Folder", str(folder_id))
@@ -86,11 +98,12 @@ async def delete_folder(
 async def _get_folder_with_count(
     db: AsyncSession,
     folder_id: uuid.UUID,
-) -> Row:
+) -> FolderResponse:
     item_count = _item_count_subquery()
     stmt = select(Folder, item_count).where(Folder.id == folder_id)
     result = await db.execute(stmt)
     row = result.one_or_none()
     if row is None:
         raise NotFoundError("Folder", str(folder_id))
-    return row
+    folder, count = row
+    return _to_response(folder, count)

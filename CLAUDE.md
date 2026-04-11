@@ -61,6 +61,7 @@ Backend exposes SSE at `GET /studies/{id}/stream` for generation progress — no
 
 **Backend**
 
+- Domain layer responsibilities: `router.py` handles HTTP concerns (status codes, request parsing) and delegates to the service — no business logic. `service.py` contains all business logic, DB queries, and returns Pydantic response schemas. `schemas.py` defines request/response models. `models.py` defines SQLAlchemy ORM models.
 - Cross-module SQLAlchemy model imports use `TYPE_CHECKING` guard to avoid circular imports (see `folders/models.py` and `studies/models.py`).
 - `alembic/versions/` is excluded from ruff — never hand-edit migration files.
 - Raise `NotFoundError` / `BadRequestError` from `app.core.exceptions` — never generic HTTP exceptions directly in services. If you feel the need for a new Exception type that will be relevant to the project, you may create it.
@@ -80,6 +81,10 @@ Backend exposes SSE at `GET /studies/{id}/stream` for generation progress — no
 
 - Conventional commits (`feat:`, `fix:`, `chore:`, etc.).
 - One branch per issue (`feature/issue-N-short-description`).
+
+## Self-improvement
+
+After a coding session, if a repeated mistake or a validated pattern revealed a missing convention, propose adding it to this file. Only add what would actually prevent future errors — not obvious things.
 
 ## Additional context
 
