@@ -45,4 +45,6 @@ class Folder(Base):
         back_populates="children",
         remote_side="Folder.id",
     )
-    studies: Mapped[list[Study]] = relationship("Study", back_populates="folder")
+    studies: Mapped[list[Study]] = relationship(
+        "Study", back_populates="folder", passive_deletes=True
+    )
