@@ -34,8 +34,8 @@ Backend exposes SSE at `GET /studies/{id}/stream` for generation progress — no
 **Frontend**
 
 - All imports use `@/` alias (`@/components/ui/button`, `@/lib/utils`)
-- Dark-only for now, but all colors go through tokens so adding a light theme later requires only a new `:root` block in `globals.css` — no component changes. Never use purple. Semantic colors (green/amber/red/cyan) only in callouts, badges, and status indicators.
-- Border-radius: `8px` for inputs/small cards, `10-12px` for large cards/panels.
+- Semantic colors (green/amber/red/cyan) only in callouts, badges, and status indicators.
+- Border-radius: `8px` for inputs/small cards, `10-12px` for large cards/panels. Smaller inline elements (badges, toggles) may use `4-6px`.
 - UI language is English.
 - Component organization:
   - `src/components/ui/` — shadcn/ui primitives only (button, input, dialog, etc.). No app logic.
@@ -54,10 +54,11 @@ Backend exposes SSE at `GET /studies/{id}/stream` for generation progress — no
   - **Media**: images and videos must be fluid by default (`max-w-full h-auto`).
   - **No separate CSS files**: all styles live in Tailwind classes in JSX. No CSS Modules, no CSS-in-JS, no global stylesheets beyond `globals.css` (Tailwind base/reset).
 - Colors & theming:
-  - **Token-only colors in JSX**: every color must reference a Tailwind token — never use raw `rgba()`, `#hex`, or `var(--*)` in arbitrary brackets (e.g., `bg-[rgba(...)]` or `text-[var(--foo)]`).
-  - **Single source of truth**: all color values live in `:root` in `globals.css`. Tailwind tokens are wired via `@theme inline` (`--color-<name>: var(--<name>)`).
-  - **Adding a new color**: define the CSS var in `:root`, add a `--color-*` entry in `@theme inline`, then use it in JSX as `text-<name>` / `bg-<name>`.
-  - **Why**: this keeps every color definition in one file, so theme changes (including adding light mode) require editing only `globals.css` — zero component changes.
+  - **Token-only colors in JSX**: every color must reference a Tailwind token — never use raw `rgba()`, `#hex`, or `var(--*)` in arbitrary brackets.
+  - **Default theme**: define CSS vars in `:root` in `globals.css`.
+  - **Additional themes**: define vars under a class selector (e.g., `.light`) — enables Tailwind's `@custom-variant` to work with class-prefixed utilities.
+  - **Single source of truth**: all color values live in `globals.css`. Tailwind tokens wired via `@theme inline`.
+  - **Adding a new theme**: define CSS vars under a class selector, add `@custom-variant` for Tailwind v4 compatibility.
 
 **Backend**
 
