@@ -10,6 +10,8 @@ class Settings(BaseSettings):
 
     DATABASE_URL: str = "postgresql+asyncpg://postgres:postgres@localhost:5432/nebula"
     GEMINI_API_KEY: str = ""
+    GEMINI_MODEL: str = "gemini-2.5-flash"
+    GEMINI_TEMPERATURE: float = 0.0
     SUPABASE_URL: str = ""
     SUPABASE_SECRET_KEY: str = ""
     SUPABASE_STORAGE_BUCKET: str = "studydocs"
