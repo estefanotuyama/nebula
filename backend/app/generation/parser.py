@@ -67,6 +67,7 @@ def _extract_speaker_notes(prs: Presentation) -> list[str | None]:
 
 
 def parse_pptx(file_content: bytes) -> ParsedSlides:
+    """Extract text, speaker notes, and images from a PPTX file."""
     prs = Presentation(BytesIO(file_content))
 
     texts = _extract_text_from_presentation(prs)
@@ -100,6 +101,7 @@ def parse_pptx(file_content: bytes) -> ParsedSlides:
 
 
 def parse_pdf(file_content: bytes) -> ParsedSlides:
+    """Extract text and images from a PDF file."""
     doc = fitz.open(stream=file_content, filetype="pdf")
 
     slides = []

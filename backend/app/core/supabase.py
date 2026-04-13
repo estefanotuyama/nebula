@@ -20,6 +20,14 @@ async def upload_file(
     filename: str,
     study_id: uuid.UUID,
 ) -> str:
+    """Upload file to Supabase Storage and return public URL.
+
+    :param content: Raw file bytes.
+    :param filename: Original filename (e.g., "lecture.pdf").
+    :param study_id: UUID of the study this file belongs to.
+    :returns: Public URL to access the uploaded file.
+    :raises httpx.HTTPStatusError: If upload fails.
+    """
     bucket = settings.SUPABASE_STORAGE_BUCKET
     url = (
         f"{settings.SUPABASE_URL}/storage/v1/object/{bucket}"

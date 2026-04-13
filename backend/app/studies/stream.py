@@ -45,6 +45,12 @@ async def study_stream(
     study_id: uuid.UUID,
     request: Request,
 ) -> AsyncGenerator[dict, None]:
+    """SSE generator that runs the full generation pipeline.
+
+    Steps: 1) Download file from storage, 2) Parse (PPTX/PDF), 3) Generate
+    content via Gemini, 4) Validate, 5) Save to DB. Yields progress events.
+    Raises GenerationError on failure.
+    """
     async with async_session() as session:
         try:
             study = await session.get(Study, study_id)

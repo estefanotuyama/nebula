@@ -30,6 +30,10 @@ MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024
 
 
 def validate_file(file: UploadFile) -> bytes:
+    """Validate file extension is PPTX or PDF.
+
+    :raises UnsupportedFileTypeError: If extension not allowed.
+    """
     if hasattr(file, "filename"):
         filename = file.filename or ""
     else:
