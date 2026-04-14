@@ -28,13 +28,22 @@ function ErrorState({ message }: { message: string }) {
   )
 }
 
-function GenerationProgress({ progress }: { progress: StreamProgress | null }) {
+function GenerationProgress({
+  progress,
+  thoughtSummary,
+}: {
+  progress: StreamProgress | null
+  thoughtSummary: string | null
+}) {
   const percent = progress?.progress ?? 0
-  const message = progress?.message ?? "Starting..."
+  const displayMessage =
+    progress?.step === "generating" && thoughtSummary
+      ? thoughtSummary
+      : progress?.message ?? "Starting..."
 
   return (
     <div className="rounded-xl bg-surface px-6 py-10 text-center">
-      <p className="mb-1 text-sm font-medium text-foreground">{message}</p>
+      <p className="mb-1 text-sm font-medium text-foreground">{displayMessage}</p>
       <p className="mb-4 text-xs text-text-muted capitalize">{progress?.step ?? ""}</p>
       <div className="mx-auto h-1.5 max-w-xs rounded-full bg-border">
         <div
@@ -132,6 +141,7 @@ export default function StudyPage() {
   const isProcessing = study?.status === "processing"
   const {
     progress,
+    thoughtSummary,
     isComplete: streamComplete,
     error: streamError,
   } = useStudyStream(id ?? "", isProcessing)
@@ -206,7 +216,9 @@ export default function StudyPage() {
       />
       <Summary summary={study.summary} />
 
-      {isProcessing && !streamError && <GenerationProgress progress={progress} />}
+      {isProcessing && !streamError && (
+        <GenerationProgress progress={progress} thoughtSummary={thoughtSummary} />
+      )}
 
       {streamError && (
         <ErrorState message={streamError} />

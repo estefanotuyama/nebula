@@ -10,6 +10,7 @@ export interface StreamProgress {
 
 interface UseStudyStreamReturn {
   progress: StreamProgress | null
+  thoughtSummary: string | null
   isStreaming: boolean
   error: string | null
   isComplete: boolean
@@ -20,6 +21,7 @@ export function useStudyStream(
   shouldConnect: boolean,
 ): UseStudyStreamReturn {
   const [progress, setProgress] = useState<StreamProgress | null>(null)
+  const [thoughtSummary, setThoughtSummary] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [isComplete, setIsComplete] = useState(false)
   const eventSourceRef = useRef<EventSource | null>(null)
@@ -33,6 +35,11 @@ export function useStudyStream(
     es.addEventListener("progress", (e) => {
       const data = JSON.parse(e.data) as StreamProgress
       setProgress(data)
+    })
+
+    es.addEventListener("thought", (e) => {
+      const data = JSON.parse(e.data) as { text: string }
+      setThoughtSummary(data.text)
     })
 
     es.addEventListener("complete", () => {
@@ -60,5 +67,5 @@ export function useStudyStream(
 
   const isStreaming = shouldConnect && !isComplete && !error
 
-  return { progress, isStreaming, error, isComplete }
+  return { progress, thoughtSummary, isStreaming, error, isComplete }
 }

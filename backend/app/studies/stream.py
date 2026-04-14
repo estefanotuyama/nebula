@@ -12,8 +12,9 @@ from starlette.requests import Request
 
 from app.core.database import async_session
 from app.core.exceptions import GenerationError
-from app.generation.generator import generate_study_content
+from app.generation.generator import generate_study_content_stream
 from app.generation.parser import parse_pdf, parse_pptx
+from app.generation.schemas import StudyContent
 from app.generation.validator import validate_study_content
 from app.studies.models import Study
 
@@ -38,6 +39,13 @@ def _error_event(message: str) -> dict:
     return {
         "event": "error",
         "data": json.dumps({"message": message}),
+    }
+
+
+def _thought_event(text: str) -> dict:
+    return {
+        "event": "thought",
+        "data": json.dumps({"text": text}),
     }
 
 
@@ -101,11 +109,26 @@ async def study_stream(
                 return
 
             # --- Step 3: Generate ---
-            yield _progress_event("generating", 60, "Generating study content...")
+            yield _progress_event("generating", 60, "Starting generation...")
 
-            content = await asyncio.to_thread(
-                generate_study_content, parsed, study.language
-            )
+            message_chunks: list[str] = []
+
+            async for chunk_type, text in generate_study_content_stream(
+                parsed, study.language
+            ):
+                if chunk_type == "thought":
+                    yield _thought_event(text)
+                else:
+                    message_chunks.append(text)
+
+                if await request.is_disconnected():
+                    return
+
+            full_message = "".join(message_chunks)
+            if not full_message:
+                raise GenerationError("Empty response from Gemini")
+
+            content = StudyContent.model_validate_json(full_message)
 
             yield _progress_event("generating", 85, "Content generated")
 
