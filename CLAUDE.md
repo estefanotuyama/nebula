@@ -5,9 +5,9 @@ Web app that transforms lecture slides (.pptx, .pdf) into interactive, AI-genera
 ## Commands
 
 | Task               | Command                                               |
-| ------------------ | ----------------------------------------------------- |
-| Frontend dev       | `make dev` (Vite on :5173)                            |
-| Backend dev        | `make backend-dev` (uvicorn on :8000)                 |
+| ------------------ |-------------------------------------------------------|
+| Frontend dev       | `make fdev` (Vite on :5173)                           |
+| Backend dev        | `make bdev` (uvicorn on :8031)                        |
 | Start database     | `make backend-up` (PostgreSQL 16 via Docker on :5432) |
 | Migrations         | `make backend-migrate`                                |
 | Backend tests      | `make backend-test`                                   |

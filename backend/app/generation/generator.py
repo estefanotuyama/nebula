@@ -29,6 +29,13 @@ def generate_study_content(
     parsed: ParsedSlides,
     language: str,
 ) -> StudyContent:
+    """Generate study content from parsed slides using Gemini API.
+
+    :param parsed: Extracted slide content (text, notes, images).
+    :param language: Output language code (e.g., "en", "pt").
+    :returns: Structured StudyContent with title, summary, and blocks.
+    :raises GenerationError: If API key missing or API call fails.
+    """
     if not settings.GEMINI_API_KEY:
         raise GenerationError("GEMINI_API_KEY not configured")
 

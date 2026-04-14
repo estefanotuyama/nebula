@@ -27,6 +27,7 @@ async def list_studies(
     stmt = (
         select(Study)
         .where(Study.folder_id == folder_id)
+        .where(Study.status != "failed")
         .order_by(Study.created_at.desc())
     )
     result = await db.execute(stmt)
@@ -51,6 +52,10 @@ async def get_folder_path(
     db: AsyncSession,
     study_id: uuid.UUID,
 ) -> list[FolderPathItem]:
+    """Recursively fetch the folder hierarchy for a study.
+
+    Walks up from the study's folder to root, building the path in order.
+    """
     study = await db.get(Study, study_id)
     if study is None:
         raise NotFoundError("Study", str(study_id))

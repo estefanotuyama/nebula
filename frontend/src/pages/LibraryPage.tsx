@@ -97,7 +97,14 @@ export default function LibraryPage() {
         </div>
         <div className="flex gap-2">
           {showNewStudy && (
-            <Button onClick={() => navigate("/upload")}>New study</Button>
+            <Button
+              onClick={() => {
+                const targetFolderId = currentFolderId ?? undefined
+                navigate(targetFolderId ? `/upload?folder_id=${targetFolderId}` : "/upload")
+              }}
+            >
+              New study
+            </Button>
           )}
           <Button variant="outline" onClick={() => setDialogOpen(true)}>
             New folder

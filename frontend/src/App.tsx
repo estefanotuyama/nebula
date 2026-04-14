@@ -3,6 +3,7 @@ import AppLayout from "@/components/layout/AppLayout"
 import LibraryPage from "@/pages/LibraryPage"
 import SettingsPage from "@/pages/SettingsPage"
 import StudyPage from "@/pages/StudyPage"
+import UploadPage from "@/pages/UploadPage"
 
 const router = createBrowserRouter([
   {
@@ -11,6 +12,7 @@ const router = createBrowserRouter([
     children: [
       { index: true, element: <Navigate to="/library" replace /> },
       { path: "library", element: <LibraryPage /> },
+      { path: "upload", element: <UploadPage /> },
       { path: "settings", element: <SettingsPage /> },
       { path: "study/:id", element: <StudyPage /> },
     ],

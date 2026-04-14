@@ -14,6 +14,10 @@ class Base(DeclarativeBase):
 
 
 async def get_db() -> AsyncGenerator[AsyncSession, None]:
+    """Dependency that provides an async DB session with automatic commit/rollback.
+
+    Commits on success. Rolls back and re-raises any exception.
+    """
     async with async_session() as session:
         try:
             yield session

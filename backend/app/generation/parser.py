@@ -28,6 +28,20 @@ class ParsedSlides:
     total_slides: int
 
 
+_EXT_TO_MIME: dict[str, str] = {
+    "png": "image/png",
+    "jpeg": "image/jpeg",
+    "jpg": "image/jpeg",
+    "webp": "image/webp",
+    "heic": "image/heic",
+    "heif": "image/heif",
+}
+
+
+def _ext_to_mime(ext: str) -> str | None:
+    return _EXT_TO_MIME.get(ext.lower())
+
+
 def _extract_text_from_presentation(prs: Presentation) -> list[str]:
     texts = []
     for slide in prs.slides:
@@ -52,16 +66,7 @@ def _extract_images_from_presentation(
             if hasattr(shape, "image") and shape.image:
                 image = shape.image
                 image_idx += 1
-                mime_type = f"image/{image.format.lower()}"
-                if image.format.lower() == "png":
-                    mime_type = "image/png"
-                elif image.format.lower() in ("jpeg", "jpg"):
-                    mime_type = "image/jpeg"
-                elif image.format.lower() == "gif":
-                    mime_type = "image/gif"
-                elif image.format.lower() in ("bmp",):
-                    mime_type = "image/bmp"
-                yield (slide_idx, image_idx, mime_type, image.blob)
+                yield (slide_idx, image_idx, image.content_type, image.blob)
 
 
 def _extract_speaker_notes(prs: Presentation) -> list[str | None]:
@@ -76,6 +81,7 @@ def _extract_speaker_notes(prs: Presentation) -> list[str | None]:
 
 
 def parse_pptx(file_content: bytes) -> ParsedSlides:
+    """Extract text, speaker notes, and images from a PPTX file."""
     prs = Presentation(BytesIO(file_content))
 
     texts = _extract_text_from_presentation(prs)
@@ -109,6 +115,7 @@ def parse_pptx(file_content: bytes) -> ParsedSlides:
 
 
 def parse_pdf(file_content: bytes) -> ParsedSlides:
+    """Extract text and images from a PDF file."""
     doc = fitz.open(stream=file_content, filetype="pdf")
 
     slides = []
@@ -120,10 +127,13 @@ def parse_pdf(file_content: bytes) -> ParsedSlides:
         for img_idx, img in enumerate(img_list, start=1):
             xref = img[0]
             base_image = doc.extract_image(xref)
+            mime_type = _ext_to_mime(base_image["ext"])
+            if mime_type is None:
+                continue
             images.append(
                 ImageRef(
                     data=base_image["image"],
-                    mime_type=base_image["ext"],
+                    mime_type=mime_type,
                     slide_number=page_num,
                     image_index=img_idx,
                 )

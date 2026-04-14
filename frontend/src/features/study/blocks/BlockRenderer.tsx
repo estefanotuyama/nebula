@@ -12,7 +12,7 @@ import { ImageRefBlock } from "./ImageRefBlock"
 import { QuizBlock } from "./QuizBlock"
 
 type Block =
-  | { type: "heading"; level: 1 | 2 | 3; text: string; source_slides: number[] }
+  | { type: "heading"; level: "1" | "2" | "3"; text: string; source_slides: number[] }
   | { type: "text"; content: string; style: "default" | "lead"; source_slides: number[] }
   | { type: "callout"; variant: "definition" | "example" | "tip" | "warning" | "info"; title: string | null; content: string; source_slides: number[] }
   | { type: "key_points"; title: string | null; items: { text: string; icon: string | null }[]; source_slides: number[] }

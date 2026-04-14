@@ -12,6 +12,7 @@ from app.studies.models import Study
 
 
 def _item_count_subquery():
+    """Subquery that counts children folders AND studies under each folder."""
     child_folders = Folder.__table__.alias("child_folders")
     child_count = (
         select(func.count())
@@ -24,6 +25,7 @@ def _item_count_subquery():
         select(func.count())
         .select_from(Study)
         .where(Study.folder_id == Folder.id)
+        .where(Study.status != "failed")
         .correlate(Folder)
         .scalar_subquery()
     )

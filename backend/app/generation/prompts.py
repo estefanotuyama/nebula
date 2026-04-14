@@ -32,7 +32,7 @@ Every block MUST include:
 Organizes content into sections. Use level 1 for main topics, level 2 for subtopics, level 3 for details.
 {
   "type": "heading",
-  "level": 1 | 2 | 3,
+  "level": "1" | "2" | "3",
   "text": "string"
 }
 

@@ -4,6 +4,8 @@ import uuid
 
 from fastapi import APIRouter, Depends, UploadFile
 from sqlalchemy.ext.asyncio import AsyncSession
+from sse_starlette.sse import EventSourceResponse
+from starlette.requests import Request
 
 from app.core.database import get_db
 from app.core.exceptions import (
@@ -18,6 +20,7 @@ from app.studies.schemas import (
     StudyDetail,
     StudyListItem,
 )
+from app.studies.stream import study_stream
 
 router = APIRouter()
 
@@ -27,6 +30,10 @@ MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024
 
 
 def validate_file(file: UploadFile) -> bytes:
+    """Validate file extension is PPTX or PDF.
+
+    :raises UnsupportedFileTypeError: If extension not allowed.
+    """
     if hasattr(file, "filename"):
         filename = file.filename or ""
     else:
@@ -45,6 +52,11 @@ async def list_studies(
     db: AsyncSession = Depends(get_db),
 ) -> list[StudyListItem]:
     return await service.list_studies(db, folder_id)
+
+
+@router.get("/{study_id}/stream")
+async def stream_study(study_id: uuid.UUID, request: Request):
+    return EventSourceResponse(study_stream(study_id, request))
 
 
 @router.get("/{study_id}", response_model=StudyDetail)

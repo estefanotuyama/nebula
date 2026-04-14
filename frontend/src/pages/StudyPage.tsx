@@ -4,6 +4,7 @@ import { useParams, useNavigate } from "react-router"
 import { Button } from "@/components/ui/button"
 import { apiFetch, type StudyDetail, type FolderPathItem } from "@/lib/api"
 import { BlockRenderer } from "@/features/study/blocks/BlockRenderer"
+import { useStudyStream, type StreamProgress } from "@/hooks/useStudyStream"
 
 function LoadingSkeleton() {
   return (
@@ -23,6 +24,24 @@ function ErrorState({ message }: { message: string }) {
   return (
     <div className="py-15 text-center">
       <p className="text-sm text-nebula-red">{message}</p>
+    </div>
+  )
+}
+
+function GenerationProgress({ progress }: { progress: StreamProgress | null }) {
+  const percent = progress?.progress ?? 0
+  const message = progress?.message ?? "Starting..."
+
+  return (
+    <div className="rounded-xl bg-surface px-6 py-10 text-center">
+      <p className="mb-1 text-sm font-medium text-foreground">{message}</p>
+      <p className="mb-4 text-xs text-text-muted capitalize">{progress?.step ?? ""}</p>
+      <div className="mx-auto h-1.5 max-w-xs rounded-full bg-border">
+        <div
+          className="h-full rounded-full bg-nebula-primary transition-all duration-500"
+          style={{ width: `${percent}%` }}
+        />
+      </div>
     </div>
   )
 }
@@ -110,6 +129,13 @@ export default function StudyPage() {
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
+  const isProcessing = study?.status === "processing"
+  const {
+    progress,
+    isComplete: streamComplete,
+    error: streamError,
+  } = useStudyStream(id ?? "", isProcessing)
+
   useEffect(() => {
     if (!id) return
 
@@ -141,6 +167,17 @@ export default function StudyPage() {
     fetchData()
   }, [id])
 
+  useEffect(() => {
+    if (!streamComplete || !id) return
+
+    async function refetch() {
+      const studyData = await apiFetch<StudyDetail>(`/studies/${id}`)
+      setStudy(studyData)
+    }
+
+    refetch()
+  }, [streamComplete, id])
+
   if (isLoading) {
     return (
       <div className="mx-auto max-w-3xl py-8">
@@ -169,13 +206,17 @@ export default function StudyPage() {
       />
       <Summary summary={study.summary} />
 
-      {study.blocks === null && (
-        <div className="rounded-lg bg-surface px-4 py-8 text-center text-sm text-text-muted">
-          This study is still being generated...
-        </div>
+      {isProcessing && !streamError && <GenerationProgress progress={progress} />}
+
+      {streamError && (
+        <ErrorState message={streamError} />
       )}
 
-      {study.blocks !== null && (
+      {study.status === "failed" && !streamError && (
+        <ErrorState message="Study generation failed" />
+      )}
+
+      {study.status === "ready" && study.blocks !== null && (
         <div className="space-y-4">
           {study.blocks.map((block, i) => (
             <BlockRenderer key={i} block={block} />

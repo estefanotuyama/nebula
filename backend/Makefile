@@ -1,11 +1,11 @@
-.PHONY: backend-up backend-dev backend-migrate backend-test backend-install backend-ruff backend-seed
+.PHONY: backend-up bdev backend-migrate backend-test backend-install backend-ruff backend-seed
 
 # Start PostgreSQL in the background (http://localhost:5432)
 backend-up:
 	docker compose up -d
 
 # Start FastAPI dev server with hot reload (http://localhost:8031)
-backend-dev:
+bdev:
 	uv run uvicorn app.main:app --reload --port 8031
 
 # Apply all pending Alembic migrations to the database
