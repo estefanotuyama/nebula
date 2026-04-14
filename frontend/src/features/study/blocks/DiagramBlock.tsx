@@ -133,9 +133,7 @@ export function DiagramBlock({ block }: DiagramBlockProps) {
                   y1={y1}
                   x2={x2}
                   y2={y2}
-                  className={`stroke-2 ${
-                    edge.style === "dashed" ? "stroke-dashed" : "stroke-solid"
-                  } stroke-text-muted`}
+                  className="stroke-2 stroke-text-muted"
                   strokeDasharray={edge.style === "dashed" ? "8,4" : undefined}
                 />
                 {edge.label && (

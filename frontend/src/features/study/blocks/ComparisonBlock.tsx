@@ -15,11 +15,8 @@ interface ComparisonBlockProps {
 }
 
 const colorMap: Record<string, string> = {
-  green: "text-nebula-green",
-  amber: "text-nebula-amber",
-  red: "text-nebula-red",
-  cyan: "text-nebula-cyan",
-  neutral: "text-nebula-neutral",
+  accent: "text-nebula-cyan",
+  muted: "text-text-muted",
 }
 
 function CardsLayout({ columns }: { columns: ComparisonBlockProps["block"]["columns"] }) {
