@@ -1,7 +1,7 @@
-.PHONY: frontend-dev lint build install ruff frontend-test backend-up backend-dev backend-migrate backend-test backend-install backend-ruff backend-seed
+.PHONY: frontend-dev lint build install ruff frontend-test backend-up bdev backend-migrate backend-test backend-install backend-ruff backend-seed
 
 # Start Vite dev server with HMR (http://localhost:5173)
-frontend-dev:
+fdev:
 	cd frontend && npm run dev
 
 # Run ESLint on all frontend source files
@@ -29,5 +29,5 @@ ruff:
 	$(MAKE) -C backend backend-ruff
 
 # Backend targets — delegate to backend/Makefile
-backend-up backend-dev backend-migrate backend-install backend-ruff backend-seed:
+backend-up bdev backend-migrate backend-install backend-ruff backend-seed:
 	$(MAKE) -C backend $@

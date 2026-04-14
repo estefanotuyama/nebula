@@ -28,6 +28,20 @@ class ParsedSlides:
     total_slides: int
 
 
+_EXT_TO_MIME: dict[str, str] = {
+    "png": "image/png",
+    "jpeg": "image/jpeg",
+    "jpg": "image/jpeg",
+    "webp": "image/webp",
+    "heic": "image/heic",
+    "heif": "image/heif",
+}
+
+
+def _ext_to_mime(ext: str) -> str | None:
+    return _EXT_TO_MIME.get(ext.lower())
+
+
 def _extract_text_from_presentation(prs: Presentation) -> list[str]:
     texts = []
     for slide in prs.slides:
@@ -113,10 +127,13 @@ def parse_pdf(file_content: bytes) -> ParsedSlides:
         for img_idx, img in enumerate(img_list, start=1):
             xref = img[0]
             base_image = doc.extract_image(xref)
+            mime_type = _ext_to_mime(base_image["ext"])
+            if mime_type is None:
+                continue
             images.append(
                 ImageRef(
                     data=base_image["image"],
-                    mime_type=base_image["ext"],
+                    mime_type=mime_type,
                     slide_number=page_num,
                     image_index=img_idx,
                 )

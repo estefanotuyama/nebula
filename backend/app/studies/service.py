@@ -27,6 +27,7 @@ async def list_studies(
     stmt = (
         select(Study)
         .where(Study.folder_id == folder_id)
+        .where(Study.status != "failed")
         .order_by(Study.created_at.desc())
     )
     result = await db.execute(stmt)

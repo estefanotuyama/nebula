@@ -25,6 +25,7 @@ def _item_count_subquery():
         select(func.count())
         .select_from(Study)
         .where(Study.folder_id == Folder.id)
+        .where(Study.status != "failed")
         .correlate(Folder)
         .scalar_subquery()
     )
