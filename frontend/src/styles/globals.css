@@ -195,6 +195,26 @@
     --sidebar-ring: rgba(0,0,0,0.15);
 }
 
+@keyframes thinking-dot-pulse {
+    0%, 80%, 100% {
+        opacity: 0.2;
+        transform: scale(0.8);
+    }
+    40% {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+@keyframes thinking-glow {
+    0%, 100% {
+        border-color: var(--border);
+    }
+    50% {
+        border-color: var(--ring);
+    }
+}
+
 @layer base {
     * {
         @apply border-border outline-ring/50;

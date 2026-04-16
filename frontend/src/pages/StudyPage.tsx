@@ -4,7 +4,8 @@ import { useParams, useNavigate } from "react-router"
 import { Button } from "@/components/ui/button"
 import { apiFetch, type StudyDetail, type FolderPathItem } from "@/lib/api"
 import { BlockRenderer } from "@/features/study/blocks/BlockRenderer"
-import { useStudyStream, type StreamProgress } from "@/hooks/useStudyStream"
+import { GenerationProgress } from "@/features/study/GenerationProgress"
+import { useStudyStream } from "@/hooks/useStudyStream"
 
 function LoadingSkeleton() {
   return (
@@ -28,32 +29,6 @@ function ErrorState({ message }: { message: string }) {
   )
 }
 
-function GenerationProgress({
-  progress,
-  thoughtSummary,
-}: {
-  progress: StreamProgress | null
-  thoughtSummary: string | null
-}) {
-  const percent = progress?.progress ?? 0
-  const displayMessage =
-    progress?.step === "generating" && thoughtSummary
-      ? thoughtSummary
-      : progress?.message ?? "Starting..."
-
-  return (
-    <div className="rounded-xl bg-surface px-6 py-10 text-center">
-      <p className="mb-1 text-sm font-medium text-foreground">{displayMessage}</p>
-      <p className="mb-4 text-xs text-text-muted capitalize">{progress?.step ?? ""}</p>
-      <div className="mx-auto h-1.5 max-w-xs rounded-full bg-border">
-        <div
-          className="h-full rounded-full bg-nebula-primary transition-all duration-500"
-          style={{ width: `${percent}%` }}
-        />
-      </div>
-    </div>
-  )
-}
 
 function ReadingProgress() {
   const [progress, setProgress] = useState(0)
@@ -141,7 +116,6 @@ export default function StudyPage() {
   const isProcessing = study?.status === "processing"
   const {
     progress,
-    thoughtSummary,
     isComplete: streamComplete,
     error: streamError,
   } = useStudyStream(id ?? "", isProcessing)
@@ -217,7 +191,7 @@ export default function StudyPage() {
       <Summary summary={study.summary} />
 
       {isProcessing && !streamError && (
-        <GenerationProgress progress={progress} thoughtSummary={thoughtSummary} />
+        <GenerationProgress progress={progress} />
       )}
 
       {streamError && (
