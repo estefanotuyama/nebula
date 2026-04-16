@@ -22,7 +22,7 @@ export function GenerationProgress({
       className={cn(
         "rounded-xl border bg-surface px-6 py-10 text-center",
         isGenerating
-          ? "animate-[thinking-glow_4s_ease-in-out_infinite] border-border"
+          ? "animate-thinking-glow border-border"
           : "border-transparent",
       )}
     >
@@ -38,18 +38,20 @@ export function GenerationProgress({
       </div>
 
       {isGenerating && (
-        <div className="mb-3 flex items-center justify-center gap-1.5">
+        <div data-testid="thinking-dots" className="mb-3 flex items-center justify-center gap-1.5">
           {[0, 200, 400].map((delay) => (
             <span
               key={delay}
-              className="inline-block h-1 w-1 rounded-full bg-text-muted animate-[thinking-dot-pulse_1.4s_ease-in-out_infinite]"
+              className="inline-block h-1 w-1 rounded-full bg-text-muted animate-thinking-dot-pulse"
               style={{ animationDelay: `${delay}ms` }}
             />
           ))}
         </div>
       )}
 
-      <p className="mb-4 text-xs text-text-muted capitalize">{step}</p>
+      {!isGenerating && (
+        <p className="mb-4 text-xs text-text-muted capitalize">{step}</p>
+      )}
 
       <div className="mx-auto h-1.5 max-w-xs rounded-full bg-border">
         <div

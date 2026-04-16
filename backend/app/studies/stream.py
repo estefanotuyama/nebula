@@ -42,13 +42,6 @@ def _error_event(message: str) -> dict:
     }
 
 
-def _thought_event(text: str) -> dict:
-    return {
-        "event": "thought",
-        "data": json.dumps({"text": text}),
-    }
-
-
 async def study_stream(
     study_id: uuid.UUID,
     request: Request,
@@ -56,8 +49,8 @@ async def study_stream(
     """SSE generator that runs the full generation pipeline.
 
     Steps: 1) Download file from storage, 2) Parse (PPTX/PDF), 3) Generate
-    content via Gemini, 4) Validate, 5) Save to DB. Yields progress events.
-    Raises GenerationError on failure.
+    content via Gemini, 4) Validate, 5) Save to DB. Yields progress and
+    completion/error events.
     """
     async with async_session() as session:
         try:
@@ -113,13 +106,10 @@ async def study_stream(
 
             message_chunks: list[str] = []
 
-            async for chunk_type, text in generate_study_content_stream(
+            async for text in generate_study_content_stream(
                 parsed, study.language
             ):
-                if chunk_type == "thought":
-                    yield _thought_event(text)
-                else:
-                    message_chunks.append(text)
+                message_chunks.append(text)
 
                 if await request.is_disconnected():
                     return

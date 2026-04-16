@@ -25,8 +25,17 @@ describe("GenerationProgress", () => {
     // Should show a phrase from the list, not the progress message
     expect(screen.queryByText("Generating...")).not.toBeInTheDocument()
     // Should show the pulsing dots
-    const dots = document.querySelectorAll("[class*='thinking-dot-pulse']")
-    expect(dots.length).toBe(3)
+    expect(screen.getByTestId("thinking-dots")).toBeInTheDocument()
+  })
+
+  it("hides step label during generating", () => {
+    render(
+      <GenerationProgress
+        progress={{ step: "generating", progress: 60, message: "Generating..." }}
+      />,
+    )
+
+    expect(screen.queryByText("generating")).not.toBeInTheDocument()
   })
 
   it("renders progress bar with correct width", () => {
@@ -36,7 +45,8 @@ describe("GenerationProgress", () => {
       />,
     )
 
-    const bar = document.querySelector("[style*='width']") as HTMLElement
+    const statusDiv = screen.getByRole("status")
+    const bar = statusDiv.querySelector("[style*='width']") as HTMLElement
     expect(bar.style.width).toBe("95%")
   })
 
@@ -53,7 +63,6 @@ describe("GenerationProgress", () => {
       />,
     )
 
-    const dots = document.querySelectorAll("[class*='thinking-dot-pulse']")
-    expect(dots.length).toBe(0)
+    expect(screen.queryByTestId("thinking-dots")).not.toBeInTheDocument()
   })
 })

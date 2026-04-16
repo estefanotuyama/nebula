@@ -56,6 +56,9 @@
     --color-sidebar-border: var(--sidebar-border);
     --color-sidebar-ring: var(--sidebar-ring);
 
+    --animate-thinking-dot-pulse: thinking-dot-pulse 1.4s ease-in-out infinite;
+    --animate-thinking-glow: thinking-glow 4s ease-in-out infinite;
+
     --radius-sm: calc(var(--radius) * 0.6);
     --radius-md: calc(var(--radius) * 0.8);
     --radius-lg: var(--radius);

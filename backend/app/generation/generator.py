@@ -78,13 +78,12 @@ def generate_study_content(
 async def generate_study_content_stream(
     parsed: ParsedSlides,
     language: str,
-) -> AsyncGenerator[tuple[str, str], None]:
-    """Stream study content generation with thought summaries.
+) -> AsyncGenerator[str, None]:
+    """Stream study content generation from parsed slides using Gemini API.
 
     :param parsed: Extracted slide content (text, notes, images).
     :param language: Output language code (e.g., "en", "pt").
-    :yields: Tuples of (chunk_type, text).
-        - chunk_type: "thought" for thought summaries, "text" for content
+    :yields: JSON text chunks of the generated content.
     :raises GenerationError: If API key missing or API call fails.
     """
     if not settings.GEMINI_API_KEY:
@@ -98,9 +97,6 @@ async def generate_study_content_stream(
         response_mime_type="application/json",
         response_schema=StudyContent,
         system_instruction=format_system_prompt(language),
-        thinking_config=types.ThinkingConfig(
-            include_thoughts=True,
-        ),
     )
 
     try:
@@ -112,11 +108,7 @@ async def generate_study_content_stream(
             if not chunk.candidates or not chunk.candidates[0].content:
                 continue
             for part in chunk.candidates[0].content.parts:
-                if not part.text:
-                    continue
-                if part.thought:
-                    yield ("thought", part.text)
-                else:
-                    yield ("text", part.text)
+                if part.text:
+                    yield part.text
     except Exception as e:
         raise GenerationError(f"Gemini API error: {e}") from e
