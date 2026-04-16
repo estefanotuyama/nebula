@@ -66,7 +66,7 @@ def test_parse_pdf_images():
     assert img.slide_number == 1
     assert img.image_index >= 1
     assert img.data is not None
-    assert img.mime_type in ["png", "jpeg", "jpg"]
+    assert img.mime_type in ["image/png", "image/jpeg"]
 
 
 def test_parsed_slides_schema():

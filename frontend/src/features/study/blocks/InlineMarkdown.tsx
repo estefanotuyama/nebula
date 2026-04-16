@@ -5,5 +5,13 @@ interface InlineMarkdownProps {
 }
 
 export function InlineMarkdown({ children }: InlineMarkdownProps) {
-  return <ReactMarkdown>{children}</ReactMarkdown>
+  return (
+    <ReactMarkdown
+      components={{
+        p: ({ children }) => <>{children}</>,
+      }}
+    >
+      {children}
+    </ReactMarkdown>
+  )
 }

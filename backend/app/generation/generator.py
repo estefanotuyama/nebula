@@ -1,3 +1,5 @@
+from collections.abc import AsyncGenerator
+
 from google import genai
 from google.genai import types
 
@@ -25,6 +27,15 @@ def _build_content_parts(slide: ParsedSlide) -> list[types.Part]:
     return parts
 
 
+def _build_contents(parsed: ParsedSlides) -> list[types.Part]:
+    contents: list[types.Part] = []
+    for slide in parsed.slides:
+        slide_parts: list[types.Part] = [types.Part(text=f"[Slide {slide.number}]")]
+        slide_parts.extend(_build_content_parts(slide))
+        contents.extend(slide_parts)
+    return contents
+
+
 def generate_study_content(
     parsed: ParsedSlides,
     language: str,
@@ -40,12 +51,7 @@ def generate_study_content(
         raise GenerationError("GEMINI_API_KEY not configured")
 
     client = genai.Client(api_key=settings.GEMINI_API_KEY)
-
-    contents: list[types.Part] = []
-    for slide in parsed.slides:
-        slide_parts: list[types.Part] = [types.Part(text=f"[Slide {slide.number}]")]
-        slide_parts.extend(_build_content_parts(slide))
-        contents.extend(slide_parts)
+    contents = _build_contents(parsed)
 
     generation_config = types.GenerateContentConfig(
         temperature=settings.GEMINI_TEMPERATURE,
@@ -67,3 +73,42 @@ def generate_study_content(
         raise GenerationError("Empty response from Gemini")
 
     return response.parsed
+
+
+async def generate_study_content_stream(
+    parsed: ParsedSlides,
+    language: str,
+) -> AsyncGenerator[str, None]:
+    """Stream study content generation from parsed slides using Gemini API.
+
+    :param parsed: Extracted slide content (text, notes, images).
+    :param language: Output language code (e.g., "en", "pt").
+    :yields: JSON text chunks of the generated content.
+    :raises GenerationError: If API key missing or API call fails.
+    """
+    if not settings.GEMINI_API_KEY:
+        raise GenerationError("GEMINI_API_KEY not configured")
+
+    client = genai.Client(api_key=settings.GEMINI_API_KEY)
+    contents = _build_contents(parsed)
+
+    generation_config = types.GenerateContentConfig(
+        temperature=settings.GEMINI_TEMPERATURE,
+        response_mime_type="application/json",
+        response_schema=StudyContent,
+        system_instruction=format_system_prompt(language),
+    )
+
+    try:
+        async for chunk in await client.aio.models.generate_content_stream(
+            model=settings.GEMINI_MODEL,
+            contents=contents,
+            config=generation_config,
+        ):
+            if not chunk.candidates or not chunk.candidates[0].content:
+                continue
+            for part in chunk.candidates[0].content.parts:
+                if part.text:
+                    yield part.text
+    except Exception as e:
+        raise GenerationError(f"Gemini API error: {e}") from e

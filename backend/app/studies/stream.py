@@ -12,8 +12,9 @@ from starlette.requests import Request
 
 from app.core.database import async_session
 from app.core.exceptions import GenerationError
-from app.generation.generator import generate_study_content
+from app.generation.generator import generate_study_content_stream
 from app.generation.parser import parse_pdf, parse_pptx
+from app.generation.schemas import StudyContent
 from app.generation.validator import validate_study_content
 from app.studies.models import Study
 
@@ -48,8 +49,8 @@ async def study_stream(
     """SSE generator that runs the full generation pipeline.
 
     Steps: 1) Download file from storage, 2) Parse (PPTX/PDF), 3) Generate
-    content via Gemini, 4) Validate, 5) Save to DB. Yields progress events.
-    Raises GenerationError on failure.
+    content via Gemini, 4) Validate, 5) Save to DB. Yields progress and
+    completion/error events.
     """
     async with async_session() as session:
         try:
@@ -101,11 +102,23 @@ async def study_stream(
                 return
 
             # --- Step 3: Generate ---
-            yield _progress_event("generating", 60, "Generating study content...")
+            yield _progress_event("generating", 60, "Starting generation...")
 
-            content = await asyncio.to_thread(
-                generate_study_content, parsed, study.language
-            )
+            message_chunks: list[str] = []
+
+            async for text in generate_study_content_stream(
+                parsed, study.language
+            ):
+                message_chunks.append(text)
+
+                if await request.is_disconnected():
+                    return
+
+            full_message = "".join(message_chunks)
+            if not full_message:
+                raise GenerationError("Empty response from Gemini")
+
+            content = StudyContent.model_validate_json(full_message)
 
             yield _progress_event("generating", 85, "Content generated")
 

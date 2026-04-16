@@ -51,24 +51,20 @@ export function CalloutBlock({ block }: CalloutBlockProps) {
     <div
       className={`group my-[18px] rounded-lg border-l-2 p-[14px_18px] ${config.bgColor} ${config.borderColor}`}
     >
-      <div
-        className={`mb-1.5 flex items-center gap-2 ${
-          block.title ? "" : "invisible"
-        }`}
-      >
-        <span
-          className={`font-mono text-xs font-semibold ${config.iconColor}`}
-        >
-          {config.icon}
-        </span>
-        {block.title && (
+      {block.title && (
+        <div className="mb-1.5 flex items-center gap-2">
+          <span
+            className={`font-mono text-xs font-semibold ${config.iconColor}`}
+          >
+            {config.icon}
+          </span>
           <span
             className={`font-mono text-[11.5px] font-semibold uppercase tracking-widest ${config.iconColor}`}
           >
             {block.title}
           </span>
-        )}
-      </div>
+        </div>
+      )}
       <p className="m-0 text-[14px] leading-relaxed text-text-secondary">
         <InlineMarkdown>{block.content}</InlineMarkdown>
       </p>

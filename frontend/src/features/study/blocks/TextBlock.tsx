@@ -18,7 +18,7 @@ export function TextBlock({ block }: TextBlockProps) {
       <p
         className={`${
           isLead ? "text-[16.5px]" : "text-[15px]"
-        } leading-relaxed ${isLead ? "text-text-secondary" : "text-[#777]"} m-0`}
+        } leading-relaxed text-text-secondary m-0`}
       >
         <InlineMarkdown>{block.content}</InlineMarkdown>
       </p>

@@ -3,7 +3,7 @@ import { SourceBadge } from "./SourceBadge"
 interface HeadingBlockProps {
   block: {
     type: "heading"
-    level: "1" | "2" | "3"
+    level: 1 | 2 | 3 | "1" | "2" | "3"
     text: string
     source_slides: number[]
   }
@@ -34,15 +34,17 @@ const headingStyles: Record<string, { size: string; fontWeight: string; letterSp
 }
 
 export function HeadingBlock({ block }: HeadingBlockProps) {
-  const style = headingStyles[block.level]
+  const level = String(block.level) as "1" | "2" | "3"
+  const style = headingStyles[level]
+  const Tag = `h${level}` as "h1" | "h2" | "h3"
 
   return (
     <div className={`group ${style.marginTop} mb-1`}>
-      <h2
+      <Tag
         className={`${style.size} ${style.fontWeight} ${style.letterSpacing} ${style.color} m-0 leading-tight`}
       >
         {block.text}
-      </h2>
+      </Tag>
       <SourceBadge sourceSlides={block.source_slides} />
     </div>
   )

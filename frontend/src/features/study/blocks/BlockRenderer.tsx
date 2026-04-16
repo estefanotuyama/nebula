@@ -10,9 +10,13 @@ import { FormulaBlock } from "./FormulaBlock"
 import { InteractiveBlock } from "./InteractiveBlock"
 import { ImageRefBlock } from "./ImageRefBlock"
 import { QuizBlock } from "./QuizBlock"
+import { AnalogyBlock } from "./AnalogyBlock"
+import { WorkedExampleBlock } from "./WorkedExampleBlock"
+import { MisconceptionBlock } from "./MisconceptionBlock"
+import { PredictRevealBlock } from "./PredictRevealBlock"
 
 type Block =
-  | { type: "heading"; level: "1" | "2" | "3"; text: string; source_slides: number[] }
+  | { type: "heading"; level: 1 | 2 | 3 | "1" | "2" | "3"; text: string; source_slides: number[] }
   | { type: "text"; content: string; style: "default" | "lead"; source_slides: number[] }
   | { type: "callout"; variant: "definition" | "example" | "tip" | "warning" | "info"; title: string | null; content: string; source_slides: number[] }
   | { type: "key_points"; title: string | null; items: { text: string; icon: string | null }[]; source_slides: number[] }
@@ -24,6 +28,10 @@ type Block =
   | { type: "interactive"; title: string; description: string; widget_type: "slider_chart" | "toggle_comparison" | "input_output" | "step_simulator"; config: Record<string, unknown>; source_slides: number[] }
   | { type: "image_ref"; slide_number: number; image_index: number; alt_text: string; explanation: string; source_slides: number[] }
   | { type: "quiz"; question: string; quiz_type: "multiple_choice" | "true_false" | "fill_blank"; options: string[] | null; correct_answer: string; explanation: string; source_slides: number[] }
+  | { type: "analogy"; title: string; base_domain: string; target_domain: string; mappings: { base: string; target: string }[]; breaks: string; source_slides: number[] }
+  | { type: "worked_example"; title: string; problem: string; subgoals: { label: string; steps: { action: string; reasoning: string }[] }[]; takeaway: string; source_slides: number[] }
+  | { type: "misconception"; title: string; wrong: string; why_wrong: string; correct: string; source_slides: number[] }
+  | { type: "predict_reveal"; question: string; hint: string | null; answer: string; source_slides: number[] }
 
 interface BlockRendererProps {
   block: Block
@@ -42,6 +50,10 @@ const blockMap = {
   interactive: InteractiveBlock,
   image_ref: ImageRefBlock,
   quiz: QuizBlock,
+  analogy: AnalogyBlock,
+  worked_example: WorkedExampleBlock,
+  misconception: MisconceptionBlock,
+  predict_reveal: PredictRevealBlock,
 }
 
 export function BlockRenderer({ block }: BlockRendererProps) {
