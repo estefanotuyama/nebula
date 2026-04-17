@@ -137,7 +137,11 @@ Organizes content into thematic sections. Group related slides under meaningful 
 
 **Section color** (for level 1 and 2 headings only):
 - Available colors: "green", "amber", "cyan", "purple", "teal", "rose", "indigo", "red", "neutral"
-- Assign a color to every h1 and h2 heading. Cycle through the palette so the study is visually varied — never repeat the same color for consecutive sections.
+- Assign a color based on the SEMANTIC THEME of the section, not randomly. Use this psychological mapping:
+  - "green" / "teal": Constructive topics, solutions, best practices, or success states.
+  - "red" / "amber": Cautionary topics, common pitfalls, anti-patterns, or critical warnings.
+  - "cyan" / "indigo": Exploratory, highly interactive, or technical deep-dives.
+  - "purple" / "neutral": Analytical, historical, or structural overviews (good for default/introductory sections).
 - Level 3 headings: set `"color": null` (they inherit from their parent section).
 
 **Example — Good heading structure for a Normalization lecture:**

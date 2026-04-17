@@ -6,231 +6,285 @@
 @custom-variant light (&:is(.light *));
 
 @theme inline {
-    --font-sans: "Satoshi", sans-serif;
-    --font-mono: "JetBrains Mono", monospace;
-    --font-heading: var(--font-sans);
+  --font-sans: "Satoshi", sans-serif;
+  --font-mono: "JetBrains Mono", monospace;
+  --font-heading: var(--font-sans);
 
-    --color-background: var(--background);
-    --color-foreground: var(--foreground);
-    --color-card: var(--card);
-    --color-card-foreground: var(--card-foreground);
-    --color-popover: var(--popover);
-    --color-popover-foreground: var(--popover-foreground);
-    --color-primary: var(--primary);
-    --color-primary-foreground: var(--primary-foreground);
-    --color-secondary: var(--secondary);
-    --color-secondary-foreground: var(--secondary-foreground);
-    --color-muted: var(--muted);
-    --color-muted-foreground: var(--muted-foreground);
-    --color-accent: var(--accent);
-    --color-accent-foreground: var(--accent-foreground);
-    --color-destructive: var(--destructive);
-    --color-destructive-foreground: var(--destructive-foreground);
-    --color-border: var(--border);
-    --color-input: var(--input);
-    --color-ring: var(--ring);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
 
-    /* Text hierarchy */
-    --color-text-secondary: var(--text-secondary);
-    --color-text-muted: var(--text-muted);
+  /* Text hierarchy */
+  --color-text-secondary: var(--text-secondary);
+  --color-text-muted: var(--text-muted);
 
-    /* Surfaces */
-    --color-surface: var(--surface);
-    --color-surface-hover: var(--surface-hover);
-    --color-surface-subtle: var(--surface-subtle);
-    --color-surface-avatar: var(--surface-avatar);
-    --color-surface-code: var(--surface-code);
-    --color-code-text: var(--code-text);
-    --color-slider-track: var(--slider-track);
-    --color-chart-1: var(--chart-1);
-    --color-chart-2: var(--chart-2);
-    --color-chart-3: var(--chart-3);
-    --color-chart-4: var(--chart-4);
-    --color-chart-5: var(--chart-5);
-    --color-sidebar: var(--sidebar);
-    --color-sidebar-foreground: var(--sidebar-foreground);
-    --color-sidebar-primary: var(--sidebar-primary);
-    --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-    --color-sidebar-accent: var(--sidebar-accent);
-    --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-    --color-sidebar-border: var(--sidebar-border);
-    --color-sidebar-ring: var(--sidebar-ring);
+  /* Surfaces */
+  --color-surface: var(--surface);
+  --color-surface-hover: var(--surface-hover);
+  --color-surface-subtle: var(--surface-subtle);
+  --color-surface-avatar: var(--surface-avatar);
+  --color-surface-code: var(--surface-code);
+  --color-code-text: var(--code-text);
+  --color-slider-track: var(--slider-track);
 
-    --animate-thinking-dot-pulse: thinking-dot-pulse 1.4s ease-in-out infinite;
-    --animate-thinking-glow: thinking-glow 4s ease-in-out infinite;
+  /* Chart colors */
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
 
-    --radius-sm: calc(var(--radius) * 0.6);
-    --radius-md: calc(var(--radius) * 0.8);
-    --radius-lg: var(--radius);
-    --radius-xl: calc(var(--radius) * 1.4);
-    --radius-2xl: calc(var(--radius) * 1.8);
-    --radius-3xl: calc(var(--radius) * 2.2);
-    --radius-4xl: calc(var(--radius) * 2.6);
+  /* Sidebar */
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
 
-    /* Nebula semantic colors as Tailwind utilities (e.g. bg-nebula-green) */
-    --color-nebula-green: #7aba8a;
-    --color-nebula-green-bg: rgba(122,186,138,0.06);
-    --color-nebula-amber: #c4a46c;
-    --color-nebula-amber-bg: rgba(196,164,108,0.06);
-    --color-nebula-red: #c47070;
-    --color-nebula-red-bg: rgba(196,112,112,0.06);
-    --color-nebula-cyan: #7ab4ba;
-    --color-nebula-cyan-bg: rgba(122,180,186,0.06);
-    --color-nebula-neutral: #b8c4cc;
-    --color-nebula-neutral-bg: rgba(184,196,204,0.06);
-    --color-nebula-purple: #a688c4;
-    --color-nebula-purple-bg: rgba(166,136,196,0.10);
-    --color-nebula-teal: #6ab8a0;
-    --color-nebula-teal-bg: rgba(106,184,160,0.10);
-    --color-nebula-rose: #c47a9a;
-    --color-nebula-rose-bg: rgba(196,122,154,0.10);
-    --color-nebula-indigo: #7a8ec4;
-    --color-nebula-indigo-bg: rgba(122,142,196,0.10);
+  --animate-thinking-dot-pulse: thinking-dot-pulse 1.4s ease-in-out infinite;
+  --animate-thinking-glow: thinking-glow 4s ease-in-out infinite;
+
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+
+  /* Nebula semantic colors - Now dynamically mapped to support "Deep Focus" contrast requirements */
+  --color-nebula-green: var(--nebula-green);
+  --color-nebula-green-bg: var(--nebula-green-bg);
+
+  --color-nebula-amber: var(--nebula-amber);
+  --color-nebula-amber-bg: var(--nebula-amber-bg);
+
+  --color-nebula-red: var(--nebula-red);
+  --color-nebula-red-bg: var(--nebula-red-bg);
+
+  --color-nebula-cyan: var(--nebula-cyan);
+  --color-nebula-cyan-bg: var(--nebula-cyan-bg);
+
+  --color-nebula-neutral: var(--nebula-neutral);
+  --color-nebula-neutral-bg: var(--nebula-neutral-bg);
+
+  --color-nebula-purple: var(--nebula-purple);
+  --color-nebula-purple-bg: var(--nebula-purple-bg);
+
+  --color-nebula-teal: var(--nebula-teal);
+  --color-nebula-teal-bg: var(--nebula-teal-bg);
+
+  --color-nebula-rose: var(--nebula-rose);
+  --color-nebula-rose-bg: var(--nebula-rose-bg);
+
+  --color-nebula-indigo: var(--nebula-indigo);
+  --color-nebula-indigo-bg: var(--nebula-indigo-bg);
 }
 
-/* Nebula is dark-only — :root defines the dark palette directly */
+/* DEEP FOCUS: DARK MODE
+  Deep, almost-black slate backgrounds with ultra-high contrast text.
+  Accents are vivid (high chroma) to pop against the dark canvas.
+*/
 :root {
-    --radius: 0.625rem;
+  --radius: 0.625rem;
 
-    /* Core surfaces */
-    --background: #141414;
-    --foreground: #e0e0e0;
-    --surface: #1a1a1a;
-    --surface-hover: #1e1e1e;
-    --surface-subtle: rgba(255,255,255,0.03);
-    --surface-avatar: rgba(255,255,255,0.06);
-    --surface-code: #111111;
-    --code-text: #aaaaaa;
-    --slider-track: rgba(255,255,255,0.04);
+  /* Core surfaces */
+  --background: #090a0f; /* Deepest Slate */
+  --foreground: #fafafa; /* Crisp Off-White (15:1 contrast) */
+  --surface: #11141d;
+  --surface-hover: #1a1d27;
+  --surface-subtle: rgba(255, 255, 255, 0.04);
+  --surface-avatar: rgba(255, 255, 255, 0.08);
+  --surface-code: #0e111a;
+  --code-text: #a1a1aa;
+  --slider-track: rgba(255, 255, 255, 0.08);
 
-    /* shadcn semantic tokens */
-    --card: #1a1a1a;
-    --card-foreground: #e0e0e0;
-    --popover: #1a1a1a;
-    --popover-foreground: #e0e0e0;
-    --primary: #e0e0e0;
-    --primary-foreground: #141414;
-    --secondary: #1e1e1e;
-    --secondary-foreground: #e0e0e0;
-    --muted: #1e1e1e;
-    --muted-foreground: #888888;
-    --accent: #1e1e1e;
-    --accent-foreground: #e0e0e0;
-    --destructive: #c47070;
-    --destructive-foreground: #e0e0e0;
-    --border: rgba(255,255,255,0.055);
-    --border-subtle: rgba(255,255,255,0.035);
-    --input: rgba(255,255,255,0.055);
-    --ring: rgba(255,255,255,0.1);
+  /* shadcn semantic tokens */
+  --card: #11141d;
+  --card-foreground: #fafafa;
+  --popover: #11141d;
+  --popover-foreground: #fafafa;
+  --primary: #fafafa;
+  --primary-foreground: #090a0f;
+  --secondary: #1a1d27;
+  --secondary-foreground: #fafafa;
+  --muted: #1a1d27;
+  --muted-foreground: #a1a1aa;
+  --accent: #1a1d27;
+  --accent-foreground: #fafafa;
+  --destructive: #ef4444;
+  --destructive-foreground: #fafafa;
+  --border: rgba(255, 255, 255, 0.08);
+  --border-subtle: rgba(255, 255, 255, 0.04);
+  --input: rgba(255, 255, 255, 0.08);
+  --ring: rgba(255, 255, 255, 0.15);
 
-    /* Text hierarchy */
-    --text: #e0e0e0;
-    --text-secondary: #888888;
-    --text-muted: #555555;
+  /* Text hierarchy */
+  --text: #fafafa;
+  --text-secondary: #a1a1aa; /* Zinc 400 - 7.4:1 AAA contrast */
+  --text-muted: #71717a; /* Zinc 500 - 4.5:1 AA contrast */
 
-    /* Semantic colors */
-    --green: #7aba8a;
-    --green-bg: rgba(122,186,138,0.06);
-    --amber: #c4a46c;
-    --amber-bg: rgba(196,164,108,0.06);
-    --red: #c47070;
-    --red-bg: rgba(196,112,112,0.06);
-    --cyan: #7ab4ba;
-    --cyan-bg: rgba(122,180,186,0.06);
-    --neutral: #b8c4cc;
-    --neutral-bg: rgba(184,196,204,0.06);
+  /* Nebula Base Colors (High Chroma) */
+  --nebula-green: #10b981; /* Emerald */
+  --nebula-amber: #f59e0b; /* Amber */
+  --nebula-red: #ef4444; /* Vivid Red */
+  --nebula-cyan: #06b6d4; /* Cyan */
+  --nebula-neutral: #64748b; /* Slate */
+  --nebula-purple: #8b5cf6; /* Violet */
+  --nebula-teal: #14b8a6; /* Teal */
+  --nebula-rose: #f43f5e; /* Rose */
+  --nebula-indigo: #6366f1; /* Indigo */
 
-    /* Chart colors */
-    --chart-1: #7aba8a;
-    --chart-2: #7ab4ba;
-    --chart-3: #c4a46c;
-    --chart-4: #c47070;
-    --chart-5: #b8c4cc;
+  /* Nebula Sheer Backgrounds (5% for dark mode depth) */
+  --nebula-green-bg: rgba(16, 185, 129, 0.05);
+  --nebula-amber-bg: rgba(245, 158, 11, 0.05);
+  --nebula-red-bg: rgba(239, 68, 68, 0.05);
+  --nebula-cyan-bg: rgba(6, 182, 212, 0.05);
+  --nebula-neutral-bg: rgba(100, 116, 139, 0.05);
+  --nebula-purple-bg: rgba(139, 92, 246, 0.05);
+  --nebula-teal-bg: rgba(20, 184, 166, 0.05);
+  --nebula-rose-bg: rgba(244, 63, 94, 0.05);
+  --nebula-indigo-bg: rgba(99, 102, 241, 0.05);
 
-    /* Sidebar */
-    --sidebar: #1a1a1a;
-    --sidebar-foreground: #e0e0e0;
-    --sidebar-primary: #e0e0e0;
-    --sidebar-primary-foreground: #141414;
-    --sidebar-accent: #1e1e1e;
-    --sidebar-accent-foreground: #e0e0e0;
-    --sidebar-border: rgba(255,255,255,0.055);
-    --sidebar-ring: rgba(255,255,255,0.1);
+  /* Chart colors */
+  --chart-1: #10b981;
+  --chart-2: #06b6d4;
+  --chart-3: #f59e0b;
+  --chart-4: #ef4444;
+  --chart-5: #64748b;
+
+  /* Sidebar */
+  --sidebar: #11141d;
+  --sidebar-foreground: #fafafa;
+  --sidebar-primary: #fafafa;
+  --sidebar-primary-foreground: #090a0f;
+  --sidebar-accent: #1a1d27;
+  --sidebar-accent-foreground: #fafafa;
+  --sidebar-border: rgba(255, 255, 255, 0.08);
+  --sidebar-ring: rgba(255, 255, 255, 0.15);
 }
 
+/* DEEP FOCUS: LIGHT MODE
+  Pure white backgrounds with subtle cool-gray surfaces.
+  Accents maintain their chroma but background tints are slightly stronger (6%) for visual boundary clarity.
+*/
 .light {
-    /* Core surfaces - flipped from dark */
-    --background: #fbfafa;
-    --foreground: #1e1e1e;
-    --surface: #f0f0ee;
-    --surface-hover: #e8e8e5;
-    --surface-subtle: rgba(0,0,0,0.03);
-    --surface-avatar: rgba(0,0,0,0.05);
-    --surface-code: #e5e5e3;
-    --code-text: #666666;
-    --slider-track: rgba(0,0,0,0.04);
+  /* Core surfaces */
+  --background: #ffffff;
+  --foreground: #090a0f; /* Near Black */
+  --surface: #f4f4f5; /* Zinc 100 */
+  --surface-hover: #e4e4e7; /* Zinc 200 */
+  --surface-subtle: rgba(9, 10, 15, 0.03);
+  --surface-avatar: rgba(9, 10, 15, 0.06);
+  --surface-code: #f8f8f8;
+  --code-text: #52525b;
+  --slider-track: rgba(9, 10, 15, 0.06);
 
-    /* shadcn semantic tokens */
-    --card: #f0f0ee;
-    --card-foreground: #1e1e1e;
-    --popover: #f0f0ee;
-    --popover-foreground: #1e1e1e;
-    --primary: #1e1e1e;
-    --primary-foreground: #fbfafa;
-    --secondary: #e8e8e5;
-    --secondary-foreground: #1e1e1e;
-    --muted: #e8e8e5;
-    --muted-foreground: #666666;
-    --accent: #e8e8e5;
-    --accent-foreground: #1e1e1e;
-    --destructive: #c47070;
-    --destructive-foreground: #fbfafa;
-    --border: rgba(0,0,0,0.08);
-    --border-subtle: rgba(0,0,0,0.05);
-    --input: rgba(0,0,0,0.08);
-    --ring: rgba(0,0,0,0.15);
+  /* shadcn semantic tokens */
+  --card: #ffffff;
+  --card-foreground: #090a0f;
+  --popover: #ffffff;
+  --popover-foreground: #090a0f;
+  --primary: #090a0f;
+  --primary-foreground: #ffffff;
+  --secondary: #f4f4f5;
+  --secondary-foreground: #090a0f;
+  --muted: #f4f4f5;
+  --muted-foreground: #52525b;
+  --accent: #f4f4f5;
+  --accent-foreground: #090a0f;
+  --destructive: #ef4444;
+  --destructive-foreground: #ffffff;
+  --border: rgba(9, 10, 15, 0.12);
+  --border-subtle: rgba(9, 10, 15, 0.06);
+  --input: rgba(9, 10, 15, 0.12);
+  --ring: rgba(9, 10, 15, 0.25);
 
-    /* Text hierarchy */
-    --text: #1e1e1e;
-    --text-secondary: #666666;
-    --text-muted: #999999;
+  /* Text hierarchy */
+  --text: #090a0f;
+  --text-secondary: #52525b; /* Zinc 600 - 5.2:1 AA contrast */
+  --text-muted: #71717a; /* Zinc 500 - 4.5:1 AA contrast */
 
-    /* Sidebar */
-    --sidebar: #f0f0ee;
-    --sidebar-foreground: #1e1e1e;
-    --sidebar-primary: #1e1e1e;
-    --sidebar-primary-foreground: #fbfafa;
-    --sidebar-accent: #e8e8e5;
-    --sidebar-accent-foreground: #1e1e1e;
-    --sidebar-border: rgba(0,0,0,0.08);
-    --sidebar-ring: rgba(0,0,0,0.15);
+  /* Nebula Base Colors (Mirrored for consistency) */
+  --nebula-green: #10b981;
+  --nebula-amber: #f59e0b;
+  --nebula-red: #ef4444;
+  --nebula-cyan: #06b6d4;
+  --nebula-neutral: #64748b;
+  --nebula-purple: #8b5cf6;
+  --nebula-teal: #14b8a6;
+  --nebula-rose: #f43f5e;
+  --nebula-indigo: #6366f1;
+
+  /* Nebula Sheer Backgrounds (6% for crisp light mode boundaries) */
+  --nebula-green-bg: rgba(16, 185, 129, 0.06);
+  --nebula-amber-bg: rgba(245, 158, 11, 0.06);
+  --nebula-red-bg: rgba(239, 68, 68, 0.06);
+  --nebula-cyan-bg: rgba(6, 182, 212, 0.06);
+  --nebula-neutral-bg: rgba(100, 116, 139, 0.06);
+  --nebula-purple-bg: rgba(139, 92, 246, 0.06);
+  --nebula-teal-bg: rgba(20, 184, 166, 0.06);
+  --nebula-rose-bg: rgba(244, 63, 94, 0.06);
+  --nebula-indigo-bg: rgba(99, 102, 241, 0.06);
+
+  /* Sidebar */
+  --sidebar: #f4f4f5;
+  --sidebar-foreground: #090a0f;
+  --sidebar-primary: #090a0f;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #e4e4e7;
+  --sidebar-accent-foreground: #090a0f;
+  --sidebar-border: rgba(9, 10, 15, 0.12);
+  --sidebar-ring: rgba(9, 10, 15, 0.25);
 }
 
 @keyframes thinking-dot-pulse {
-    0%, 80%, 100% {
-        opacity: 0.2;
-        transform: scale(0.8);
-    }
-    40% {
-        opacity: 1;
-        transform: scale(1);
-    }
+  0%,
+  80%,
+  100% {
+    opacity: 0.2;
+    transform: scale(0.8);
+  }
+  40% {
+    opacity: 1;
+    transform: scale(1);
+  }
 }
 
 @keyframes thinking-glow {
-    0%, 100% {
-        border-color: var(--border);
-    }
-    50% {
-        border-color: var(--ring);
-    }
+  0%,
+  100% {
+    border-color: var(--border);
+  }
+  50% {
+    border-color: var(--ring);
+  }
 }
 
 @layer base {
-    * {
-        @apply border-border outline-ring/50;
-    }
-    body {
-        @apply bg-background text-foreground font-sans transition-colors duration-200;
-    }
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground font-sans transition-colors duration-200;
+  }
 }
