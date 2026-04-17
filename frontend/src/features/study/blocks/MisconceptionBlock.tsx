@@ -14,7 +14,7 @@ interface MisconceptionBlockProps {
 
 export function MisconceptionBlock({ block }: MisconceptionBlockProps) {
   return (
-    <div className="group my-[22px] rounded-[10px] border border-border bg-surface p-[22px]">
+    <div className="group my-4 rounded-[10px] border border-border bg-surface p-[22px]">
       <p className="mb-4 text-sm font-semibold text-foreground">
         {block.title}
       </p>
@@ -24,7 +24,7 @@ export function MisconceptionBlock({ block }: MisconceptionBlockProps) {
           <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-widest text-nebula-red">
             Common belief
           </p>
-          <p className="text-[14px] leading-relaxed text-text-secondary">
+          <p className="text-[16px] leading-[26px] text-text-secondary">
             <InlineMarkdown>{block.wrong}</InlineMarkdown>
           </p>
         </div>
@@ -33,7 +33,7 @@ export function MisconceptionBlock({ block }: MisconceptionBlockProps) {
           <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-widest text-nebula-amber">
             Why it's wrong
           </p>
-          <p className="text-[14px] leading-relaxed text-text-secondary">
+          <p className="text-[16px] leading-[26px] text-text-secondary">
             <InlineMarkdown>{block.why_wrong}</InlineMarkdown>
           </p>
         </div>
@@ -42,7 +42,7 @@ export function MisconceptionBlock({ block }: MisconceptionBlockProps) {
           <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-widest text-nebula-green">
             Correct understanding
           </p>
-          <p className="text-[14px] leading-relaxed text-text-secondary">
+          <p className="text-[16px] leading-[26px] text-text-secondary">
             <InlineMarkdown>{block.correct}</InlineMarkdown>
           </p>
         </div>

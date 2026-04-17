@@ -11,15 +11,9 @@ interface TextBlockProps {
 }
 
 export function TextBlock({ block }: TextBlockProps) {
-  const isLead = block.style === "lead"
-
   return (
-    <div className="group mb-0.5">
-      <p
-        className={`${
-          isLead ? "text-[16.5px]" : "text-[15px]"
-        } leading-relaxed text-text-secondary m-0`}
-      >
+    <div className="group mt-1 mb-1">
+      <p className="text-[16px] leading-[26px] text-text-secondary m-0">
         <InlineMarkdown>{block.content}</InlineMarkdown>
       </p>
       <SourceBadge sourceSlides={block.source_slides} />

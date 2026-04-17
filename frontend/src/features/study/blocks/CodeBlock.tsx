@@ -1,3 +1,5 @@
+import type { NebulaColor } from "@/features/study/lib/sectionColors"
+import { sectionColorMap } from "@/features/study/lib/sectionColors"
 import { SourceBadge } from "./SourceBadge"
 
 interface CodeBlockProps {
@@ -9,11 +11,14 @@ interface CodeBlockProps {
     explanation: string | null
     source_slides: number[]
   }
+  sectionColor?: NebulaColor
 }
 
-export function CodeBlock({ block }: CodeBlockProps) {
+export function CodeBlock({ block, sectionColor }: CodeBlockProps) {
+  const colorClasses = sectionColor ? sectionColorMap[sectionColor] : null
+
   return (
-    <div className="group my-[18px]">
+    <div className="group my-4">
       {block.title && (
         <p className="mb-1.5 text-[13px] font-semibold text-text-secondary">
           {block.title}
@@ -21,7 +26,7 @@ export function CodeBlock({ block }: CodeBlockProps) {
       )}
       <div className="overflow-hidden rounded-lg border border-border-subtle bg-surface-code">
         <div className="border-b border-border-subtle px-3.5 py-1.5">
-          <span className="font-mono text-[10px] uppercase tracking-widest text-text-muted">
+          <span className={`font-mono text-[10px] uppercase tracking-widest ${colorClasses ? colorClasses.text : "text-text-muted"}`}>
             {block.language}
           </span>
         </div>

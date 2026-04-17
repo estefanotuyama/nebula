@@ -1,3 +1,5 @@
+import type { NebulaColor } from "@/features/study/lib/sectionColors"
+import { sectionColorMap } from "@/features/study/lib/sectionColors"
 import { SourceBadge } from "./SourceBadge"
 
 interface FormulaBlockProps {
@@ -8,11 +10,14 @@ interface FormulaBlockProps {
     variables: { symbol: string; meaning: string }[] | null
     source_slides: number[]
   }
+  sectionColor?: NebulaColor
 }
 
-export function FormulaBlock({ block }: FormulaBlockProps) {
+export function FormulaBlock({ block, sectionColor }: FormulaBlockProps) {
+  const colorClasses = sectionColor ? sectionColorMap[sectionColor] : null
+
   return (
-    <div className="group my-[22px] rounded-lg border border-border bg-surface p-5 text-center">
+    <div className={`group my-4 rounded-lg ${colorClasses ? `border-t-2 ${colorClasses.borderTop}` : "border border-border"} bg-surface p-5 text-center`}>
       <div className="py-2 text-base font-medium text-foreground font-mono">
         {block.latex}
       </div>

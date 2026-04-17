@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { useParams, useNavigate } from "react-router"
 
 import { Button } from "@/components/ui/button"
 import { apiFetch, type StudyDetail, type FolderPathItem } from "@/lib/api"
 import { BlockRenderer } from "@/features/study/blocks/BlockRenderer"
+import { deriveSectionColors } from "@/features/study/lib/sectionColors"
 import { GenerationProgress } from "@/features/study/GenerationProgress"
 import { useStudyStream } from "@/hooks/useStudyStream"
 
@@ -96,11 +97,28 @@ function Header({
   )
 }
 
-function Summary({ summary }: { summary: string | null }) {
-  if (!summary) return null
+function StudyTitle({ title }: { title: string | null }) {
+  if (!title) return null
 
   return (
-    <p className="mb-6 text-sm leading-relaxed text-text-secondary">{summary}</p>
+    <h1 className="mb-2 text-[24px] font-semibold leading-[32px] text-foreground">
+      {title}
+    </h1>
+  )
+}
+
+function StudyBlocks({ blocks }: { blocks: unknown[] }) {
+  const sectionColors = useMemo(
+    () => deriveSectionColors(blocks as { type: string; color?: string | null; level?: string | number }[]),
+    [blocks],
+  )
+
+  return (
+    <div>
+      {blocks.map((block, i) => (
+        <BlockRenderer key={i} block={block} sectionColor={sectionColors[i] ?? undefined} />
+      ))}
+    </div>
   )
 }
 
@@ -188,7 +206,7 @@ export default function StudyPage() {
         study={study}
         onBack={() => navigate(-1)}
       />
-      <Summary summary={study.summary} />
+      <StudyTitle title={study.title} />
 
       {isProcessing && !streamError && (
         <GenerationProgress progress={progress} />
@@ -203,11 +221,7 @@ export default function StudyPage() {
       )}
 
       {study.status === "ready" && study.blocks !== null && (
-        <div className="space-y-4">
-          {study.blocks.map((block, i) => (
-            <BlockRenderer key={i} block={block} />
-          ))}
-        </div>
+        <StudyBlocks blocks={study.blocks} />
       )}
     </div>
   )

@@ -25,7 +25,7 @@ You will receive:
 Respond with a single valid JSON object:
 {
   "title": "string",
-  "summary": "string — 1-2 sentences",
+  "summary": "string — concise topic list, no fluff. Example: 'Normalization, normal forms (1NF–3NF), functional dependencies'. Never start with 'This study...' or 'This material...'.",
   "blocks": [ ...ordered array of content blocks ]
 }
 
@@ -126,7 +126,8 @@ Organizes content into thematic sections. Group related slides under meaningful 
 {
   "type": "heading",
   "level": 1 | 2 | 3,
-  "text": "string"
+  "text": "string",
+  "color": "string | null"
 }
 ```
 
@@ -134,8 +135,13 @@ Organizes content into thematic sections. Group related slides under meaningful 
 - Level 2: subtopics within a section
 - Level 3: specific details or sub-concepts
 
+**Section color** (for level 1 and 2 headings only):
+- Available colors: "green", "amber", "cyan", "purple", "teal", "rose", "indigo", "red", "neutral"
+- Assign a color to every h1 and h2 heading. Cycle through the palette so the study is visually varied — never repeat the same color for consecutive sections.
+- Level 3 headings: set `"color": null` (they inherit from their parent section).
+
 **Example — Good heading structure for a Normalization lecture:**
-- L1: "Database Normalization" → L2: "Why Normalize?" → L2: "The Three Normal Forms" → L3: "First Normal Form (1NF)" → L3: "Second Normal Form (2NF)" → L3: "Third Normal Form (3NF)"
+- L1: "Database Normalization" (color: "cyan") → L2: "Why Normalize?" (color: "purple") → L2: "The Three Normal Forms" (color: "teal") → L3: "First Normal Form (1NF)" (color: null) → L3: "Second Normal Form (2NF)" (color: null) → L3: "Third Normal Form (3NF)" (color: null)
 
 **Anti-pattern:** Don't create a heading for every slide. Group 2-4 related slides under one heading.
 

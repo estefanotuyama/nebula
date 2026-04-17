@@ -25,6 +25,7 @@ class HeadingBlock(BaseModel):
     order: int
     level: Literal["1", "2", "3"]
     text: str
+    color: str | None = None
 
 
 class TextBlock(BaseModel):

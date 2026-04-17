@@ -88,9 +88,9 @@ function TableLayout({ columns }: { columns: ComparisonBlockProps["block"]["colu
 
 export function ComparisonBlock({ block }: ComparisonBlockProps) {
   return (
-    <div className="group my-[18px]">
+    <div className="group my-4">
       {block.title && (
-        <h3 className="mb-3 text-lg font-semibold text-foreground">{block.title}</h3>
+        <h3 className="mb-3 text-[16px] font-semibold leading-[26px] text-foreground">{block.title}</h3>
       )}
       {block.layout === "cards" ? (
         <CardsLayout columns={block.columns} />

@@ -15,7 +15,7 @@ interface AnalogyBlockProps {
 
 export function AnalogyBlock({ block }: AnalogyBlockProps) {
   return (
-    <div className="group my-[22px] rounded-[10px] border border-border bg-surface p-[22px]">
+    <div className="group my-4 rounded-[10px] border border-border bg-surface p-[22px]">
       <p className="mb-4 text-sm font-semibold text-foreground">
         {block.title}
       </p>

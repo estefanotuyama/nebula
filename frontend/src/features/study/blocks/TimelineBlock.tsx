@@ -17,9 +17,9 @@ export function TimelineBlock({ block }: TimelineBlockProps) {
   const isHorizontal = block.orientation === "horizontal"
 
   return (
-    <div className="group my-[18px]">
+    <div className="group my-4">
       {block.title && (
-        <h3 className="mb-4 text-lg font-semibold text-foreground">{block.title}</h3>
+        <h3 className="mb-3 text-[16px] font-semibold leading-[26px] text-foreground">{block.title}</h3>
       )}
       <div
         className={`flex ${isHorizontal ? "flex-row" : "flex-col"} items-center gap-2`}

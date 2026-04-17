@@ -1,4 +1,6 @@
 import { useState } from "react"
+import type { NebulaColor } from "@/features/study/lib/sectionColors"
+import { sectionColorMap } from "@/features/study/lib/sectionColors"
 import { SourceBadge } from "./SourceBadge"
 
 interface QuizBlockProps {
@@ -11,9 +13,10 @@ interface QuizBlockProps {
     explanation: string
     source_slides: number[]
   }
+  sectionColor?: NebulaColor
 }
 
-export function QuizBlock({ block }: QuizBlockProps) {
+export function QuizBlock({ block, sectionColor }: QuizBlockProps) {
   const [selected, setSelected] = useState<string | null>(null)
   const [input, setInput] = useState("")
   const [checked, setChecked] = useState(false)
@@ -37,9 +40,11 @@ export function QuizBlock({ block }: QuizBlockProps) {
       ? ["True", "False"]
       : block.options ?? []
 
+  const colorClasses = sectionColor ? sectionColorMap[sectionColor] : null
+
   return (
-    <div className="group my-[18px]">
-      <div className="rounded-[10px] border border-border bg-surface p-[22px]">
+    <div className="group my-4">
+      <div className={`rounded-[10px] ${colorClasses ? `border-l-2 ${colorClasses.borderLeft} ${colorClasses.bg}` : "border border-border bg-surface"} p-[22px]`}>
         <p className="mb-4 text-sm font-semibold text-foreground">
           {block.question}
         </p>

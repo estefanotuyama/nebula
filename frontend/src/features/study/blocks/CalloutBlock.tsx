@@ -49,7 +49,7 @@ export function CalloutBlock({ block }: CalloutBlockProps) {
 
   return (
     <div
-      className={`group my-[18px] rounded-lg border-l-2 p-[14px_18px] ${config.bgColor} ${config.borderColor}`}
+      className={`group my-4 rounded-lg border-l-2 p-[14px_18px] ${config.bgColor} ${config.borderColor}`}
     >
       {block.title && (
         <div className="mb-1.5 flex items-center gap-2">
@@ -65,7 +65,7 @@ export function CalloutBlock({ block }: CalloutBlockProps) {
           </span>
         </div>
       )}
-      <p className="m-0 text-[14px] leading-relaxed text-text-secondary">
+      <p className="m-0 text-[16px] leading-[26px] text-text-secondary">
         <InlineMarkdown>{block.content}</InlineMarkdown>
       </p>
       <SourceBadge sourceSlides={block.source_slides} />

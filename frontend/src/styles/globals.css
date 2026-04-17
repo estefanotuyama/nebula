@@ -78,6 +78,14 @@
     --color-nebula-cyan-bg: rgba(122,180,186,0.06);
     --color-nebula-neutral: #b8c4cc;
     --color-nebula-neutral-bg: rgba(184,196,204,0.06);
+    --color-nebula-purple: #a688c4;
+    --color-nebula-purple-bg: rgba(166,136,196,0.10);
+    --color-nebula-teal: #6ab8a0;
+    --color-nebula-teal-bg: rgba(106,184,160,0.10);
+    --color-nebula-rose: #c47a9a;
+    --color-nebula-rose-bg: rgba(196,122,154,0.10);
+    --color-nebula-indigo: #7a8ec4;
+    --color-nebula-indigo-bg: rgba(122,142,196,0.10);
 }
 
 /* Nebula is dark-only — :root defines the dark palette directly */

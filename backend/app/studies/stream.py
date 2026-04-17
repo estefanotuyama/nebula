@@ -106,9 +106,7 @@ async def study_stream(
 
             message_chunks: list[str] = []
 
-            async for text in generate_study_content_stream(
-                parsed, study.language
-            ):
+            async for text in generate_study_content_stream(parsed, study.language):
                 message_chunks.append(text)
 
                 if await request.is_disconnected():

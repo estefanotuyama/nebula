@@ -106,9 +106,9 @@ export function DiagramBlock({ block }: DiagramBlockProps) {
   const nodeMap = new Map(positions.map((p) => [p.id, p]))
 
   return (
-    <div className="group my-[18px]">
+    <div className="group my-4">
       {block.title && (
-        <h3 className="mb-3 text-lg font-semibold text-foreground">{block.title}</h3>
+        <h3 className="mb-3 text-[16px] font-semibold leading-[26px] text-foreground">{block.title}</h3>
       )}
 
       <div className="overflow-x-auto rounded-lg border border-border bg-surface-subtle p-4">

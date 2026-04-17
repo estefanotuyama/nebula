@@ -350,7 +350,7 @@ function StepSimulator({ block }: { block: StepSimulatorBlock }) {
 
 export function InteractiveBlock({ block }: InteractiveBlockProps) {
   return (
-    <div className="group my-[26px] rounded-[10px] border border-border bg-surface p-[22px]">
+    <div className="group my-4 rounded-[10px] border border-border bg-surface p-[22px]">
       <p className="mb-0.5 text-sm font-semibold text-foreground">
         {block.title}
       </p>

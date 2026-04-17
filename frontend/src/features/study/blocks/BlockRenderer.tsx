@@ -1,3 +1,4 @@
+import type { NebulaColor } from "@/features/study/lib/sectionColors"
 import { HeadingBlock } from "./HeadingBlock"
 import { TextBlock } from "./TextBlock"
 import { CalloutBlock } from "./CalloutBlock"
@@ -16,7 +17,7 @@ import { MisconceptionBlock } from "./MisconceptionBlock"
 import { PredictRevealBlock } from "./PredictRevealBlock"
 
 type Block =
-  | { type: "heading"; level: 1 | 2 | 3 | "1" | "2" | "3"; text: string; source_slides: number[] }
+  | { type: "heading"; level: 1 | 2 | 3 | "1" | "2" | "3"; text: string; color?: string | null; source_slides: number[] }
   | { type: "text"; content: string; style: "default" | "lead"; source_slides: number[] }
   | { type: "callout"; variant: "definition" | "example" | "tip" | "warning" | "info"; title: string | null; content: string; source_slides: number[] }
   | { type: "key_points"; title: string | null; items: { text: string; icon: string | null }[]; source_slides: number[] }
@@ -35,6 +36,7 @@ type Block =
 
 interface BlockRendererProps {
   block: Block
+  sectionColor?: NebulaColor
 }
 
 const blockMap = {
@@ -56,9 +58,10 @@ const blockMap = {
   predict_reveal: PredictRevealBlock,
 }
 
-export function BlockRenderer({ block }: BlockRendererProps) {
+export function BlockRenderer({ block, sectionColor }: BlockRendererProps) {
   const Component = blockMap[block.type as keyof typeof blockMap]
-  return Component ? <Component block={block as Parameters<typeof Component>[0]["block"]} /> : null
+  if (!Component) return null
+  return <Component block={block as Parameters<typeof Component>[0]["block"]} sectionColor={sectionColor as never} />
 }
 
 export type { Block, BlockRendererProps }

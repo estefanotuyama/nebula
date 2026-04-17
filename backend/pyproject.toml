@@ -64,7 +64,7 @@ ignore = [
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S", "T20"]
 "scripts/**" = ["S", "T20", "E501", "RUF001"]
-"app/generation/prompts.py" = ["E501"]  # embedded system prompt documentation
+"app/generation/prompts.py" = ["E501", "RUF001"]  # embedded system prompt documentation
 
 [tool.ruff.lint.isort]
 known-first-party = ["app"]
