@@ -1,3 +1,6 @@
+import { motion } from "framer-motion"
+import { useBlockInView } from "@/features/study/useBlockInView"
+import { staggerItemVariants } from "@/features/study/lib/animationVariants"
 import { SourceBadge } from "./SourceBadge"
 
 interface ComparisonBlockProps {
@@ -19,13 +22,26 @@ const colorMap: Record<string, string> = {
   muted: "text-text-muted",
 }
 
-function CardsLayout({ columns }: { columns: ComparisonBlockProps["block"]["columns"] }) {
+function CardsLayout({ columns, isInView }: { columns: ComparisonBlockProps["block"]["columns"]; isInView: boolean }) {
   return (
-    <div className="grid gap-4" style={{ gridTemplateColumns: `repeat(${columns.length}, minmax(0, 1fr))` }}>
+    <motion.div
+      className="grid gap-4"
+      style={{ gridTemplateColumns: `repeat(${columns.length}, minmax(0, 1fr))` }}
+      initial="hidden"
+      animate={isInView ? "visible" : "hidden"}
+      variants={{
+        hidden: { opacity: 0 },
+        visible: {
+          opacity: 1,
+          transition: { staggerChildren: 0.08, duration: 0.2 },
+        },
+      }}
+    >
       {columns.map((col, idx) => (
-        <div
+        <motion.div
           key={idx}
           className="rounded-lg border border-border bg-surface p-4"
+          variants={staggerItemVariants}
         >
           <div
             className={`mb-3 border-b border-border pb-2 text-center font-semibold ${
@@ -42,9 +58,9 @@ function CardsLayout({ columns }: { columns: ComparisonBlockProps["block"]["colu
               </div>
             ))}
           </div>
-        </div>
+        </motion.div>
       ))}
-    </div>
+    </motion.div>
   )
 }
 
@@ -87,13 +103,15 @@ function TableLayout({ columns }: { columns: ComparisonBlockProps["block"]["colu
 }
 
 export function ComparisonBlock({ block }: ComparisonBlockProps) {
+  const { ref, isInView } = useBlockInView()
+
   return (
-    <div className="group my-4">
+    <div ref={ref} className="group my-4">
       {block.title && (
         <h3 className="mb-3 text-[16px] font-semibold leading-[26px] text-foreground">{block.title}</h3>
       )}
       {block.layout === "cards" ? (
-        <CardsLayout columns={block.columns} />
+        <CardsLayout columns={block.columns} isInView={isInView} />
       ) : (
         <TableLayout columns={block.columns} />
       )}

@@ -1,10 +1,9 @@
 import { useEffect, useMemo, useState } from "react"
 import { useParams, useNavigate } from "react-router"
-import { AnimatePresence, motion } from "framer-motion"
-
 import { Button } from "@/components/ui/button"
 import { apiFetch, type StudyDetail, type FolderPathItem } from "@/lib/api"
 import { BlockRenderer } from "@/features/study/blocks/BlockRenderer"
+import { AnimatedBlock } from "@/features/study/blocks/AnimatedBlock"
 import { deriveSectionColors } from "@/features/study/lib/sectionColors"
 import { GenerationProgress } from "@/features/study/GenerationProgress"
 import { useStudyStream } from "@/hooks/useStudyStream"
@@ -26,7 +25,7 @@ function LoadingSkeleton() {
 function ErrorState({ message }: { message: string }) {
   return (
     <div className="py-15 text-center">
-      <p className="text-sm text-nebula-red">{message}</p>
+      <p className="text-sm text-nebula-rose">{message}</p>
     </div>
   )
 }
@@ -50,9 +49,13 @@ function ReadingProgress() {
   return (
     <div className="fixed left-0 right-0 top-0 z-50 h-1 bg-background">
       <div
-        className="h-full bg-nebula-primary transition-all duration-150"
+        className="relative h-full bg-nebula-primary transition-all duration-150"
         style={{ width: `${progress}%` }}
-      />
+      >
+        {progress > 0 && progress < 100 && (
+          <div className="absolute right-0 top-1/2 h-3 w-6 -translate-y-1/2 rounded-full bg-nebula-primary/60 blur-md" />
+        )}
+      </div>
     </div>
   )
 }
@@ -87,11 +90,11 @@ function Header({
           )}
           {study.total_slides !== null && (
             <>
-              <span className="font-mono">{study.total_slides} slides</span>
+              <span className="font-sans">{study.total_slides} slides</span>
               <span>·</span>
             </>
           )}
-          <span className="font-mono">{study.language.toUpperCase()}</span>
+          <span className="font-sans">{study.language.toUpperCase()}</span>
         </div>
       </div>
     </div>
@@ -115,21 +118,17 @@ function StudyBlocks({ blocks }: { blocks: unknown[] }) {
   )
 
   return (
-    <AnimatePresence>
+    <>
       {blocks.map((block, i) => {
         const blockId = (block as { id?: string }).id ?? `block-${i}`
+        const blockType = (block as { type: string }).type
         return (
-          <motion.div
-            key={blockId}
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.3, delay: i * 0.03 }}
-          >
+          <AnimatedBlock key={blockId} blockType={blockType}>
             <BlockRenderer block={block} sectionColor={sectionColors[i] ?? undefined} />
-          </motion.div>
+          </AnimatedBlock>
         )
       })}
-    </AnimatePresence>
+    </>
   )
 }
 

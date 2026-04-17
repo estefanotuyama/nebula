@@ -8,8 +8,7 @@
 @custom-variant light (&:is(.light *));
 
 @theme inline {
-  --font-sans: "Satoshi", sans-serif;
-  --font-mono: "JetBrains Mono", monospace;
+  --font-sans: -apple-system, "SF Pro Display", "SF Pro Text", BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-heading: var(--font-sans);
 
   --color-background: var(--background);
@@ -64,6 +63,8 @@
 
   --animate-thinking-dot-pulse: thinking-dot-pulse 1.4s ease-in-out infinite;
   --animate-thinking-glow: thinking-glow 4s ease-in-out infinite;
+  --animate-correct-pulse: correct-pulse 0.6s ease-out;
+  --animate-code-shimmer: code-shimmer 1.2s ease-in-out;
 
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
@@ -73,190 +74,177 @@
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
 
-  /* Nebula semantic colors - Now dynamically mapped to support "Deep Focus" contrast requirements */
-  --color-nebula-green: var(--nebula-green);
-  --color-nebula-green-bg: var(--nebula-green-bg);
+  /* Nebula brand */
+  --color-nebula-primary: var(--nebula-primary);
+
+  /* Nebula section colors (6 semantic colors) */
+  --color-nebula-emerald: var(--nebula-emerald);
+  --color-nebula-emerald-bg: var(--nebula-emerald-bg);
 
   --color-nebula-amber: var(--nebula-amber);
   --color-nebula-amber-bg: var(--nebula-amber-bg);
 
-  --color-nebula-red: var(--nebula-red);
-  --color-nebula-red-bg: var(--nebula-red-bg);
+  --color-nebula-rose: var(--nebula-rose);
+  --color-nebula-rose-bg: var(--nebula-rose-bg);
 
   --color-nebula-cyan: var(--nebula-cyan);
   --color-nebula-cyan-bg: var(--nebula-cyan-bg);
 
-  --color-nebula-neutral: var(--nebula-neutral);
-  --color-nebula-neutral-bg: var(--nebula-neutral-bg);
+  --color-nebula-violet: var(--nebula-violet);
+  --color-nebula-violet-bg: var(--nebula-violet-bg);
 
-  --color-nebula-purple: var(--nebula-purple);
-  --color-nebula-purple-bg: var(--nebula-purple-bg);
-
-  --color-nebula-teal: var(--nebula-teal);
-  --color-nebula-teal-bg: var(--nebula-teal-bg);
-
-  --color-nebula-rose: var(--nebula-rose);
-  --color-nebula-rose-bg: var(--nebula-rose-bg);
-
-  --color-nebula-indigo: var(--nebula-indigo);
-  --color-nebula-indigo-bg: var(--nebula-indigo-bg);
+  --color-nebula-slate: var(--nebula-slate);
+  --color-nebula-slate-bg: var(--nebula-slate-bg);
 }
 
-/* DEEP FOCUS: DARK MODE
-  Deep, almost-black slate backgrounds with ultra-high contrast text.
-  Accents are vivid (high chroma) to pop against the dark canvas.
-*/
 :root {
   --radius: 0.625rem;
 
-  /* Core surfaces */
-  --background: #090a0f; /* Deepest Slate */
-  --foreground: #fafafa; /* Crisp Off-White (15:1 contrast) */
-  --surface: #11141d;
-  --surface-hover: #1a1d27;
-  --surface-subtle: rgba(255, 255, 255, 0.04);
-  --surface-avatar: rgba(255, 255, 255, 0.08);
-  --surface-code: #0e111a;
-  --code-text: #a1a1aa;
-  --slider-track: rgba(255, 255, 255, 0.08);
+  /* Core surfaces — elevation ladder */
+  --background: #111118;
+  --foreground: #e8e8ed;
+  --surface: #1a1a22;
+  --surface-hover: #22222c;
+  --surface-subtle: #161620;
+  --surface-avatar: #252530;
+  --surface-code: #161620;
+  --code-text: #c4c4cc;
+  --slider-track: #2a2a36;
 
   /* shadcn semantic tokens */
-  --card: #11141d;
-  --card-foreground: #fafafa;
-  --popover: #11141d;
-  --popover-foreground: #fafafa;
-  --primary: #fafafa;
-  --primary-foreground: #090a0f;
-  --secondary: #1a1d27;
-  --secondary-foreground: #fafafa;
-  --muted: #1a1d27;
-  --muted-foreground: #a1a1aa;
-  --accent: #1a1d27;
-  --accent-foreground: #fafafa;
-  --destructive: #ef4444;
-  --destructive-foreground: #fafafa;
-  --border: rgba(255, 255, 255, 0.08);
-  --border-subtle: rgba(255, 255, 255, 0.04);
-  --input: rgba(255, 255, 255, 0.08);
-  --ring: rgba(255, 255, 255, 0.15);
+  --card: #1a1a22;
+  --card-foreground: #e8e8ed;
+  --popover: #1a1a22;
+  --popover-foreground: #e8e8ed;
+  --primary: #39d98a;
+  --primary-foreground: #111118;
+  --secondary: #22222c;
+  --secondary-foreground: #c8c8d0;
+  --muted: #1e1e28;
+  --muted-foreground: #6e7081;
+  --accent: #22222c;
+  --accent-foreground: #e8e8ed;
+  --destructive: #e5484d;
+  --destructive-foreground: #ffffff;
+  --border: #2a2a36;
+  --border-subtle: #222230;
+  --input: #2a2a36;
+  --ring: #39d98a;
 
   /* Text hierarchy */
-  --text: #fafafa;
-  --text-secondary: #a1a1aa; /* Zinc 400 - 7.4:1 AAA contrast */
-  --text-muted: #71717a; /* Zinc 500 - 4.5:1 AA contrast */
+  --text: #e8e8ed;
+  --text-secondary: #8b8d9e;
+  --text-muted: #6e7081;
 
-  /* Nebula Base Colors (High Chroma) */
-  --nebula-green: #10b981; /* Emerald */
-  --nebula-amber: #f59e0b; /* Amber */
-  --nebula-red: #ef4444; /* Vivid Red */
-  --nebula-cyan: #06b6d4; /* Cyan */
-  --nebula-neutral: #64748b; /* Slate */
-  --nebula-purple: #8b5cf6; /* Violet */
-  --nebula-teal: #14b8a6; /* Teal */
-  --nebula-rose: #f43f5e; /* Rose */
-  --nebula-indigo: #6366f1; /* Indigo */
+  /* Nebula brand */
+  --nebula-primary: #39d98a;
 
-  /* Nebula Sheer Backgrounds (5% for dark mode depth) */
-  --nebula-green-bg: rgba(16, 185, 129, 0.05);
-  --nebula-amber-bg: rgba(245, 158, 11, 0.05);
-  --nebula-red-bg: rgba(239, 68, 68, 0.05);
-  --nebula-cyan-bg: rgba(6, 182, 212, 0.05);
-  --nebula-neutral-bg: rgba(100, 116, 139, 0.05);
-  --nebula-purple-bg: rgba(139, 92, 246, 0.05);
-  --nebula-teal-bg: rgba(20, 184, 166, 0.05);
-  --nebula-rose-bg: rgba(244, 63, 94, 0.05);
-  --nebula-indigo-bg: rgba(99, 102, 241, 0.05);
+  /* Nebula section colors — dark mode */
+  --nebula-emerald: #34d399;
+  --nebula-amber: #fbbf24;
+  --nebula-rose: #fb7185;
+  --nebula-cyan: #22d3ee;
+  --nebula-violet: #a78bfa;
+  --nebula-slate: #94a3b8;
+
+  /* Nebula section backgrounds — dark mode */
+  --nebula-emerald-bg: rgba(52, 211, 153, 0.08);
+  --nebula-amber-bg: rgba(251, 191, 36, 0.08);
+  --nebula-rose-bg: rgba(251, 113, 133, 0.08);
+  --nebula-cyan-bg: rgba(34, 211, 238, 0.08);
+  --nebula-violet-bg: rgba(167, 139, 250, 0.08);
+  --nebula-slate-bg: rgba(148, 163, 184, 0.08);
 
   /* Chart colors */
-  --chart-1: #10b981;
-  --chart-2: #06b6d4;
-  --chart-3: #f59e0b;
-  --chart-4: #ef4444;
-  --chart-5: #64748b;
+  --chart-1: #34d399;
+  --chart-2: #fbbf24;
+  --chart-3: #fb7185;
+  --chart-4: #22d3ee;
+  --chart-5: #a78bfa;
 
   /* Sidebar */
-  --sidebar: #11141d;
-  --sidebar-foreground: #fafafa;
-  --sidebar-primary: #fafafa;
-  --sidebar-primary-foreground: #090a0f;
-  --sidebar-accent: #1a1d27;
-  --sidebar-accent-foreground: #fafafa;
-  --sidebar-border: rgba(255, 255, 255, 0.08);
-  --sidebar-ring: rgba(255, 255, 255, 0.15);
+  --sidebar: #0e0e14;
+  --sidebar-foreground: #e8e8ed;
+  --sidebar-primary: #39d98a;
+  --sidebar-primary-foreground: #111118;
+  --sidebar-accent: #1a1a22;
+  --sidebar-accent-foreground: #e8e8ed;
+  --sidebar-border: #222230;
+  --sidebar-ring: #39d98a;
 }
 
-/* DEEP FOCUS: LIGHT MODE
-  Pure white backgrounds with subtle cool-gray surfaces.
-  Accents maintain their chroma but background tints are slightly stronger (6%) for visual boundary clarity.
-*/
 .light {
   /* Core surfaces */
-  --background: #ffffff;
-  --foreground: #090a0f; /* Near Black */
-  --surface: #f4f4f5; /* Zinc 100 */
-  --surface-hover: #e4e4e7; /* Zinc 200 */
-  --surface-subtle: rgba(9, 10, 15, 0.03);
-  --surface-avatar: rgba(9, 10, 15, 0.06);
-  --surface-code: #f8f8f8;
-  --code-text: #52525b;
-  --slider-track: rgba(9, 10, 15, 0.06);
+  --background: #fafbfc;
+  --foreground: #1a1a22;
+  --surface: #ffffff;
+  --surface-hover: #f0f1f4;
+  --surface-subtle: #f5f6f8;
+  --surface-avatar: #e8e9ee;
+  --surface-code: #f3f4f7;
+  --code-text: #3d3d4a;
+  --slider-track: #e0e1e6;
 
   /* shadcn semantic tokens */
   --card: #ffffff;
-  --card-foreground: #090a0f;
+  --card-foreground: #1a1a22;
   --popover: #ffffff;
-  --popover-foreground: #090a0f;
-  --primary: #090a0f;
+  --popover-foreground: #1a1a22;
+  --primary: #1a9960;
   --primary-foreground: #ffffff;
-  --secondary: #f4f4f5;
-  --secondary-foreground: #090a0f;
-  --muted: #f4f4f5;
-  --muted-foreground: #52525b;
-  --accent: #f4f4f5;
-  --accent-foreground: #090a0f;
-  --destructive: #ef4444;
+  --secondary: #f0f1f4;
+  --secondary-foreground: #3d3d4a;
+  --muted: #f0f1f4;
+  --muted-foreground: #6e7081;
+  --accent: #f0f1f4;
+  --accent-foreground: #1a1a22;
+  --destructive: #dc3d43;
   --destructive-foreground: #ffffff;
-  --border: rgba(9, 10, 15, 0.12);
-  --border-subtle: rgba(9, 10, 15, 0.06);
-  --input: rgba(9, 10, 15, 0.12);
-  --ring: rgba(9, 10, 15, 0.25);
+  --border: #e0e1e6;
+  --border-subtle: #eaebef;
+  --input: #e0e1e6;
+  --ring: #1a9960;
 
   /* Text hierarchy */
-  --text: #090a0f;
-  --text-secondary: #52525b; /* Zinc 600 - 5.2:1 AA contrast */
-  --text-muted: #71717a; /* Zinc 500 - 4.5:1 AA contrast */
+  --text: #1a1a22;
+  --text-secondary: #5c5d6e;
+  --text-muted: #8b8d9e;
 
-  /* Nebula Base Colors (Mirrored for consistency) */
-  --nebula-green: #10b981;
-  --nebula-amber: #f59e0b;
-  --nebula-red: #ef4444;
-  --nebula-cyan: #06b6d4;
-  --nebula-neutral: #64748b;
-  --nebula-purple: #8b5cf6;
-  --nebula-teal: #14b8a6;
-  --nebula-rose: #f43f5e;
-  --nebula-indigo: #6366f1;
+  /* Nebula brand */
+  --nebula-primary: #1a9960;
 
-  /* Nebula Sheer Backgrounds (6% for crisp light mode boundaries) */
-  --nebula-green-bg: rgba(16, 185, 129, 0.06);
-  --nebula-amber-bg: rgba(245, 158, 11, 0.06);
-  --nebula-red-bg: rgba(239, 68, 68, 0.06);
-  --nebula-cyan-bg: rgba(6, 182, 212, 0.06);
-  --nebula-neutral-bg: rgba(100, 116, 139, 0.06);
-  --nebula-purple-bg: rgba(139, 92, 246, 0.06);
-  --nebula-teal-bg: rgba(20, 184, 166, 0.06);
-  --nebula-rose-bg: rgba(244, 63, 94, 0.06);
-  --nebula-indigo-bg: rgba(99, 102, 241, 0.06);
+  /* Nebula section colors — light mode */
+  --nebula-emerald: #059669;
+  --nebula-amber: #b45309;
+  --nebula-rose: #e11d48;
+  --nebula-cyan: #0891b2;
+  --nebula-violet: #7c3aed;
+  --nebula-slate: #64748b;
+
+  /* Nebula section backgrounds — light mode */
+  --nebula-emerald-bg: rgba(5, 150, 105, 0.06);
+  --nebula-amber-bg: rgba(180, 83, 9, 0.06);
+  --nebula-rose-bg: rgba(225, 29, 72, 0.06);
+  --nebula-cyan-bg: rgba(8, 145, 178, 0.06);
+  --nebula-violet-bg: rgba(124, 58, 237, 0.06);
+  --nebula-slate-bg: rgba(100, 116, 139, 0.06);
+
+  /* Chart colors */
+  --chart-1: #059669;
+  --chart-2: #b45309;
+  --chart-3: #e11d48;
+  --chart-4: #0891b2;
+  --chart-5: #7c3aed;
 
   /* Sidebar */
-  --sidebar: #f4f4f5;
-  --sidebar-foreground: #090a0f;
-  --sidebar-primary: #090a0f;
+  --sidebar: #f3f4f7;
+  --sidebar-foreground: #1a1a22;
+  --sidebar-primary: #1a9960;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #e4e4e7;
-  --sidebar-accent-foreground: #090a0f;
-  --sidebar-border: rgba(9, 10, 15, 0.12);
-  --sidebar-ring: rgba(9, 10, 15, 0.25);
+  --sidebar-accent: #e8e9ee;
+  --sidebar-accent-foreground: #1a1a22;
+  --sidebar-border: #e0e1e6;
+  --sidebar-ring: #1a9960;
 }
 
 @keyframes thinking-dot-pulse {
@@ -279,6 +267,27 @@
   }
   50% {
     border-color: var(--ring);
+  }
+}
+
+@keyframes correct-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.4);
+  }
+  70% {
+    box-shadow: 0 0 0 10px rgba(52, 211, 153, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(52, 211, 153, 0);
+  }
+}
+
+@keyframes code-shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
   }
 }
 

@@ -38,17 +38,17 @@ export function StudyCard({
       <div className="mt-3 flex items-center gap-2">
         {totalSlides !== null && (
           <>
-            <span className="font-mono text-[10.5px] text-text-muted">
+            <span className="font-sans text-[10.5px] text-text-muted">
               {totalSlides} slides
             </span>
             <span className="text-[10px] text-text-muted">·</span>
           </>
         )}
-        <span className="font-mono text-[10.5px] text-text-muted">
+        <span className="font-sans text-[10.5px] text-text-muted">
           {language.toUpperCase()}
         </span>
         <span className="text-[10px] text-text-muted">·</span>
-        <span className="font-mono text-[10.5px] text-text-muted">
+        <span className="font-sans text-[10.5px] text-text-muted">
           {formatDate(createdAt)}
         </span>
       </div>

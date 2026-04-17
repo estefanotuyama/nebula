@@ -1,4 +1,4 @@
-import { memo, useMemo, useState } from "react"
+import { memo, useEffect, useMemo, useState } from "react"
 import {
   ReactFlow,
   ReactFlowProvider,
@@ -8,6 +8,7 @@ import {
   type Edge,
 } from "@xyflow/react"
 import dagre from "@dagrejs/dagre"
+import { useBlockInView } from "@/features/study/useBlockInView"
 import { SourceBadge } from "./SourceBadge"
 
 interface DiagramBlockProps {
@@ -41,7 +42,7 @@ interface NebulaNodeData {
 
 const styleClasses: Record<string, string> = {
   highlight: "border-2 border-nebula-cyan bg-surface text-foreground",
-  muted: "border border-nebula-red/50 bg-surface-subtle text-text-muted",
+  muted: "border border-nebula-rose/50 bg-surface-subtle text-text-muted",
   default: "border border-border bg-surface text-foreground",
 }
 
@@ -149,22 +150,40 @@ function getCycleLayout(
 
 export function DiagramBlock({ block }: DiagramBlockProps) {
   const [selectedNode, setSelectedNode] = useState<string | null>(null)
+  const { ref, isInView } = useBlockInView()
+  const [revealedCount, setRevealedCount] = useState(0)
 
   const direction = block.diagram_type === "er" ? "LR" as const : "TB" as const
 
-  const { nodes, edges } = useMemo(() => {
+  const { nodes: allNodes, edges: allEdges } = useMemo(() => {
     if (block.diagram_type === "cycle") {
       return getCycleLayout(block.nodes, block.edges)
     }
     return getDagreLayout(block.nodes, block.edges, direction)
   }, [block.nodes, block.edges, block.diagram_type, direction])
 
+  useEffect(() => {
+    if (!isInView || revealedCount >= allNodes.length) return
+
+    const timer = setTimeout(() => {
+      setRevealedCount((c) => c + 1)
+    }, 80)
+
+    return () => clearTimeout(timer)
+  }, [isInView, revealedCount, allNodes.length])
+
+  const visibleNodes = allNodes.slice(0, revealedCount)
+  const visibleNodeIds = new Set(visibleNodes.map((n) => n.id))
+  const visibleEdges = revealedCount >= allNodes.length
+    ? allEdges
+    : allEdges.filter((e) => visibleNodeIds.has(e.source) && visibleNodeIds.has(e.target))
+
   const selectedData = selectedNode
     ? block.nodes.find((n) => n.id === selectedNode)
     : null
 
   return (
-    <div className="group my-4">
+    <div ref={ref} className="group my-4">
       {block.title && (
         <h3 className="mb-3 text-[16px] font-semibold leading-[26px] text-foreground">{block.title}</h3>
       )}
@@ -172,8 +191,8 @@ export function DiagramBlock({ block }: DiagramBlockProps) {
       <div className="h-[400px] rounded-lg border border-border bg-surface-subtle">
         <ReactFlowProvider>
           <ReactFlow
-            nodes={nodes}
-            edges={edges}
+            nodes={visibleNodes}
+            edges={visibleEdges}
             nodeTypes={nodeTypes}
             onNodeClick={(_, node) =>
               setSelectedNode(selectedNode === node.id ? null : node.id)

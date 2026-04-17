@@ -123,7 +123,7 @@ function SliderChart({ block }: { block: SliderChartBlock }) {
                 <span className="text-[12.5px] font-medium text-text-secondary">
                   {p.name}
                 </span>
-                <span className="font-mono text-[13px] font-semibold text-foreground">
+                <span className="font-sans text-[13px] font-semibold text-foreground">
                   {values[p.variable]}
                 </span>
               </div>
@@ -162,7 +162,7 @@ function SliderChart({ block }: { block: SliderChartBlock }) {
             <p className="mb-1 text-[10px] font-medium uppercase tracking-wide text-text-muted">
               {output.label}
             </p>
-            <p className="font-mono text-xl font-semibold text-foreground">
+            <p className="font-sans text-xl font-semibold text-foreground">
               {output.value}
             </p>
           </div>

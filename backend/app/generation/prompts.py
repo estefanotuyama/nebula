@@ -136,16 +136,18 @@ Organizes content into thematic sections. Group related slides under meaningful 
 - Level 3: specific details or sub-concepts
 
 **Section color** (for level 1 and 2 headings only):
-- Available colors: "green", "amber", "cyan", "purple", "teal", "rose", "indigo", "red", "neutral"
+- Available colors: "emerald", "amber", "rose", "cyan", "violet", "slate"
 - Assign a color based on the SEMANTIC THEME of the section, not randomly. Use this psychological mapping:
-  - "green" / "teal": Constructive topics, solutions, best practices, or success states.
-  - "red" / "amber": Cautionary topics, common pitfalls, anti-patterns, or critical warnings.
-  - "cyan" / "indigo": Exploratory, highly interactive, or technical deep-dives.
-  - "purple" / "neutral": Analytical, historical, or structural overviews (good for default/introductory sections).
+  - "emerald": Constructive topics, solutions, best practices, or success states.
+  - "amber": Cautionary topics, common pitfalls, anti-patterns, or critical warnings.
+  - "rose": Negative topics, anti-patterns, errors, or things to avoid.
+  - "cyan": Exploratory, highly interactive, or technical deep-dives.
+  - "violet": Analytical, historical, or structural overviews.
+  - "slate": Neutral introductory sections, general context, or default.
 - Level 3 headings: set `"color": null` (they inherit from their parent section).
 
 **Example — Good heading structure for a Normalization lecture:**
-- L1: "Database Normalization" (color: "cyan") → L2: "Why Normalize?" (color: "purple") → L2: "The Three Normal Forms" (color: "teal") → L3: "First Normal Form (1NF)" (color: null) → L3: "Second Normal Form (2NF)" (color: null) → L3: "Third Normal Form (3NF)" (color: null)
+- L1: "Database Normalization" (color: "cyan") → L2: "Why Normalize?" (color: "violet") → L2: "The Three Normal Forms" (color: "emerald") → L3: "First Normal Form (1NF)" (color: null) → L3: "Second Normal Form (2NF)" (color: null) → L3: "Third Normal Form (3NF)" (color: null)
 
 **Anti-pattern:** Don't create a heading for every slide. Group 2-4 related slides under one heading.
 

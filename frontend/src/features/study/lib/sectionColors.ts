@@ -1,27 +1,21 @@
 export type NebulaColor =
-  | "green"
+  | "emerald"
   | "amber"
-  | "red"
-  | "cyan"
-  | "neutral"
-  | "purple"
-  | "teal"
   | "rose"
-  | "indigo"
+  | "cyan"
+  | "violet"
+  | "slate"
 
 export const sectionColorMap: Record<
   NebulaColor,
   { border: string; borderLeft: string; borderTop: string; text: string; bg: string }
 > = {
-  green: { border: "border-nebula-green", borderLeft: "border-l-nebula-green", borderTop: "border-t-nebula-green", text: "text-nebula-green", bg: "bg-nebula-green-bg" },
+  emerald: { border: "border-nebula-emerald", borderLeft: "border-l-nebula-emerald", borderTop: "border-t-nebula-emerald", text: "text-nebula-emerald", bg: "bg-nebula-emerald-bg" },
   amber: { border: "border-nebula-amber", borderLeft: "border-l-nebula-amber", borderTop: "border-t-nebula-amber", text: "text-nebula-amber", bg: "bg-nebula-amber-bg" },
-  red: { border: "border-nebula-red", borderLeft: "border-l-nebula-red", borderTop: "border-t-nebula-red", text: "text-nebula-red", bg: "bg-nebula-red-bg" },
-  cyan: { border: "border-nebula-cyan", borderLeft: "border-l-nebula-cyan", borderTop: "border-t-nebula-cyan", text: "text-nebula-cyan", bg: "bg-nebula-cyan-bg" },
-  neutral: { border: "border-nebula-neutral", borderLeft: "border-l-nebula-neutral", borderTop: "border-t-nebula-neutral", text: "text-nebula-neutral", bg: "bg-nebula-neutral-bg" },
-  purple: { border: "border-nebula-purple", borderLeft: "border-l-nebula-purple", borderTop: "border-t-nebula-purple", text: "text-nebula-purple", bg: "bg-nebula-purple-bg" },
-  teal: { border: "border-nebula-teal", borderLeft: "border-l-nebula-teal", borderTop: "border-t-nebula-teal", text: "text-nebula-teal", bg: "bg-nebula-teal-bg" },
   rose: { border: "border-nebula-rose", borderLeft: "border-l-nebula-rose", borderTop: "border-t-nebula-rose", text: "text-nebula-rose", bg: "bg-nebula-rose-bg" },
-  indigo: { border: "border-nebula-indigo", borderLeft: "border-l-nebula-indigo", borderTop: "border-t-nebula-indigo", text: "text-nebula-indigo", bg: "bg-nebula-indigo-bg" },
+  cyan: { border: "border-nebula-cyan", borderLeft: "border-l-nebula-cyan", borderTop: "border-t-nebula-cyan", text: "text-nebula-cyan", bg: "bg-nebula-cyan-bg" },
+  violet: { border: "border-nebula-violet", borderLeft: "border-l-nebula-violet", borderTop: "border-t-nebula-violet", text: "text-nebula-violet", bg: "bg-nebula-violet-bg" },
+  slate: { border: "border-nebula-slate", borderLeft: "border-l-nebula-slate", borderTop: "border-t-nebula-slate", text: "text-nebula-slate", bg: "bg-nebula-slate-bg" },
 }
 
 export function deriveSectionColors(

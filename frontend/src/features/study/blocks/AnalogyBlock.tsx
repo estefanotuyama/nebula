@@ -1,3 +1,5 @@
+import { motion } from "framer-motion"
+import { useBlockInView } from "@/features/study/useBlockInView"
 import { InlineMarkdown } from "./InlineMarkdown"
 import { SourceBadge } from "./SourceBadge"
 
@@ -13,9 +15,16 @@ interface AnalogyBlockProps {
   }
 }
 
+const rowVariants = {
+  hidden: { opacity: 0 },
+  visible: { opacity: 1, transition: { duration: 0.3 } },
+}
+
 export function AnalogyBlock({ block }: AnalogyBlockProps) {
+  const { ref, isInView } = useBlockInView()
+
   return (
-    <div className="group my-4 rounded-[10px] border border-border bg-surface p-[22px]">
+    <div ref={ref} className="group my-4 rounded-[10px] border border-border bg-surface p-[22px]">
       <p className="mb-4 text-sm font-semibold text-foreground">
         {block.title}
       </p>
@@ -30,37 +39,69 @@ export function AnalogyBlock({ block }: AnalogyBlockProps) {
         </span>
       </div>
 
-      <div className="flex flex-col gap-2">
+      <motion.div
+        className="flex flex-col gap-2"
+        initial="hidden"
+        animate={isInView ? "visible" : "hidden"}
+        variants={{
+          hidden: { opacity: 0 },
+          visible: {
+            opacity: 1,
+            transition: { staggerChildren: 0.1, duration: 0.2 },
+          },
+        }}
+      >
         {block.mappings.map((mapping, idx) => (
-          <div
+          <motion.div
             key={idx}
             className="grid grid-cols-[1fr_auto_1fr] items-start gap-x-3"
+            variants={rowVariants}
           >
-            <div className="rounded-lg border-l-2 border-l-nebula-cyan bg-nebula-cyan-bg px-3 py-2">
+            <motion.div
+              className="rounded-lg border-l-2 border-l-nebula-cyan bg-nebula-cyan-bg px-3 py-2"
+              initial={{ opacity: 0, x: -8 }}
+              animate={isInView ? { opacity: 1, x: 0 } : { opacity: 0, x: -8 }}
+              transition={{ duration: 0.3, delay: idx * 0.1 }}
+            >
               <p className="text-[13px] leading-relaxed text-text-secondary">
                 {mapping.base}
               </p>
-            </div>
-            <span className="mt-2 font-mono text-sm text-text-muted">
+            </motion.div>
+            <motion.span
+              className="mt-2 font-sans text-sm text-text-muted"
+              initial={{ opacity: 0, scale: 0 }}
+              animate={isInView ? { opacity: 1, scale: 1 } : { opacity: 0, scale: 0 }}
+              transition={{ duration: 0.2, delay: idx * 0.1 + 0.15 }}
+            >
               {"\u2192"}
-            </span>
-            <div className="rounded-lg border-l-2 border-l-nebula-amber bg-nebula-amber-bg px-3 py-2">
+            </motion.span>
+            <motion.div
+              className="rounded-lg border-l-2 border-l-nebula-amber bg-nebula-amber-bg px-3 py-2"
+              initial={{ opacity: 0, x: 8 }}
+              animate={isInView ? { opacity: 1, x: 0 } : { opacity: 0, x: 8 }}
+              transition={{ duration: 0.3, delay: idx * 0.1 + 0.2 }}
+            >
               <p className="text-[13px] leading-relaxed text-text-secondary">
                 {mapping.target}
               </p>
-            </div>
-          </div>
+            </motion.div>
+          </motion.div>
         ))}
-      </div>
+      </motion.div>
 
-      <div className="mt-4 rounded-lg border-l-2 border-l-nebula-red bg-nebula-red-bg p-[14px_18px]">
-        <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-widest text-nebula-red">
+      <motion.div
+        className="mt-4 rounded-lg border-l-2 border-l-nebula-rose bg-nebula-rose-bg p-[14px_18px]"
+        initial={{ opacity: 0, y: 10 }}
+        animate={isInView ? { opacity: 1, y: 0 } : { opacity: 0, y: 10 }}
+        transition={{ duration: 0.35, delay: block.mappings.length * 0.1 + 0.3 }}
+      >
+        <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-widest text-nebula-rose">
           Where it breaks down
         </p>
         <p className="text-[13px] leading-relaxed text-text-secondary">
           <InlineMarkdown>{block.breaks}</InlineMarkdown>
         </p>
-      </div>
+      </motion.div>
 
       <SourceBadge sourceSlides={block.source_slides} />
     </div>

@@ -1,10 +1,21 @@
-import { render, screen, fireEvent } from "@testing-library/react"
-import { describe, expect, it } from "vitest"
+import { render, screen, fireEvent, act } from "@testing-library/react"
+import { describe, expect, it, vi, afterEach } from "vitest"
 
 import { DiagramBlock } from "./DiagramBlock"
 
+function advanceNodeReveals(nodeCount: number) {
+  for (let i = 0; i < nodeCount; i++) {
+    act(() => { vi.advanceTimersByTime(80) })
+  }
+}
+
 describe("DiagramBlock", () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
   it("renders flowchart type", () => {
+    vi.useFakeTimers()
     render(
       <DiagramBlock
         block={{
@@ -21,12 +32,15 @@ describe("DiagramBlock", () => {
       />
     )
 
+    advanceNodeReveals(2)
+
     expect(screen.getByText("Flow")).toBeInTheDocument()
     expect(screen.getByText("Node 1")).toBeInTheDocument()
     expect(screen.getByText("Node 2")).toBeInTheDocument()
   })
 
   it("renders tree type", () => {
+    vi.useFakeTimers()
     render(
       <DiagramBlock
         block={{
@@ -43,11 +57,14 @@ describe("DiagramBlock", () => {
       />
     )
 
+    advanceNodeReveals(2)
+
     expect(screen.getByText("Root")).toBeInTheDocument()
     expect(screen.getByText("Child")).toBeInTheDocument()
   })
 
   it("renders graph type", () => {
+    vi.useFakeTimers()
     render(
       <DiagramBlock
         block={{
@@ -64,12 +81,15 @@ describe("DiagramBlock", () => {
       />
     )
 
+    advanceNodeReveals(2)
+
     expect(screen.getByText("Graph")).toBeInTheDocument()
     expect(screen.getByText("Node A")).toBeInTheDocument()
     expect(screen.getByText("Node B")).toBeInTheDocument()
   })
 
   it("renders er type", () => {
+    vi.useFakeTimers()
     render(
       <DiagramBlock
         block={{
@@ -86,12 +106,15 @@ describe("DiagramBlock", () => {
       />
     )
 
+    advanceNodeReveals(2)
+
     expect(screen.getByText("ER Diagram")).toBeInTheDocument()
     expect(screen.getByText("User")).toBeInTheDocument()
     expect(screen.getByText("Order")).toBeInTheDocument()
   })
 
   it("renders cycle type", () => {
+    vi.useFakeTimers()
     render(
       <DiagramBlock
         block={{
@@ -108,11 +131,14 @@ describe("DiagramBlock", () => {
       />
     )
 
+    advanceNodeReveals(2)
+
     expect(screen.getByText("Circle 1")).toBeInTheDocument()
     expect(screen.getByText("Circle 2")).toBeInTheDocument()
   })
 
   it("shows description on node click", () => {
+    vi.useFakeTimers()
     render(
       <DiagramBlock
         block={{
@@ -128,9 +154,10 @@ describe("DiagramBlock", () => {
       />
     )
 
+    advanceNodeReveals(1)
+
     expect(screen.queryByText("This is the description")).not.toBeInTheDocument()
 
-    // React Flow wraps nodes in divs with data-id attribute
     const nodeEl = screen.getByText("Click Me")
     fireEvent.click(nodeEl)
 

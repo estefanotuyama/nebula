@@ -27,10 +27,10 @@ describe("deriveSectionColors", () => {
     const blocks = [
       { type: "heading", level: "1", color: "cyan" },
       { type: "text" },
-      { type: "heading", level: "2", color: "purple" },
+      { type: "heading", level: "2", color: "violet" },
       { type: "text" },
     ]
-    expect(deriveSectionColors(blocks)).toEqual(["cyan", "cyan", "purple", "purple"])
+    expect(deriveSectionColors(blocks)).toEqual(["cyan", "cyan", "violet", "violet"])
   })
 
   it("h3 does not override section color", () => {
@@ -60,25 +60,25 @@ describe("deriveSectionColors", () => {
 
   it("handles heading with null color", () => {
     const blocks = [
-      { type: "heading", level: "1", color: "teal" },
+      { type: "heading", level: "1", color: "emerald" },
       { type: "text" },
       { type: "heading", level: "2", color: null },
       { type: "text" },
     ]
-    expect(deriveSectionColors(blocks)).toEqual(["teal", "teal", "teal", "teal"])
+    expect(deriveSectionColors(blocks)).toEqual(["emerald", "emerald", "emerald", "emerald"])
   })
 
   it("supports numeric level values", () => {
     const blocks = [
-      { type: "heading", level: 1, color: "indigo" },
+      { type: "heading", level: 1, color: "violet" },
       { type: "text" },
     ]
-    expect(deriveSectionColors(blocks)).toEqual(["indigo", "indigo"])
+    expect(deriveSectionColors(blocks)).toEqual(["violet", "violet"])
   })
 
   it("cycles through multiple sections correctly", () => {
     const blocks = [
-      { type: "heading", level: "1", color: "green" },
+      { type: "heading", level: "1", color: "emerald" },
       { type: "text" },
       { type: "heading", level: "2", color: "amber" },
       { type: "text" },
@@ -86,7 +86,7 @@ describe("deriveSectionColors", () => {
       { type: "text" },
     ]
     expect(deriveSectionColors(blocks)).toEqual([
-      "green", "green", "amber", "amber", "rose", "rose",
+      "emerald", "emerald", "amber", "amber", "rose", "rose",
     ])
   })
 })

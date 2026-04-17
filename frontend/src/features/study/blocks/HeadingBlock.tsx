@@ -1,3 +1,7 @@
+import { motion } from "framer-motion"
+import type { NebulaColor } from "@/features/study/lib/sectionColors"
+import { sectionColorMap } from "@/features/study/lib/sectionColors"
+import { useBlockInView } from "@/features/study/useBlockInView"
 import { SourceBadge } from "./SourceBadge"
 
 interface HeadingBlockProps {
@@ -8,6 +12,7 @@ interface HeadingBlockProps {
     color?: string | null
     source_slides: number[]
   }
+  sectionColor?: NebulaColor
 }
 
 const headingStyles: Record<string, { size: string; fontWeight: string; color: string; marginTop: string }> = {
@@ -31,18 +36,34 @@ const headingStyles: Record<string, { size: string; fontWeight: string; color: s
   },
 }
 
-export function HeadingBlock({ block }: HeadingBlockProps) {
+export function HeadingBlock({ block, sectionColor }: HeadingBlockProps) {
   const level = String(block.level) as "1" | "2" | "3"
   const style = headingStyles[level]
   const Tag = `h${level}` as "h1" | "h2" | "h3"
+  const { ref, isInView } = useBlockInView()
+  const showUnderline = (level === "1" || level === "2") && sectionColor
+  const colorClasses = sectionColor ? sectionColorMap[sectionColor] : null
 
   return (
-    <div className={`group ${style.marginTop} mb-2`}>
+    <div ref={ref} className={`group ${style.marginTop} mb-2`}>
       <Tag
         className={`${style.size} ${style.fontWeight} ${style.color} m-0`}
       >
         {block.text}
       </Tag>
+      {showUnderline && colorClasses && (
+        <motion.div
+          className={`mt-2 h-0.5 ${colorClasses.bg} rounded-full`}
+          style={{
+            originX: 0,
+            background: `var(--nebula-${sectionColor})`,
+            opacity: 0.4,
+          }}
+          initial={{ scaleX: 0 }}
+          animate={isInView ? { scaleX: 1 } : { scaleX: 0 }}
+          transition={{ duration: 0.5, ease: "easeOut", delay: 0.2 }}
+        />
+      )}
       <SourceBadge sourceSlides={block.source_slides} />
     </div>
   )

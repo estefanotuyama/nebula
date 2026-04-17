@@ -1,6 +1,9 @@
 import { useState } from "react"
+import { motion } from "framer-motion"
 import type { NebulaColor } from "@/features/study/lib/sectionColors"
 import { sectionColorMap } from "@/features/study/lib/sectionColors"
+import { useBlockInView } from "@/features/study/useBlockInView"
+import { staggerItemVariants } from "@/features/study/lib/animationVariants"
 import { SourceBadge } from "./SourceBadge"
 
 interface QuizBlockProps {
@@ -20,6 +23,7 @@ export function QuizBlock({ block, sectionColor }: QuizBlockProps) {
   const [selected, setSelected] = useState<string | null>(null)
   const [input, setInput] = useState("")
   const [checked, setChecked] = useState(false)
+  const { ref, isInView } = useBlockInView()
 
   const userAnswer = block.quiz_type === "fill_blank" ? input.trim() : selected
   const isCorrect =
@@ -43,14 +47,25 @@ export function QuizBlock({ block, sectionColor }: QuizBlockProps) {
   const colorClasses = sectionColor ? sectionColorMap[sectionColor] : null
 
   return (
-    <div className="group my-4">
+    <div ref={ref} className="group my-4">
       <div className={`rounded-[10px] ${colorClasses ? `border-l-2 ${colorClasses.borderLeft} ${colorClasses.bg}` : "border border-border bg-surface"} p-[22px]`}>
         <p className="mb-4 text-sm font-semibold text-foreground">
           {block.question}
         </p>
 
         {block.quiz_type !== "fill_blank" && (
-          <div className="flex flex-col gap-2">
+          <motion.div
+            className="flex flex-col gap-2"
+            initial="hidden"
+            animate={isInView ? "visible" : "hidden"}
+            variants={{
+              hidden: { opacity: 0 },
+              visible: {
+                opacity: 1,
+                transition: { staggerChildren: 0.08, duration: 0.2 },
+              },
+            }}
+          >
             {options.map((option) => {
               const isSelected = selected === option
               const showResult = checked && isSelected
@@ -62,11 +77,11 @@ export function QuizBlock({ block, sectionColor }: QuizBlockProps) {
 
               if (showResult) {
                 optionClasses += isCorrect
-                  ? " border-nebula-green bg-nebula-green-bg text-nebula-green"
-                  : " border-nebula-red bg-nebula-red-bg text-nebula-red"
+                  ? " border-nebula-emerald bg-nebula-emerald-bg text-nebula-emerald"
+                  : " border-nebula-rose bg-nebula-rose-bg text-nebula-rose"
               } else if (checked && isCorrectOption) {
                 optionClasses +=
-                  " border-nebula-green bg-nebula-green-bg text-nebula-green"
+                  " border-nebula-emerald bg-nebula-emerald-bg text-nebula-emerald"
               } else if (isSelected) {
                 optionClasses +=
                   " border-text-muted bg-surface-subtle text-foreground"
@@ -76,18 +91,19 @@ export function QuizBlock({ block, sectionColor }: QuizBlockProps) {
               }
 
               return (
-                <button
+                <motion.button
                   key={option}
                   type="button"
                   onClick={() => !checked && setSelected(option)}
                   disabled={checked}
-                  className={optionClasses}
+                  className={`${optionClasses}${checked && isCorrectOption && isCorrect ? " animate-correct-pulse" : ""}`}
+                  variants={staggerItemVariants}
                 >
                   {option}
-                </button>
+                </motion.button>
               )
             })}
-          </div>
+          </motion.div>
         )}
 
         {block.quiz_type === "fill_blank" && (
@@ -122,20 +138,28 @@ export function QuizBlock({ block, sectionColor }: QuizBlockProps) {
           )}
 
           {checked && (
-            <span
-              className={`text-sm font-medium ${isCorrect ? "text-nebula-green" : "text-nebula-red"}`}
+            <motion.span
+              className={`text-sm font-medium ${isCorrect ? "text-nebula-emerald" : "text-nebula-rose"}`}
+              initial={{ opacity: 0, scale: 0.8 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ duration: 0.3, ease: [0.34, 1.56, 0.64, 1] }}
             >
               {isCorrect ? "Correct!" : "Incorrect"}
-            </span>
+            </motion.span>
           )}
         </div>
 
         {checked && (
-          <div className="mt-4 rounded-lg border border-border bg-surface-subtle px-4 py-3">
+          <motion.div
+            className="mt-4 rounded-lg border border-border bg-surface-subtle px-4 py-3"
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.35, ease: "easeOut" }}
+          >
             <p className="text-[13px] leading-relaxed text-text-secondary">
               {block.explanation}
             </p>
-          </div>
+          </motion.div>
         )}
       </div>
 
