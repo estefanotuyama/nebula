@@ -22,7 +22,7 @@ export function TimelineBlock({ block }: TimelineBlockProps) {
         <h3 className="mb-3 text-[16px] font-semibold leading-[26px] text-foreground">{block.title}</h3>
       )}
       <div
-        className={`flex ${isHorizontal ? "flex-row" : "flex-col"} items-center gap-2`}
+        className={`flex ${isHorizontal ? "flex-row items-center" : "flex-col items-start"} gap-0`}
       >
         {block.steps.map((step, idx) => {
           const isActive = activeIndex === idx
@@ -31,12 +31,12 @@ export function TimelineBlock({ block }: TimelineBlockProps) {
           return (
             <div
               key={idx}
-              className={`flex ${isHorizontal ? "flex-col" : "flex-row"} items-center gap-2`}
+              className={`flex ${isHorizontal ? "flex-row" : "flex-col"} items-center`}
             >
               <button
                 type="button"
                 onClick={() => setActiveIndex(isActive ? null : idx)}
-                className={`flex h-8 w-8 items-center justify-center rounded-full border-2 text-sm font-medium transition-all hover:scale-105 ${
+                className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2 text-sm font-medium transition-all hover:scale-105 ${
                   isActive
                     ? "border-nebula-cyan bg-nebula-cyan text-background"
                     : isCompleted
@@ -48,8 +48,8 @@ export function TimelineBlock({ block }: TimelineBlockProps) {
               </button>
               {idx < block.steps.length - 1 && (
                 <div
-                  className={`h-0.5 w-8 ${
-                    isHorizontal ? "h-0.5 w-8" : "h-8 w-0.5"
+                  className={`${
+                    isHorizontal ? "h-0.5 w-8" : "ml-[15px] h-8 w-0.5"
                   } ${isCompleted ? "bg-nebula-green" : "bg-border"}`}
                 />
               )}

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react"
 import { useParams, useNavigate } from "react-router"
+import { AnimatePresence, motion } from "framer-motion"
 
 import { Button } from "@/components/ui/button"
 import { apiFetch, type StudyDetail, type FolderPathItem } from "@/lib/api"
@@ -114,11 +115,21 @@ function StudyBlocks({ blocks }: { blocks: unknown[] }) {
   )
 
   return (
-    <div>
-      {blocks.map((block, i) => (
-        <BlockRenderer key={i} block={block} sectionColor={sectionColors[i] ?? undefined} />
-      ))}
-    </div>
+    <AnimatePresence>
+      {blocks.map((block, i) => {
+        const blockId = (block as { id?: string }).id ?? `block-${i}`
+        return (
+          <motion.div
+            key={blockId}
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.3, delay: i * 0.03 }}
+          >
+            <BlockRenderer block={block} sectionColor={sectionColors[i] ?? undefined} />
+          </motion.div>
+        )
+      })}
+    </AnimatePresence>
   )
 }
 

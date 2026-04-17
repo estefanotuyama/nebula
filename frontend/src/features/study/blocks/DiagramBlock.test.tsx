@@ -1,5 +1,4 @@
-import { render, screen } from "@testing-library/react"
-import userEvent from "@testing-library/user-event"
+import { render, screen, fireEvent } from "@testing-library/react"
 import { describe, expect, it } from "vitest"
 
 import { DiagramBlock } from "./DiagramBlock"
@@ -113,9 +112,7 @@ describe("DiagramBlock", () => {
     expect(screen.getByText("Circle 2")).toBeInTheDocument()
   })
 
-  it("shows description on node click", async () => {
-    const user = userEvent.setup()
-
+  it("shows description on node click", () => {
     render(
       <DiagramBlock
         block={{
@@ -133,7 +130,9 @@ describe("DiagramBlock", () => {
 
     expect(screen.queryByText("This is the description")).not.toBeInTheDocument()
 
-    await user.click(screen.getByText("Click Me"))
+    // React Flow wraps nodes in divs with data-id attribute
+    const nodeEl = screen.getByText("Click Me")
+    fireEvent.click(nodeEl)
 
     expect(screen.getByText("This is the description")).toBeInTheDocument()
   })

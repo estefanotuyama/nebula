@@ -1,11 +1,17 @@
 import { render, screen } from "@testing-library/react"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
+
+vi.mock("katex", () => ({
+  default: {
+    renderToString: (latex: string) => `<span class="katex">${latex}</span>`,
+  },
+}))
 
 import { FormulaBlock } from "./FormulaBlock"
 
 describe("FormulaBlock", () => {
-  it("renders LaTeX formula", () => {
-    render(
+  it("renders LaTeX formula via KaTeX", () => {
+    const { container } = render(
       <FormulaBlock
         block={{
           type: "formula",
@@ -17,7 +23,9 @@ describe("FormulaBlock", () => {
       />
     )
 
-    expect(screen.getByText("E = mc^2")).toBeInTheDocument()
+    const katexEl = container.querySelector(".katex")
+    expect(katexEl).toBeInTheDocument()
+    expect(katexEl?.textContent).toBe("E = mc^2")
   })
 
   it("renders description when provided", () => {
@@ -37,7 +45,7 @@ describe("FormulaBlock", () => {
   })
 
   it("renders variable symbols and meanings", () => {
-    render(
+    const { container } = render(
       <FormulaBlock
         block={{
           type: "formula",
@@ -53,9 +61,9 @@ describe("FormulaBlock", () => {
       />
     )
 
-    expect(screen.getByText("F")).toBeInTheDocument()
+    const katexEls = container.querySelectorAll(".katex")
+    expect(katexEls.length).toBeGreaterThanOrEqual(4) // 1 formula + 3 variables
     expect(screen.getByText("force")).toBeInTheDocument()
-    expect(screen.getByText("m")).toBeInTheDocument()
     expect(screen.getByText("mass")).toBeInTheDocument()
   })
 

@@ -72,3 +72,8 @@ known-first-party = ["app"]
 [tool.ruff.format]
 quote-style = "double"
 indent-style = "space"
+
+[dependency-groups]
+dev = [
+    "fpdf2>=2.8.7",
+]

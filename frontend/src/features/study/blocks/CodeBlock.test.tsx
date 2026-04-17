@@ -1,5 +1,10 @@
 import { render, screen } from "@testing-library/react"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
+
+// Mock shiki so the hook always returns null (fallback to plain text)
+vi.mock("shiki", () => ({
+  codeToHtml: vi.fn().mockRejectedValue(new Error("mocked")),
+}))
 
 import { CodeBlock } from "./CodeBlock"
 

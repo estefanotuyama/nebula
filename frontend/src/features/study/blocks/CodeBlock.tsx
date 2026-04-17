@@ -1,6 +1,7 @@
 import type { NebulaColor } from "@/features/study/lib/sectionColors"
 import { sectionColorMap } from "@/features/study/lib/sectionColors"
 import { SourceBadge } from "./SourceBadge"
+import { useHighlightedCode } from "./useHighlightedCode"
 
 interface CodeBlockProps {
   block: {
@@ -16,6 +17,7 @@ interface CodeBlockProps {
 
 export function CodeBlock({ block, sectionColor }: CodeBlockProps) {
   const colorClasses = sectionColor ? sectionColorMap[sectionColor] : null
+  const highlightedHtml = useHighlightedCode(block.code, block.language)
 
   return (
     <div className="group my-4">
@@ -30,11 +32,18 @@ export function CodeBlock({ block, sectionColor }: CodeBlockProps) {
             {block.language}
           </span>
         </div>
-        <pre className="m-0 overflow-x-auto whitespace-pre p-[14px_16px]">
-          <code className="font-mono text-[12.5px] leading-[1.7] text-code-text">
-            {block.code}
-          </code>
-        </pre>
+        {highlightedHtml ? (
+          <div
+            className="overflow-x-auto p-[14px_16px] [&_pre]:m-0 [&_pre]:bg-transparent [&_code]:text-[12.5px] [&_code]:leading-[1.7]"
+            dangerouslySetInnerHTML={{ __html: highlightedHtml }}
+          />
+        ) : (
+          <pre className="m-0 overflow-x-auto whitespace-pre p-[14px_16px]">
+            <code className="font-mono text-[12.5px] leading-[1.7] text-code-text">
+              {block.code}
+            </code>
+          </pre>
+        )}
       </div>
       {block.explanation && (
         <p className="mt-1.5 text-[12.5px] leading-relaxed italic text-text-muted">

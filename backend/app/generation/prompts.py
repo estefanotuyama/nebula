@@ -424,6 +424,15 @@ Visual representation of relationships between concepts. Clicking a node reveals
 - `"solid"` edges: strong, required relationships
 - Keep to 4-8 nodes max. More than that becomes unreadable.
 
+**Layout Engine Notes:**
+Diagrams are rendered with an automatic layout engine (dagre). Keep these in mind:
+- For `flowchart` and `tree`: layout flows top-to-bottom. Structure your edges to reflect a clear top-down hierarchy.
+- For `er`: layout flows left-to-right. Structure entities and relationships horizontally.
+- For `cycle`: nodes are arranged in a circle. Edges should form a cycle (last node connects back to first).
+- For `graph`: layout is top-to-bottom. Use edge labels to clarify relationships.
+- Keep node labels SHORT (1-3 words). Long labels overflow the node boundaries.
+- Edge `from`/`to` fields must reference valid node `id` values.
+
 **Example:**
 ```json
 {
@@ -463,6 +472,16 @@ Mathematical or logical expressions with plain-language explanation and variable
 - ALWAYS include `description` — a formula without explanation is useless for learning.
 - ALWAYS include `variables` when there are named symbols.
 - Follow the concreteness fading pattern: the text block BEFORE a formula should explain the concept in plain words and with an example. The formula is the abstract representation that follows.
+
+**LaTeX Guidelines (rendered with KaTeX):**
+The `latex` field is rendered using KaTeX. Follow these rules strictly:
+- Use `\\text{}` for text inside formulas (not `\\mathrm{}` for multi-word text)
+- Supported environments: `aligned`, `cases`, `matrix`, `bmatrix`, `pmatrix`. Do NOT use `align`, `equation`, or `multline`
+- Do NOT use `\\newcommand`, `\\def`, or custom macro definitions
+- For logical symbols: use `\\iff`, `\\implies`, `\\land`, `\\lor`, `\\neg`
+- For set notation: use `\\in`, `\\subseteq`, `\\cup`, `\\cap`, `\\mathbb{R}`, `\\mathbb{N}`
+- Variable symbols in the `variables` array should be single LaTeX expressions (e.g., `R`, `\\sigma`, `\\alpha_i`) — they are also rendered with KaTeX inline
+- Ensure all braces are properly balanced and all commands are standard KaTeX-supported commands
 
 **Example:**
 ```json
