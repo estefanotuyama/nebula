@@ -12,13 +12,44 @@ from starlette.requests import Request
 
 from app.core.database import async_session
 from app.core.exceptions import GenerationError
+from app.core.supabase import upload_file
 from app.generation.generator import generate_study_content_stream
-from app.generation.parser import parse_pdf, parse_pptx
+from app.generation.parser import ParsedSlides, parse_pdf, parse_pptx
 from app.generation.schemas import StudyContent
 from app.generation.validator import validate_study_content
 from app.studies.models import Study
 
 logger = logging.getLogger(__name__)
+
+_MIME_TO_EXT: dict[str, str] = {
+    "image/png": "png",
+    "image/jpeg": "jpg",
+    "image/webp": "webp",
+    "image/heic": "heic",
+    "image/heif": "heif",
+}
+
+
+async def _upload_study_images(
+    parsed: ParsedSlides,
+    study_id: uuid.UUID,
+) -> dict[tuple[int, int], str]:
+    """Upload all extracted images to Supabase in parallel.
+
+    Returns a mapping of ``(slide_number, image_index)`` to public URL.
+    """
+    images = [img for slide in parsed.slides for img in slide.images]
+    if not images:
+        return {}
+
+    async def _upload_one(img):
+        ext = _MIME_TO_EXT.get(img.mime_type, "png")
+        filename = f"images/slide{img.slide_number}_img{img.image_index}.{ext}"
+        url = await upload_file(img.data, filename, study_id)
+        return (img.slide_number, img.image_index), url
+
+    results = await asyncio.gather(*[_upload_one(img) for img in images])
+    return dict(results)
 
 
 def _progress_event(step: str, progress: int, message: str) -> dict:
@@ -101,6 +132,9 @@ async def study_stream(
             if await request.is_disconnected():
                 return
 
+            # --- Step 2b: Upload extracted images ---
+            image_url_map = await _upload_study_images(parsed, study_id)
+
             # --- Step 3: Generate ---
             yield _progress_event("generating", 60, "Starting generation...")
 
@@ -135,7 +169,12 @@ async def study_stream(
 
             study.title = content.title
             study.summary = content.summary
-            study.blocks = [block.model_dump(by_alias=True) for block in content.blocks]
+            blocks = [block.model_dump(by_alias=True) for block in content.blocks]
+            for b in blocks:
+                if b["type"] == "image_ref":
+                    key = (b["slide_number"], b["image_index"])
+                    b["image_url"] = image_url_map.get(key, "")
+            study.blocks = blocks
             study.status = "ready"
             study.generated_at = datetime.now(UTC)
             await session.commit()
