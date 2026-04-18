@@ -1,4 +1,5 @@
 import { lazy, Suspense } from "react"
+import { MessageCircle } from "lucide-react"
 import type { NebulaColor } from "@/features/study/lib/sectionColors"
 import { HeadingBlock } from "./HeadingBlock"
 import { TextBlock } from "./TextBlock"
@@ -49,6 +50,7 @@ type Block =
 interface BlockRendererProps {
   block: Block
   sectionColor?: NebulaColor
+  onChatBlock?: (block: Block) => void
 }
 
 const blockMap = {
@@ -70,10 +72,28 @@ const blockMap = {
   predict_reveal: PredictRevealBlock,
 }
 
-export function BlockRenderer({ block, sectionColor }: BlockRendererProps) {
+const chatExcludedTypes = new Set(["heading"])
+
+export function BlockRenderer({ block, sectionColor, onChatBlock }: BlockRendererProps) {
   const Component = blockMap[block.type as keyof typeof blockMap]
   if (!Component) return null
-  return <Component block={block as Parameters<typeof Component>[0]["block"]} sectionColor={sectionColor as never} />
+
+  const showChatAction = onChatBlock && !chatExcludedTypes.has(block.type)
+
+  return (
+    <div className="group/chat relative">
+      <Component block={block as Parameters<typeof Component>[0]["block"]} sectionColor={sectionColor as never} />
+      {showChatAction && (
+        <button
+          onClick={() => onChatBlock(block)}
+          className="absolute -right-10 top-1 flex size-7 items-center justify-center rounded-md text-text-muted opacity-0 transition-all hover:bg-surface-hover hover:text-foreground group-hover/chat:opacity-100"
+          title="Ask AI about this"
+        >
+          <MessageCircle className="size-3.5" />
+        </button>
+      )}
+    </div>
+  )
 }
 
 export type { Block, BlockRendererProps }

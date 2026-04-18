@@ -15,6 +15,9 @@ class Settings(BaseSettings):
     SUPABASE_URL: str = ""
     SUPABASE_SECRET_KEY: str = ""
     SUPABASE_STORAGE_BUCKET: str = "studydocs"
+    OPENAI_API_KEY: str = ""
+    CHAT_MODEL: str = "gpt-4o-mini"
+    CHAT_TEMPERATURE: float = 0.7
 
 
 settings = Settings()
