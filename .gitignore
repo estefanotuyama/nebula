@@ -62,3 +62,5 @@ backend/.venv/
 .mypy_cache/
 .pytest_cache/
 backend/uploads/
+docs/next_steps.md
+STUDY-CHAT-PLAN.md
