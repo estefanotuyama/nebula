@@ -1,6 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.chat.router import router as chat_router
 from app.core.exceptions import (
     BadRequestError,
     FileTooLargeError,
@@ -33,6 +34,7 @@ app.add_exception_handler(UnsupportedFileTypeError, unsupported_file_type_handle
 app.include_router(folders_router, prefix="/folders", tags=["folders"])
 app.include_router(studies_router, prefix="/studies", tags=["studies"])
 app.include_router(generation_router, prefix="/generation", tags=["generation"])
+app.include_router(chat_router, prefix="/studies", tags=["chat"])
 
 
 @app.get("/health")

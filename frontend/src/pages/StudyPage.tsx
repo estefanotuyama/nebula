@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState } from "react"
 import { useParams, useNavigate } from "react-router"
+import { MessageCircle } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { apiFetch, type StudyDetail, type FolderPathItem } from "@/lib/api"
-import { BlockRenderer } from "@/features/study/blocks/BlockRenderer"
+import { BlockRenderer, type Block } from "@/features/study/blocks/BlockRenderer"
 import { AnimatedBlock } from "@/features/study/blocks/AnimatedBlock"
 import { deriveSectionColors } from "@/features/study/lib/sectionColors"
 import { GenerationProgress } from "@/features/study/GenerationProgress"
+import { ChatPanel } from "@/features/study/chat/ChatPanel"
 import { useStudyStream } from "@/hooks/useStudyStream"
 
 function LoadingSkeleton() {
@@ -111,7 +113,13 @@ function StudyTitle({ title }: { title: string | null }) {
   )
 }
 
-function StudyBlocks({ blocks }: { blocks: unknown[] }) {
+function StudyBlocks({
+  blocks,
+  onChatBlock,
+}: {
+  blocks: unknown[]
+  onChatBlock?: (block: Block) => void
+}) {
   const sectionColors = useMemo(
     () => deriveSectionColors(blocks as { type: string; color?: string | null; level?: string | number }[]),
     [blocks],
@@ -124,7 +132,11 @@ function StudyBlocks({ blocks }: { blocks: unknown[] }) {
         const blockType = (block as { type: string }).type
         return (
           <AnimatedBlock key={blockId} blockType={blockType}>
-            <BlockRenderer block={block} sectionColor={sectionColors[i] ?? undefined} />
+            <BlockRenderer
+              block={block}
+              sectionColor={sectionColors[i] ?? undefined}
+              onChatBlock={onChatBlock}
+            />
           </AnimatedBlock>
         )
       })}
@@ -140,6 +152,8 @@ export default function StudyPage() {
   const [folderPath, setFolderPath] = useState<FolderPathItem[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [isChatOpen, setIsChatOpen] = useState(false)
+  const [chatBlockContext, setChatBlockContext] = useState<{ id?: string; type: string } | null>(null)
 
   const isProcessing = study?.status === "processing"
   const {
@@ -231,7 +245,36 @@ export default function StudyPage() {
       )}
 
       {study.status === "ready" && study.blocks !== null && (
-        <StudyBlocks blocks={study.blocks} />
+        <StudyBlocks
+          blocks={study.blocks}
+          onChatBlock={(block) => {
+            setChatBlockContext({ id: block.id, type: block.type })
+            setIsChatOpen(true)
+          }}
+        />
+      )}
+
+      {/* Chat FAB */}
+      {study.status === "ready" && !isChatOpen && (
+        <button
+          onClick={() => {
+            setChatBlockContext(null)
+            setIsChatOpen(true)
+          }}
+          className="fixed bottom-6 right-6 z-30 flex size-12 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg transition-transform hover:scale-105 active:scale-95"
+          title="Ask AI"
+        >
+          <MessageCircle className="size-5" />
+        </button>
+      )}
+
+      {/* Chat Panel */}
+      {isChatOpen && id && (
+        <ChatPanel
+          studyId={id}
+          blockContext={chatBlockContext}
+          onClose={() => setIsChatOpen(false)}
+        />
       )}
     </div>
   )

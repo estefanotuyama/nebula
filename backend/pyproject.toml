@@ -16,6 +16,7 @@ dependencies = [
     "pymupdf>=1.24",
     "google-genai>=1.72",
     "sse-starlette>=2.0",
+    "openai>=1.0",
 ]
 
 [project.optional-dependencies]
@@ -65,6 +66,7 @@ ignore = [
 "tests/**" = ["S", "T20"]
 "scripts/**" = ["S", "T20", "E501", "RUF001"]
 "app/generation/prompts.py" = ["E501", "RUF001"]  # embedded system prompt documentation
+"app/chat/prompts.py" = ["E501", "RUF001"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["app"]
