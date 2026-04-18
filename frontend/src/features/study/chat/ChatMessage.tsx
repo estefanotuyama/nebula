@@ -18,7 +18,7 @@ export function ChatMessageBubble({
     <div className={cn("flex", isUser ? "justify-end" : "justify-start")}>
       <div
         className={cn(
-          "max-w-[85%] rounded-xl px-3.5 py-2.5 text-sm leading-relaxed",
+          "max-w-[85%] rounded-xl px-3.5 py-2.5 text-base leading-relaxed",
           isUser
             ? "bg-primary/15 text-foreground"
             : "bg-surface text-foreground",

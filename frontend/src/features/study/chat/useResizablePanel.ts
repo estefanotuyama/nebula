@@ -1,0 +1,77 @@
+import { useCallback, useRef, useState } from "react"
+
+const STORAGE_KEY = "nebula-chat-panel-width"
+
+interface UseResizablePanelOptions {
+  minWidth: number
+  maxWidth: number
+  defaultWidth: number
+}
+
+function loadWidth(min: number, max: number, fallback: number): number {
+  const stored = localStorage.getItem(STORAGE_KEY)
+  if (stored) {
+    const parsed = Number(stored)
+    if (!Number.isNaN(parsed) && parsed >= min && parsed <= max) return parsed
+  }
+  return fallback
+}
+
+export function useResizablePanel({
+  minWidth,
+  maxWidth,
+  defaultWidth,
+}: UseResizablePanelOptions) {
+  const panelRef = useRef<HTMLDivElement>(null)
+  const [initialWidth] = useState(() => loadWidth(minWidth, maxWidth, defaultWidth))
+  const widthRef = useRef(initialWidth)
+
+  const handlePointerDown = useCallback(
+    (e: React.PointerEvent) => {
+      e.preventDefault()
+      ;(e.target as HTMLElement).setPointerCapture(e.pointerId)
+
+      const panel = panelRef.current
+      if (!panel) return
+
+      document.body.style.cursor = "col-resize"
+      document.body.style.userSelect = "none"
+      panel.classList.add("select-none")
+      panel.style.transition = "none"
+
+      let rafId = 0
+      let latestX = 0
+
+      function onPointerMove(ev: PointerEvent) {
+        latestX = ev.clientX
+        if (rafId) return
+        rafId = requestAnimationFrame(() => {
+          rafId = 0
+          const w = Math.min(
+            maxWidth,
+            Math.max(minWidth, window.innerWidth - latestX),
+          )
+          widthRef.current = w
+          panel!.style.width = `${w}px`
+        })
+      }
+
+      function onPointerUp() {
+        if (rafId) cancelAnimationFrame(rafId)
+        document.body.style.cursor = ""
+        document.body.style.userSelect = ""
+        panel!.classList.remove("select-none")
+        panel!.style.transition = ""
+        localStorage.setItem(STORAGE_KEY, String(widthRef.current))
+        document.removeEventListener("pointermove", onPointerMove)
+        document.removeEventListener("pointerup", onPointerUp)
+      }
+
+      document.addEventListener("pointermove", onPointerMove)
+      document.addEventListener("pointerup", onPointerUp)
+    },
+    [minWidth, maxWidth],
+  )
+
+  return { panelRef, initialWidth, handlePointerDown }
+}

@@ -1,10 +1,10 @@
 import { useEffect, useRef } from "react"
 import { X } from "lucide-react"
-import { cn } from "@/lib/utils"
 import { ChatMessageBubble } from "./ChatMessage"
 import { ChatInput } from "./ChatInput"
 import { SuggestedQuestions } from "./SuggestedQuestions"
 import { useChatStream } from "./useChatStream"
+import { useResizablePanel } from "./useResizablePanel"
 
 interface ChatPanelProps {
   studyId: string
@@ -15,6 +15,11 @@ interface ChatPanelProps {
 export function ChatPanel({ studyId, blockContext, onClose }: ChatPanelProps) {
   const { messages, isStreaming, error, sendMessage, resetChat } =
     useChatStream()
+  const { panelRef, initialWidth, handlePointerDown } = useResizablePanel({
+    minWidth: 320,
+    maxWidth: 700,
+    defaultWidth: 400,
+  })
   const scrollRef = useRef<HTMLDivElement>(null)
 
   // Auto-scroll to bottom on new messages
@@ -46,12 +51,18 @@ export function ChatPanel({ studyId, blockContext, onClose }: ChatPanelProps) {
 
       {/* Panel */}
       <div
-        className={cn(
-          "fixed right-0 top-0 z-50 flex h-dvh w-full flex-col border-l border-border bg-background",
-          "md:w-[400px]",
-          "animate-in slide-in-from-right duration-200",
-        )}
+        ref={panelRef}
+        className="fixed right-0 top-0 z-50 flex h-dvh w-full flex-col border-l border-border bg-background animate-in slide-in-from-right duration-200 md:w-auto"
+        style={{ width: window.innerWidth >= 768 ? initialWidth : undefined }}
       >
+        {/* Drag handle */}
+        <div
+          onPointerDown={handlePointerDown}
+          className="group absolute left-0 top-0 z-10 hidden h-full w-1.5 cursor-col-resize md:block"
+        >
+          <div className="absolute inset-y-0 left-0 w-0.5 bg-primary/40 opacity-0 transition-opacity group-hover:opacity-100" />
+        </div>
+
         {/* Header */}
         <div className="flex items-center justify-between border-b border-border px-4 py-3">
           <div>

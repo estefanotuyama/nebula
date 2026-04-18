@@ -44,7 +44,7 @@ export function ChatInput({ onSend, isStreaming }: ChatInputProps) {
         ref={textareaRef}
         rows={1}
         placeholder="Ask about this content..."
-        className="flex-1 resize-none bg-transparent text-sm text-foreground placeholder:text-text-muted outline-none"
+        className="flex-1 resize-none bg-transparent text-base text-foreground placeholder:text-text-muted outline-none"
         onKeyDown={handleKeyDown}
         onInput={handleInput}
         disabled={isStreaming}
