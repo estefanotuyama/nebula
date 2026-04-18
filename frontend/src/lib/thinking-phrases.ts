@@ -1,5 +1,5 @@
 // ~100 short phrases displayed during study generation.
-// Cycled randomly every 3-6 seconds to create a dynamic "thinking" feel.
+// Cycled randomly every 4.5-9 seconds to create a dynamic "thinking" feel.
 export const THINKING_PHRASES: string[] = [
   // Analysis
   "Analyzing key concepts...",

@@ -1,4 +1,6 @@
 import { useState } from "react"
+import type { NebulaColor } from "@/features/study/lib/sectionColors"
+import { sectionColorMap } from "@/features/study/lib/sectionColors"
 import { InlineMarkdown } from "./InlineMarkdown"
 import { SourceBadge } from "./SourceBadge"
 
@@ -10,13 +12,15 @@ interface PredictRevealBlockProps {
     answer: string
     source_slides: number[]
   }
+  sectionColor?: NebulaColor
 }
 
-export function PredictRevealBlock({ block }: PredictRevealBlockProps) {
+export function PredictRevealBlock({ block, sectionColor }: PredictRevealBlockProps) {
   const [revealed, setRevealed] = useState(false)
+  const colorClasses = sectionColor ? sectionColorMap[sectionColor] : null
 
   return (
-    <div className="group my-[18px] rounded-[10px] border border-border bg-surface p-[22px]">
+    <div className={`group my-4 rounded-[10px] ${colorClasses ? `border-l-2 ${colorClasses.borderLeft} ${colorClasses.bg}` : "border border-border bg-surface"} p-[22px]`}>
       <p className="mb-4 text-sm font-semibold text-foreground">
         {block.question}
       </p>

@@ -13,7 +13,7 @@ interface ImageRefBlockProps {
 
 export function ImageRefBlock({ block }: ImageRefBlockProps) {
   return (
-    <div className="group my-[18px]">
+    <div className="group my-4">
       <div className="flex items-start gap-4 rounded-[10px] border border-border bg-surface p-[18px]">
         <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-surface-subtle text-text-muted">
           <svg

@@ -33,7 +33,7 @@ export function FolderCard({
         <Folder className="mb-2.5 size-5 text-text-muted opacity-50" />
         <p className="text-[15px] font-semibold text-foreground">{name}</p>
       </div>
-      <p className="mt-2 font-mono text-[11px] text-text-muted">
+      <p className="mt-2 font-sans text-[11px] text-text-muted">
         {itemCount} {itemCount === 1 ? "item" : "items"}
       </p>
 

@@ -31,7 +31,7 @@ function DropdownMenuItem({
       className={cn(
         "cursor-pointer rounded-md px-2.5 py-1.5 text-sm outline-none data-[highlighted]:bg-surface-hover",
         variant === "destructive"
-          ? "text-nebula-red"
+          ? "text-nebula-rose"
           : "text-foreground",
         className,
       )}

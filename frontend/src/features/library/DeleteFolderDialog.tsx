@@ -60,7 +60,7 @@ export function DeleteFolderDialog({
         </p>
 
         {error && (
-          <p className="mt-2 text-[13px] text-nebula-red">{error}</p>
+          <p className="mt-2 text-[13px] text-nebula-rose">{error}</p>
         )}
 
         <div className="mt-4 flex justify-end gap-2">

@@ -169,7 +169,7 @@ export default function UploadPage() {
 
       {/* Error */}
       {error && (
-        <p className="mb-4 text-sm text-nebula-red">{error}</p>
+        <p className="mb-4 text-sm text-nebula-rose">{error}</p>
       )}
 
       {/* Actions */}

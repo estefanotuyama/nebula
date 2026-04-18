@@ -17,7 +17,7 @@ function randomIndex(exclude: number): number {
 }
 
 function randomInterval(): number {
-  return 3000 + Math.random() * 3000
+  return 4500 + Math.random() * 4500
 }
 
 const FADE_DURATION = 400
