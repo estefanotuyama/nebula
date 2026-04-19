@@ -182,11 +182,14 @@ async def study_stream(
             yield _complete_event(str(study_id))
 
         except asyncio.CancelledError:
-            # Client disconnected — still finalize DB status if pipeline was running
+            # Client disconnected — current session/connection is likely dead,
+            # so use a fresh session to mark the study as failed.
             try:
-                if study and study.status == "processing":
-                    study.status = "failed"
-                    await session.commit()
+                async with async_session() as fresh:
+                    s = await fresh.get(Study, study_id)
+                    if s and s.status == "processing":
+                        s.status = "failed"
+                        await fresh.commit()
             except Exception:
                 logger.exception("Failed to update status after cancellation")
             raise
