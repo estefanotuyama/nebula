@@ -40,7 +40,7 @@ type Block =
   | { type: "code"; id?: string; language: string; code: string; title: string | null; explanation: string | null; source_slides: number[] }
   | { type: "formula"; id?: string; latex: string; description: string | null; variables: { symbol: string; meaning: string }[] | null; source_slides: number[] }
   | { type: "interactive"; id?: string; title: string; description: string; widget_type: "slider_chart" | "toggle_comparison" | "input_output" | "step_simulator"; config: Record<string, unknown>; source_slides: number[] }
-  | { type: "image_ref"; id?: string; slide_number: number; image_index: number; alt_text: string; explanation: string; source_slides: number[] }
+  | { type: "image_ref"; id?: string; slide_number: number; image_index: number; alt_text: string; explanation: string; image_url?: string; source_slides: number[] }
   | { type: "quiz"; id?: string; question: string; quiz_type: "multiple_choice" | "true_false" | "fill_blank"; options: string[] | null; correct_answer: string; explanation: string; source_slides: number[] }
   | { type: "analogy"; id?: string; title: string; base_domain: string; target_domain: string; mappings: { base: string; target: string }[]; breaks: string; source_slides: number[] }
   | { type: "worked_example"; id?: string; title: string; problem: string; subgoals: { label: string; steps: { action: string; reasoning: string }[] }[]; takeaway: string; source_slides: number[] }
