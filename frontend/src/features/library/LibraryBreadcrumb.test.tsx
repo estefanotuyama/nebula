@@ -11,16 +11,17 @@ describe("LibraryBreadcrumb", () => {
     { id: "f2", name: "BD2" },
   ]
 
-  it("renders all segment names with separators", () => {
+  it("renders ancestor segments with separators and current as title", () => {
     render(<LibraryBreadcrumb segments={segments} onNavigate={() => {}} />)
 
     expect(screen.getByText("Library")).toBeInTheDocument()
     expect(screen.getByText("2026")).toBeInTheDocument()
     expect(screen.getByText("BD2")).toBeInTheDocument()
-    expect(screen.getAllByText("/")).toHaveLength(2)
+    expect(screen.getAllByText("/")).toHaveLength(1)
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("BD2")
   })
 
-  it("calls onNavigate with segment id when non-last segment is clicked", async () => {
+  it("calls onNavigate when ancestor segment is clicked", async () => {
     const onNavigate = vi.fn()
     render(<LibraryBreadcrumb segments={segments} onNavigate={onNavigate} />)
 
@@ -31,11 +32,20 @@ describe("LibraryBreadcrumb", () => {
     expect(onNavigate).toHaveBeenCalledWith("f1")
   })
 
-  it("does not call onNavigate when last segment is clicked", async () => {
+  it("calls onNavigate via back arrow to parent", async () => {
     const onNavigate = vi.fn()
     render(<LibraryBreadcrumb segments={segments} onNavigate={onNavigate} />)
 
-    await userEvent.click(screen.getByText("BD2"))
-    expect(onNavigate).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByLabelText("Go back"))
+    expect(onNavigate).toHaveBeenCalledWith("f1")
+  })
+
+  it("renders only title with no back arrow at root", () => {
+    const rootSegments = [{ id: null, name: "Library" }]
+    render(<LibraryBreadcrumb segments={rootSegments} onNavigate={() => {}} />)
+
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Library")
+    expect(screen.queryByLabelText("Go back")).not.toBeInTheDocument()
+    expect(screen.queryByText("/")).not.toBeInTheDocument()
   })
 })

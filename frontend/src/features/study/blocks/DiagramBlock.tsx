@@ -2,6 +2,7 @@ import { memo, useEffect, useMemo, useState } from "react"
 import {
   ReactFlow,
   ReactFlowProvider,
+  Controls,
   Handle,
   Position,
   type Node,
@@ -55,7 +56,7 @@ const NebulaNode = memo(({ data }: { data: NebulaNodeData }) => {
         position={isHorizontal ? Position.Left : Position.Top}
         className="!opacity-0"
       />
-      <div className={`rounded-md px-4 py-2 text-sm font-medium ${styleClasses[data.nodeStyle] ?? styleClasses.default}`}>
+      <div className={`max-w-[12.5rem] rounded-md px-4 py-2 text-center text-sm font-medium whitespace-normal break-words ${styleClasses[data.nodeStyle] ?? styleClasses.default}`}>
         {data.label}
       </div>
       <Handle
@@ -71,8 +72,8 @@ NebulaNode.displayName = "NebulaNode"
 
 const nodeTypes = { nebulaNode: NebulaNode }
 
-const NODE_WIDTH = 160
-const NODE_HEIGHT = 50
+const NODE_WIDTH = 200
+const NODE_HEIGHT = 60
 
 function getDagreLayout(
   blockNodes: DiagramBlockProps["block"]["nodes"],
@@ -148,12 +149,19 @@ function getCycleLayout(
   return { nodes, edges }
 }
 
+function getContainerHeight(nodeCount: number): number {
+  if (nodeCount <= 3) return 280
+  if (nodeCount <= 6) return 380
+  return 500
+}
+
 export function DiagramBlock({ block }: DiagramBlockProps) {
   const [selectedNode, setSelectedNode] = useState<string | null>(null)
   const { ref, isInView } = useBlockInView()
   const [revealedCount, setRevealedCount] = useState(0)
 
   const direction = block.diagram_type === "er" ? "LR" as const : "TB" as const
+  const containerHeight = getContainerHeight(block.nodes.length)
 
   const { nodes: allNodes, edges: allEdges } = useMemo(() => {
     if (block.diagram_type === "cycle") {
@@ -188,7 +196,7 @@ export function DiagramBlock({ block }: DiagramBlockProps) {
         <h3 className="mb-3 text-[16px] font-semibold leading-[26px] text-foreground">{block.title}</h3>
       )}
 
-      <div className="h-[400px] rounded-lg border border-border bg-surface-subtle">
+      <div className="rounded-lg border border-border bg-surface-subtle" style={{ height: containerHeight }}>
         <ReactFlowProvider>
           <ReactFlow
             nodes={visibleNodes}
@@ -202,12 +210,13 @@ export function DiagramBlock({ block }: DiagramBlockProps) {
             nodesDraggable={false}
             nodesConnectable={false}
             elementsSelectable={false}
-            panOnDrag={false}
-            zoomOnScroll={false}
-            zoomOnDoubleClick={false}
-            preventScrolling={false}
+            panOnDrag
+            zoomOnScroll
+            preventScrolling
             proOptions={{ hideAttribution: true }}
-          />
+          >
+            <Controls showInteractive={false} />
+          </ReactFlow>
         </ReactFlowProvider>
       </div>
 

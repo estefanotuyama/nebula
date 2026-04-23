@@ -25,8 +25,7 @@ const colorMap: Record<string, string> = {
 function CardsLayout({ columns, isInView }: { columns: ComparisonBlockProps["block"]["columns"]; isInView: boolean }) {
   return (
     <motion.div
-      className="grid gap-4"
-      style={{ gridTemplateColumns: `repeat(${columns.length}, minmax(0, 1fr))` }}
+      className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3"
       initial="hidden"
       animate={isInView ? "visible" : "hidden"}
       variants={{
@@ -44,7 +43,7 @@ function CardsLayout({ columns, isInView }: { columns: ComparisonBlockProps["blo
           variants={staggerItemVariants}
         >
           <div
-            className={`mb-3 border-b border-border pb-2 text-center font-semibold ${
+            className={`mb-3 border-b border-border pb-2 text-center font-semibold break-words ${
               col.color ? colorMap[col.color] || "text-foreground" : "text-foreground"
             }`}
           >
@@ -52,9 +51,9 @@ function CardsLayout({ columns, isInView }: { columns: ComparisonBlockProps["blo
           </div>
           <div className="space-y-2">
             {col.items.map((item, itemIdx) => (
-              <div key={itemIdx} className="flex justify-between text-sm">
+              <div key={itemIdx} className="text-sm">
                 <span className="text-text-muted">{item.dimension}</span>
-                <span className="text-text-secondary">{item.value}</span>
+                <p className="mt-0.5 break-words text-text-secondary">{item.value}</p>
               </div>
             ))}
           </div>
@@ -65,6 +64,8 @@ function CardsLayout({ columns, isInView }: { columns: ComparisonBlockProps["blo
 }
 
 function TableLayout({ columns }: { columns: ComparisonBlockProps["block"]["columns"] }) {
+  const maxItems = Math.max(...columns.map((col) => col.items.length))
+
   return (
     <div className="overflow-x-auto">
       <table className="w-full border-collapse text-sm">
@@ -74,7 +75,7 @@ function TableLayout({ columns }: { columns: ComparisonBlockProps["block"]["colu
             {columns.map((col, idx) => (
               <th
                 key={idx}
-                className={`border-b border-border bg-surface-subtle p-3 text-center font-semibold ${
+                className={`border-b border-border bg-surface-subtle p-3 text-center font-semibold break-words ${
                   col.color ? colorMap[col.color] || "text-foreground" : "text-foreground"
                 }`}
               >
@@ -84,14 +85,14 @@ function TableLayout({ columns }: { columns: ComparisonBlockProps["block"]["colu
           </tr>
         </thead>
         <tbody>
-          {columns[0]?.items.map((_, itemIdx) => (
+          {Array.from({ length: maxItems }, (_, itemIdx) => (
             <tr key={itemIdx} className="border-b border-border/50">
-              <td className="p-3 text-text-muted">
-                {columns[0].items[itemIdx].dimension}
+              <td className="p-3 break-words text-text-muted">
+                {columns[0]?.items[itemIdx]?.dimension ?? ""}
               </td>
               {columns.map((col, colIdx) => (
-                <td key={colIdx} className="p-3 text-center text-text-secondary">
-                  {col.items[itemIdx]?.value}
+                <td key={colIdx} className="p-3 text-center break-words text-text-secondary">
+                  {col.items[itemIdx]?.value ?? "\u2014"}
                 </td>
               ))}
             </tr>

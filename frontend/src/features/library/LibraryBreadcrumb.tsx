@@ -1,5 +1,3 @@
-import { cn } from "@/lib/utils"
-
 export interface BreadcrumbSegment {
   id: string | null
   name: string
@@ -14,29 +12,39 @@ export function LibraryBreadcrumb({
   segments,
   onNavigate,
 }: LibraryBreadcrumbProps) {
+  const ancestors = segments.slice(0, -1)
+  const current = segments[segments.length - 1]
+
   return (
-    <div className="mb-6 flex items-center gap-1.5">
-      {segments.map((segment, i) => {
-        const isLast = i === segments.length - 1
-        return (
+    <div>
+      <div className="mb-1.5 flex h-4 items-center gap-1.5">
+        {ancestors.map((segment, i) => (
           <div key={segment.id ?? "root"} className="flex items-center gap-1.5">
             {i > 0 && (
               <span className="text-[11px] text-text-muted">/</span>
             )}
-            <span
-              onClick={() => !isLast && onNavigate(segment.id)}
-              className={cn(
-                "text-xs transition-colors",
-                isLast
-                  ? "font-medium text-text-secondary"
-                  : "cursor-pointer text-text-muted hover:text-text-secondary"
-              )}
+            <button
+              onClick={() => onNavigate(segment.id)}
+              className="cursor-pointer text-xs text-text-muted transition-colors hover:text-text-secondary"
             >
               {segment.name}
-            </span>
+            </button>
           </div>
-        )
-      })}
+        ))}
+      </div>
+
+      <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight text-foreground">
+        {ancestors.length > 0 && (
+          <button
+            onClick={() => onNavigate(ancestors[ancestors.length - 1].id)}
+            className="text-text-muted transition-colors hover:text-foreground"
+            aria-label="Go back"
+          >
+            ←
+          </button>
+        )}
+        {current.name}
+      </h1>
     </div>
   )
 }
