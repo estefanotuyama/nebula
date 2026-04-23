@@ -58,12 +58,9 @@ export default function LibraryPage() {
   const { folders, studies, isLoading, addFolder, updateFolder, removeFolder } =
     useLibraryData(currentFolderId)
 
-  const isRoot = path.length === 1
-  const title = isRoot ? "Library" : path[path.length - 1].name
   const hasFolders = folders.length > 0
   const hasStudies = studies.length > 0
   const isEmpty = !hasFolders && !hasStudies && !isLoading
-  const showNewStudy = hasStudies || isEmpty
   const showSectionLabels = hasFolders && hasStudies
 
   function navigateTo(folderId: string, folderName: string) {
@@ -79,33 +76,18 @@ export default function LibraryPage() {
 
   return (
     <div>
-      {!isRoot && (
-        <LibraryBreadcrumb segments={path} onNavigate={navigateToPath} />
-      )}
-
       {/* Header */}
       <div className="mb-7 flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">
-            {title}
-          </h1>
-          {isRoot && (
-            <p className="mt-1 text-[13px] text-text-muted">
-              Your folders and studies
-            </p>
-          )}
-        </div>
+        <LibraryBreadcrumb segments={path} onNavigate={navigateToPath} />
         <div className="flex gap-2">
-          {showNewStudy && (
-            <Button
-              onClick={() => {
-                const targetFolderId = currentFolderId ?? undefined
-                navigate(targetFolderId ? `/upload?folder_id=${targetFolderId}` : "/upload")
-              }}
-            >
-              New study
-            </Button>
-          )}
+          <Button
+            onClick={() => {
+              const targetFolderId = currentFolderId ?? undefined
+              navigate(targetFolderId ? `/upload?folder_id=${targetFolderId}` : "/upload")
+            }}
+          >
+            New study
+          </Button>
           <Button variant="outline" onClick={() => setDialogOpen(true)}>
             New folder
           </Button>
