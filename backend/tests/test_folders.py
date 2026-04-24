@@ -156,6 +156,52 @@ async def test_delete_folder_not_found(client: AsyncClient):
 
 
 @pytest.mark.asyncio
+async def test_create_folder_duplicate_name_at_root(client: AsyncClient):
+    await client.post("/folders", json={"name": "Important"})
+    response = await client.post("/folders", json={"name": "Important"})
+    assert response.status_code == 400
+    assert "already exists" in response.json()["detail"]
+
+
+@pytest.mark.asyncio
+async def test_create_folder_duplicate_name_in_subfolder(client: AsyncClient):
+    parent = await client.post("/folders", json={"name": "Parent"})
+    parent_id = parent.json()["id"]
+
+    await client.post("/folders", json={"name": "Child", "parent_id": parent_id})
+    response = await client.post(
+        "/folders", json={"name": "Child", "parent_id": parent_id}
+    )
+    assert response.status_code == 400
+    assert "already exists" in response.json()["detail"]
+
+
+@pytest.mark.asyncio
+async def test_rename_folder_to_existing_sibling_name(client: AsyncClient):
+    parent = await client.post("/folders", json={"name": "Parent"})
+    parent_id = parent.json()["id"]
+
+    await client.post("/folders", json={"name": "A", "parent_id": parent_id})
+    b = await client.post("/folders", json={"name": "B", "parent_id": parent_id})
+    b_id = b.json()["id"]
+
+    response = await client.patch(f"/folders/{b_id}", json={"name": "A"})
+    assert response.status_code == 400
+    assert "already exists" in response.json()["detail"]
+
+
+@pytest.mark.asyncio
+async def test_rename_folder_same_name_allowed(client: AsyncClient):
+    """Renaming a folder to its own current name should succeed (idempotent)."""
+    folder = await client.post("/folders", json={"name": "Stable"})
+    folder_id = folder.json()["id"]
+
+    response = await client.patch(f"/folders/{folder_id}", json={"name": "Stable"})
+    assert response.status_code == 200
+    assert response.json()["name"] == "Stable"
+
+
+@pytest.mark.asyncio
 async def test_delete_folder_cascades(client: AsyncClient, db_session: AsyncSession):
     parent = await client.post("/folders", json={"name": "Parent"})
     parent_id = parent.json()["id"]

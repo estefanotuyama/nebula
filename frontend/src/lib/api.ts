@@ -48,3 +48,20 @@ export interface FolderPathItem {
   id: string
   name: string
 }
+
+export interface StudyUpdate {
+  title?: string
+  language?: string
+  folder_id?: string
+}
+
+export async function updateStudy(id: string, data: StudyUpdate): Promise<StudyDetail> {
+  return apiFetch<StudyDetail>(`/studies/${id}`, {
+    method: "PATCH",
+    body: JSON.stringify(data),
+  })
+}
+
+export async function deleteStudy(id: string): Promise<void> {
+  return apiFetch<void>(`/studies/${id}`, { method: "DELETE" })
+}

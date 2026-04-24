@@ -11,6 +11,7 @@ import httpx
 from starlette.requests import Request
 
 from app.core.database import async_session
+from app.core.events import StudyEventPublisher, study_event_bus
 from app.core.exceptions import GenerationError
 from app.core.supabase import upload_file
 from app.generation.generator import generate_study_content_stream
@@ -20,6 +21,9 @@ from app.generation.validator import validate_study_content
 from app.studies.models import Study
 
 logger = logging.getLogger(__name__)
+
+# Strong references to background tasks so they aren't garbage-collected mid-run.
+_background_tasks: set[asyncio.Task] = set()
 
 _MIME_TO_EXT: dict[str, str] = {
     "image/png": "png",
@@ -73,37 +77,31 @@ def _error_event(message: str) -> dict:
     }
 
 
-async def study_stream(
+async def _generation_pipeline(
     study_id: uuid.UUID,
-    request: Request,
-) -> AsyncGenerator[dict, None]:
-    """SSE generator that runs the full generation pipeline.
+    publisher: StudyEventPublisher,
+) -> None:
+    """
+    Full generation pipeline that runs as a detached background task.
 
-    Steps: 1) Download file from storage, 2) Parse (PPTX/PDF), 3) Generate
-    content via Gemini, 4) Validate, 5) Save to DB. Yields progress and
-    completion/error events.
+    Uses its own DB session so it keeps running if the SSE client disconnects.
+    Publishes progress/complete/error events via ``publisher``; the SSE generator
+    in ``study_stream`` subscribes to those events independently.
+
+    To switch to Celery: extract this function into a @celery.task, replace
+    ``publisher.publish`` with ``redis.publish``, and call it via ``.delay()``.
     """
     async with async_session() as session:
         try:
             study = await session.get(Study, study_id)
             if study is None:
-                yield _error_event("Study not found")
-                return
-
-            if study.status == "ready":
-                yield _complete_event(str(study_id))
-                return
-
-            if study.status == "failed":
-                yield _error_event("Study generation failed")
-                return
-
-            if study.status != "processing":
-                yield _error_event(f"Unexpected study status: {study.status}")
+                await publisher.publish(_error_event("Study not found"))
                 return
 
             # --- Step 1: Download file from storage ---
-            yield _progress_event("parsing", 10, "Downloading file...")
+            await publisher.publish(
+                _progress_event("parsing", 10, "Downloading file...")
+            )
 
             async with httpx.AsyncClient() as http_client:
                 resp = await http_client.get(study.source_file_url, timeout=60)
@@ -113,7 +111,9 @@ async def study_stream(
             ext = study.source_filename.rsplit(".", 1)[-1].lower()
 
             # --- Step 2: Parse ---
-            yield _progress_event("parsing", 30, "Extracting slides...")
+            await publisher.publish(
+                _progress_event("parsing", 30, "Extracting slides...")
+            )
 
             if ext == "pptx":
                 parsed = await asyncio.to_thread(parse_pptx, file_content)
@@ -125,26 +125,22 @@ async def study_stream(
             study.total_slides = parsed.total_slides
             await session.commit()
 
-            yield _progress_event(
-                "parsing", 50, f"Extracted {parsed.total_slides} slides"
+            n = parsed.total_slides
+            await publisher.publish(
+                _progress_event("parsing", 50, f"Extracted {n} slides")
             )
-
-            if await request.is_disconnected():
-                return
 
             # --- Step 2b: Upload extracted images ---
             image_url_map = await _upload_study_images(parsed, study_id)
 
             # --- Step 3: Generate ---
-            yield _progress_event("generating", 60, "Starting generation...")
+            await publisher.publish(
+                _progress_event("generating", 60, "Starting generation...")
+            )
 
             message_chunks: list[str] = []
-
             async for text in generate_study_content_stream(parsed, study.language):
                 message_chunks.append(text)
-
-                if await request.is_disconnected():
-                    return
 
             full_message = "".join(message_chunks)
             if not full_message:
@@ -152,20 +148,21 @@ async def study_stream(
 
             content = StudyContent.model_validate_json(full_message)
 
-            yield _progress_event("generating", 85, "Content generated")
-
-            if await request.is_disconnected():
-                return
+            await publisher.publish(
+                _progress_event("generating", 85, "Content generated")
+            )
 
             # --- Step 4: Validate ---
-            yield _progress_event("validating", 90, "Validating content...")
+            await publisher.publish(
+                _progress_event("validating", 90, "Validating content...")
+            )
 
             errors = validate_study_content(content, parsed.total_slides)
             if errors:
                 raise ValueError(f"Validation failed: {'; '.join(errors)}")
 
             # --- Step 5: Save ---
-            yield _progress_event("saving", 95, "Saving study...")
+            await publisher.publish(_progress_event("saving", 95, "Saving study..."))
 
             study.title = content.title
             study.summary = content.summary
@@ -179,20 +176,7 @@ async def study_stream(
             study.generated_at = datetime.now(UTC)
             await session.commit()
 
-            yield _complete_event(str(study_id))
-
-        except asyncio.CancelledError:
-            # Client disconnected — current session/connection is likely dead,
-            # so use a fresh session to mark the study as failed.
-            try:
-                async with async_session() as fresh:
-                    s = await fresh.get(Study, study_id)
-                    if s and s.status == "processing":
-                        s.status = "failed"
-                        await fresh.commit()
-            except Exception:
-                logger.exception("Failed to update status after cancellation")
-            raise
+            await publisher.publish(_complete_event(str(study_id)))
 
         except Exception as e:
             error_msg = str(e) if not isinstance(e, GenerationError) else e.message
@@ -207,4 +191,50 @@ async def study_stream(
             except Exception:
                 logger.exception("Failed to update status after error")
 
-            yield _error_event(error_msg)
+            await publisher.publish(_error_event(error_msg))
+
+        finally:
+            publisher.close()
+
+
+async def study_stream(
+    study_id: uuid.UUID,
+    request: Request,
+) -> AsyncGenerator[dict, None]:
+    """
+    SSE generator that subscribes to generation events for ``study_id``.
+
+    If generation is already running (e.g. client reconnected), subscribes to
+    the existing pipeline without starting a new one. If not yet running, starts
+    the pipeline as a background ``asyncio.Task`` so it survives client disconnects.
+    """
+    async with async_session() as session:
+        study = await session.get(Study, study_id)
+        if study is None:
+            yield _error_event("Study not found")
+            return
+
+        if study.status == "ready":
+            yield _complete_event(str(study_id))
+            return
+
+        if study.status == "failed" and not study_event_bus.is_generating(study_id):
+            yield _error_event("Study generation failed")
+            return
+
+    # Subscribe first (registers queue), then create the task — this order
+    # guarantees no events are missed in asyncio's single-threaded model.
+    events = study_event_bus.subscribe(study_id)
+
+    if not study_event_bus.is_generating(study_id):
+        publisher = study_event_bus.start_generation(study_id)
+        task = asyncio.create_task(_generation_pipeline(study_id, publisher))
+        _background_tasks.add(task)
+        task.add_done_callback(_background_tasks.discard)
+
+    try:
+        async for event in events:
+            yield event
+    except asyncio.CancelledError:
+        # Client disconnected — pipeline keeps running in its background task.
+        pass

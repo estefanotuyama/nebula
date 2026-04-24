@@ -35,3 +35,11 @@ class FolderPathItem(BaseModel):
 class StudyCreateResponse(BaseModel):
     study_id: uuid.UUID
     status: str
+
+
+class StudyUpdate(BaseModel):
+    title: str | None = None
+    language: str | None = None
+    # None means "don't update" — there is no way to move a study to the root
+    # (folder_id=null) via this field without a breaking schema change.
+    folder_id: uuid.UUID | None = None

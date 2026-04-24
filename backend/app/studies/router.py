@@ -19,6 +19,7 @@ from app.studies.schemas import (
     StudyCreateResponse,
     StudyDetail,
     StudyListItem,
+    StudyUpdate,
 )
 from app.studies.stream import study_stream
 
@@ -65,6 +66,23 @@ async def get_study(
     db: AsyncSession = Depends(get_db),
 ) -> StudyDetail:
     return await service.get_study(db, study_id)
+
+
+@router.patch("/{study_id}", response_model=StudyDetail)
+async def update_study(
+    study_id: uuid.UUID,
+    data: StudyUpdate,
+    db: AsyncSession = Depends(get_db),
+) -> StudyDetail:
+    return await service.update_study(db, study_id, data)
+
+
+@router.delete("/{study_id}", status_code=204)
+async def delete_study(
+    study_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+) -> None:
+    await service.delete_study(db, study_id)
 
 
 @router.get("/{study_id}/path", response_model=list[FolderPathItem])

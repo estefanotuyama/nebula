@@ -10,6 +10,8 @@ interface LibraryData {
   addFolder: (folder: FolderResponse) => void
   updateFolder: (id: string, newName: string) => void
   removeFolder: (id: string) => void
+  updateStudy: (id: string, newTitle: string) => void
+  removeStudy: (id: string) => void
 }
 
 export function useLibraryData(folderId: string | null): LibraryData {
@@ -78,5 +80,15 @@ export function useLibraryData(folderId: string | null): LibraryData {
     setFolders((prev) => prev.filter((f) => f.id !== id))
   }
 
-  return { folders, studies, isLoading, error, addFolder, updateFolder, removeFolder }
+  function updateStudy(id: string, newTitle: string) {
+    setStudies((prev) =>
+      prev.map((s) => (s.id === id ? { ...s, title: newTitle } : s)),
+    )
+  }
+
+  function removeStudy(id: string) {
+    setStudies((prev) => prev.filter((s) => s.id !== id))
+  }
+
+  return { folders, studies, isLoading, error, addFolder, updateFolder, removeFolder, updateStudy, removeStudy }
 }

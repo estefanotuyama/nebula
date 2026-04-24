@@ -1,8 +1,16 @@
 import { useEffect, useMemo, useState } from "react"
-import { useParams, useNavigate } from "react-router"
-import { MessageCircle } from "lucide-react"
+import { useParams, useNavigate, useLocation } from "react-router"
+import { MessageCircle, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { apiFetch, type StudyDetail, type FolderPathItem } from "@/lib/api"
+import {
+  DialogRoot,
+  DialogPopup,
+  DialogTitle,
+  DialogDescription,
+  DialogClose,
+} from "@/components/ui/dialog"
+import { apiFetch, deleteStudy, type StudyDetail, type FolderPathItem } from "@/lib/api"
+import type { BreadcrumbSegment } from "@/features/library/LibraryBreadcrumb"
 import { BlockRenderer, type Block } from "@/features/study/blocks/BlockRenderer"
 import { AnimatedBlock } from "@/features/study/blocks/AnimatedBlock"
 import { deriveSectionColors } from "@/features/study/lib/sectionColors"
@@ -66,28 +74,53 @@ function Header({
   folderPath,
   study,
   onBack,
+  onFolderClick,
+  onDelete,
 }: {
   folderPath: FolderPathItem[]
   study: StudyDetail
   onBack: () => void
+  onFolderClick: (folder: FolderPathItem, index: number) => void
+  onDelete: () => void
 }) {
   return (
     <div className="mb-6">
-      <Button
-        variant="ghost"
-        size="sm"
-        onClick={onBack}
-        className="mb-4 pl-0 text-text-muted hover:text-foreground hover:pl-0"
-      >
-        ← Back
-      </Button>
+      <div className="mb-4 flex items-center justify-between">
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={onBack}
+          className="pl-0 text-text-muted hover:text-foreground hover:pl-0"
+        >
+          ← Back
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={onDelete}
+          className="text-text-muted hover:text-nebula-rose"
+          title="Delete study"
+        >
+          <Trash2 className="size-4" />
+        </Button>
+      </div>
 
       <div className="flex flex-col gap-3">
         <div className="flex items-center gap-2 text-xs text-text-muted">
           {folderPath.length > 0 && (
-            <span>
-              {folderPath.map((f) => f.name).join(" / ")}
-              <span className="mx-1.5">/</span>
+            <span className="flex items-center gap-1">
+              {folderPath.map((f, i) => (
+                <span key={f.id} className="flex items-center gap-1">
+                  {i > 0 && <span>/</span>}
+                  <button
+                    onClick={() => onFolderClick(f, i)}
+                    className="hover:text-foreground transition-colors"
+                  >
+                    {f.name}
+                  </button>
+                </span>
+              ))}
+              <span>/</span>
             </span>
           )}
           {study.total_slides !== null && (
@@ -147,6 +180,7 @@ function StudyBlocks({
 export default function StudyPage() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
+  const location = useLocation()
 
   const [study, setStudy] = useState<StudyDetail | null>(null)
   const [folderPath, setFolderPath] = useState<FolderPathItem[]>([])
@@ -154,6 +188,42 @@ export default function StudyPage() {
   const [error, setError] = useState<string | null>(null)
   const [isChatOpen, setIsChatOpen] = useState(false)
   const [chatBlockContext, setChatBlockContext] = useState<{ id?: string; type: string } | null>(null)
+  const [isDeleteOpen, setIsDeleteOpen] = useState(false)
+  const [isDeleting, setIsDeleting] = useState(false)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
+
+  // The folder path passed via router state (from LibraryPage) is used to
+  // restore context for back navigation and clickable breadcrumb segments.
+  const stateFolderPath: BreadcrumbSegment[] = (
+    location.state as { folderPath?: BreadcrumbSegment[] } | null
+  )?.folderPath ?? []
+
+  function goToLibrary(upToIndex?: number) {
+    // Prefer the router state path (set by LibraryPage when navigating here).
+    // Fall back to the API-provided folderPath so breadcrumb clicks work even
+    // when the user arrives via a direct URL with no router state.
+    const basePath: BreadcrumbSegment[] =
+      stateFolderPath.length > 0
+        ? stateFolderPath
+        : [{ id: null, name: "Library" }, ...folderPath]
+
+    const targetPath =
+      upToIndex !== undefined ? basePath.slice(0, upToIndex + 1) : basePath
+    navigate("/library", { state: { folderPath: targetPath } })
+  }
+
+  async function handleDelete() {
+    if (!id) return
+    setIsDeleting(true)
+    setDeleteError(null)
+    try {
+      await deleteStudy(id)
+      navigate("/library", { state: { folderPath: stateFolderPath } })
+    } catch {
+      setIsDeleting(false)
+      setDeleteError("Failed to delete study. Please try again.")
+    }
+  }
 
   const isProcessing = study?.status === "processing"
   const {
@@ -228,7 +298,9 @@ export default function StudyPage() {
       <Header
         folderPath={folderPath}
         study={study}
-        onBack={() => navigate(-1)}
+        onBack={() => goToLibrary()}
+        onFolderClick={(_, i) => goToLibrary(i)}
+        onDelete={() => setIsDeleteOpen(true)}
       />
       <StudyTitle title={study.title} />
 
@@ -276,6 +348,40 @@ export default function StudyPage() {
           onClose={() => setIsChatOpen(false)}
         />
       )}
+
+      {/* Delete confirmation */}
+      <DialogRoot
+        open={isDeleteOpen}
+        onOpenChange={(open) => {
+          setIsDeleteOpen(open)
+          if (!open) setDeleteError(null)
+        }}
+      >
+        <DialogPopup>
+          <DialogTitle className="mb-2 text-base font-semibold text-foreground">
+            Delete study
+          </DialogTitle>
+          <DialogDescription className="text-sm text-text-secondary">
+            "{study.title ?? study.source_filename}" will be permanently deleted. This
+            cannot be undone.
+          </DialogDescription>
+          {deleteError && (
+            <p className="mt-2 text-[13px] text-nebula-rose">{deleteError}</p>
+          )}
+          <div className="mt-4 flex justify-end gap-2">
+            <DialogClose
+              render={
+                <Button type="button" variant="outline" disabled={isDeleting}>
+                  Cancel
+                </Button>
+              }
+            />
+            <Button variant="destructive" onClick={handleDelete} disabled={isDeleting}>
+              {isDeleting ? "Deleting…" : "Delete"}
+            </Button>
+          </div>
+        </DialogPopup>
+      </DialogRoot>
     </div>
   )
 }
