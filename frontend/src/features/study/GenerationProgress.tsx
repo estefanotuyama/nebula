@@ -9,7 +9,7 @@ export function GenerationProgress({
 }) {
   const percent = progress?.progress ?? 0
   const step = progress?.step ?? ""
-  const isGenerating = step === "generating"
+  const isGenerating = progress === null || step === "generating"
   const { phrase, isTransitioning } = useThinkingPhrases(isGenerating)
 
   const displayMessage = isGenerating
