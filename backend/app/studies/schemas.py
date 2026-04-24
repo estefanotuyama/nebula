@@ -4,7 +4,7 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, field_validator
 
 
 class StudyListItem(BaseModel):
@@ -43,3 +43,10 @@ class StudyUpdate(BaseModel):
     # None means "don't update" — there is no way to move a study to the root
     # (folder_id=null) via this field without a breaking schema change.
     folder_id: uuid.UUID | None = None
+
+    @field_validator("title")
+    @classmethod
+    def title_not_empty(cls, v: str | None) -> str | None:
+        if v is not None and not v.strip():
+            raise ValueError("Study title cannot be empty")
+        return v

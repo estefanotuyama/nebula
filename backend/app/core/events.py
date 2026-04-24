@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import uuid
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 
 
 class StudyEventPublisher:
@@ -53,7 +53,7 @@ class InProcessStudyEventBus:
         self._generating.add(study_id)
         return StudyEventPublisher(study_id, self)
 
-    async def subscribe(self, study_id: uuid.UUID) -> AsyncIterator[dict]:
+    async def subscribe(self, study_id: uuid.UUID) -> AsyncGenerator[dict, None]:
         """
         Async-iterate events for ``study_id`` until a "complete" or "error" event.
 

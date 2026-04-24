@@ -7,7 +7,14 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
     ...init,
   })
   if (!res.ok) {
-    throw new Error(`API error: ${res.status} ${res.statusText}`)
+    let message = `API error: ${res.status} ${res.statusText}`
+    try {
+      const body = await res.json()
+      if (typeof body?.detail === "string") message = body.detail
+    } catch {
+      // response body not JSON — keep the default message
+    }
+    throw new Error(message)
   }
   if (res.status === 204) {
     return undefined as T

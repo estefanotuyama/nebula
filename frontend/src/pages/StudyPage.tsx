@@ -2,15 +2,9 @@ import { useEffect, useMemo, useState } from "react"
 import { useParams, useNavigate, useLocation } from "react-router"
 import { MessageCircle, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import {
-  DialogRoot,
-  DialogPopup,
-  DialogTitle,
-  DialogDescription,
-  DialogClose,
-} from "@/components/ui/dialog"
-import { apiFetch, deleteStudy, type StudyDetail, type FolderPathItem } from "@/lib/api"
+import { apiFetch, type StudyDetail, type FolderPathItem } from "@/lib/api"
 import type { BreadcrumbSegment } from "@/features/library/LibraryBreadcrumb"
+import { DeleteStudyDialog } from "@/features/library/DeleteStudyDialog"
 import { BlockRenderer, type Block } from "@/features/study/blocks/BlockRenderer"
 import { AnimatedBlock } from "@/features/study/blocks/AnimatedBlock"
 import { deriveSectionColors } from "@/features/study/lib/sectionColors"
@@ -189,8 +183,6 @@ export default function StudyPage() {
   const [isChatOpen, setIsChatOpen] = useState(false)
   const [chatBlockContext, setChatBlockContext] = useState<{ id?: string; type: string } | null>(null)
   const [isDeleteOpen, setIsDeleteOpen] = useState(false)
-  const [isDeleting, setIsDeleting] = useState(false)
-  const [deleteError, setDeleteError] = useState<string | null>(null)
 
   // The folder path passed via router state (from LibraryPage) is used to
   // restore context for back navigation and clickable breadcrumb segments.
@@ -210,19 +202,6 @@ export default function StudyPage() {
     const targetPath =
       upToIndex !== undefined ? basePath.slice(0, upToIndex + 1) : basePath
     navigate("/library", { state: { folderPath: targetPath } })
-  }
-
-  async function handleDelete() {
-    if (!id) return
-    setIsDeleting(true)
-    setDeleteError(null)
-    try {
-      await deleteStudy(id)
-      navigate("/library", { state: { folderPath: stateFolderPath } })
-    } catch {
-      setIsDeleting(false)
-      setDeleteError("Failed to delete study. Please try again.")
-    }
   }
 
   const isProcessing = study?.status === "processing"
@@ -299,7 +278,7 @@ export default function StudyPage() {
         folderPath={folderPath}
         study={study}
         onBack={() => goToLibrary()}
-        onFolderClick={(_, i) => goToLibrary(i)}
+        onFolderClick={(_, i) => goToLibrary(i + 1)}
         onDelete={() => setIsDeleteOpen(true)}
       />
       <StudyTitle title={study.title} />
@@ -349,39 +328,15 @@ export default function StudyPage() {
         />
       )}
 
-      {/* Delete confirmation */}
-      <DialogRoot
-        open={isDeleteOpen}
-        onOpenChange={(open) => {
-          setIsDeleteOpen(open)
-          if (!open) setDeleteError(null)
-        }}
-      >
-        <DialogPopup>
-          <DialogTitle className="mb-2 text-base font-semibold text-foreground">
-            Delete study
-          </DialogTitle>
-          <DialogDescription className="text-sm text-text-secondary">
-            "{study.title ?? study.source_filename}" will be permanently deleted. This
-            cannot be undone.
-          </DialogDescription>
-          {deleteError && (
-            <p className="mt-2 text-[13px] text-nebula-rose">{deleteError}</p>
-          )}
-          <div className="mt-4 flex justify-end gap-2">
-            <DialogClose
-              render={
-                <Button type="button" variant="outline" disabled={isDeleting}>
-                  Cancel
-                </Button>
-              }
-            />
-            <Button variant="destructive" onClick={handleDelete} disabled={isDeleting}>
-              {isDeleting ? "Deleting…" : "Delete"}
-            </Button>
-          </div>
-        </DialogPopup>
-      </DialogRoot>
+      <DeleteStudyDialog
+        study={
+          isDeleteOpen
+            ? { id: id!, title: study.title ?? study.source_filename }
+            : null
+        }
+        onOpenChange={(open) => setIsDeleteOpen(open)}
+        onDeleted={() => navigate("/library", { state: { folderPath: stateFolderPath } })}
+      />
     </div>
   )
 }
