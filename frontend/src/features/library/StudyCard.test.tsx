@@ -1,19 +1,26 @@
-import { render, screen } from "@testing-library/react"
+import { render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { describe, expect, it, vi } from "vitest"
+import { describe, expect, it, vi, beforeEach } from "vitest"
 
 import { StudyCard } from "./StudyCard"
 
-describe("StudyCard", () => {
-  const defaultProps = {
-    title: "Database Normalization",
-    summary: "Three normal forms and their application",
-    totalSlides: 30,
-    language: "en",
-    createdAt: "2026-04-07T00:00:00Z",
-    onClick: () => {},
-  }
+const defaultProps = {
+  id: "study-1",
+  title: "Database Normalization",
+  summary: "Three normal forms and their application",
+  totalSlides: 30,
+  language: "en",
+  createdAt: "2026-04-07T00:00:00Z",
+  onClick: vi.fn(),
+  onRename: vi.fn(),
+  onDelete: vi.fn(),
+}
 
+beforeEach(() => {
+  vi.clearAllMocks()
+})
+
+describe("StudyCard", () => {
   it("renders title, summary, and metadata", () => {
     render(<StudyCard {...defaultProps} />)
 
@@ -39,11 +46,47 @@ describe("StudyCard", () => {
     expect(screen.queryByText(/slides/)).not.toBeInTheDocument()
   })
 
-  it("calls onClick when clicked", async () => {
-    const onClick = vi.fn()
-    render(<StudyCard {...defaultProps} onClick={onClick} />)
+  it("calls onClick when the card body is clicked", async () => {
+    render(<StudyCard {...defaultProps} />)
 
     await userEvent.click(screen.getByText("Database Normalization"))
-    expect(onClick).toHaveBeenCalledOnce()
+    expect(defaultProps.onClick).toHaveBeenCalledOnce()
+  })
+
+  it("opens dropdown with Rename and Delete items on ellipsis click", async () => {
+    render(<StudyCard {...defaultProps} />)
+
+    await userEvent.click(screen.getByRole("button", { name: "Study options" }))
+
+    await waitFor(() => {
+      expect(screen.getByText("Rename")).toBeInTheDocument()
+      expect(screen.getByText("Delete")).toBeInTheDocument()
+    })
+  })
+
+  it("calls onRename with id and title when Rename is clicked", async () => {
+    render(<StudyCard {...defaultProps} />)
+
+    await userEvent.click(screen.getByRole("button", { name: "Study options" }))
+    await userEvent.click(await screen.findByText("Rename"))
+
+    expect(defaultProps.onRename).toHaveBeenCalledWith("study-1", "Database Normalization")
+  })
+
+  it("calls onDelete with id and title when Delete is clicked", async () => {
+    render(<StudyCard {...defaultProps} />)
+
+    await userEvent.click(screen.getByRole("button", { name: "Study options" }))
+    await userEvent.click(await screen.findByText("Delete"))
+
+    expect(defaultProps.onDelete).toHaveBeenCalledWith("study-1", "Database Normalization")
+  })
+
+  it("does not call onClick when the dropdown trigger is clicked", async () => {
+    render(<StudyCard {...defaultProps} />)
+
+    await userEvent.click(screen.getByRole("button", { name: "Study options" }))
+
+    expect(defaultProps.onClick).not.toHaveBeenCalled()
   })
 })

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 import uuid
 
 from sqlalchemy import select
@@ -13,7 +14,10 @@ from app.studies.schemas import (
     StudyCreateResponse,
     StudyDetail,
     StudyListItem,
+    StudyUpdate,
 )
+
+logger = logging.getLogger(__name__)
 
 
 async def list_studies(
@@ -74,6 +78,51 @@ async def get_folder_path(
         current_folder_id = folder.parent_id
 
     return path
+
+
+async def update_study(
+    db: AsyncSession,
+    study_id: uuid.UUID,
+    data: StudyUpdate,
+) -> StudyDetail:
+    study = await db.get(Study, study_id)
+    if study is None:
+        raise NotFoundError("Study", str(study_id))
+
+    if data.title is not None:
+        study.title = data.title
+    if data.language is not None:
+        study.language = data.language
+    if data.folder_id is not None:
+        folder = await db.get(Folder, data.folder_id)
+        if folder is None:
+            raise NotFoundError("Folder", str(data.folder_id))
+        study.folder_id = data.folder_id
+
+    await db.flush()
+    await db.refresh(study)
+    return StudyDetail.model_validate(study)
+
+
+async def delete_study(
+    db: AsyncSession,
+    study_id: uuid.UUID,
+) -> None:
+    study = await db.get(Study, study_id)
+    if study is None:
+        raise NotFoundError("Study", str(study_id))
+
+    from app.core import supabase
+
+    try:
+        await supabase.delete_file(study_id, study.source_filename)
+    except Exception:
+        logger.warning(
+            "Failed to delete storage file for study %s", study_id, exc_info=True
+        )
+
+    await db.delete(study)
+    await db.flush()
 
 
 async def create_study(

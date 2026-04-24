@@ -251,3 +251,81 @@ async def test_create_study_no_file(client: AsyncClient, folder: Folder):
     )
 
     assert response.status_code == 400
+
+
+@pytest.mark.asyncio
+async def test_update_study_title(client: AsyncClient, ready_study: Study):
+    response = await client.patch(
+        f"/studies/{ready_study.id}", json={"title": "Updated Title"}
+    )
+    assert response.status_code == 200
+    assert response.json()["title"] == "Updated Title"
+
+
+@pytest.mark.asyncio
+async def test_update_study_language(client: AsyncClient, ready_study: Study):
+    response = await client.patch(f"/studies/{ready_study.id}", json={"language": "pt"})
+    assert response.status_code == 200
+    assert response.json()["language"] == "pt"
+
+
+@pytest.mark.asyncio
+async def test_update_study_folder(
+    client: AsyncClient, ready_study: Study, db_session: AsyncSession
+):
+    other_folder = Folder(name="Other Folder")
+    db_session.add(other_folder)
+    await db_session.commit()  # commit so the service's session can see it
+
+    response = await client.patch(
+        f"/studies/{ready_study.id}", json={"folder_id": str(other_folder.id)}
+    )
+    assert response.status_code == 200
+
+    # Should now appear in the new folder
+    listing = await client.get("/studies", params={"folder_id": str(other_folder.id)})
+    assert any(s["id"] == str(ready_study.id) for s in listing.json())
+
+
+@pytest.mark.asyncio
+async def test_update_study_not_found(client: AsyncClient):
+    fake_id = str(uuid.uuid4())
+    response = await client.patch(f"/studies/{fake_id}", json={"title": "X"})
+    assert response.status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_delete_study(client: AsyncClient, ready_study: Study, folder: Folder):
+    with mock.patch("app.core.supabase.delete_file") as mock_delete:
+        mock_delete.return_value = None
+
+        response = await client.delete(f"/studies/{ready_study.id}")
+
+    assert response.status_code == 204
+    mock_delete.assert_called_once()
+
+    get_response = await client.get(f"/studies/{ready_study.id}")
+    assert get_response.status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_delete_study_not_found(client: AsyncClient):
+    fake_id = str(uuid.uuid4())
+    response = await client.delete(f"/studies/{fake_id}")
+    assert response.status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_delete_study_storage_failure_still_deletes_record(
+    client: AsyncClient, ready_study: Study
+):
+    """Supabase errors should not prevent DB deletion."""
+    with mock.patch(
+        "app.core.supabase.delete_file", side_effect=Exception("network error")
+    ):
+        response = await client.delete(f"/studies/{ready_study.id}")
+
+    assert response.status_code == 204
+
+    get_response = await client.get(f"/studies/{ready_study.id}")
+    assert get_response.status_code == 404

@@ -55,6 +55,23 @@ async def list_folders(
     return [_to_response(folder, count) for folder, count in result.all()]
 
 
+async def _check_name_unique(
+    db: AsyncSession,
+    name: str,
+    parent_id: uuid.UUID | None,
+    exclude_id: uuid.UUID | None = None,
+) -> None:
+    stmt = select(Folder).where(
+        Folder.name == name,
+        Folder.parent_id == parent_id if parent_id else Folder.parent_id.is_(None),
+    )
+    if exclude_id is not None:
+        stmt = stmt.where(Folder.id != exclude_id)
+    result = await db.execute(stmt)
+    if result.scalar_one_or_none() is not None:
+        raise BadRequestError("A folder with this name already exists")
+
+
 async def create_folder(
     db: AsyncSession,
     name: str,
@@ -64,6 +81,8 @@ async def create_folder(
         parent = await db.get(Folder, parent_id)
         if parent is None:
             raise BadRequestError(f"Parent folder not found: {parent_id}")
+
+    await _check_name_unique(db, name, parent_id)
 
     folder = Folder(name=name, parent_id=parent_id)
     db.add(folder)
@@ -79,6 +98,8 @@ async def update_folder(
     folder = await db.get(Folder, folder_id)
     if folder is None:
         raise NotFoundError("Folder", str(folder_id))
+
+    await _check_name_unique(db, name, folder.parent_id, exclude_id=folder_id)
 
     folder.name = name
     await db.flush()

@@ -7,7 +7,14 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
     ...init,
   })
   if (!res.ok) {
-    throw new Error(`API error: ${res.status} ${res.statusText}`)
+    let message = `API error: ${res.status} ${res.statusText}`
+    try {
+      const body = await res.json()
+      if (typeof body?.detail === "string") message = body.detail
+    } catch {
+      // response body not JSON — keep the default message
+    }
+    throw new Error(message)
   }
   if (res.status === 204) {
     return undefined as T
@@ -47,4 +54,21 @@ export interface StudyDetail extends StudyListItem {
 export interface FolderPathItem {
   id: string
   name: string
+}
+
+export interface StudyUpdate {
+  title?: string
+  language?: string
+  folder_id?: string
+}
+
+export async function updateStudy(id: string, data: StudyUpdate): Promise<StudyDetail> {
+  return apiFetch<StudyDetail>(`/studies/${id}`, {
+    method: "PATCH",
+    body: JSON.stringify(data),
+  })
+}
+
+export async function deleteStudy(id: string): Promise<void> {
+  return apiFetch<void>(`/studies/${id}`, { method: "DELETE" })
 }
