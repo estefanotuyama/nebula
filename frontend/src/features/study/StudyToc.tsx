@@ -1,4 +1,4 @@
-import { Check, PanelLeftClose } from "lucide-react"
+import { Check } from "lucide-react"
 import type { TocSection } from "@/features/study/toc"
 import { cn } from "@/lib/utils"
 
@@ -48,11 +48,11 @@ export function StudyToc({
           <button
             type="button"
             onClick={onCollapse}
-            className="flex size-7 shrink-0 items-center justify-center rounded-md text-text-muted transition-colors hover:bg-surface hover:text-foreground"
+            className="rounded-md px-2 py-1 text-[11px] font-medium text-text-muted transition-colors hover:bg-surface hover:text-foreground"
             aria-label="Collapse outline"
             title="Hide outline"
           >
-            <PanelLeftClose className="size-3.5" />
+            Hide
           </button>
         )}
       </div>

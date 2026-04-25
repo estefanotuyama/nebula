@@ -55,7 +55,7 @@ describe("StudyToc", () => {
     )
 
     expect(screen.queryByText(/←/)).not.toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "Collapse outline" })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Collapse outline" })).toHaveTextContent("Hide")
   })
 })
 

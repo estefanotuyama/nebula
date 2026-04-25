@@ -1,10 +1,11 @@
 import { useCallback, useRef, useState } from "react"
-import { useNavigate, useSearchParams } from "react-router"
+import { useLocation, useNavigate, useSearchParams } from "react-router"
 import { FileUp } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { BASE_URL } from "@/lib/api"
 import { cn } from "@/lib/utils"
+import type { BreadcrumbSegment } from "@/features/library/LibraryBreadcrumb"
 
 const ACCEPTED = ".pptx,.pdf"
 const MAX_SIZE_MB = 50
@@ -22,8 +23,12 @@ function formatFileSize(bytes: number): string {
 
 export default function UploadPage() {
   const navigate = useNavigate()
+  const location = useLocation()
   const [searchParams] = useSearchParams()
   const folderId = searchParams.get("folder_id")
+  const folderPath = (
+    location.state as { folderPath?: BreadcrumbSegment[] } | null
+  )?.folderPath
 
   const inputRef = useRef<HTMLInputElement>(null)
   const [file, setFile] = useState<File | null>(null)
@@ -82,11 +87,22 @@ export default function UploadPage() {
       }
 
       const data = (await res.json()) as { study_id: string }
-      navigate(`/study/${data.study_id}`, { replace: true })
+      navigate(`/study/${data.study_id}`, {
+        replace: true,
+        state: { folderPath },
+      })
     } catch (err) {
       setError(err instanceof Error ? err.message : "Upload failed")
       setIsUploading(false)
     }
+  }
+
+  function handleCancel() {
+    if (folderPath) {
+      navigate("/library", { state: { folderPath } })
+      return
+    }
+    navigate(-1)
   }
 
   return (
@@ -180,7 +196,7 @@ export default function UploadPage() {
         >
           {isUploading ? "Uploading..." : "Generate study"}
         </Button>
-        <Button variant="outline" onClick={() => navigate(-1)}>
+        <Button variant="outline" onClick={handleCancel}>
           Cancel
         </Button>
       </div>

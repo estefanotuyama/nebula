@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react"
 import { useParams, useNavigate, useLocation } from "react-router"
-import { ListTree, MessageCircle, PanelLeftClose, Trash2 } from "lucide-react"
+import { ListTree, MessageCircle, Trash2 } from "lucide-react"
 
 import { apiFetch, type StudyDetail, type FolderPathItem } from "@/lib/api"
 import { cn } from "@/lib/utils"
@@ -190,33 +190,44 @@ function StickyReaderHeader({
   backLabel,
   title,
   progress,
+  isVisible,
   onBack,
 }: {
   backLabel: string
   title: string
   progress: number
+  isVisible: boolean
   onBack: () => void
 }) {
   return (
-    <div className="sticky top-0 z-20 mx-auto w-full max-w-3xl bg-background/95 pt-3 backdrop-blur-md">
-      <div className="flex items-center gap-3 border-b border-border-subtle pb-2">
-        <button
-          type="button"
-          onClick={onBack}
-          className="shrink-0 font-sans text-[11px] uppercase tracking-[0.14em] text-text-muted transition-colors hover:text-foreground"
-        >
-          ← {backLabel}
-        </button>
-        <p className="min-w-0 truncate font-heading text-sm font-medium text-foreground">
-          {title}
-        </p>
-      </div>
-      <div className="h-0.5 overflow-hidden bg-transparent">
-        <div
-          className="h-full bg-nebula-primary transition-[width] duration-150"
-          style={{ width: `${progress}%` }}
-          aria-label="Reading progress"
-        />
+    <div className="sticky top-0 z-20 mx-auto h-0 w-full max-w-3xl">
+      <div
+        className={cn(
+          "bg-background/95 pt-3 backdrop-blur-md transition-all duration-150",
+          isVisible
+            ? "translate-y-0 opacity-100"
+            : "pointer-events-none -translate-y-3 opacity-0",
+        )}
+      >
+        <div className="flex items-center gap-3 border-b border-border-subtle pb-2">
+          <button
+            type="button"
+            onClick={onBack}
+            className="shrink-0 font-sans text-[11px] uppercase tracking-[0.14em] text-text-muted transition-colors hover:text-foreground"
+          >
+            ← {backLabel}
+          </button>
+          <p className="min-w-0 truncate font-heading text-sm font-medium text-foreground">
+            {title}
+          </p>
+        </div>
+        <div className="h-0.5 overflow-hidden bg-transparent">
+          <div
+            className="h-full bg-nebula-primary transition-[width] duration-150"
+            style={{ width: `${progress}%` }}
+            aria-label="Reading progress"
+          />
+        </div>
       </div>
     </div>
   )
@@ -237,7 +248,9 @@ export default function StudyPage() {
   >(null)
   const [isDeleteOpen, setIsDeleteOpen] = useState(false)
   const [readerEl, setReaderEl] = useState<HTMLElement | null>(null)
+  const [largeHeaderEl, setLargeHeaderEl] = useState<HTMLElement | null>(null)
   const [readerProgress, setReaderProgress] = useState(0)
+  const [isStickyHeaderVisible, setIsStickyHeaderVisible] = useState(false)
   const [isOutlineCollapsed, setIsOutlineCollapsed] = useState(false)
 
   const isDesktop = useIsDesktop()
@@ -312,12 +325,20 @@ export default function StudyPage() {
   useEffect(() => {
     if (!readerEl) return
     const currentReader = readerEl
+    const currentLargeHeader = largeHeaderEl
 
     function updateProgress() {
       const scrollable = currentReader.scrollHeight - currentReader.clientHeight
       const next =
         scrollable > 0 ? (currentReader.scrollTop / scrollable) * 100 : 0
       setReaderProgress(Math.min(100, Math.max(0, next)))
+      if (currentLargeHeader) {
+        const threshold =
+          currentLargeHeader.offsetTop + currentLargeHeader.offsetHeight - 48
+        setIsStickyHeaderVisible(currentReader.scrollTop > threshold)
+      } else {
+        setIsStickyHeaderVisible(false)
+      }
     }
 
     updateProgress()
@@ -328,7 +349,7 @@ export default function StudyPage() {
       currentReader.removeEventListener("scroll", updateProgress)
       window.removeEventListener("resize", updateProgress)
     }
-  }, [blocks.length, readerEl, study?.status])
+  }, [blocks.length, largeHeaderEl, readerEl, study?.status])
 
   const tocSections = useMemo(
     () =>
@@ -376,12 +397,13 @@ export default function StudyPage() {
       >
         <aside className="hidden border-r border-border-subtle lg:block">
           {isOutlineCollapsed ? (
-            <div className="sticky top-0 flex h-dvh justify-center pt-24">
+            <div className="sticky top-0 flex h-dvh justify-center px-2 py-10">
               <button
                 type="button"
                 onClick={() => setIsOutlineCollapsed(false)}
-                className="flex size-8 items-center justify-center rounded-md text-text-muted transition-colors hover:bg-surface hover:text-foreground"
+                className="flex size-8 items-center justify-center rounded-lg border border-border bg-surface/60 text-text-muted transition-colors hover:bg-surface-hover hover:text-foreground"
                 aria-label="Show outline"
+                title="Show outline"
               >
                 <ListTree className="size-4" />
               </button>
@@ -402,11 +424,11 @@ export default function StudyPage() {
                 <button
                   type="button"
                   onClick={() => setIsOutlineCollapsed(true)}
-                  className="flex size-7 shrink-0 items-center justify-center rounded-md text-text-muted transition-colors hover:bg-surface hover:text-foreground"
+                  className="rounded-md px-2 py-1 text-[11px] font-medium text-text-muted transition-colors hover:bg-surface hover:text-foreground"
                   aria-label="Collapse outline"
                   title="Hide outline"
                 >
-                  <PanelLeftClose className="size-3.5" />
+                  Hide
                 </button>
               </div>
               <p className="text-xs text-text-muted">
@@ -424,18 +446,21 @@ export default function StudyPage() {
             backLabel={parentLabel}
             title={studyTitle}
             progress={readerProgress}
+            isVisible={isStickyHeaderVisible}
             onBack={() => goToLibrary()}
           />
 
           <div className="mx-auto w-full max-w-3xl pt-8">
-            <StudyHeader
-              study={study}
-              folderPath={folderPath}
-              backLabel={parentLabel}
-              onBack={() => goToLibrary()}
-              onFolderClick={(index) => goToLibrary(index + 1)}
-              onDelete={() => setIsDeleteOpen(true)}
-            />
+            <div ref={setLargeHeaderEl}>
+              <StudyHeader
+                study={study}
+                folderPath={folderPath}
+                backLabel={parentLabel}
+                onBack={() => goToLibrary()}
+                onFolderClick={(index) => goToLibrary(index + 1)}
+                onDelete={() => setIsDeleteOpen(true)}
+              />
+            </div>
 
             {isProcessing && !streamError && <GenerationProgress progress={progress} />}
 

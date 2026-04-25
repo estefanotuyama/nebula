@@ -128,7 +128,9 @@ export default function LibraryPage() {
           <Button
             onClick={() => {
               const targetFolderId = currentFolderId ?? undefined
-              navigate(targetFolderId ? `/upload?folder_id=${targetFolderId}` : "/upload")
+              navigate(targetFolderId ? `/upload?folder_id=${targetFolderId}` : "/upload", {
+                state: { folderPath: path },
+              })
             }}
           >
             New study
