@@ -59,12 +59,8 @@ function sameBlockContext(
 }
 
 export function useChatSessions(studyId: string) {
-  const [sessions, setSessions] = useState<ChatSession[]>(() => [
-    createSession(),
-  ])
-  const [activeSessionId, setActiveSessionId] = useState<string | null>(
-    () => sessions[0]?.id ?? null,
-  )
+  const [sessions, setSessions] = useState<ChatSession[]>([])
+  const [activeSessionId, setActiveSessionId] = useState<string | null>(null)
   const sessionsRef = useRef(sessions)
   const abortRefs = useRef(new Map<string, AbortController>())
 
@@ -73,11 +69,10 @@ export function useChatSessions(studyId: string) {
   }, [sessions])
 
   useEffect(() => {
-    const initialSession = createSession()
     abortRefs.current.forEach((controller) => controller.abort())
     abortRefs.current.clear()
-    setSessions([initialSession])
-    setActiveSessionId(initialSession.id)
+    setSessions([])
+    setActiveSessionId(null)
   }, [studyId])
 
   const activeSession = useMemo(
@@ -85,12 +80,12 @@ export function useChatSessions(studyId: string) {
     [activeSessionId, sessions],
   )
 
-  const minimizedSessions = useMemo(
+  const stackedSessions = useMemo(
     () =>
       sessions
-        .filter((session) => session.isMinimized)
+        .filter((session) => session.id !== activeSessionId)
         .sort((a, b) => b.updatedAt - a.updatedAt),
-    [sessions],
+    [activeSessionId, sessions],
   )
 
   const startNewSession = useCallback(() => {
@@ -309,7 +304,7 @@ export function useChatSessions(studyId: string) {
   return {
     sessions,
     activeSession,
-    minimizedSessions,
+    stackedSessions,
     activeSessionId,
     startNewSession,
     minimizeSession,

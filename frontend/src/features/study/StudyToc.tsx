@@ -1,4 +1,4 @@
-import { Check, ChevronLeft } from "lucide-react"
+import { Check, PanelLeftClose } from "lucide-react"
 import type { TocSection } from "@/features/study/toc"
 import { cn } from "@/lib/utils"
 
@@ -8,9 +8,6 @@ interface StudyTocProps {
   // Set of section ids the reader has scrolled past — drawn as "done".
   // Mostly cosmetic; we treat any section above the active one as read.
   onJump: (id: string) => void
-  // Optional back link in the rail header (folder name + handler).
-  parentLabel?: string | null
-  onBack?: () => void
   onCollapse?: () => void
 }
 
@@ -22,8 +19,6 @@ export function StudyToc({
   sections,
   activeId,
   onJump,
-  parentLabel,
-  onBack,
   onCollapse,
 }: StudyTocProps) {
   if (sections.length === 0) return null
@@ -40,37 +35,31 @@ export function StudyToc({
       aria-label="Table of contents"
       className="sticky top-0 flex max-h-dvh flex-col gap-4 overflow-y-auto px-4 py-10"
     >
-      <div className="flex items-center justify-between gap-2">
-        {parentLabel && onBack && (
-          <button
-            onClick={onBack}
-            className="flex min-w-0 items-center gap-1.5 font-sans text-[11px] uppercase tracking-[0.14em] text-text-muted transition-colors hover:text-foreground"
-          >
-            <span aria-hidden>←</span>
-            <span className="truncate">{parentLabel}</span>
-          </button>
-        )}
+      <div className="flex items-start justify-between gap-2 px-1.5">
+        <div>
+          <p className="mb-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-text-muted">
+            Outline
+          </p>
+          <p className="font-sans text-[11px] text-text-muted">
+            {readCount} of {sections.length} read
+          </p>
+        </div>
         {onCollapse && (
           <button
             type="button"
             onClick={onCollapse}
-            className="flex size-6 shrink-0 items-center justify-center rounded-md text-text-muted transition-colors hover:bg-surface hover:text-foreground"
+            className="flex size-7 shrink-0 items-center justify-center rounded-md text-text-muted transition-colors hover:bg-surface hover:text-foreground"
             aria-label="Collapse outline"
+            title="Hide outline"
           >
-            <ChevronLeft className="size-3.5" />
+            <PanelLeftClose className="size-3.5" />
           </button>
         )}
       </div>
 
-      {/* Outline header with progress */}
+      {/* Outline progress */}
       <div className="px-1.5">
-        <p className="mb-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-text-muted">
-          Outline
-        </p>
-        <p className="font-sans text-[11px] text-text-muted">
-          {readCount} of {sections.length} read
-        </p>
-        <div className="mt-2 h-[3px] overflow-hidden rounded-full bg-border">
+        <div className="h-[3px] overflow-hidden rounded-full bg-border">
           <div
             className="h-full bg-nebula-primary transition-[width] duration-300"
             style={{ width: `${pct}%` }}

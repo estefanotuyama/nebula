@@ -25,14 +25,16 @@ describe("deriveToc", () => {
 })
 
 describe("StudyToc", () => {
+  const sections = [
+    { id: "intro", label: "Intro", level: 1 as const },
+    { id: "details", label: "Details", level: 2 as const },
+    { id: "quiz", label: "Quiz", level: 1 as const },
+  ]
+
   it("renders section progress in the outline header", () => {
     render(
       <StudyToc
-        sections={[
-          { id: "intro", label: "Intro", level: 1 },
-          { id: "details", label: "Details", level: 2 },
-          { id: "quiz", label: "Quiz", level: 1 },
-        ]}
+        sections={sections}
         activeId="details"
         onJump={() => {}}
       />,
@@ -40,6 +42,20 @@ describe("StudyToc", () => {
 
     expect(screen.getByText("Outline")).toBeInTheDocument()
     expect(screen.getByText("1 of 3 read")).toBeInTheDocument()
+  })
+
+  it("keeps back navigation out of the outline rail", () => {
+    render(
+      <StudyToc
+        sections={sections}
+        activeId="intro"
+        onJump={() => {}}
+        onCollapse={() => {}}
+      />,
+    )
+
+    expect(screen.queryByText(/←/)).not.toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Collapse outline" })).toBeInTheDocument()
   })
 })
 

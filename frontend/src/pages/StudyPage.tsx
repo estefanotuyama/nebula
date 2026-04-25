@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react"
 import { useParams, useNavigate, useLocation } from "react-router"
-import { ChevronRight, ListTree, MessageCircle, Trash2 } from "lucide-react"
+import { ListTree, MessageCircle, PanelLeftClose, Trash2 } from "lucide-react"
 
 import { apiFetch, type StudyDetail, type FolderPathItem } from "@/lib/api"
 import { cn } from "@/lib/utils"
@@ -110,12 +110,14 @@ function StudyBlocks({
 function StudyHeader({
   study,
   folderPath,
+  backLabel,
   onBack,
   onFolderClick,
   onDelete,
 }: {
   study: StudyDetail
   folderPath: FolderPathItem[]
+  backLabel: string
   onBack: () => void
   onFolderClick: (index: number) => void
   onDelete: () => void
@@ -129,7 +131,7 @@ function StudyHeader({
           onClick={onBack}
           className="font-sans text-[11px] uppercase tracking-[0.14em] text-text-muted transition-colors hover:text-foreground"
         >
-          ← Back
+          ← {backLabel}
         </button>
         <button
           onClick={onDelete}
@@ -184,6 +186,42 @@ function StudyHeader({
   )
 }
 
+function StickyReaderHeader({
+  backLabel,
+  title,
+  progress,
+  onBack,
+}: {
+  backLabel: string
+  title: string
+  progress: number
+  onBack: () => void
+}) {
+  return (
+    <div className="sticky top-0 z-20 mx-auto w-full max-w-3xl bg-background/95 pt-3 backdrop-blur-md">
+      <div className="flex items-center gap-3 border-b border-border-subtle pb-2">
+        <button
+          type="button"
+          onClick={onBack}
+          className="shrink-0 font-sans text-[11px] uppercase tracking-[0.14em] text-text-muted transition-colors hover:text-foreground"
+        >
+          ← {backLabel}
+        </button>
+        <p className="min-w-0 truncate font-heading text-sm font-medium text-foreground">
+          {title}
+        </p>
+      </div>
+      <div className="h-0.5 overflow-hidden bg-transparent">
+        <div
+          className="h-full bg-nebula-primary transition-[width] duration-150"
+          style={{ width: `${progress}%` }}
+          aria-label="Reading progress"
+        />
+      </div>
+    </div>
+  )
+}
+
 export default function StudyPage() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
@@ -199,6 +237,7 @@ export default function StudyPage() {
   >(null)
   const [isDeleteOpen, setIsDeleteOpen] = useState(false)
   const [readerEl, setReaderEl] = useState<HTMLElement | null>(null)
+  const [readerProgress, setReaderProgress] = useState(0)
   const [isOutlineCollapsed, setIsOutlineCollapsed] = useState(false)
 
   const isDesktop = useIsDesktop()
@@ -269,6 +308,28 @@ export default function StudyPage() {
   }, [isDesktop])
 
   const blocks = useMemo(() => (study?.blocks ?? []) as unknown[], [study?.blocks])
+
+  useEffect(() => {
+    if (!readerEl) return
+    const currentReader = readerEl
+
+    function updateProgress() {
+      const scrollable = currentReader.scrollHeight - currentReader.clientHeight
+      const next =
+        scrollable > 0 ? (currentReader.scrollTop / scrollable) * 100 : 0
+      setReaderProgress(Math.min(100, Math.max(0, next)))
+    }
+
+    updateProgress()
+    currentReader.addEventListener("scroll", updateProgress, { passive: true })
+    window.addEventListener("resize", updateProgress)
+
+    return () => {
+      currentReader.removeEventListener("scroll", updateProgress)
+      window.removeEventListener("resize", updateProgress)
+    }
+  }, [blocks.length, readerEl, study?.status])
+
   const tocSections = useMemo(
     () =>
       deriveToc(
@@ -301,6 +362,7 @@ export default function StudyPage() {
 
   const canChat = study.status === "ready" && study.blocks !== null
   const parentLabel = folderPath[folderPath.length - 1]?.name ?? "Library"
+  const studyTitle = study.title ?? study.source_filename
 
   return (
     <div className="h-dvh w-full">
@@ -314,7 +376,7 @@ export default function StudyPage() {
       >
         <aside className="hidden border-r border-border-subtle lg:block">
           {isOutlineCollapsed ? (
-            <div className="sticky top-0 flex h-dvh justify-center py-8">
+            <div className="sticky top-0 flex h-dvh justify-center pt-24">
               <button
                 type="button"
                 onClick={() => setIsOutlineCollapsed(false)}
@@ -329,38 +391,47 @@ export default function StudyPage() {
               sections={tocSections}
               activeId={activeSectionId}
               onJump={jumpToSection}
-              parentLabel={parentLabel}
-              onBack={() => goToLibrary()}
               onCollapse={() => setIsOutlineCollapsed(true)}
             />
           ) : (
             <div className="sticky top-0 px-4 py-10">
-              <button
-                onClick={() => goToLibrary()}
-                className="font-sans text-[11px] uppercase tracking-[0.14em] text-text-muted transition-colors hover:text-foreground"
-              >
-                ← {parentLabel}
-              </button>
-              <button
-                type="button"
-                onClick={() => setIsOutlineCollapsed(true)}
-                className="mt-4 flex items-center gap-1 text-[11px] text-text-muted transition-colors hover:text-foreground"
-              >
-                <ChevronRight className="size-3.5 rotate-180" />
-                Collapse
-              </button>
+              <div className="mb-1 flex items-center justify-between gap-2">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-text-muted">
+                  Outline
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setIsOutlineCollapsed(true)}
+                  className="flex size-7 shrink-0 items-center justify-center rounded-md text-text-muted transition-colors hover:bg-surface hover:text-foreground"
+                  aria-label="Collapse outline"
+                  title="Hide outline"
+                >
+                  <PanelLeftClose className="size-3.5" />
+                </button>
+              </div>
+              <p className="text-xs text-text-muted">
+                Available when study content is ready.
+              </p>
             </div>
           )}
         </aside>
 
         <article
           ref={setReaderEl}
-          className="overflow-y-auto px-6 pb-14 pt-8 md:px-10 lg:px-14"
+          className="overflow-y-auto px-6 pb-14 md:px-10 lg:px-14"
         >
-          <div className="mx-auto w-full max-w-3xl">
+          <StickyReaderHeader
+            backLabel={parentLabel}
+            title={studyTitle}
+            progress={readerProgress}
+            onBack={() => goToLibrary()}
+          />
+
+          <div className="mx-auto w-full max-w-3xl pt-8">
             <StudyHeader
               study={study}
               folderPath={folderPath}
+              backLabel={parentLabel}
               onBack={() => goToLibrary()}
               onFolderClick={(index) => goToLibrary(index + 1)}
               onDelete={() => setIsDeleteOpen(true)}
@@ -396,7 +467,7 @@ export default function StudyPage() {
             {canChat && id ? (
               <ChatDock
                 activeSession={chatSessions.activeSession}
-                minimizedSessions={chatSessions.minimizedSessions}
+                stackedSessions={chatSessions.stackedSessions}
                 onNewChat={chatSessions.startNewSession}
                 onMinimize={chatSessions.minimizeSession}
                 onRestore={chatSessions.restoreSession}
