@@ -26,8 +26,8 @@ describe("useThinkingPhrases", () => {
 
     const firstPhrase = result.current.phrase
 
-    // Advance well past max interval (6s) + fade (400ms) to ensure a full cycle
-    act(() => vi.advanceTimersByTime(7000))
+    // Advance past max interval (9s) + fade (400ms) to ensure a full cycle
+    act(() => vi.advanceTimersByTime(10000))
 
     // After a full cycle, phrase should have changed
     expect(THINKING_PHRASES).toContain(result.current.phrase)

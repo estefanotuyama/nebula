@@ -44,49 +44,49 @@ describe("QuizBlock", () => {
   it("renders multiple choice options", () => {
     render(<QuizBlock block={multipleChoiceBlock} />)
 
-    expect(screen.getByRole("button", { name: "3" })).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "4" })).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "5" })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: /3/ })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: /4/ })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: /5/ })).toBeInTheDocument()
   })
 
   it("shows correct feedback on right answer", async () => {
     const user = userEvent.setup()
     render(<QuizBlock block={multipleChoiceBlock} />)
 
-    await user.click(screen.getByRole("button", { name: "4" }))
+    await user.click(screen.getByRole("button", { name: /4/ }))
     await user.click(screen.getByRole("button", { name: "Check" }))
 
-    expect(screen.getByText("Correct!")).toBeInTheDocument()
-    expect(screen.getByText("Basic addition.")).toBeInTheDocument()
+    expect(screen.getByText("Right — nice.")).toBeInTheDocument()
+    expect(screen.getByText(/Basic addition/)).toBeInTheDocument()
   })
 
   it("shows incorrect feedback on wrong answer", async () => {
     const user = userEvent.setup()
     render(<QuizBlock block={multipleChoiceBlock} />)
 
-    await user.click(screen.getByRole("button", { name: "3" }))
+    await user.click(screen.getByRole("button", { name: /3/ }))
     await user.click(screen.getByRole("button", { name: "Check" }))
 
-    expect(screen.getByText("Incorrect")).toBeInTheDocument()
-    expect(screen.getByText("Basic addition.")).toBeInTheDocument()
+    expect(screen.getByText("Not quite.")).toBeInTheDocument()
+    expect(screen.getByText(/Basic addition/)).toBeInTheDocument()
   })
 
   it("renders true/false buttons", () => {
     render(<QuizBlock block={trueFalseBlock} />)
 
-    expect(screen.getByRole("button", { name: "True" })).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "False" })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: /True/ })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: /False/ })).toBeInTheDocument()
   })
 
   it("handles true/false correct answer", async () => {
     const user = userEvent.setup()
     render(<QuizBlock block={trueFalseBlock} />)
 
-    await user.click(screen.getByRole("button", { name: "True" }))
+    await user.click(screen.getByRole("button", { name: /True/ }))
     await user.click(screen.getByRole("button", { name: "Check" }))
 
-    expect(screen.getByText("Correct!")).toBeInTheDocument()
-    expect(screen.getByText("Due to light scattering.")).toBeInTheDocument()
+    expect(screen.getByText("Right — nice.")).toBeInTheDocument()
+    expect(screen.getByText(/Due to light scattering/)).toBeInTheDocument()
   })
 
   it("renders fill in the blank input", () => {
@@ -102,22 +102,22 @@ describe("QuizBlock", () => {
     await user.type(screen.getByPlaceholderText("Type your answer..."), "Paris")
     await user.click(screen.getByRole("button", { name: "Check" }))
 
-    expect(screen.getByText("Correct!")).toBeInTheDocument()
-    expect(screen.getByText("Paris is the capital of France.")).toBeInTheDocument()
+    expect(screen.getByText("Right — nice.")).toBeInTheDocument()
+    expect(screen.getByText(/Paris is the capital of France/)).toBeInTheDocument()
   })
 
   it("allows retry after checking", async () => {
     const user = userEvent.setup()
     render(<QuizBlock block={multipleChoiceBlock} />)
 
-    await user.click(screen.getByRole("button", { name: "3" }))
+    await user.click(screen.getByRole("button", { name: /3/ }))
     await user.click(screen.getByRole("button", { name: "Check" }))
 
-    expect(screen.getByText("Incorrect")).toBeInTheDocument()
+    expect(screen.getByText("Not quite.")).toBeInTheDocument()
 
     await user.click(screen.getByRole("button", { name: "Try again" }))
 
-    expect(screen.queryByText("Incorrect")).not.toBeInTheDocument()
+    expect(screen.queryByText("Not quite.")).not.toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Check" })).toBeInTheDocument()
   })
 

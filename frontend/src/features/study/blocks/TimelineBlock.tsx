@@ -14,6 +14,9 @@ interface TimelineBlockProps {
   }
 }
 
+// v2: brand violet replaces cyan as the active accent so timelines feel
+// part of the same family as headings + quiz; resting state is dimmer for
+// less visual weight at scale.
 export function TimelineBlock({ block }: TimelineBlockProps) {
   const [activeIndex, setActiveIndex] = useState<number | null>(null)
   const { ref, isInView } = useBlockInView()
@@ -23,7 +26,9 @@ export function TimelineBlock({ block }: TimelineBlockProps) {
   return (
     <div ref={ref} className="group my-4">
       {block.title && (
-        <h3 className="mb-3 text-[16px] font-semibold leading-[26px] text-foreground">{block.title}</h3>
+        <h3 className="mb-4 font-editorial text-[22px] font-medium leading-tight tracking-[-0.01em] text-foreground">
+          {block.title}
+        </h3>
       )}
       <motion.div
         className={`flex ${isHorizontal ? "flex-row items-center" : "flex-col items-start"} gap-0`}
@@ -36,7 +41,7 @@ export function TimelineBlock({ block }: TimelineBlockProps) {
           },
         }}
       >
-        {block.steps.map((step, idx) => {
+        {block.steps.map((_, idx) => {
           const isActive = activeIndex === idx
           const isCompleted = activeIndex !== null && idx < activeIndex
 
@@ -54,12 +59,12 @@ export function TimelineBlock({ block }: TimelineBlockProps) {
               <motion.button
                 type="button"
                 onClick={() => setActiveIndex(isActive ? null : idx)}
-                className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2 text-sm font-medium transition-all hover:scale-105 ${
+                className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full border font-mono text-[12px] font-semibold transition-all hover:scale-105 ${
                   isActive
-                    ? "border-nebula-cyan bg-nebula-cyan text-background"
+                    ? "border-nebula-violet bg-nebula-violet text-background ring-4 ring-nebula-violet/20"
                     : isCompleted
-                    ? "border-nebula-emerald bg-nebula-emerald/20 text-nebula-emerald"
-                    : "border-border bg-surface text-text-muted hover:border-nebula-cyan"
+                    ? "border-nebula-violet/40 bg-nebula-violet-bg text-nebula-violet"
+                    : "border-border-subtle bg-surface text-text-muted hover:border-nebula-violet/40 hover:text-nebula-violet"
                 }`}
                 variants={timelineStepVariants}
               >
@@ -68,8 +73,8 @@ export function TimelineBlock({ block }: TimelineBlockProps) {
               {idx < block.steps.length - 1 && (
                 <motion.div
                   className={`${
-                    isHorizontal ? "h-0.5 w-8" : "ml-[15px] h-8 w-0.5"
-                  } ${isCompleted ? "bg-nebula-emerald" : "bg-border"}`}
+                    isHorizontal ? "h-px w-10" : "ml-[15px] h-8 w-px"
+                  } ${isCompleted ? "bg-nebula-violet/40" : "bg-border-subtle"}`}
                   style={{ originX: 0, originY: 0 }}
                   variants={isHorizontal ? timelineConnectorVariants : timelineConnectorVerticalVariants}
                 />
@@ -83,21 +88,21 @@ export function TimelineBlock({ block }: TimelineBlockProps) {
         {activeIndex !== null && block.steps[activeIndex] && (
           <motion.div
             key={activeIndex}
-            className="mt-4 rounded-lg border border-border bg-surface p-4"
+            className="mt-4 rounded-xl border border-border-subtle bg-surface p-4"
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -4 }}
             transition={{ duration: 0.25, ease: "easeOut" }}
           >
             <div className="mb-1 flex items-center gap-2">
-              {block.steps[activeIndex].icon && (
-                <span className="text-lg">{block.steps[activeIndex].icon}</span>
-              )}
+              <span className="font-mono text-[10.5px] tracking-[0.16em] uppercase text-nebula-violet">
+                Step {activeIndex + 1}
+              </span>
               <span className="font-semibold text-foreground">
                 {block.steps[activeIndex].label}
               </span>
             </div>
-            <p className="text-sm text-text-secondary">
+            <p className="text-sm leading-relaxed text-text-secondary">
               {block.steps[activeIndex].description}
             </p>
           </motion.div>

@@ -15,33 +15,66 @@ import { RenameStudyDialog } from "@/features/library/RenameStudyDialog"
 import { StudyCard } from "@/features/library/StudyCard"
 import { useLibraryData } from "@/features/library/useLibraryData"
 
-function SectionLabel({ children }: { children: React.ReactNode }) {
+// v2: section labels become small all-caps eyebrows that sit above
+// generous gaps between the folders grid and the studies list. They no
+// longer compete with the page H1 for hierarchy.
+function SectionLabel({
+  children,
+  count,
+}: {
+  children: React.ReactNode
+  count?: number
+}) {
   return (
-    <p className="mb-2.5 text-[11px] font-semibold uppercase tracking-wider text-text-muted">
-      {children}
-    </p>
+    <div className="mb-3 flex items-baseline gap-2">
+      <p className="text-[10.5px] font-semibold uppercase tracking-[0.16em] text-text-muted">
+        {children}
+      </p>
+      {count !== undefined && (
+        <span className="font-sans text-[10.5px] text-text-muted/70">
+          {count}
+        </span>
+      )}
+      <div className="ml-1 flex-1 border-t border-dashed border-border" />
+    </div>
   )
 }
 
 function LoadingSkeleton() {
   return (
-    <div className="grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-2.5">
-      {Array.from({ length: 4 }).map((_, i) => (
-        <div
-          key={i}
-          className="h-[110px] animate-pulse rounded-xl bg-surface"
-        />
-      ))}
+    <div className="space-y-7">
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-3">
+        {Array.from({ length: 4 }).map((_, i) => (
+          <div
+            key={i}
+            className="h-[124px] animate-pulse rounded-xl bg-surface"
+          />
+        ))}
+      </div>
+      <div className="space-y-2">
+        {Array.from({ length: 3 }).map((_, i) => (
+          <div
+            key={i}
+            className="h-[72px] animate-pulse rounded-xl bg-surface"
+          />
+        ))}
+      </div>
     </div>
   )
 }
 
+// v2: empty states are now a quiet editorial moment instead of a flat
+// muted line. Centered, generous padding, and a serif heading echoing the
+// rest of the editorial system.
 function EmptyState() {
   return (
-    <div className="py-15 text-center">
-      <p className="text-sm text-text-muted">This folder is empty</p>
-      <p className="mt-1 text-[13px] text-text-muted">
-        Upload slides to create your first study
+    <div className="rounded-2xl border border-dashed border-border px-6 py-20 text-center">
+      <p className="font-editorial text-[22px] font-medium text-foreground">
+        Nothing here yet
+      </p>
+      <p className="mx-auto mt-2 max-w-sm text-[13.5px] leading-relaxed text-text-muted">
+        Upload a slide deck or PDF to generate your first study, or create a
+        folder to organize what's coming.
       </p>
     </div>
   )
@@ -84,11 +117,14 @@ export default function LibraryPage() {
   }
 
   return (
-    <div>
+    // v2: Library now runs to 1080 (was 720) so we can show a folder grid
+    // and a studies list comfortably without forcing each study into a
+    // narrow tile.
+    <div className="mx-auto w-full max-w-[1080px] px-8 py-10">
       {/* Header */}
-      <div className="mb-7 flex items-center justify-between">
+      <div className="mb-9 flex items-end justify-between gap-6">
         <LibraryBreadcrumb segments={path} onNavigate={navigateToPath} />
-        <div className="flex gap-2">
+        <div className="flex shrink-0 gap-2">
           <Button
             onClick={() => {
               const targetFolderId = currentFolderId ?? undefined
@@ -106,11 +142,14 @@ export default function LibraryPage() {
       {/* Loading */}
       {isLoading && <LoadingSkeleton />}
 
-      {/* Folders */}
+      {/* Folders — grid of tinted cards. Slightly larger min cell so the
+          editorial title type has room without truncating common names. */}
       {!isLoading && hasFolders && (
-        <div className={hasStudies ? "mb-7" : ""}>
-          {showSectionLabels && <SectionLabel>Folders</SectionLabel>}
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-2.5">
+        <div className={hasStudies ? "mb-10" : ""}>
+          {showSectionLabels && (
+            <SectionLabel count={folders.length}>Folders</SectionLabel>
+          )}
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-3">
             {folders.map((f) => (
               <FolderCard
                 key={f.id}
@@ -126,11 +165,13 @@ export default function LibraryPage() {
         </div>
       )}
 
-      {/* Studies */}
+      {/* Studies — vertical list of full-width rows. */}
       {!isLoading && hasStudies && (
         <div>
-          {showSectionLabels && <SectionLabel>Studies</SectionLabel>}
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-2.5">
+          {showSectionLabels && (
+            <SectionLabel count={studies.length}>Studies</SectionLabel>
+          )}
+          <div className="flex flex-col gap-2">
             {studies.map((s) => (
               <StudyCard
                 key={s.id}

@@ -4,7 +4,7 @@ import { useInView, useReducedMotion } from "framer-motion"
 interface UseBlockInViewOptions {
   once?: boolean
   amount?: number
-  margin?: string
+  margin?: NonNullable<Parameters<typeof useInView>[1]>["margin"]
 }
 
 export function useBlockInView(options?: UseBlockInViewOptions) {

@@ -13,36 +13,34 @@ interface CalloutBlockProps {
   }
 }
 
+// v2: definition uses the brand violet (was generic slate); labels read as
+// editorial small-caps; the left rule is a soft accent stripe rather than a
+// loud border.
 const calloutConfig = {
   definition: {
-    icon: "◈",
-    borderColor: "border-l-nebula-slate",
-    bgColor: "bg-nebula-slate-bg",
-    iconColor: "text-nebula-slate",
+    label: "Definition",
+    accent: "text-nebula-violet",
+    rule: "bg-nebula-violet/60",
   },
   example: {
-    icon: "◇",
-    borderColor: "border-l-nebula-amber",
-    bgColor: "bg-nebula-amber-bg",
-    iconColor: "text-nebula-amber",
+    label: "Example",
+    accent: "text-nebula-amber",
+    rule: "bg-nebula-amber/60",
   },
   tip: {
-    icon: "→",
-    borderColor: "border-l-nebula-emerald",
-    bgColor: "bg-nebula-emerald-bg",
-    iconColor: "text-nebula-emerald",
+    label: "Tip",
+    accent: "text-nebula-emerald",
+    rule: "bg-nebula-emerald/60",
   },
   warning: {
-    icon: "!",
-    borderColor: "border-l-nebula-rose",
-    bgColor: "bg-nebula-rose-bg",
-    iconColor: "text-nebula-rose",
+    label: "Watch out",
+    accent: "text-nebula-rose",
+    rule: "bg-nebula-rose/60",
   },
   info: {
-    icon: "i",
-    borderColor: "border-l-nebula-cyan",
-    bgColor: "bg-nebula-cyan-bg",
-    iconColor: "text-nebula-cyan",
+    label: "Note",
+    accent: "text-nebula-cyan",
+    rule: "bg-nebula-cyan/60",
   },
 }
 
@@ -53,32 +51,29 @@ export function CalloutBlock({ block }: CalloutBlockProps) {
   return (
     <div
       ref={ref}
-      className={`group my-4 overflow-hidden rounded-lg border-l-2 p-[14px_18px] ${config.bgColor} ${config.borderColor}`}
+      className="group relative my-4 overflow-hidden rounded-xl border border-border-subtle bg-surface px-5 py-4"
     >
-      {block.title && (
-        <motion.div
-          className="mb-1.5 flex items-center gap-2"
-          initial={{ opacity: 0, x: -6 }}
-          animate={isInView ? { opacity: 1, x: 0 } : { opacity: 0, x: -6 }}
-          transition={{ duration: 0.35, ease: "easeOut" }}
+      {/* soft left accent rule \u2014 not a loud border */}
+      <span className={`absolute inset-y-0 left-0 w-[3px] ${config.rule}`} aria-hidden />
+      <motion.div
+        className="mb-1.5 flex items-baseline gap-2"
+        initial={{ opacity: 0, x: -6 }}
+        animate={isInView ? { opacity: 1, x: 0 } : { opacity: 0, x: -6 }}
+        transition={{ duration: 0.35, ease: "easeOut" }}
+      >
+        <span
+          className={`text-[10px] font-bold uppercase tracking-[0.18em] ${config.accent}`}
         >
-          <motion.span
-            className={`font-sans text-xs font-semibold ${config.iconColor}`}
-            initial={{ scale: 0 }}
-            animate={isInView ? { scale: 1 } : { scale: 0 }}
-            transition={{ duration: 0.3, ease: [0.34, 1.56, 0.64, 1], delay: 0.1 }}
-          >
-            {config.icon}
-          </motion.span>
-          <span
-            className={`font-sans text-[11.5px] font-semibold uppercase tracking-widest ${config.iconColor}`}
-          >
+          {config.label}
+        </span>
+        {block.title && (
+          <span className="text-[13.5px] font-semibold text-foreground">
             {block.title}
           </span>
-        </motion.div>
-      )}
+        )}
+      </motion.div>
       <motion.p
-        className="m-0 text-[16px] leading-[26px] text-text-secondary"
+        className="m-0 text-[15.5px] leading-[1.65] text-text-secondary"
         initial={{ opacity: 0 }}
         animate={isInView ? { opacity: 1 } : { opacity: 0 }}
         transition={{ duration: 0.4, ease: "easeOut", delay: 0.15 }}

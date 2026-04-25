@@ -17,9 +17,8 @@ describe("CalloutBlock", () => {
       />
     )
 
-    expect(screen.getByText("Definition")).toBeInTheDocument()
+    expect(screen.getAllByText("Definition")).toHaveLength(2)
     expect(screen.getByText("A systematic approach")).toBeInTheDocument()
-    expect(screen.getByText("◈")).toBeInTheDocument()
   })
 
   it("renders example variant", () => {
@@ -35,7 +34,7 @@ describe("CalloutBlock", () => {
       />
     )
 
-    expect(screen.getByText("◇")).toBeInTheDocument()
+    expect(screen.getAllByText("Example")).toHaveLength(2)
   })
 
   it("renders tip variant", () => {
@@ -51,7 +50,7 @@ describe("CalloutBlock", () => {
       />
     )
 
-    expect(screen.getByText("→")).toBeInTheDocument()
+    expect(screen.getAllByText("Tip")).toHaveLength(2)
   })
 
   it("renders warning variant", () => {
@@ -67,7 +66,7 @@ describe("CalloutBlock", () => {
       />
     )
 
-    expect(screen.getByText("!")).toBeInTheDocument()
+    expect(screen.getByText("Watch out")).toBeInTheDocument()
   })
 
   it("renders info variant", () => {
@@ -83,7 +82,7 @@ describe("CalloutBlock", () => {
       />
     )
 
-    expect(screen.getByText("i")).toBeInTheDocument()
+    expect(screen.getByText("Note")).toBeInTheDocument()
   })
 
   it("renders without title", () => {

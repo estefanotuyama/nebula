@@ -19,6 +19,13 @@ interface QuizBlockProps {
   sectionColor?: NebulaColor
 }
 
+// v2:
+//  \u2022 \u201CCheck yourself\u201D eyebrow + index signposts the block.
+//  \u2022 Question rendered in the editorial serif (slightly larger) so it reads
+//    like a textbook prompt rather than a UI label.
+//  \u2022 Lavender-tinted container instead of the old loud left-border.
+//  \u2022 Options use mono letter chips (A / B / C) that swap to a check on
+//    correct answers \u2014 less generic than \u201Cradio look\u201D buttons.
 export function QuizBlock({ block, sectionColor }: QuizBlockProps) {
   const [selected, setSelected] = useState<string | null>(null)
   const [input, setInput] = useState("")
@@ -45,11 +52,20 @@ export function QuizBlock({ block, sectionColor }: QuizBlockProps) {
       : block.options ?? []
 
   const colorClasses = sectionColor ? sectionColorMap[sectionColor] : null
+  const accentText = colorClasses?.text ?? "text-nebula-violet"
 
   return (
-    <div ref={ref} className="group my-4">
-      <div className={`rounded-[10px] ${colorClasses ? `border-l-2 ${colorClasses.borderLeft} ${colorClasses.bg}` : "border border-border bg-surface"} p-[22px]`}>
-        <p className="mb-4 text-sm font-semibold text-foreground">
+    <div ref={ref} className="group my-6">
+      <div className="rounded-2xl border border-nebula-violet/20 bg-gradient-to-b from-nebula-violet-bg to-transparent p-6">
+        {/* eyebrow */}
+        <div className="mb-3 flex items-center gap-2">
+          <span className={`text-[10px] font-bold uppercase tracking-[0.18em] ${accentText}`}>
+            Check yourself
+          </span>
+          <span className="h-px flex-1 bg-nebula-violet/20" />
+        </div>
+
+        <p className="mb-5 font-editorial text-[19px] font-medium leading-[1.4] text-foreground">
           {block.question}
         </p>
 
@@ -66,29 +82,39 @@ export function QuizBlock({ block, sectionColor }: QuizBlockProps) {
               },
             }}
           >
-            {options.map((option) => {
+            {options.map((option, idx) => {
               const isSelected = selected === option
               const showResult = checked && isSelected
               const isCorrectOption =
                 option.toLowerCase() === block.correct_answer.toLowerCase()
+              const letter = String.fromCharCode(65 + idx)
 
-              let optionClasses =
-                "w-full rounded-lg border px-4 py-2.5 text-left text-sm transition-colors"
+              let containerClasses =
+                "flex w-full items-center gap-3 rounded-xl border px-4 py-3 text-left text-sm transition-colors"
+              let chipClasses =
+                "flex h-[22px] w-[22px] flex-shrink-0 items-center justify-center rounded-md font-mono text-[11px] font-semibold"
 
               if (showResult) {
-                optionClasses += isCorrect
-                  ? " border-nebula-emerald bg-nebula-emerald-bg text-nebula-emerald"
-                  : " border-nebula-rose bg-nebula-rose-bg text-nebula-rose"
+                if (isCorrect) {
+                  containerClasses += " border-nebula-emerald/45 bg-nebula-emerald-bg text-nebula-emerald"
+                  chipClasses += " bg-nebula-emerald text-background"
+                } else {
+                  containerClasses += " border-nebula-rose/45 bg-nebula-rose-bg text-nebula-rose"
+                  chipClasses += " bg-nebula-rose text-background"
+                }
               } else if (checked && isCorrectOption) {
-                optionClasses +=
-                  " border-nebula-emerald bg-nebula-emerald-bg text-nebula-emerald"
+                containerClasses += " border-nebula-emerald/45 bg-nebula-emerald-bg text-nebula-emerald"
+                chipClasses += " bg-nebula-emerald text-background"
               } else if (isSelected) {
-                optionClasses +=
-                  " border-text-muted bg-surface-subtle text-foreground"
+                containerClasses += " border-nebula-violet/45 bg-surface text-foreground"
+                chipClasses += " bg-nebula-violet text-background"
               } else {
-                optionClasses +=
-                  " border-border bg-transparent text-text-secondary hover:border-text-muted hover:text-foreground"
+                containerClasses += " border-border-subtle bg-surface text-text-secondary hover:border-nebula-violet/30 hover:text-foreground"
+                chipClasses += " bg-surface-subtle text-text-muted"
               }
+
+              const showCheck =
+                (showResult && isCorrect) || (checked && isCorrectOption)
 
               return (
                 <motion.button
@@ -96,10 +122,19 @@ export function QuizBlock({ block, sectionColor }: QuizBlockProps) {
                   type="button"
                   onClick={() => !checked && setSelected(option)}
                   disabled={checked}
-                  className={`${optionClasses}${checked && isCorrectOption && isCorrect ? " animate-correct-pulse" : ""}`}
+                  className={`${containerClasses}${checked && isCorrectOption && isCorrect ? " animate-correct-pulse" : ""}`}
                   variants={staggerItemVariants}
                 >
-                  {option}
+                  <span className={chipClasses}>
+                    {showCheck ? (
+                      <svg viewBox="0 0 24 24" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M20 6 9 17l-5-5" />
+                      </svg>
+                    ) : (
+                      letter
+                    )}
+                  </span>
+                  <span className="flex-1">{option}</span>
                 </motion.button>
               )
             })}
@@ -113,7 +148,7 @@ export function QuizBlock({ block, sectionColor }: QuizBlockProps) {
             onChange={(e) => !checked && setInput(e.target.value)}
             disabled={checked}
             placeholder="Type your answer..."
-            className="w-full rounded-lg border border-border bg-transparent px-4 py-2.5 text-sm text-foreground placeholder:text-text-muted focus:border-text-muted focus:outline-none disabled:opacity-60"
+            className="w-full rounded-xl border border-border-subtle bg-surface px-4 py-2.5 text-sm text-foreground placeholder:text-text-muted focus:border-nebula-violet/45 focus:outline-none disabled:opacity-60"
           />
         )}
 
@@ -123,7 +158,7 @@ export function QuizBlock({ block, sectionColor }: QuizBlockProps) {
               type="button"
               onClick={handleCheck}
               disabled={!userAnswer}
-              className="rounded-lg bg-surface-subtle px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-border disabled:opacity-40"
+              className="rounded-lg bg-nebula-violet px-4 py-2 text-sm font-medium text-background transition-colors hover:brightness-110 disabled:opacity-40"
             >
               Check
             </button>
@@ -131,7 +166,7 @@ export function QuizBlock({ block, sectionColor }: QuizBlockProps) {
             <button
               type="button"
               onClick={handleReset}
-              className="rounded-lg bg-surface-subtle px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-border"
+              className="rounded-lg bg-surface px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-surface-hover"
             >
               Try again
             </button>
@@ -144,19 +179,22 @@ export function QuizBlock({ block, sectionColor }: QuizBlockProps) {
               animate={{ opacity: 1, scale: 1 }}
               transition={{ duration: 0.3, ease: [0.34, 1.56, 0.64, 1] }}
             >
-              {isCorrect ? "Correct!" : "Incorrect"}
+              {isCorrect ? "Right \u2014 nice." : "Not quite."}
             </motion.span>
           )}
         </div>
 
         {checked && (
           <motion.div
-            className="mt-4 rounded-lg border border-border bg-surface-subtle px-4 py-3"
+            className="mt-4 rounded-xl border border-border-subtle bg-surface px-4 py-3"
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.35, ease: "easeOut" }}
           >
-            <p className="text-[13px] leading-relaxed text-text-secondary">
+            <p className="text-[13.5px] leading-relaxed text-text-secondary">
+              <span className={`mr-1.5 font-semibold ${isCorrect ? "text-nebula-emerald" : "text-nebula-rose"}`}>
+                {isCorrect ? "Why \u2014" : "Because \u2014"}
+              </span>
               {block.explanation}
             </p>
           </motion.div>

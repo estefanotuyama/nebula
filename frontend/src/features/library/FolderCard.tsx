@@ -6,6 +6,8 @@ import {
   DropdownMenuPopup,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import { folderAccent } from "@/features/library/folderAccent"
+import { cn } from "@/lib/utils"
 
 interface FolderCardProps {
   id: string
@@ -16,6 +18,13 @@ interface FolderCardProps {
   onDelete: (id: string, name: string) => void
 }
 
+// v2: tinted card. Each folder gets a stable accent hue (drawn from a
+// 5-swatch nebula palette) so a library full of folders becomes scannable
+// at a glance — instead of a wall of identical surface-tone tiles.
+//
+// Layout: filled folder glyph in the accent color, generous title type,
+// item count tucked at the bottom in muted text. Hover slightly lifts and
+// brightens the tint.
 export function FolderCard({
   id,
   name,
@@ -24,21 +33,41 @@ export function FolderCard({
   onRename,
   onDelete,
 }: FolderCardProps) {
+  const accent = folderAccent(id)
+
   return (
     <div
       onClick={onClick}
-      className="group relative flex min-h-[110px] cursor-pointer flex-col justify-between rounded-xl border border-border bg-surface p-5 transition-all hover:bg-surface-hover"
+      className={cn(
+        "group relative flex min-h-[124px] cursor-pointer flex-col justify-between overflow-hidden rounded-xl border p-5 transition-all hover:-translate-y-0.5 hover:bg-surface-hover hover:shadow-lg hover:shadow-black/20",
+        accent.card,
+      )}
     >
-      <div>
-        <Folder className="mb-2.5 size-5 text-text-muted opacity-50" />
-        <p className="text-[15px] font-semibold text-foreground">{name}</p>
+      {/* Soft corner glow — purely decorative, reinforces the swatch hue */}
+      <div
+        className={cn(
+          "pointer-events-none absolute -right-8 -top-8 size-24 rounded-full opacity-50 blur-2xl",
+          accent.glow,
+        )}
+      />
+
+      <div className="relative">
+        <Folder
+          className={cn("mb-3 size-5", accent.icon)}
+          fill="currentColor"
+          fillOpacity={0.18}
+        />
+        <p className="font-heading text-[17px] font-medium leading-tight tracking-tight text-foreground">
+          {name}
+        </p>
       </div>
-      <p className="mt-2 font-sans text-[11px] text-text-muted">
+
+      <p className="relative mt-2 font-sans text-[11px] tracking-wide text-text-muted">
         {itemCount} {itemCount === 1 ? "item" : "items"}
       </p>
 
       <div
-        className="absolute top-2 right-2 opacity-0 transition-opacity group-hover:opacity-100"
+        className="absolute right-2 top-2 opacity-0 transition-opacity group-hover:opacity-100"
         onClick={(e) => e.stopPropagation()}
       >
         <DropdownMenu>

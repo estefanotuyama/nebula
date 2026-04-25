@@ -90,7 +90,7 @@ export default function UploadPage() {
   }
 
   return (
-    <div>
+    <div className="mx-auto w-full max-w-[720px] px-8 py-10">
       <h1 className="mb-1 text-2xl font-bold tracking-tight text-foreground">
         New study
       </h1>

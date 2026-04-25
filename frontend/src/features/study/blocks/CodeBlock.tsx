@@ -17,6 +17,8 @@ interface CodeBlockProps {
   sectionColor?: NebulaColor
 }
 
+// v2: terminal-style header with three soft dots + filename slot + language
+// pill on the right. Quieter than the full-width coloured strip in v1.
 export function CodeBlock({ block, sectionColor }: CodeBlockProps) {
   const colorClasses = sectionColor ? sectionColorMap[sectionColor] : null
   const highlightedHtml = useHighlightedCode(block.code, block.language)
@@ -24,14 +26,23 @@ export function CodeBlock({ block, sectionColor }: CodeBlockProps) {
 
   return (
     <div ref={ref} className="group my-4">
-      {block.title && (
-        <p className="mb-1.5 text-[13px] font-semibold text-text-secondary">
-          {block.title}
-        </p>
-      )}
-      <div className="relative overflow-hidden rounded-lg border border-border-subtle bg-surface-code">
-        <div className="border-b border-border-subtle px-3.5 py-1.5">
-          <span className={`font-sans text-[10px] uppercase tracking-widest ${colorClasses ? colorClasses.text : "text-text-muted"}`}>
+      <div className="relative overflow-hidden rounded-xl border border-border-subtle bg-surface-code">
+        <div className="flex items-center gap-2.5 border-b border-border-subtle px-3.5 py-2">
+          <div className="flex gap-1">
+            <span className="h-2 w-2 rounded-full bg-border" />
+            <span className="h-2 w-2 rounded-full bg-border" />
+            <span className="h-2 w-2 rounded-full bg-border" />
+          </div>
+          {block.title && (
+            <span className="ml-1 font-mono text-[11px] tracking-wider text-text-muted">
+              {block.title}
+            </span>
+          )}
+          <span
+            className={`ml-auto rounded-md px-1.5 py-0.5 font-mono text-[10px] tracking-wider ${
+              colorClasses ? `${colorClasses.bg} ${colorClasses.text}` : "bg-nebula-violet-bg text-nebula-violet"
+            }`}
+          >
             {block.language}
           </span>
         </div>
@@ -42,7 +53,7 @@ export function CodeBlock({ block, sectionColor }: CodeBlockProps) {
           />
         ) : (
           <pre className="m-0 overflow-x-auto whitespace-pre p-[14px_16px]">
-            <code className="font-sans text-[12.5px] leading-[1.7] text-code-text">
+            <code className="font-mono text-[12.5px] leading-[1.7] text-code-text">
               {block.code}
             </code>
           </pre>
@@ -56,8 +67,8 @@ export function CodeBlock({ block, sectionColor }: CodeBlockProps) {
         />
       </div>
       {block.explanation && (
-        <p className="mt-1.5 text-[12.5px] leading-relaxed italic text-text-muted">
-          ↳ {block.explanation}
+        <p className="mt-2 font-editorial text-[14px] italic leading-relaxed text-text-muted">
+          {block.explanation}
         </p>
       )}
       <SourceBadge sourceSlides={block.source_slides} />

@@ -14,6 +14,8 @@ interface StudyCardProps {
   totalSlides: number | null
   language: string
   createdAt: string
+  // Optional progress (0–1). When omitted the bar is hidden.
+  progress?: number | null
   onClick: () => void
   onRename: (id: string, title: string) => void
   onDelete: (id: string, title: string) => void
@@ -24,6 +26,14 @@ function formatDate(iso: string): string {
   return date.toLocaleDateString("en-US", { month: "short", day: "numeric" })
 }
 
+// v2: horizontal list-row layout.
+// Studies are documents — they want a wide canvas for title + summary, not
+// a square tile with truncated text. The new row shows:
+//   [ accent rail ]  Title (editorial serif)        progress · slides · lang · date
+//                    Summary line, two lines max
+//
+// The accent rail on the left turns the row into a scannable list while
+// still giving each card a strong visual anchor.
 export function StudyCard({
   id,
   title,
@@ -31,50 +41,76 @@ export function StudyCard({
   totalSlides,
   language,
   createdAt,
+  progress,
   onClick,
   onRename,
   onDelete,
 }: StudyCardProps) {
+  const pct =
+    progress != null ? Math.max(0, Math.min(1, progress)) * 100 : null
+
   return (
     <div
       onClick={onClick}
-      className="group relative flex min-h-[110px] cursor-pointer flex-col justify-between rounded-xl border border-border bg-surface p-5 transition-all hover:bg-surface-hover"
+      className="group relative grid cursor-pointer grid-cols-[3px_1fr_auto] items-stretch gap-0 overflow-hidden rounded-xl border border-border bg-surface transition-all hover:border-nebula-primary/40 hover:bg-surface-hover"
     >
-      <div>
-        <p className="text-[14.5px] font-semibold leading-tight text-foreground">
+      {/* Accent rail */}
+      <div className="bg-nebula-primary/0 transition-colors group-hover:bg-nebula-primary/70" />
+
+      {/* Body */}
+      <div className="min-w-0 px-5 py-4">
+        <p className="truncate font-editorial text-[17px] font-medium leading-snug tracking-tight text-foreground">
           {title ?? "Untitled"}
         </p>
         {summary && (
-          <p className="mt-1 text-[12.5px] leading-relaxed text-text-muted">
+          <p className="mt-1 line-clamp-2 text-[13px] leading-relaxed text-text-muted">
             {summary}
           </p>
         )}
-      </div>
-      <div className="mt-3 flex items-center gap-2">
-        {totalSlides !== null && (
-          <>
-            <span className="font-sans text-[10.5px] text-text-muted">
-              {totalSlides} slides
-            </span>
-            <span className="text-[10px] text-text-muted">·</span>
-          </>
+
+        {/* Meta row — slide count, language, date. Progress bar slides in
+            below when there's reading progress to show. */}
+        <div className="mt-2.5 flex items-center gap-2">
+          {totalSlides !== null && (
+            <>
+              <span className="font-sans text-[11px] text-text-muted">
+                {totalSlides} slides
+              </span>
+              <span className="text-[10px] text-text-muted/60">·</span>
+            </>
+          )}
+          <span className="font-sans text-[11px] uppercase tracking-wider text-text-muted">
+            {language.toUpperCase()}
+          </span>
+          <span className="text-[10px] text-text-muted/60">·</span>
+          <span className="font-sans text-[11px] text-text-muted">
+            {formatDate(createdAt)}
+          </span>
+          {pct !== null && (
+            <>
+              <span className="ml-1 text-[10px] text-text-muted/60">·</span>
+              <span className="font-sans text-[11px] text-nebula-primary">
+                {Math.round(pct)}% read
+              </span>
+            </>
+          )}
+        </div>
+
+        {pct !== null && pct > 0 && (
+          <div className="mt-2 h-[2px] w-full overflow-hidden rounded-full bg-border">
+            <div
+              className="h-full bg-nebula-primary transition-all"
+              style={{ width: `${pct}%` }}
+            />
+          </div>
         )}
-        <span className="font-sans text-[10.5px] text-text-muted">
-          {language.toUpperCase()}
-        </span>
-        <span className="text-[10px] text-text-muted">·</span>
-        <span className="font-sans text-[10.5px] text-text-muted">
-          {formatDate(createdAt)}
-        </span>
       </div>
 
-      <div
-        className="absolute top-2 right-2 opacity-0 transition-opacity group-hover:opacity-100"
-        onClick={(e) => e.stopPropagation()}
-      >
+      {/* Trailing actions slot */}
+      <div className="flex items-center px-3" onClick={(e) => e.stopPropagation()}>
         <DropdownMenu>
           <DropdownMenuTrigger
-            className="flex size-7 items-center justify-center rounded-md text-text-muted hover:bg-surface-hover hover:text-foreground"
+            className="flex size-8 items-center justify-center rounded-md text-text-muted opacity-0 transition-opacity hover:bg-muted hover:text-foreground group-hover:opacity-100 data-[popup-open]:opacity-100"
             aria-label="Study options"
           >
             <Ellipsis className="size-4" />

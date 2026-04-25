@@ -9,6 +9,11 @@
 
 @theme inline {
   --font-sans: -apple-system, "SF Pro Display", "SF Pro Text", BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  /* Editorial serif — used for study titles, section headings, and quiz
+     questions via `font-editorial` utility. App chrome stays on --font-sans. */
+  --font-editorial: "Newsreader", "Source Serif 4", Georgia, serif;
+  /* Heading still falls back to sans for app chrome. Study surfaces opt in
+     to the editorial serif explicitly. */
   --font-heading: var(--font-sans);
 
   --color-background: var(--background);
@@ -57,7 +62,7 @@
   --color-sidebar-primary: var(--sidebar-primary);
   --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
   --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-accent-foreground: var(--sidebar-sidebar-accent-foreground);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
 
@@ -100,151 +105,158 @@
 :root {
   --radius: 0.625rem;
 
+  /* ── Nebula v2 — “cosmic study companion” ──
+     Cooler, more atmospheric backgrounds with a faint indigo undertone.
+     Lavender brand replaces neon green; warm amber as second-tier accent. */
+
   /* Core surfaces — elevation ladder */
-  --background: #111118;
-  --foreground: #e8e8ed;
-  --surface: #1a1a22;
-  --surface-hover: #22222c;
-  --surface-subtle: #161620;
-  --surface-avatar: #252530;
-  --surface-code: #161620;
+  --background: #0b0b13;       /* deep void */
+  --foreground: #ecedf3;
+  --surface: #16161f;
+  --surface-hover: #1c1c27;
+  --surface-subtle: #11111b;
+  --surface-avatar: #232330;
+  --surface-code: #0d0d16;
   --code-text: #c4c4cc;
-  --slider-track: #2a2a36;
+  --slider-track: #232330;
 
   /* shadcn semantic tokens */
-  --card: #1a1a22;
-  --card-foreground: #e8e8ed;
-  --popover: #1a1a22;
-  --popover-foreground: #e8e8ed;
-  --primary: #39d98a;
-  --primary-foreground: #111118;
-  --secondary: #22222c;
-  --secondary-foreground: #c8c8d0;
-  --muted: #1e1e28;
-  --muted-foreground: #6e7081;
-  --accent: #22222c;
-  --accent-foreground: #e8e8ed;
-  --destructive: #e5484d;
-  --destructive-foreground: #ffffff;
-  --border: #2a2a36;
-  --border-subtle: #222230;
-  --input: #2a2a36;
-  --ring: #39d98a;
+  --card: #16161f;
+  --card-foreground: #ecedf3;
+  --popover: #16161f;
+  --popover-foreground: #ecedf3;
+  --primary: #a78bfa;          /* lavender — was #39d98a */
+  --primary-foreground: #0b0b13;
+  --secondary: #1c1c27;
+  --secondary-foreground: #d8dae6;
+  --muted: #16161f;
+  --muted-foreground: #7c7e92;
+  --accent: #1c1c27;
+  --accent-foreground: #ecedf3;
+  --destructive: #fb7185;
+  --destructive-foreground: #0b0b13;
+  --border: #232330;
+  --border-subtle: #1a1a25;
+  --input: #232330;
+  --ring: #a78bfa;
 
   /* Text hierarchy */
-  --text: #e8e8ed;
-  --text-secondary: #8b8d9e;
-  --text-muted: #6e7081;
+  --text: #ecedf3;
+  --text-secondary: #b3b5c4;
+  --text-muted: #7c7e92;
 
   /* Nebula brand */
-  --nebula-primary: #39d98a;
+  --nebula-primary: #a78bfa;
 
-  /* Nebula section colors — dark mode */
-  --nebula-emerald: #34d399;
-  --nebula-amber: #fbbf24;
+  /* Nebula section colors — dark mode
+     Reduced from 6 to 4 (slate dropped — use --text-muted for neutral notes). */
+  --nebula-emerald: #4ade80;
+  --nebula-amber: #f5b454;     /* was #fbbf24 — warmer */
   --nebula-rose: #fb7185;
-  --nebula-cyan: #22d3ee;
+  --nebula-cyan: #67e8f9;
   --nebula-violet: #a78bfa;
-  --nebula-slate: #94a3b8;
+  --nebula-slate: #94a3b8;     /* kept for back-compat; prefer --text-muted */
 
   /* Nebula section backgrounds — dark mode */
-  --nebula-emerald-bg: rgba(52, 211, 153, 0.08);
-  --nebula-amber-bg: rgba(251, 191, 36, 0.08);
+  --nebula-emerald-bg: rgba(74, 222, 128, 0.08);
+  --nebula-amber-bg: rgba(245, 180, 84, 0.08);
   --nebula-rose-bg: rgba(251, 113, 133, 0.08);
-  --nebula-cyan-bg: rgba(34, 211, 238, 0.08);
-  --nebula-violet-bg: rgba(167, 139, 250, 0.08);
+  --nebula-cyan-bg: rgba(103, 232, 249, 0.08);
+  --nebula-violet-bg: rgba(167, 139, 250, 0.10);
   --nebula-slate-bg: rgba(148, 163, 184, 0.08);
 
   /* Chart colors */
-  --chart-1: #34d399;
-  --chart-2: #fbbf24;
-  --chart-3: #fb7185;
-  --chart-4: #22d3ee;
-  --chart-5: #a78bfa;
+  --chart-1: #a78bfa;
+  --chart-2: #f5b454;
+  --chart-3: #67e8f9;
+  --chart-4: #fb7185;
+  --chart-5: #4ade80;
 
   /* Sidebar */
-  --sidebar: #0e0e14;
-  --sidebar-foreground: #e8e8ed;
-  --sidebar-primary: #39d98a;
-  --sidebar-primary-foreground: #111118;
-  --sidebar-accent: #1a1a22;
-  --sidebar-accent-foreground: #e8e8ed;
-  --sidebar-border: #222230;
-  --sidebar-ring: #39d98a;
+  --sidebar: #11111b;
+  --sidebar-foreground: #ecedf3;
+  --sidebar-primary: #a78bfa;
+  --sidebar-primary-foreground: #0b0b13;
+  --sidebar-accent: #16161f;
+  --sidebar-accent-foreground: #ecedf3;
+  --sidebar-border: #1a1a25;
+  --sidebar-ring: #a78bfa;
 }
 
 .light {
+  /* ── Nebula v2 light — warm paper, deeper violet brand ── */
+
   /* Core surfaces */
-  --background: #fafbfc;
-  --foreground: #1a1a22;
+  --background: #faf9f6;       /* warm paper */
+  --foreground: #1c1c27;
   --surface: #ffffff;
-  --surface-hover: #f0f1f4;
-  --surface-subtle: #f5f6f8;
-  --surface-avatar: #e8e9ee;
-  --surface-code: #f3f4f7;
+  --surface-hover: #f3f2ee;
+  --surface-subtle: #f3f2ee;
+  --surface-avatar: #e9e7e1;
+  --surface-code: #f3f2ee;
   --code-text: #3d3d4a;
-  --slider-track: #e0e1e6;
+  --slider-track: #e6e4dd;
 
   /* shadcn semantic tokens */
   --card: #ffffff;
-  --card-foreground: #1a1a22;
+  --card-foreground: #1c1c27;
   --popover: #ffffff;
-  --popover-foreground: #1a1a22;
-  --primary: #1a9960;
+  --popover-foreground: #1c1c27;
+  --primary: #6d4dcc;          /* deeper violet for AA contrast on paper */
   --primary-foreground: #ffffff;
-  --secondary: #f0f1f4;
-  --secondary-foreground: #3d3d4a;
-  --muted: #f0f1f4;
-  --muted-foreground: #6e7081;
-  --accent: #f0f1f4;
-  --accent-foreground: #1a1a22;
-  --destructive: #dc3d43;
+  --secondary: #f3f2ee;
+  --secondary-foreground: #4a4c5d;
+  --muted: #f3f2ee;
+  --muted-foreground: #7c7e92;
+  --accent: #f3f2ee;
+  --accent-foreground: #1c1c27;
+  --destructive: #dc2626;
   --destructive-foreground: #ffffff;
-  --border: #e0e1e6;
-  --border-subtle: #eaebef;
-  --input: #e0e1e6;
-  --ring: #1a9960;
+  --border: #e6e4dd;
+  --border-subtle: #efedea;
+  --input: #e6e4dd;
+  --ring: #6d4dcc;
 
   /* Text hierarchy */
-  --text: #1a1a22;
-  --text-secondary: #5c5d6e;
-  --text-muted: #8b8d9e;
+  --text: #1c1c27;
+  --text-secondary: #4a4c5d;
+  --text-muted: #7c7e92;
 
   /* Nebula brand */
-  --nebula-primary: #1a9960;
+  --nebula-primary: #6d4dcc;
 
   /* Nebula section colors — light mode */
-  --nebula-emerald: #059669;
-  --nebula-amber: #b45309;
-  --nebula-rose: #e11d48;
-  --nebula-cyan: #0891b2;
-  --nebula-violet: #7c3aed;
+  --nebula-emerald: #16a34a;
+  --nebula-amber: #c47a1e;     /* warm amber, was #b45309 */
+  --nebula-rose: #dc2626;
+  --nebula-cyan: #0e7490;
+  --nebula-violet: #6d4dcc;
   --nebula-slate: #64748b;
 
   /* Nebula section backgrounds — light mode */
-  --nebula-emerald-bg: rgba(5, 150, 105, 0.06);
-  --nebula-amber-bg: rgba(180, 83, 9, 0.06);
-  --nebula-rose-bg: rgba(225, 29, 72, 0.06);
-  --nebula-cyan-bg: rgba(8, 145, 178, 0.06);
-  --nebula-violet-bg: rgba(124, 58, 237, 0.06);
+  --nebula-emerald-bg: rgba(22, 163, 74, 0.07);
+  --nebula-amber-bg: rgba(196, 122, 30, 0.08);
+  --nebula-rose-bg: rgba(220, 38, 38, 0.06);
+  --nebula-cyan-bg: rgba(14, 116, 144, 0.07);
+  --nebula-violet-bg: rgba(109, 77, 204, 0.08);
   --nebula-slate-bg: rgba(100, 116, 139, 0.06);
 
   /* Chart colors */
-  --chart-1: #059669;
-  --chart-2: #b45309;
-  --chart-3: #e11d48;
-  --chart-4: #0891b2;
-  --chart-5: #7c3aed;
+  --chart-1: #6d4dcc;
+  --chart-2: #c47a1e;
+  --chart-3: #0e7490;
+  --chart-4: #dc2626;
+  --chart-5: #16a34a;
 
   /* Sidebar */
-  --sidebar: #f3f4f7;
-  --sidebar-foreground: #1a1a22;
-  --sidebar-primary: #1a9960;
+  --sidebar: #f3f2ee;
+  --sidebar-foreground: #1c1c27;
+  --sidebar-primary: #6d4dcc;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #e8e9ee;
-  --sidebar-accent-foreground: #1a1a22;
-  --sidebar-border: #e0e1e6;
-  --sidebar-ring: #1a9960;
+  --sidebar-accent: #e9e7e1;
+  --sidebar-accent-foreground: #1c1c27;
+  --sidebar-border: #e6e4dd;
+  --sidebar-ring: #6d4dcc;
 }
 
 @keyframes thinking-dot-pulse {
@@ -272,13 +284,13 @@
 
 @keyframes correct-pulse {
   0% {
-    box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.4);
+    box-shadow: 0 0 0 0 rgba(74, 222, 128, 0.4);
   }
   70% {
-    box-shadow: 0 0 0 10px rgba(52, 211, 153, 0);
+    box-shadow: 0 0 0 10px rgba(74, 222, 128, 0);
   }
   100% {
-    box-shadow: 0 0 0 0 rgba(52, 211, 153, 0);
+    box-shadow: 0 0 0 0 rgba(74, 222, 128, 0);
   }
 }
 

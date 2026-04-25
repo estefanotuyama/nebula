@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from "react"
 import { useParams, useNavigate, useLocation } from "react-router"
-import { MessageCircle, Trash2 } from "lucide-react"
-import { Button } from "@/components/ui/button"
+import { ChevronRight, ListTree, MessageCircle, Trash2 } from "lucide-react"
+
 import { apiFetch, type StudyDetail, type FolderPathItem } from "@/lib/api"
+import { cn } from "@/lib/utils"
 import type { BreadcrumbSegment } from "@/features/library/LibraryBreadcrumb"
 import { DeleteStudyDialog } from "@/features/library/DeleteStudyDialog"
 import { BlockRenderer, type Block } from "@/features/study/blocks/BlockRenderer"
@@ -10,17 +11,23 @@ import { AnimatedBlock } from "@/features/study/blocks/AnimatedBlock"
 import { deriveSectionColors } from "@/features/study/lib/sectionColors"
 import { GenerationProgress } from "@/features/study/GenerationProgress"
 import { ChatPanel } from "@/features/study/chat/ChatPanel"
+import { ChatDock } from "@/features/study/chat/ChatDock"
+import { useChatSessions } from "@/features/study/chat/useChatSessions"
+import { StudyToc } from "@/features/study/StudyToc"
+import { deriveToc, useActiveSection } from "@/features/study/toc"
 import { useStudyStream } from "@/hooks/useStudyStream"
 
 function LoadingSkeleton() {
   return (
-    <div className="space-y-4">
-      <div className="h-8 w-48 animate-pulse rounded bg-surface" />
-      <div className="h-4 w-96 animate-pulse rounded bg-surface" />
-      <div className="space-y-2">
-        {Array.from({ length: 3 }).map((_, i) => (
-          <div key={i} className="h-20 animate-pulse rounded-lg bg-surface" />
-        ))}
+    <div className="mx-auto w-full max-w-3xl px-8 py-10">
+      <div className="space-y-4">
+        <div className="h-8 w-48 animate-pulse rounded bg-surface" />
+        <div className="h-4 w-96 animate-pulse rounded bg-surface" />
+        <div className="space-y-2">
+          {Array.from({ length: 3 }).map((_, i) => (
+            <div key={i} className="h-20 animate-pulse rounded-lg bg-surface" />
+          ))}
+        </div>
       </div>
     </div>
   )
@@ -28,116 +35,41 @@ function LoadingSkeleton() {
 
 function ErrorState({ message }: { message: string }) {
   return (
-    <div className="py-15 text-center">
+    <div className="mx-auto w-full max-w-3xl px-8 py-10">
+      <div className="py-15 text-center">
+        <p className="text-sm text-nebula-rose">{message}</p>
+      </div>
+    </div>
+  )
+}
+
+function InlineError({ message }: { message: string }) {
+  return (
+    <div className="py-6 text-center">
       <p className="text-sm text-nebula-rose">{message}</p>
     </div>
   )
 }
 
-
-function ReadingProgress() {
-  const [progress, setProgress] = useState(0)
+function useIsDesktop(query = "(min-width: 1024px)") {
+  const [isDesktop, setIsDesktop] = useState(() => {
+    if (typeof window === "undefined") return false
+    return window.matchMedia(query).matches
+  })
 
   useEffect(() => {
-    function handleScroll() {
-      const scrollTop = window.scrollY
-      const docHeight = document.body.scrollHeight - window.innerHeight
-      const scrollPercent = docHeight > 0 ? (scrollTop / docHeight) * 100 : 0
-      setProgress(scrollPercent)
+    if (typeof window === "undefined") return
+    const media = window.matchMedia(query)
+
+    function onChange(event: MediaQueryListEvent) {
+      setIsDesktop(event.matches)
     }
 
-    window.addEventListener("scroll", handleScroll, { passive: true })
-    return () => window.removeEventListener("scroll", handleScroll)
-  }, [])
+    media.addEventListener("change", onChange)
+    return () => media.removeEventListener("change", onChange)
+  }, [query])
 
-  return (
-    <div className="fixed left-0 right-0 top-0 z-50 h-1 bg-background">
-      <div
-        className="relative h-full bg-nebula-primary transition-all duration-150"
-        style={{ width: `${progress}%` }}
-      >
-        {progress > 0 && progress < 100 && (
-          <div className="absolute right-0 top-1/2 h-3 w-6 -translate-y-1/2 rounded-full bg-nebula-primary/60 blur-md" />
-        )}
-      </div>
-    </div>
-  )
-}
-
-function Header({
-  folderPath,
-  study,
-  onBack,
-  onFolderClick,
-  onDelete,
-}: {
-  folderPath: FolderPathItem[]
-  study: StudyDetail
-  onBack: () => void
-  onFolderClick: (folder: FolderPathItem, index: number) => void
-  onDelete: () => void
-}) {
-  return (
-    <div className="mb-6">
-      <div className="mb-4 flex items-center justify-between">
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={onBack}
-          className="pl-0 text-text-muted hover:text-foreground hover:pl-0"
-        >
-          ← Back
-        </Button>
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={onDelete}
-          className="text-text-muted hover:text-nebula-rose"
-          title="Delete study"
-        >
-          <Trash2 className="size-4" />
-        </Button>
-      </div>
-
-      <div className="flex flex-col gap-3">
-        <div className="flex items-center gap-2 text-xs text-text-muted">
-          {folderPath.length > 0 && (
-            <span className="flex items-center gap-1">
-              {folderPath.map((f, i) => (
-                <span key={f.id} className="flex items-center gap-1">
-                  {i > 0 && <span>/</span>}
-                  <button
-                    onClick={() => onFolderClick(f, i)}
-                    className="hover:text-foreground transition-colors"
-                  >
-                    {f.name}
-                  </button>
-                </span>
-              ))}
-              <span>/</span>
-            </span>
-          )}
-          {study.total_slides !== null && (
-            <>
-              <span className="font-sans">{study.total_slides} slides</span>
-              <span>·</span>
-            </>
-          )}
-          <span className="font-sans">{study.language.toUpperCase()}</span>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-function StudyTitle({ title }: { title: string | null }) {
-  if (!title) return null
-
-  return (
-    <h1 className="mb-2 text-[24px] font-semibold leading-[32px] text-foreground">
-      {title}
-    </h1>
-  )
+  return isDesktop
 }
 
 function StudyBlocks({
@@ -148,7 +80,10 @@ function StudyBlocks({
   onChatBlock?: (block: Block) => void
 }) {
   const sectionColors = useMemo(
-    () => deriveSectionColors(blocks as { type: string; color?: string | null; level?: string | number }[]),
+    () =>
+      deriveSectionColors(
+        blocks as { type: string; color?: string | null; level?: string | number }[],
+      ),
     [blocks],
   )
 
@@ -160,7 +95,8 @@ function StudyBlocks({
         return (
           <AnimatedBlock key={blockId} blockType={blockType}>
             <BlockRenderer
-              block={block}
+              block={block as Block}
+              blockIndex={i}
               sectionColor={sectionColors[i] ?? undefined}
               onChatBlock={onChatBlock}
             />
@@ -168,6 +104,83 @@ function StudyBlocks({
         )
       })}
     </>
+  )
+}
+
+function StudyHeader({
+  study,
+  folderPath,
+  onBack,
+  onFolderClick,
+  onDelete,
+}: {
+  study: StudyDetail
+  folderPath: FolderPathItem[]
+  onBack: () => void
+  onFolderClick: (index: number) => void
+  onDelete: () => void
+}) {
+  const hasFolderPath = folderPath.length > 0
+
+  return (
+    <header className="mb-6">
+      <div className="mb-4 flex items-center justify-between gap-3">
+        <button
+          onClick={onBack}
+          className="font-sans text-[11px] uppercase tracking-[0.14em] text-text-muted transition-colors hover:text-foreground"
+        >
+          ← Back
+        </button>
+        <button
+          onClick={onDelete}
+          className="flex size-8 items-center justify-center rounded-md text-text-muted transition-colors hover:bg-surface hover:text-nebula-rose"
+          title="Delete study"
+          aria-label="Delete study"
+        >
+          <Trash2 className="size-4" />
+        </button>
+      </div>
+
+      <div className="mb-2 flex flex-wrap items-center gap-2 text-xs text-text-muted">
+        {hasFolderPath && (
+          <span className="flex flex-wrap items-center gap-1.5">
+            {folderPath.map((folder, index) => (
+              <span key={folder.id} className="flex items-center gap-1.5">
+                {index > 0 && <span className="opacity-60">/</span>}
+                <button
+                  type="button"
+                  onClick={() => onFolderClick(index)}
+                  className="transition-colors hover:text-foreground"
+                >
+                  {folder.name}
+                </button>
+              </span>
+            ))}
+          </span>
+        )}
+        {hasFolderPath && (study.total_slides !== null || study.language) && (
+          <span className="opacity-60">·</span>
+        )}
+        {study.total_slides !== null && (
+          <>
+            <span>{study.total_slides} slides</span>
+            <span className="opacity-60">·</span>
+          </>
+        )}
+        <span>{study.language.toUpperCase()}</span>
+      </div>
+
+      {study.title && (
+        <h1 className="font-editorial text-[40px] leading-[1.1] font-normal tracking-[-0.025em] text-foreground">
+          {study.title}
+        </h1>
+      )}
+      {study.summary && (
+        <p className="mt-2 max-w-2xl font-editorial text-[18px] leading-[1.5] italic text-text-secondary">
+          {study.summary}
+        </p>
+      )}
+    </header>
   )
 }
 
@@ -181,19 +194,21 @@ export default function StudyPage() {
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [isChatOpen, setIsChatOpen] = useState(false)
-  const [chatBlockContext, setChatBlockContext] = useState<{ id?: string; type: string } | null>(null)
+  const [chatBlockContext, setChatBlockContext] = useState<
+    { id?: string; type: string } | null
+  >(null)
   const [isDeleteOpen, setIsDeleteOpen] = useState(false)
+  const [readerEl, setReaderEl] = useState<HTMLElement | null>(null)
+  const [isOutlineCollapsed, setIsOutlineCollapsed] = useState(false)
 
-  // The folder path passed via router state (from LibraryPage) is used to
-  // restore context for back navigation and clickable breadcrumb segments.
+  const isDesktop = useIsDesktop()
+  const chatSessions = useChatSessions(id ?? "")
+
   const stateFolderPath: BreadcrumbSegment[] = (
     location.state as { folderPath?: BreadcrumbSegment[] } | null
   )?.folderPath ?? []
 
   function goToLibrary(upToIndex?: number) {
-    // Prefer the router state path (set by LibraryPage when navigating here).
-    // Fall back to the API-provided folderPath so breadcrumb clicks work even
-    // when the user arrives via a direct URL with no router state.
     const basePath: BreadcrumbSegment[] =
       stateFolderPath.length > 0
         ? stateFolderPath
@@ -227,13 +242,8 @@ export default function StudyPage() {
         setStudy(studyData)
         setFolderPath(pathData)
       } catch (err) {
-        const message =
-          err instanceof Error ? err.message : "Failed to load study"
-        if (message.includes("404")) {
-          setError("Study not found")
-        } else {
-          setError(message)
-        }
+        const message = err instanceof Error ? err.message : "Failed to load study"
+        setError(message.includes("404") ? "Study not found" : message)
       } finally {
         setIsLoading(false)
       }
@@ -253,60 +263,156 @@ export default function StudyPage() {
     refetch()
   }, [streamComplete, id])
 
-  if (isLoading) {
-    return (
-      <div className="mx-auto max-w-3xl py-8">
-        <ReadingProgress />
-        <LoadingSkeleton />
-      </div>
-    )
+  useEffect(() => {
+    if (!isDesktop) return
+    setIsChatOpen(false)
+  }, [isDesktop])
+
+  const blocks = useMemo(() => (study?.blocks ?? []) as unknown[], [study?.blocks])
+  const tocSections = useMemo(
+    () =>
+      deriveToc(
+        blocks as {
+          type: string
+          id?: string
+          level?: 1 | 2 | 3 | "1" | "2" | "3"
+          text?: string
+        }[],
+      ),
+    [blocks],
+  )
+  const tocSectionIds = useMemo(
+    () => tocSections.map((section) => section.id),
+    [tocSections],
+  )
+  const activeSectionId = useActiveSection(
+    tocSectionIds,
+    readerEl,
+  )
+
+  if (isLoading) return <LoadingSkeleton />
+  if (error || !study) return <ErrorState message={error ?? "Study not found"} />
+
+  function jumpToSection(sectionId: string) {
+    const node = document.getElementById(sectionId)
+    if (!node) return
+    node.scrollIntoView({ behavior: "smooth", block: "start" })
   }
 
-  if (error || !study) {
-    return (
-      <div className="mx-auto max-w-3xl py-8">
-        <ReadingProgress />
-        <ErrorState message={error ?? "Study not found"} />
-      </div>
-    )
-  }
+  const canChat = study.status === "ready" && study.blocks !== null
+  const parentLabel = folderPath[folderPath.length - 1]?.name ?? "Library"
 
   return (
-    <div className="mx-auto max-w-3xl py-8">
-      <ReadingProgress />
-      <Header
-        folderPath={folderPath}
-        study={study}
-        onBack={() => goToLibrary()}
-        onFolderClick={(_, i) => goToLibrary(i + 1)}
-        onDelete={() => setIsDeleteOpen(true)}
-      />
-      <StudyTitle title={study.title} />
+    <div className="h-dvh w-full">
+      <div
+        className={cn(
+          "grid h-full grid-cols-1",
+          isOutlineCollapsed
+            ? "lg:grid-cols-[3rem_minmax(0,1fr)_21rem]"
+            : "lg:grid-cols-[11rem_minmax(0,1fr)_21rem]",
+        )}
+      >
+        <aside className="hidden border-r border-border-subtle lg:block">
+          {isOutlineCollapsed ? (
+            <div className="sticky top-0 flex h-dvh justify-center py-8">
+              <button
+                type="button"
+                onClick={() => setIsOutlineCollapsed(false)}
+                className="flex size-8 items-center justify-center rounded-md text-text-muted transition-colors hover:bg-surface hover:text-foreground"
+                aria-label="Show outline"
+              >
+                <ListTree className="size-4" />
+              </button>
+            </div>
+          ) : study.status === "ready" && study.blocks !== null && tocSections.length > 0 ? (
+            <StudyToc
+              sections={tocSections}
+              activeId={activeSectionId}
+              onJump={jumpToSection}
+              parentLabel={parentLabel}
+              onBack={() => goToLibrary()}
+              onCollapse={() => setIsOutlineCollapsed(true)}
+            />
+          ) : (
+            <div className="sticky top-0 px-4 py-10">
+              <button
+                onClick={() => goToLibrary()}
+                className="font-sans text-[11px] uppercase tracking-[0.14em] text-text-muted transition-colors hover:text-foreground"
+              >
+                ← {parentLabel}
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsOutlineCollapsed(true)}
+                className="mt-4 flex items-center gap-1 text-[11px] text-text-muted transition-colors hover:text-foreground"
+              >
+                <ChevronRight className="size-3.5 rotate-180" />
+                Collapse
+              </button>
+            </div>
+          )}
+        </aside>
 
-      {isProcessing && !streamError && (
-        <GenerationProgress progress={progress} />
-      )}
+        <article
+          ref={setReaderEl}
+          className="overflow-y-auto px-6 pb-14 pt-8 md:px-10 lg:px-14"
+        >
+          <div className="mx-auto w-full max-w-3xl">
+            <StudyHeader
+              study={study}
+              folderPath={folderPath}
+              onBack={() => goToLibrary()}
+              onFolderClick={(index) => goToLibrary(index + 1)}
+              onDelete={() => setIsDeleteOpen(true)}
+            />
 
-      {streamError && (
-        <ErrorState message={streamError} />
-      )}
+            {isProcessing && !streamError && <GenerationProgress progress={progress} />}
 
-      {study.status === "failed" && !streamError && (
-        <ErrorState message="Study generation failed" />
-      )}
+            {streamError && <InlineError message={streamError} />}
 
-      {study.status === "ready" && study.blocks !== null && (
-        <StudyBlocks
-          blocks={study.blocks}
-          onChatBlock={(block) => {
-            setChatBlockContext({ id: block.id, type: block.type })
-            setIsChatOpen(true)
-          }}
-        />
-      )}
+            {study.status === "failed" && !streamError && (
+              <InlineError message="Study generation failed" />
+            )}
 
-      {/* Chat FAB */}
-      {study.status === "ready" && !isChatOpen && (
+            {study.status === "ready" && study.blocks !== null && (
+              <StudyBlocks
+                blocks={blocks}
+                onChatBlock={(block) => {
+                  const blockContext = { id: block.id, type: block.type }
+                  setChatBlockContext(blockContext)
+                  if (!isDesktop) {
+                    setIsChatOpen(true)
+                  } else {
+                    chatSessions.openBlockSession(blockContext)
+                  }
+                }}
+              />
+            )}
+          </div>
+        </article>
+
+        {isDesktop && (
+          <aside className="border-l border-border-subtle">
+            {canChat && id ? (
+              <ChatDock
+                activeSession={chatSessions.activeSession}
+                minimizedSessions={chatSessions.minimizedSessions}
+                onNewChat={chatSessions.startNewSession}
+                onMinimize={chatSessions.minimizeSession}
+                onRestore={chatSessions.restoreSession}
+                onClearContext={chatSessions.clearBlockContext}
+                onSend={chatSessions.sendMessage}
+              />
+            ) : (
+              <div className="flex h-full items-center justify-center px-6 text-center text-sm text-text-muted">
+                Chat becomes available once study generation is complete.
+              </div>
+            )}
+          </aside>
+        )}
+      </div>
+
+      {canChat && !isDesktop && !isChatOpen && (
         <button
           onClick={() => {
             setChatBlockContext(null)
@@ -319,8 +425,7 @@ export default function StudyPage() {
         </button>
       )}
 
-      {/* Chat Panel */}
-      {isChatOpen && id && (
+      {canChat && !isDesktop && isChatOpen && id && (
         <ChatPanel
           studyId={id}
           blockContext={chatBlockContext}
@@ -335,7 +440,9 @@ export default function StudyPage() {
             : null
         }
         onOpenChange={(open) => setIsDeleteOpen(open)}
-        onDeleted={() => navigate("/library", { state: { folderPath: stateFolderPath } })}
+        onDeleted={() =>
+          navigate("/library", { state: { folderPath: stateFolderPath } })
+        }
       />
     </div>
   )
