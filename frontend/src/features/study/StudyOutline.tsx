@@ -103,7 +103,7 @@ export function StudyOutline({ sections, activeId, onJump }: StudyOutlineProps) 
   useEffect(() => {
     if (!isOpen) return
 
-    function close() {
+    function closeAndRestoreFocus() {
       setIsOpen(false)
       pillRef.current?.focus()
     }
@@ -111,7 +111,7 @@ export function StudyOutline({ sections, activeId, onJump }: StudyOutlineProps) 
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
         event.preventDefault()
-        close()
+        closeAndRestoreFocus()
         return
       }
 
@@ -132,7 +132,7 @@ export function StudyOutline({ sections, activeId, onJump }: StudyOutlineProps) 
         const section = sections[focusedIndex]
         if (!section) return
         onJump(section.id)
-        close()
+        closeAndRestoreFocus()
         return
       }
 
@@ -167,7 +167,7 @@ export function StudyOutline({ sections, activeId, onJump }: StudyOutlineProps) 
 
   function toggleOverlay() {
     if (isOpen) {
-      setIsOpen(false)
+      closeOverlay()
       return
     }
 
@@ -187,7 +187,7 @@ export function StudyOutline({ sections, activeId, onJump }: StudyOutlineProps) 
           ref={pillRef}
           type="button"
           onClick={toggleOverlay}
-          className="inline-flex max-w-full items-center gap-2.5 rounded-full border border-border-subtle bg-surface px-3.5 py-2 pl-3 font-sans text-[12.5px] text-foreground shadow-lg shadow-background/20 transition-colors hover:border-border hover:bg-surface-hover focus:outline-2 focus:outline-offset-2 focus:outline-nebula-primary"
+          className="inline-flex max-w-full items-center gap-2.5 rounded-full border border-border-subtle bg-surface py-2 pr-3.5 pl-3 font-sans text-[12.5px] text-foreground shadow-lg shadow-background/20 transition-colors hover:border-border hover:bg-surface-hover focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nebula-primary"
           aria-haspopup="dialog"
           aria-expanded={isOpen}
           aria-controls="study-outline"
@@ -269,7 +269,7 @@ export function StudyOutline({ sections, activeId, onJump }: StudyOutlineProps) 
                     type="button"
                     onClick={() => jumpToSection(section.id)}
                     className={cn(
-                      "flex w-full items-start gap-3 rounded-lg px-2.5 py-2.5 text-left text-[13.5px] leading-[1.4] transition-colors focus:outline-2 focus:outline-offset-2 focus:outline-nebula-primary",
+                      "flex w-full items-start gap-3 rounded-lg px-2.5 py-2.5 text-left text-[13.5px] leading-[1.4] transition-colors focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nebula-primary",
                       isActive
                         ? "bg-nebula-violet-bg font-semibold text-foreground"
                         : isDone
