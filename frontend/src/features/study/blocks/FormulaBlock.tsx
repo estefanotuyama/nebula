@@ -1,10 +1,12 @@
 import { useMemo } from "react"
 import { motion } from "framer-motion"
 import katex from "katex"
-import type { NebulaColor } from "@/features/study/lib/sectionColors"
-import { sectionColorMap } from "@/features/study/lib/sectionColors"
+import { Eyebrow, NebCard } from "@/components/atmosphere"
 import { useBlockInView } from "@/features/study/useBlockInView"
-import { staggerContainerVariants, staggerItemVariants } from "@/features/study/lib/animationVariants"
+import {
+  staggerContainerVariants,
+  staggerItemVariants,
+} from "@/features/study/lib/animationVariants"
 import { SourceBadge } from "./SourceBadge"
 
 interface FormulaBlockProps {
@@ -15,7 +17,6 @@ interface FormulaBlockProps {
     variables: { symbol: string; meaning: string }[] | null
     source_slides: number[]
   }
-  sectionColor?: NebulaColor
 }
 
 function renderLatex(latex: string, displayMode: boolean): string {
@@ -30,8 +31,7 @@ function renderLatex(latex: string, displayMode: boolean): string {
   }
 }
 
-export function FormulaBlock({ block, sectionColor }: FormulaBlockProps) {
-  const colorClasses = sectionColor ? sectionColorMap[sectionColor] : null
+export function FormulaBlock({ block }: FormulaBlockProps) {
   const { ref, isInView } = useBlockInView()
 
   const formulaHtml = useMemo(
@@ -40,42 +40,61 @@ export function FormulaBlock({ block, sectionColor }: FormulaBlockProps) {
   )
 
   return (
-    <div ref={ref} className={`group my-4 rounded-lg ${colorClasses ? `border-t-2 ${colorClasses.borderTop}` : "border border-border"} bg-surface p-5 text-center`}>
-      <motion.div
-        className="py-2 text-foreground"
-        dangerouslySetInnerHTML={{ __html: formulaHtml }}
-        initial={{ opacity: 0, scale: 0.95 }}
-        animate={isInView ? { opacity: 1, scale: 1 } : { opacity: 0, scale: 0.95 }}
-        transition={{ duration: 0.45, ease: "easeOut" }}
-      />
-      {block.description && (
-        <motion.p
-          className="mt-2 text-[13px] leading-relaxed italic text-text-secondary"
-          initial={{ opacity: 0 }}
-          animate={isInView ? { opacity: 1 } : { opacity: 0 }}
-          transition={{ duration: 0.35, delay: 0.2 }}
-        >
-          {block.description}
-        </motion.p>
-      )}
-      {block.variables && block.variables.length > 0 && (
-        <motion.div
-          className="mt-3 flex flex-wrap justify-center gap-x-5 gap-y-2"
-          variants={staggerContainerVariants}
-          initial="hidden"
-          animate={isInView ? "visible" : "hidden"}
-        >
-          {block.variables.map((v, i) => (
-            <motion.div key={i} className="flex items-center gap-1.5" variants={staggerItemVariants}>
-              <span
-                className="text-foreground"
-                dangerouslySetInnerHTML={{ __html: renderLatex(v.symbol, false) }}
-              />
-              <span className="text-[11.5px] text-text-muted">{v.meaning}</span>
+    <div ref={ref} className="group my-5">
+      <NebCard padding="22px 24px">
+        <div className="text-center">
+          <Eyebrow as="span">Formula</Eyebrow>
+          <motion.div
+            className="mt-3 py-2 text-fg"
+            dangerouslySetInnerHTML={{ __html: formulaHtml }}
+            initial={{ opacity: 0, scale: 0.95 }}
+            animate={
+              isInView ? { opacity: 1, scale: 1 } : { opacity: 0, scale: 0.95 }
+            }
+            transition={{ duration: 0.45, ease: "easeOut" }}
+          />
+          {block.description && (
+            <motion.p
+              className="serif mt-3 italic text-fg-secondary"
+              style={{ fontSize: 14, lineHeight: 1.55 }}
+              initial={{ opacity: 0 }}
+              animate={isInView ? { opacity: 1 } : { opacity: 0 }}
+              transition={{ duration: 0.35, delay: 0.2 }}
+            >
+              {block.description}
+            </motion.p>
+          )}
+          {block.variables && block.variables.length > 0 && (
+            <motion.div
+              className="mt-4 flex flex-wrap justify-center gap-x-5 gap-y-2"
+              variants={staggerContainerVariants}
+              initial="hidden"
+              animate={isInView ? "visible" : "hidden"}
+            >
+              {block.variables.map((v, i) => (
+                <motion.div
+                  key={i}
+                  className="flex items-center gap-1.5"
+                  variants={staggerItemVariants}
+                >
+                  <span
+                    className="text-fg"
+                    dangerouslySetInnerHTML={{
+                      __html: renderLatex(v.symbol, false),
+                    }}
+                  />
+                  <span
+                    className="mono text-fg-faint"
+                    style={{ fontSize: 11.5, letterSpacing: "0.02em" }}
+                  >
+                    {v.meaning}
+                  </span>
+                </motion.div>
+              ))}
             </motion.div>
-          ))}
-        </motion.div>
-      )}
+          )}
+        </div>
+      </NebCard>
       <SourceBadge sourceSlides={block.source_slides} />
     </div>
   )

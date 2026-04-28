@@ -1,5 +1,4 @@
-import { motion } from "framer-motion"
-import { useBlockInView } from "@/features/study/useBlockInView"
+import { Eyebrow, NebCard } from "@/components/atmosphere"
 import { InlineMarkdown } from "./InlineMarkdown"
 import { SourceBadge } from "./SourceBadge"
 
@@ -13,73 +12,56 @@ interface CalloutBlockProps {
   }
 }
 
-// v2: definition uses the brand violet (was generic slate); labels read as
-// editorial small-caps; the left rule is a soft accent stripe rather than a
-// loud border.
-const calloutConfig = {
-  definition: {
-    label: "Definition",
-    accent: "text-nebula-violet",
-    rule: "bg-nebula-violet/60",
-  },
-  example: {
-    label: "Example",
-    accent: "text-nebula-amber",
-    rule: "bg-nebula-amber/60",
-  },
-  tip: {
-    label: "Tip",
-    accent: "text-nebula-emerald",
-    rule: "bg-nebula-emerald/60",
-  },
-  warning: {
-    label: "Watch out",
-    accent: "text-nebula-rose",
-    rule: "bg-nebula-rose/60",
-  },
-  info: {
-    label: "Note",
-    accent: "text-nebula-cyan",
-    rule: "bg-nebula-cyan/60",
-  },
+const calloutLabels: Record<CalloutBlockProps["block"]["variant"], string> = {
+  definition: "Definition",
+  example: "Example",
+  tip: "Tip",
+  warning: "Watch out",
+  info: "Note",
+}
+
+const calloutGlow: Record<
+  CalloutBlockProps["block"]["variant"],
+  string | null
+> = {
+  definition: null,
+  example: null,
+  tip: "var(--correct-soft)",
+  warning: "var(--warning-soft)",
+  info: "var(--info-soft)",
 }
 
 export function CalloutBlock({ block }: CalloutBlockProps) {
-  const config = calloutConfig[block.variant]
-  const { ref, isInView } = useBlockInView()
+  const label = calloutLabels[block.variant]
+  const glow = calloutGlow[block.variant]
+
+  const glowStyle = glow
+    ? {
+        boxShadow: `inset 0 0 0 1px rgba(255, 255, 255, 0.06), 0 0 40px -8px ${glow}, 0 30px 80px -40px rgba(0, 0, 0, 0.6)`,
+      }
+    : undefined
 
   return (
-    <div
-      ref={ref}
-      className="group relative my-4 overflow-hidden rounded-xl border border-border-subtle bg-surface px-5 py-4"
-    >
-      {/* soft left accent rule \u2014 not a loud border */}
-      <span className={`absolute inset-y-0 left-0 w-[3px] ${config.rule}`} aria-hidden />
-      <motion.div
-        className="mb-1.5 flex items-baseline gap-2"
-        initial={{ opacity: 0, x: -6 }}
-        animate={isInView ? { opacity: 1, x: 0 } : { opacity: 0, x: -6 }}
-        transition={{ duration: 0.35, ease: "easeOut" }}
-      >
-        <span
-          className={`text-[10px] font-bold uppercase tracking-[0.18em] ${config.accent}`}
+    <div className="group my-5">
+      <NebCard padding="20px 22px" style={glowStyle}>
+        <div className="mb-2 flex items-baseline gap-3">
+          <Eyebrow as="span">{label}</Eyebrow>
+          {block.title && (
+            <span
+              className="serif text-fg"
+              style={{ fontSize: 15, fontWeight: 500 }}
+            >
+              {block.title}
+            </span>
+          )}
+        </div>
+        <p
+          className="m-0 text-fg-secondary"
+          style={{ fontSize: 15.5, lineHeight: 1.65 }}
         >
-          {config.label}
-        </span>
-        {block.title && (
-          <span className="text-[13.5px] font-semibold text-foreground">
-            {block.title}
-          </span>
-        )}
-      </motion.div>
-      <motion.p
-        className="m-0 text-[15.5px] leading-[1.65] text-text-secondary"
-        initial={{ opacity: 0 }}
-        animate={isInView ? { opacity: 1 } : { opacity: 0 }}
-        transition={{ duration: 0.4, ease: "easeOut", delay: 0.15 }}
-      >
-        <InlineMarkdown>{block.content}</InlineMarkdown>
-      </motion.p>
+          <InlineMarkdown>{block.content}</InlineMarkdown>
+        </p>
+      </NebCard>
       <SourceBadge sourceSlides={block.source_slides} />
     </div>
   )

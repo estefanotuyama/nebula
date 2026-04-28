@@ -1,8 +1,8 @@
-import { act, render, screen, within } from "@testing-library/react"
+import { act, render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-import { StudyOutline } from "@/features/study/StudyOutline"
+import { StudyOutlineRail } from "@/features/study/StudyOutlineRail"
 import { deriveToc, useActiveSection } from "./toc"
 
 afterEach(() => {
@@ -25,143 +25,62 @@ describe("deriveToc", () => {
   })
 })
 
-describe("StudyOutline", () => {
+describe("StudyOutlineRail", () => {
   const sections = [
     { id: "intro", label: "Intro", level: 1 as const },
     { id: "details", label: "Details", level: 2 as const },
     { id: "quiz", label: "Quiz", level: 1 as const },
   ]
 
-  it("renders the active section, section count, and read count in the pill", () => {
+  it("renders all sections with mono pagination based on the active index", () => {
     render(
-      <StudyOutline
+      <StudyOutlineRail
         sections={sections}
         activeId="details"
+        backLabel="Operating Systems"
+        onBack={() => {}}
         onJump={() => {}}
       />,
     )
 
-    const pill = screen.getByRole("button", { name: /Details/ })
-    expect(pill).toHaveTextContent("§2 / 3")
-    expect(pill).toHaveTextContent("1/3 read")
+    expect(screen.getByRole("button", { name: "Intro" })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Details" })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Quiz" })).toBeInTheDocument()
+    expect(screen.getByText("02 / 03")).toBeInTheDocument()
   })
 
-  it("truncates long labels in the pill and wraps them in the overlay", async () => {
-    const user = userEvent.setup()
-    const longSections = [
-      {
-        id: "long",
-        label: "Ordenação por Comparação: O(n log n) e os limites",
-        level: 1 as const,
-      },
-      {
-        id: "merge",
-        label: "Merge Sort: Dividir para Conquistar",
-        level: 1 as const,
-      },
-    ]
-
+  it("invokes onBack with the parent label", async () => {
+    const onBack = vi.fn()
     render(
-      <StudyOutline
-        sections={longSections}
-        activeId="long"
-        onJump={() => {}}
-      />,
-    )
-
-    const pillLabel = screen.getByText(
-      "Ordenação por Comparação: O(n log n) e os limites",
-    )
-    expect(pillLabel).toHaveClass("truncate")
-
-    await user.click(screen.getByRole("button", { name: /Ordenação/ }))
-
-    const dialog = screen.getByRole("dialog", { name: "Outline" })
-    expect(
-      within(dialog).getByRole("button", {
-        name: /Ordenação por Comparação: O\(n log n\) e os limites/,
-      }),
-    ).toBeInTheDocument()
-  })
-
-  it("toggles the overlay from the pill", async () => {
-    const user = userEvent.setup()
-    render(
-      <StudyOutline
+      <StudyOutlineRail
         sections={sections}
         activeId="intro"
+        backLabel="Operating Systems"
+        onBack={onBack}
         onJump={() => {}}
       />,
     )
 
-    const pill = screen.getByRole("button", { name: /Intro/ })
-
-    await user.click(pill)
-    expect(screen.getByRole("dialog", { name: "Outline" })).toBeInTheDocument()
-
-    await user.click(pill)
-    expect(screen.queryByRole("dialog", { name: "Outline" })).not.toBeInTheDocument()
-  })
-
-  it("opens with O and closes with Escape while returning focus to the pill", async () => {
-    const user = userEvent.setup()
-    render(
-      <StudyOutline
-        sections={sections}
-        activeId="details"
-        onJump={() => {}}
-      />,
+    await userEvent.click(
+      screen.getByRole("button", { name: /Operating Systems/ }),
     )
-
-    await user.keyboard("o")
-
-    const dialog = screen.getByRole("dialog", { name: "Outline" })
-    expect(dialog).toBeInTheDocument()
-    expect(within(dialog).getByRole("button", { name: /Details/ })).toHaveFocus()
-
-    await user.keyboard("{Escape}")
-
-    const pill = screen.getByRole("button", { name: /Details/ })
-    expect(screen.queryByRole("dialog", { name: "Outline" })).not.toBeInTheDocument()
-    expect(pill).toHaveFocus()
+    expect(onBack).toHaveBeenCalledOnce()
   })
 
-  it("closes when the backdrop is clicked", async () => {
-    const user = userEvent.setup()
-    render(
-      <StudyOutline
-        sections={sections}
-        activeId="intro"
-        onJump={() => {}}
-      />,
-    )
-
-    await user.click(screen.getByRole("button", { name: /Intro/ }))
-    await user.click(screen.getByRole("button", { name: "Close outline" }))
-
-    expect(screen.queryByRole("dialog", { name: "Outline" })).not.toBeInTheDocument()
-  })
-
-  it("jumps to a section and closes the overlay", async () => {
-    const user = userEvent.setup()
+  it("calls onJump with the section id when a row is clicked", async () => {
     const onJump = vi.fn()
     render(
-      <StudyOutline
+      <StudyOutlineRail
         sections={sections}
         activeId="intro"
+        backLabel="Library"
+        onBack={() => {}}
         onJump={onJump}
       />,
     )
 
-    await user.click(screen.getByRole("button", { name: /Intro/ }))
-    await user.click(
-      within(screen.getByRole("dialog", { name: "Outline" })).getByRole("button", {
-        name: /Details/,
-      }),
-    )
-
-    expect(onJump).toHaveBeenCalledWith("details")
-    expect(screen.queryByRole("dialog", { name: "Outline" })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: "Quiz" }))
+    expect(onJump).toHaveBeenCalledWith("quiz")
   })
 })
 

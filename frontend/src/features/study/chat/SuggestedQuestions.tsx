@@ -1,3 +1,5 @@
+import { Eyebrow } from "@/components/atmosphere"
+
 interface SuggestedQuestionsProps {
   blockType?: string | null
   onSelect: (question: string) => void
@@ -58,14 +60,22 @@ export function SuggestedQuestions({
   const questions = getQuestions(blockType)
 
   return (
-    <div className="flex flex-col items-center gap-3 px-4 py-6">
-      <p className="text-xs text-text-muted">Try asking</p>
-      <div className="flex flex-col gap-2 w-full">
-        {questions.map((q) => (
+    <div className="flex flex-col gap-3">
+      <Eyebrow>Try asking</Eyebrow>
+      <div className="flex flex-col">
+        {questions.map((q, i) => (
           <button
             key={q}
             onClick={() => onSelect(q)}
-            className="rounded-lg border border-border bg-surface px-3 py-2 text-left text-sm text-text-secondary transition-colors hover:bg-surface-hover hover:text-foreground"
+            className="serif py-2.5 text-left text-fg-secondary italic transition-colors hover:text-fg"
+            style={{
+              fontSize: 13.5,
+              lineHeight: 1.5,
+              borderTop:
+                i === 0
+                  ? undefined
+                  : "1px solid rgba(244, 245, 251, 0.06)",
+            }}
           >
             {q}
           </button>

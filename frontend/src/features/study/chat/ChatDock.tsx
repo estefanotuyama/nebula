@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react"
-import { MessageCircle, Plus, Sparkles, X } from "lucide-react"
+import { Plus, X } from "lucide-react"
+import { Eyebrow, LumDivider } from "@/components/atmosphere"
 import { ChatInput } from "@/features/study/chat/ChatInput"
 import { ChatMessageBubble } from "@/features/study/chat/ChatMessage"
 import { SuggestedQuestions } from "@/features/study/chat/SuggestedQuestions"
@@ -13,6 +14,10 @@ interface ChatDockProps {
   onRestore: (sessionId: string) => void
   onClearContext: (sessionId: string) => void
   onSend: (sessionId: string, message: string) => void
+}
+
+function formatBlockTopic(type: string) {
+  return type.replace(/_/g, " ")
 }
 
 export function ChatDock({
@@ -41,20 +46,23 @@ export function ChatDock({
 
   if (!activeSession) {
     return (
-      <div className="flex h-full flex-col bg-surface/40 px-4 py-4">
+      <div className="relative flex h-full flex-col px-6 py-7">
+        <div className="absolute left-0 top-[10%] bottom-[10%]">
+          <LumDivider direction="v" strength="faint" />
+        </div>
+
         <div className="mb-4 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <Sparkles className="size-3.5 text-nebula-primary" />
-            <h3 className="font-heading text-[15px] font-medium tracking-tight text-foreground">
-              Tutor
-            </h3>
-          </div>
+          <Eyebrow>Tutor</Eyebrow>
           <button
             type="button"
             onClick={onNewChat}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary/80"
+            className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-fg transition-colors hover:bg-fg/10"
+            style={{
+              fontSize: 12,
+              boxShadow: "inset 0 0 0 1px rgba(255, 255, 255, 0.14)",
+            }}
           >
-            <Plus className="size-3.5" />
+            <Plus className="size-3" />
             New chat
           </button>
         </div>
@@ -66,27 +74,38 @@ export function ChatDock({
                 key={session.id}
                 type="button"
                 onClick={() => onRestore(session.id)}
-                className="rounded-xl border border-border bg-surface px-3.5 py-3 text-left transition-colors hover:bg-surface-hover"
+                className="rounded-md px-3 py-2.5 text-left transition-colors hover:bg-fg/5"
+                style={{
+                  background: "rgba(244, 245, 251, 0.04)",
+                }}
               >
-                <p className="truncate text-sm font-medium text-foreground">
+                <p className="serif truncate text-fg" style={{ fontSize: 14 }}>
                   {session.title}
                 </p>
-                <p className="mt-1 truncate text-xs text-text-muted">
+                <p
+                  className="mt-1 truncate text-fg-muted"
+                  style={{ fontSize: 12 }}
+                >
                   {session.messages[0]?.content ??
                     (session.blockContext
-                      ? `About ${session.blockContext.type.replace(/_/g, " ")}`
+                      ? `About ${formatBlockTopic(session.blockContext.type)}`
                       : "Empty chat")}
                 </p>
               </button>
             ))}
           </div>
         ) : (
-          <div className="mt-16 flex flex-col items-center px-6 text-center">
-            <MessageCircle className="mb-3 size-6 text-nebula-primary" />
-            <p className="text-sm font-medium text-foreground">
+          <div className="mt-12 flex flex-col gap-3">
+            <p
+              className="serif text-fg italic"
+              style={{ fontSize: 16, lineHeight: 1.5 }}
+            >
               Tutor is ready when you need it.
             </p>
-            <p className="mt-1 text-xs leading-relaxed text-text-muted">
+            <p
+              className="text-fg-muted"
+              style={{ fontSize: 12.5, lineHeight: 1.55 }}
+            >
               Start a new chat or ask from any block to open contextual help.
             </p>
           </div>
@@ -96,19 +115,18 @@ export function ChatDock({
   }
 
   return (
-    <div className="flex h-full flex-col bg-surface/40">
-      <div className="flex items-center justify-between border-b border-border px-4 py-3">
-        <div className="flex items-center gap-2">
-          <Sparkles className="size-3.5 text-nebula-primary" />
-          <h3 className="font-heading text-[15px] font-medium tracking-tight text-foreground">
-            Tutor
-          </h3>
-        </div>
-        <div className="flex items-center gap-1.5">
+    <div className="relative flex h-full flex-col">
+      <div className="absolute left-0 top-[10%] bottom-[10%]">
+        <LumDivider direction="v" strength="faint" />
+      </div>
+
+      <div className="flex items-center justify-between px-6 pt-7 pb-3">
+        <Eyebrow>Tutor</Eyebrow>
+        <div className="flex items-center gap-1">
           <button
             type="button"
             onClick={onNewChat}
-            className="flex size-7 items-center justify-center rounded-md text-text-muted transition-colors hover:bg-surface-hover hover:text-foreground"
+            className="flex size-7 items-center justify-center rounded-md text-fg-muted transition-colors hover:bg-fg/10 hover:text-fg"
             aria-label="New chat"
           >
             <Plus className="size-4" />
@@ -116,7 +134,7 @@ export function ChatDock({
           <button
             type="button"
             onClick={() => onMinimize(activeSession.id)}
-            className="flex size-7 items-center justify-center rounded-md text-text-muted transition-colors hover:bg-surface-hover hover:text-foreground"
+            className="flex size-7 items-center justify-center rounded-md text-fg-muted transition-colors hover:bg-fg/10 hover:text-fg"
             aria-label="Minimize chat"
           >
             <X className="size-4" />
@@ -124,15 +142,22 @@ export function ChatDock({
         </div>
       </div>
 
-      {activeSession && blockContext && (
-        <div className="flex items-center justify-between gap-3 border-b border-border bg-nebula-primary/5 px-4 py-2.5">
-          <p className="font-sans text-[10.5px] font-semibold uppercase tracking-[0.14em] text-nebula-primary">
-            About this {blockContext.type.replace(/_/g, " ")}
+      {blockContext && (
+        <div className="flex items-center justify-between gap-3 px-6 pb-3">
+          <p>
+            <Eyebrow as="span">About:</Eyebrow>{" "}
+            <span
+              className="serif text-fg italic"
+              style={{ fontSize: 12.5 }}
+            >
+              {formatBlockTopic(blockContext.type)}
+            </span>
           </p>
           <button
             type="button"
             onClick={() => onClearContext(activeSession.id)}
-            className="text-[11px] text-text-muted transition-colors hover:text-foreground"
+            className="text-fg-muted transition-colors hover:text-fg"
+            style={{ fontSize: 11 }}
           >
             Clear
           </button>
@@ -140,14 +165,14 @@ export function ChatDock({
       )}
 
       <div className="flex min-h-0 flex-1 flex-col">
-        <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-4">
+        <div ref={scrollRef} className="flex-1 overflow-y-auto px-6 py-4">
           {isEmpty ? (
             <SuggestedQuestions
               blockType={blockContext?.type}
               onSelect={handleSend}
             />
           ) : (
-            <div className="flex flex-col gap-3">
+            <div className="flex flex-col gap-4">
               {activeSession.messages.map((msg, i) => (
                 <ChatMessageBubble
                   key={i}
@@ -164,7 +189,10 @@ export function ChatDock({
           )}
 
           {activeSession.error && (
-            <p className="mt-3 text-center text-xs text-nebula-rose">
+            <p
+              className="mt-3 text-center text-warning"
+              style={{ fontSize: 12 }}
+            >
               {activeSession.error}
             </p>
           )}

@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react"
+import { Eyebrow, NebCard } from "@/components/atmosphere"
 import { SourceBadge } from "./SourceBadge"
 
 interface Parameter {
@@ -75,6 +76,16 @@ interface InteractiveBlockProps {
   block: InteractiveBlockData
 }
 
+const subPanelStyle: React.CSSProperties = {
+  background: "rgba(244, 245, 251, 0.03)",
+  boxShadow: "inset 0 0 0 1px rgba(244, 245, 251, 0.06)",
+}
+
+const pillStyle: React.CSSProperties = {
+  fontSize: 13,
+  boxShadow: "inset 0 0 0 1px rgba(255, 255, 255, 0.18)",
+}
+
 function evaluate(
   expression: string,
   values: Record<string, number>,
@@ -120,10 +131,16 @@ function SliderChart({ block }: { block: SliderChartBlock }) {
           return (
             <div key={p.variable}>
               <div className="mb-1.5 flex justify-between">
-                <span className="text-[12.5px] font-medium text-text-secondary">
+                <span
+                  className="mono text-fg-faint uppercase"
+                  style={{ fontSize: 10.5, letterSpacing: "0.1em" }}
+                >
                   {p.name}
                 </span>
-                <span className="font-sans text-[13px] font-semibold text-foreground">
+                <span
+                  className="mono tabular-nums text-fg"
+                  style={{ fontSize: 13 }}
+                >
                   {values[p.variable]}
                 </span>
               </div>
@@ -140,7 +157,7 @@ function SliderChart({ block }: { block: SliderChartBlock }) {
                     [p.variable]: Number(e.target.value),
                   }))
                 }
-                className="h-1 w-full cursor-pointer appearance-none rounded-sm bg-[image:linear-gradient(to_right,var(--text-muted)_0%,var(--text-muted)_var(--fill),var(--slider-track)_var(--fill),var(--slider-track)_100%)] outline-none [&::-moz-range-thumb]:h-4 [&::-moz-range-thumb]:w-4 [&::-moz-range-thumb]:appearance-none [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-none [&::-moz-range-thumb]:bg-text-muted [&::-moz-range-track]:bg-transparent [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-text-muted"
+                className="h-px w-full cursor-pointer appearance-none rounded-sm bg-[image:linear-gradient(to_right,rgba(244,245,251,0.4)_0%,rgba(244,245,251,0.4)_var(--fill),rgba(244,245,251,0.08)_var(--fill),rgba(244,245,251,0.08)_100%)] outline-none [&::-moz-range-thumb]:h-3 [&::-moz-range-thumb]:w-3 [&::-moz-range-thumb]:appearance-none [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-none [&::-moz-range-thumb]:bg-fg [&::-moz-range-track]:bg-transparent [&::-webkit-slider-thumb]:h-3 [&::-webkit-slider-thumb]:w-3 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-fg"
                 style={{ "--fill": `${percentage}%` } as React.CSSProperties}
               />
             </div>
@@ -149,7 +166,7 @@ function SliderChart({ block }: { block: SliderChartBlock }) {
       </div>
 
       <div
-        className="mt-[18px] grid gap-2"
+        className="mt-5 grid gap-2"
         style={{
           gridTemplateColumns: `repeat(${config.outputs.length}, 1fr)`,
         }}
@@ -157,12 +174,14 @@ function SliderChart({ block }: { block: SliderChartBlock }) {
         {computedOutputs.map((output, i) => (
           <div
             key={i}
-            className="rounded-md bg-black/25 px-3.5 py-3 text-center"
+            className="rounded-md px-4 py-3 text-center"
+            style={subPanelStyle}
           >
-            <p className="mb-1 text-[10px] font-medium uppercase tracking-wide text-text-muted">
-              {output.label}
-            </p>
-            <p className="font-sans text-xl font-semibold text-foreground">
+            <Eyebrow as="span">{output.label}</Eyebrow>
+            <p
+              className="mono tabular-nums mt-1 text-fg"
+              style={{ fontSize: 22, fontWeight: 500 }}
+            >
               {output.value}
             </p>
           </div>
@@ -179,33 +198,38 @@ function ToggleComparison({ block }: { block: ToggleComparisonBlock }) {
 
   return (
     <>
-      <div className="flex gap-1 rounded-lg bg-surface-subtle p-1">
-        <button
-          type="button"
-          onClick={() => setActive("a")}
-          className={`flex-1 rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
-            active === "a"
-              ? "bg-surface text-foreground shadow-sm"
-              : "text-text-muted hover:text-text-secondary"
-          }`}
-        >
-          {config.option_a.label}
-        </button>
-        <button
-          type="button"
-          onClick={() => setActive("b")}
-          className={`flex-1 rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
-            active === "b"
-              ? "bg-surface text-foreground shadow-sm"
-              : "text-text-muted hover:text-text-secondary"
-          }`}
-        >
-          {config.option_b.label}
-        </button>
+      <div className="flex gap-1 rounded-md p-1" style={subPanelStyle}>
+        {(["a", "b"] as const).map((key) => {
+          const opt = key === "a" ? config.option_a : config.option_b
+          const isActive = active === key
+          return (
+            <button
+              key={key}
+              type="button"
+              onClick={() => setActive(key)}
+              className="flex-1 rounded-md px-3 py-1.5 transition-colors"
+              style={{
+                fontSize: 13,
+                color: isActive ? "var(--fg)" : "var(--fg-muted)",
+                background: isActive
+                  ? "rgba(244, 245, 251, 0.06)"
+                  : "transparent",
+                boxShadow: isActive
+                  ? "inset 0 0 0 1px rgba(244, 245, 251, 0.10)"
+                  : undefined,
+              }}
+            >
+              {opt.label}
+            </button>
+          )
+        })}
       </div>
 
-      <div className="mt-3 rounded-lg border border-border bg-surface-subtle px-4 py-3">
-        <p className="text-[13px] leading-relaxed text-text-secondary">
+      <div className="mt-3 rounded-md px-4 py-3" style={subPanelStyle}>
+        <p
+          className="text-fg-secondary"
+          style={{ fontSize: 13.5, lineHeight: 1.6 }}
+        >
           {current.content}
         </p>
       </div>
@@ -241,18 +265,25 @@ function InputOutput({ block }: { block: InputOutputBlock }) {
     )
   }
 
+  const inputClass =
+    "flex-1 rounded-md px-3 py-2 text-fg placeholder:text-fg-muted focus:outline-none"
+  const inputStyle: React.CSSProperties = {
+    fontSize: 14,
+    background: "rgba(244, 245, 251, 0.04)",
+    boxShadow: "inset 0 0 0 1px rgba(244, 245, 251, 0.08)",
+  }
+
   return (
     <>
-      <label className="mb-1.5 block text-[12.5px] font-medium text-text-secondary">
-        {config.input_label}
-      </label>
+      <Eyebrow className="mb-1.5">{config.input_label}</Eyebrow>
 
       <div className="flex gap-2">
         {config.input_type === "select" && config.options ? (
           <select
             value={value}
             onChange={(e) => setValue(e.target.value)}
-            className="flex-1 rounded-lg border border-border bg-transparent px-3 py-2 text-sm text-foreground focus:border-text-muted focus:outline-none"
+            className={inputClass}
+            style={inputStyle}
           >
             <option value="">Select...</option>
             {config.options.map((opt) => (
@@ -267,7 +298,8 @@ function InputOutput({ block }: { block: InputOutputBlock }) {
             value={value}
             onChange={(e) => setValue(e.target.value)}
             placeholder="Enter a value..."
-            className="flex-1 rounded-lg border border-border bg-transparent px-3 py-2 text-sm text-foreground placeholder:text-text-muted focus:border-text-muted focus:outline-none"
+            className={inputClass}
+            style={inputStyle}
           />
         )}
 
@@ -275,16 +307,25 @@ function InputOutput({ block }: { block: InputOutputBlock }) {
           type="button"
           onClick={handleSubmit}
           disabled={!value.trim()}
-          className="rounded-lg bg-surface-subtle px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-border disabled:opacity-40"
+          className="rounded-full px-4 py-1.5 text-fg transition-colors hover:bg-fg/10 disabled:opacity-40"
+          style={pillStyle}
         >
           Run
         </button>
       </div>
 
       {result && (
-        <div className="mt-3 rounded-lg border border-border bg-surface-subtle px-4 py-3">
-          <p className="text-sm font-medium text-foreground">{result.output}</p>
-          <p className="mt-1 text-[13px] text-text-secondary">
+        <div className="mt-3 rounded-md px-4 py-3" style={subPanelStyle}>
+          <p
+            className="serif text-fg"
+            style={{ fontSize: 14.5, fontWeight: 500 }}
+          >
+            {result.output}
+          </p>
+          <p
+            className="mt-1 text-fg-secondary"
+            style={{ fontSize: 13.5, lineHeight: 1.55 }}
+          >
             {result.explanation}
           </p>
         </div>
@@ -302,15 +343,19 @@ function StepSimulator({ block }: { block: StepSimulatorBlock }) {
   return (
     <>
       <div className="flex items-center justify-between">
-        <span className="text-[12.5px] font-medium text-text-muted">
+        <span
+          className="mono text-fg-faint uppercase"
+          style={{ fontSize: 10.5, letterSpacing: "0.1em" }}
+        >
           Step {step + 1} of {total}
         </span>
-        <div className="flex gap-1.5">
+        <div className="flex gap-2">
           <button
             type="button"
             onClick={() => setStep((s) => s - 1)}
             disabled={step === 0}
-            className="rounded-md bg-surface-subtle px-3 py-1 text-sm font-medium text-foreground transition-colors hover:bg-border disabled:opacity-40"
+            className="rounded-full px-3 py-1 text-fg-secondary transition-colors hover:text-fg disabled:opacity-40"
+            style={pillStyle}
           >
             Prev
           </button>
@@ -318,16 +363,25 @@ function StepSimulator({ block }: { block: StepSimulatorBlock }) {
             type="button"
             onClick={() => setStep((s) => s + 1)}
             disabled={step === total - 1}
-            className="rounded-md bg-surface-subtle px-3 py-1 text-sm font-medium text-foreground transition-colors hover:bg-border disabled:opacity-40"
+            className="rounded-full px-3 py-1 text-fg-secondary transition-colors hover:text-fg disabled:opacity-40"
+            style={pillStyle}
           >
             Next
           </button>
         </div>
       </div>
 
-      <div className="mt-3 rounded-lg border border-border bg-surface-subtle px-4 py-3">
-        <p className="text-sm font-semibold text-foreground">{current.state}</p>
-        <p className="mt-1 text-[13px] leading-relaxed text-text-secondary">
+      <div className="mt-3 rounded-md px-4 py-3" style={subPanelStyle}>
+        <p
+          className="serif text-fg"
+          style={{ fontSize: 15, fontWeight: 500 }}
+        >
+          {current.state}
+        </p>
+        <p
+          className="mt-1 text-fg-secondary"
+          style={{ fontSize: 13.5, lineHeight: 1.6 }}
+        >
           {current.description}
         </p>
 
@@ -336,7 +390,12 @@ function StepSimulator({ block }: { block: StepSimulatorBlock }) {
             {current.highlight.map((item) => (
               <span
                 key={item}
-                className="rounded-md bg-nebula-cyan-bg px-2 py-0.5 text-[11px] font-medium text-nebula-cyan"
+                className="mono rounded-md px-2 py-0.5 text-fg"
+                style={{
+                  fontSize: 11,
+                  background: "rgba(244, 245, 251, 0.06)",
+                  boxShadow: "inset 0 0 0 1px rgba(244, 245, 251, 0.10)",
+                }}
               >
                 {item}
               </span>
@@ -350,27 +409,31 @@ function StepSimulator({ block }: { block: StepSimulatorBlock }) {
 
 export function InteractiveBlock({ block }: InteractiveBlockProps) {
   return (
-    <div className="group my-4 rounded-[10px] border border-border bg-surface p-[22px]">
-      <p className="mb-0.5 text-sm font-semibold text-foreground">
-        {block.title}
-      </p>
-      <p className="mb-[18px] text-[13px] leading-normal text-text-muted">
-        {block.description}
-      </p>
+    <div className="group my-5">
+      <NebCard padding="22px 24px">
+        <Eyebrow>Interactive</Eyebrow>
+        <p
+          className="serif mt-2 text-fg"
+          style={{ fontSize: 17, fontWeight: 500, lineHeight: 1.35 }}
+        >
+          {block.title}
+        </p>
+        <p
+          className="serif mt-1 mb-5 italic text-fg-muted"
+          style={{ fontSize: 14, lineHeight: 1.55 }}
+        >
+          {block.description}
+        </p>
 
-      {block.widget_type === "slider_chart" && (
-        <SliderChart block={block} />
-      )}
-      {block.widget_type === "toggle_comparison" && (
-        <ToggleComparison block={block} />
-      )}
-      {block.widget_type === "input_output" && (
-        <InputOutput block={block} />
-      )}
-      {block.widget_type === "step_simulator" && (
-        <StepSimulator block={block} />
-      )}
-
+        {block.widget_type === "slider_chart" && <SliderChart block={block} />}
+        {block.widget_type === "toggle_comparison" && (
+          <ToggleComparison block={block} />
+        )}
+        {block.widget_type === "input_output" && <InputOutput block={block} />}
+        {block.widget_type === "step_simulator" && (
+          <StepSimulator block={block} />
+        )}
+      </NebCard>
       <SourceBadge sourceSlides={block.source_slides} />
     </div>
   )

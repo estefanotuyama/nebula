@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react"
 import { useParams, useNavigate, useLocation } from "react-router"
 import { MessageCircle, Trash2 } from "lucide-react"
 
+import { Eyebrow, LumDivider, NebCard } from "@/components/atmosphere"
 import { apiFetch, type StudyDetail, type FolderPathItem } from "@/lib/api"
 import type { BreadcrumbSegment } from "@/features/library/LibraryBreadcrumb"
 import { DeleteStudyDialog } from "@/features/library/DeleteStudyDialog"
@@ -12,40 +13,97 @@ import { GenerationProgress } from "@/features/study/GenerationProgress"
 import { ChatPanel } from "@/features/study/chat/ChatPanel"
 import { ChatDock } from "@/features/study/chat/ChatDock"
 import { useChatSessions } from "@/features/study/chat/useChatSessions"
-import { StudyOutline } from "@/features/study/StudyOutline"
+import { StudyOutlineRail } from "@/features/study/StudyOutlineRail"
 import { deriveToc, useActiveSection } from "@/features/study/toc"
 import { useStudyStream } from "@/hooks/useStudyStream"
 
 function LoadingSkeleton() {
   return (
     <div className="mx-auto w-full max-w-3xl px-8 py-10">
-      <div className="space-y-4">
-        <div className="h-8 w-48 animate-pulse rounded bg-surface" />
-        <div className="h-4 w-96 animate-pulse rounded bg-surface" />
-        <div className="space-y-2">
-          {Array.from({ length: 3 }).map((_, i) => (
-            <div key={i} className="h-20 animate-pulse rounded-lg bg-surface" />
-          ))}
-        </div>
+      <LumDivider strength="faint" />
+      <div className="mt-8 space-y-4">
+        <NebCard padding="20px 22px" className="study-skeleton-pulse" />
+        <NebCard padding="20px 22px" className="study-skeleton-pulse" />
+        <NebCard padding="20px 22px" className="study-skeleton-pulse" />
       </div>
     </div>
   )
 }
 
-function ErrorState({ message }: { message: string }) {
+function ErrorState({
+  message,
+  onRetry,
+}: {
+  message: string
+  onRetry?: () => void
+}) {
   return (
-    <div className="mx-auto w-full max-w-3xl px-8 py-10">
-      <div className="py-15 text-center">
-        <p className="text-sm text-nebula-rose">{message}</p>
-      </div>
+    <div className="mx-auto w-full max-w-2xl px-8 py-16">
+      <NebCard
+        padding="22px 24px"
+        style={{
+          boxShadow:
+            "inset 0 0 0 1px rgba(255, 255, 255, 0.06), 0 0 40px -8px var(--warning-soft), 0 30px 80px -40px rgba(0, 0, 0, 0.6)",
+        }}
+      >
+        <Eyebrow>Error</Eyebrow>
+        <p
+          className="serif mt-2 text-fg"
+          style={{ fontSize: 17, lineHeight: 1.5 }}
+        >
+          {message}
+        </p>
+        {onRetry && (
+          <button
+            type="button"
+            onClick={onRetry}
+            className="mt-4 rounded-full px-4 py-1.5 text-fg transition-colors hover:bg-fg/10"
+            style={{
+              fontSize: 13,
+              boxShadow: "inset 0 0 0 1px rgba(255, 255, 255, 0.18)",
+            }}
+          >
+            Try again
+          </button>
+        )}
+      </NebCard>
     </div>
   )
 }
 
 function InlineError({ message }: { message: string }) {
   return (
-    <div className="py-6 text-center">
-      <p className="text-sm text-nebula-rose">{message}</p>
+    <div className="my-5">
+      <NebCard
+        padding="18px 20px"
+        style={{
+          boxShadow:
+            "inset 0 0 0 1px rgba(255, 255, 255, 0.06), 0 0 40px -8px var(--warning-soft), 0 30px 80px -40px rgba(0, 0, 0, 0.6)",
+        }}
+      >
+        <Eyebrow>Error</Eyebrow>
+        <p
+          className="serif mt-1.5 text-fg-secondary"
+          style={{ fontSize: 14.5, lineHeight: 1.55 }}
+        >
+          {message}
+        </p>
+      </NebCard>
+    </div>
+  )
+}
+
+function EmptyState() {
+  return (
+    <div className="my-10 flex justify-center">
+      <NebCard padding="22px 28px">
+        <p
+          className="serif italic text-fg-muted"
+          style={{ fontSize: 16, lineHeight: 1.55 }}
+        >
+          Nothing here yet.
+        </p>
+      </NebCard>
     </div>
   )
 }
@@ -114,15 +172,26 @@ function StudyHeader({
   onDelete: () => void
 }) {
   return (
-    <header className="mb-6 flex items-start justify-between gap-4">
+    <header className="mb-8 flex items-start justify-between gap-4">
       <div className="min-w-0">
         {study.title && (
-          <h1 className="font-editorial text-[40px] leading-[1.1] font-normal tracking-[-0.025em] text-foreground">
+          <h1
+            className="serif text-fg"
+            style={{
+              fontSize: 44,
+              lineHeight: 1.1,
+              fontWeight: 400,
+              letterSpacing: "-0.025em",
+            }}
+          >
             {study.title}
           </h1>
         )}
         {study.summary && (
-          <p className="mt-2 max-w-2xl font-editorial text-[18px] leading-[1.5] italic text-text-secondary">
+          <p
+            className="serif mt-3 max-w-2xl text-fg-secondary italic"
+            style={{ fontSize: 18, lineHeight: 1.55 }}
+          >
             {study.summary}
           </p>
         )}
@@ -130,7 +199,7 @@ function StudyHeader({
       <div className="shrink-0 pt-1">
         <button
           onClick={onDelete}
-          className="flex size-8 items-center justify-center rounded-md text-text-muted transition-colors hover:bg-surface hover:text-nebula-rose"
+          className="flex size-8 items-center justify-center rounded-md text-fg-muted transition-colors hover:bg-fg/10 hover:text-warning"
           title="Delete study"
           aria-label="Delete study"
         >
@@ -141,54 +210,34 @@ function StudyHeader({
   )
 }
 
-function StudyTopContext({
-  backLabel,
+function StudyMetaEyebrow({
+  parentLabel,
   totalSlides,
-  generatedAt,
-  onBack,
 }: {
-  backLabel: string
+  parentLabel: string
   totalSlides: number | null
-  generatedAt: string | null
-  onBack: () => void
 }) {
-  const generatedLabel = formatGeneratedDate(generatedAt)
+  const segments: string[] = []
+  if (parentLabel) segments.push(parentLabel)
+  if (totalSlides !== null) {
+    segments.push(`${totalSlides} ${totalSlides === 1 ? "slide" : "slides"}`)
+  }
+  if (segments.length === 0) return null
 
   return (
-    <div className="flex flex-wrap items-center gap-3 px-6 pt-3 font-sans text-xs text-text-muted md:px-10 lg:px-14">
-      <button
-        type="button"
-        onClick={onBack}
-        className="transition-colors hover:text-foreground"
-      >
-        ← {backLabel}
-      </button>
-      {totalSlides !== null && (
-        <>
-          <span className="opacity-50">·</span>
-          <span>{totalSlides} slides</span>
-        </>
-      )}
-      {generatedLabel && (
-        <>
-          <span className="opacity-50">·</span>
-          <span>{generatedLabel}</span>
-        </>
-      )}
-    </div>
+    <Eyebrow className="mb-6">
+      {segments.map((s, i) => (
+        <span key={i}>
+          {i > 0 && (
+            <span aria-hidden style={{ margin: "0 0.6em" }}>
+              —
+            </span>
+          )}
+          {s}
+        </span>
+      ))}
+    </Eyebrow>
   )
-}
-
-function formatGeneratedDate(value: string | null) {
-  if (!value) return null
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return null
-
-  return `Generated ${new Intl.DateTimeFormat("en-GB", {
-    day: "numeric",
-    month: "short",
-    timeZone: "UTC",
-  }).format(date)}`
 }
 
 export default function StudyPage() {
@@ -298,7 +347,13 @@ export default function StudyPage() {
   )
 
   if (isLoading) return <LoadingSkeleton />
-  if (error || !study) return <ErrorState message={error ?? "Study not found"} />
+  if (error || !study)
+    return (
+      <ErrorState
+        message={error ?? "Study not found"}
+        onRetry={() => goToLibrary()}
+      />
+    )
 
   function jumpToSection(sectionId: string) {
     const node = document.getElementById(sectionId)
@@ -308,43 +363,68 @@ export default function StudyPage() {
 
   const canChat = study.status === "ready" && study.blocks !== null
   const parentLabel = folderPath[folderPath.length - 1]?.name ?? "Library"
+  const showOutline =
+    study.status === "ready" &&
+    study.blocks !== null &&
+    tocSections.length > 0
 
   return (
     <div className="h-dvh w-full">
-      <div className="grid h-full grid-cols-1 lg:grid-cols-[minmax(0,1fr)_21rem]">
-        <main className="relative flex min-h-0 flex-col overflow-hidden">
-          <StudyTopContext
+      <div className="grid h-full grid-cols-1 lg:grid-cols-[200px_minmax(0,1fr)_20rem]">
+        {showOutline ? (
+          <StudyOutlineRail
+            sections={tocSections}
+            activeId={activeSectionId}
             backLabel={parentLabel}
-            totalSlides={study.total_slides}
-            generatedAt={study.generated_at}
             onBack={() => goToLibrary()}
+            onJump={jumpToSection}
           />
+        ) : (
+          <aside className="relative hidden h-full px-[22px] py-11 lg:block">
+            <button
+              type="button"
+              onClick={() => goToLibrary()}
+              className="text-left text-fg-muted transition-colors hover:text-fg"
+              style={{ fontSize: 12.5 }}
+            >
+              ← {parentLabel}
+            </button>
+          </aside>
+        )}
 
+        <main className="relative flex min-h-0 flex-col overflow-hidden">
           <article
             ref={setReaderEl}
-            className="min-h-0 flex-1 overflow-y-auto px-6 pb-14 pt-6 md:px-10 lg:px-14"
+            className="min-h-0 flex-1 overflow-y-auto px-6 pt-12 pb-14 md:px-10 lg:px-14"
           >
-            <div className="mx-auto w-full max-w-4xl">
-              {study.status === "ready" && study.blocks !== null && tocSections.length > 0 && (
-                <StudyOutline
-                  sections={tocSections}
-                  activeId={activeSectionId}
-                  onJump={jumpToSection}
-                />
-              )}
+            <div className="mx-auto w-full max-w-3xl">
+              <StudyMetaEyebrow
+                parentLabel={parentLabel}
+                totalSlides={study.total_slides}
+              />
 
               <StudyHeader
                 study={study}
                 onDelete={() => setIsDeleteOpen(true)}
               />
 
-              {study.status === "ready" && study.blocks !== null && tocSections.length === 0 && (
-                <p className="mb-6 rounded-lg border border-border-subtle bg-surface/40 px-4 py-3 text-sm text-text-muted">
-                  Outline unavailable for this study.
-                </p>
-              )}
+              {study.status === "ready" &&
+                study.blocks !== null &&
+                tocSections.length === 0 && (
+                  <p
+                    className="mb-6 rounded-md px-4 py-3 text-fg-muted"
+                    style={{
+                      fontSize: 13,
+                      background: "rgba(244, 245, 251, 0.03)",
+                    }}
+                  >
+                    Outline unavailable for this study.
+                  </p>
+                )}
 
-              {isProcessing && !streamError && <GenerationProgress progress={progress} />}
+              {isProcessing && !streamError && (
+                <GenerationProgress progress={progress} />
+              )}
 
               {streamError && <InlineError message={streamError} />}
 
@@ -352,26 +432,30 @@ export default function StudyPage() {
                 <InlineError message="Study generation failed" />
               )}
 
-              {study.status === "ready" && study.blocks !== null && (
-                <StudyBlocks
-                  blocks={blocks}
-                  onChatBlock={(block) => {
-                    const blockContext = { id: block.id, type: block.type }
-                    setChatBlockContext(blockContext)
-                    if (!isDesktop) {
-                      setIsChatOpen(true)
-                    } else {
-                      chatSessions.openBlockSession(blockContext)
-                    }
-                  }}
-                />
-              )}
+              {study.status === "ready" &&
+                study.blocks !== null &&
+                (blocks.length === 0 ? (
+                  <EmptyState />
+                ) : (
+                  <StudyBlocks
+                    blocks={blocks}
+                    onChatBlock={(block) => {
+                      const blockContext = { id: block.id, type: block.type }
+                      setChatBlockContext(blockContext)
+                      if (!isDesktop) {
+                        setIsChatOpen(true)
+                      } else {
+                        chatSessions.openBlockSession(blockContext)
+                      }
+                    }}
+                  />
+                ))}
             </div>
           </article>
         </main>
 
         {isDesktop && (
-          <aside className="border-l border-border-subtle">
+          <aside className="h-full">
             {canChat && id ? (
               <ChatDock
                 activeSession={chatSessions.activeSession}
@@ -383,8 +467,8 @@ export default function StudyPage() {
                 onSend={chatSessions.sendMessage}
               />
             ) : (
-              <div className="flex h-full items-center justify-center px-6 text-center text-sm text-text-muted">
-                Chat becomes available once study generation is complete.
+              <div className="flex h-full items-center justify-center px-6 text-center text-fg-muted" style={{ fontSize: 12.5 }}>
+                Tutor unlocks once generation completes.
               </div>
             )}
           </aside>
@@ -397,7 +481,7 @@ export default function StudyPage() {
             setChatBlockContext(null)
             setIsChatOpen(true)
           }}
-          className="fixed bottom-6 right-6 z-30 flex size-12 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg transition-transform hover:scale-105 active:scale-95"
+          className="fixed bottom-6 right-6 z-30 flex size-12 items-center justify-center rounded-full bg-fg text-bg shadow-lg transition-transform hover:scale-105 active:scale-95"
           title="Ask AI"
         >
           <MessageCircle className="size-5" />

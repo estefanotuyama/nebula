@@ -1,4 +1,5 @@
 import { motion } from "framer-motion"
+import { Eyebrow, NebCard } from "@/components/atmosphere"
 import { useBlockInView } from "@/features/study/useBlockInView"
 import { staggerItemVariants } from "@/features/study/lib/animationVariants"
 import { SourceBadge } from "./SourceBadge"
@@ -17,26 +18,16 @@ interface ComparisonBlockProps {
   }
 }
 
-// v2: cards get a thin top accent stripe (cycled through brand + accents) so
-// the columns are immediately distinguishable; dimensions stack as
-// label-over-value pairs with an uppercase eyebrow on the dimension.
-const accentCycle = [
-  { stripe: "bg-nebula-violet", text: "text-nebula-violet" },
-  { stripe: "bg-nebula-amber", text: "text-nebula-amber" },
-  { stripe: "bg-nebula-cyan", text: "text-nebula-cyan" },
-  { stripe: "bg-nebula-emerald", text: "text-nebula-emerald" },
-  { stripe: "bg-nebula-rose", text: "text-nebula-rose" },
-]
-
-const colorMap: Record<string, { stripe: string; text: string }> = {
-  accent: { stripe: "bg-nebula-cyan", text: "text-nebula-cyan" },
-  muted: { stripe: "bg-text-muted", text: "text-text-muted" },
-}
-
-function CardsLayout({ columns, isInView }: { columns: ComparisonBlockProps["block"]["columns"]; isInView: boolean }) {
+function CardsLayout({
+  columns,
+  isInView,
+}: {
+  columns: ComparisonBlockProps["block"]["columns"]
+  isInView: boolean
+}) {
   return (
     <motion.div
-      className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3"
+      className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3"
       initial="hidden"
       animate={isInView ? "visible" : "hidden"}
       variants={{
@@ -47,75 +38,91 @@ function CardsLayout({ columns, isInView }: { columns: ComparisonBlockProps["blo
         },
       }}
     >
-      {columns.map((col, idx) => {
-        const accent = col.color
-          ? colorMap[col.color] ?? accentCycle[idx % accentCycle.length]
-          : accentCycle[idx % accentCycle.length]
-        return (
-          <motion.div
-            key={idx}
-            className="overflow-hidden rounded-xl border border-border-subtle bg-surface"
-            variants={staggerItemVariants}
-          >
-            <div className={`h-[3px] w-full ${accent.stripe}`} />
-            <div className="p-5">
-              <div
-                className={`mb-4 text-[13px] font-semibold break-words ${accent.text}`}
-              >
-                {col.label}
-              </div>
-              <div className="flex flex-col gap-3">
-                {col.items.map((item, itemIdx) => (
-                  <div key={itemIdx}>
-                    <p className="m-0 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-text-muted">
-                      {item.dimension}
-                    </p>
-                    <p className="mt-0.5 break-words text-[13.5px] text-text-secondary">
-                      {item.value}
-                    </p>
-                  </div>
-                ))}
-              </div>
+      {columns.map((col, idx) => (
+        <motion.div key={idx} variants={staggerItemVariants}>
+          <NebCard padding="20px 22px">
+            <Eyebrow>{col.label}</Eyebrow>
+            <div className="mt-3 flex flex-col gap-3">
+              {col.items.map((item, itemIdx) => (
+                <div key={itemIdx}>
+                  <p
+                    className="mono m-0 text-fg-faint uppercase"
+                    style={{ fontSize: 10.5, letterSpacing: "0.1em" }}
+                  >
+                    {item.dimension}
+                  </p>
+                  <p
+                    className="mt-1 break-words text-fg-secondary"
+                    style={{ fontSize: 13.5, lineHeight: 1.5 }}
+                  >
+                    {item.value}
+                  </p>
+                </div>
+              ))}
             </div>
-          </motion.div>
-        )
-      })}
+          </NebCard>
+        </motion.div>
+      ))}
     </motion.div>
   )
 }
 
-function TableLayout({ columns }: { columns: ComparisonBlockProps["block"]["columns"] }) {
+function TableLayout({
+  columns,
+}: {
+  columns: ComparisonBlockProps["block"]["columns"]
+}) {
   const maxItems = Math.max(...columns.map((col) => col.items.length))
 
   return (
-    <div className="overflow-hidden rounded-xl border border-border-subtle">
+    <NebCard padding={0}>
       <table className="w-full border-collapse text-sm">
         <thead>
           <tr>
-            <th className="bg-surface-subtle p-3 text-left text-[10.5px] font-semibold uppercase tracking-[0.1em] text-text-muted" />
-            {columns.map((col, idx) => {
-              const accent = col.color
-                ? colorMap[col.color] ?? accentCycle[idx % accentCycle.length]
-                : accentCycle[idx % accentCycle.length]
-              return (
-                <th
-                  key={idx}
-                  className={`bg-surface-subtle p-3 text-center text-[13px] font-semibold break-words ${accent.text}`}
-                >
-                  {col.label}
-                </th>
-              )
-            })}
+            <th
+              className="p-3 text-left"
+              style={{
+                borderBottom: "1px solid rgba(244, 245, 251, 0.08)",
+              }}
+            />
+            {columns.map((col, idx) => (
+              <th
+                key={idx}
+                className="serif break-words p-3 text-center text-fg"
+                style={{
+                  fontSize: 14,
+                  fontWeight: 500,
+                  borderBottom: "1px solid rgba(244, 245, 251, 0.08)",
+                }}
+              >
+                {col.label}
+              </th>
+            ))}
           </tr>
         </thead>
         <tbody>
           {Array.from({ length: maxItems }, (_, itemIdx) => (
-            <tr key={itemIdx} className="border-t border-border-subtle">
-              <td className="p-3 text-[10.5px] font-semibold uppercase tracking-[0.1em] break-words text-text-muted">
+            <tr
+              key={itemIdx}
+              style={{
+                borderTop:
+                  itemIdx === 0
+                    ? undefined
+                    : "1px solid rgba(244, 245, 251, 0.05)",
+              }}
+            >
+              <td
+                className="mono p-3 uppercase break-words text-fg-faint"
+                style={{ fontSize: 10.5, letterSpacing: "0.1em" }}
+              >
                 {columns[0]?.items[itemIdx]?.dimension ?? ""}
               </td>
               {columns.map((col, colIdx) => (
-                <td key={colIdx} className="p-3 text-center break-words text-[13.5px] text-text-secondary">
+                <td
+                  key={colIdx}
+                  className="break-words p-3 text-center text-fg-secondary"
+                  style={{ fontSize: 13.5 }}
+                >
                   {col.items[itemIdx]?.value ?? "\u2014"}
                 </td>
               ))}
@@ -123,7 +130,7 @@ function TableLayout({ columns }: { columns: ComparisonBlockProps["block"]["colu
           ))}
         </tbody>
       </table>
-    </div>
+    </NebCard>
   )
 }
 
@@ -131,9 +138,17 @@ export function ComparisonBlock({ block }: ComparisonBlockProps) {
   const { ref, isInView } = useBlockInView()
 
   return (
-    <div ref={ref} className="group my-4">
+    <div ref={ref} className="group my-5">
       {block.title && (
-        <h3 className="mb-3 font-editorial text-[22px] font-medium leading-tight tracking-[-0.01em] text-foreground">
+        <h3
+          className="serif mb-4 text-fg"
+          style={{
+            fontSize: 22,
+            lineHeight: 1.25,
+            fontWeight: 500,
+            letterSpacing: "-0.015em",
+          }}
+        >
           {block.title}
         </h3>
       )}

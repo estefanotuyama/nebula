@@ -27,7 +27,7 @@ describe("StudyPage", () => {
     Object.defineProperty(window, "matchMedia", {
       writable: true,
       value: vi.fn().mockImplementation((query: string) => ({
-        matches: false,
+        matches: true,
         media: query,
         addEventListener: vi.fn(),
         removeEventListener: vi.fn(),
@@ -99,7 +99,7 @@ describe("StudyPage", () => {
     ).toBeInTheDocument()
   })
 
-  it("renders the outline pill and no persistent outline rail for ready studies with headings", async () => {
+  it("renders the persistent outline rail with section rows and pagination for ready studies", async () => {
     mockStudyPage({
       study: {
         ...baseStudy,
@@ -122,20 +122,23 @@ describe("StudyPage", () => {
       },
     })
 
-    expect(await screen.findByRole("button", { name: /§1 \/ 2/ })).toBeInTheDocument()
-    expect(screen.queryByRole("button", { name: "Collapse outline" })).not.toBeInTheDocument()
-    expect(screen.queryByRole("button", { name: "Show outline" })).not.toBeInTheDocument()
-    expect(screen.queryByText("Hide")).not.toBeInTheDocument()
+    expect(
+      await screen.findByRole("button", { name: "Introduction" }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Round Robin" })).toBeInTheDocument()
+    expect(screen.getByText(/^\d{2} \/ 02$/)).toBeInTheDocument()
   })
 
-  it("renders the contextual top row with back label and metadata", async () => {
+  it("renders the back affordance with the parent folder name and slide count", async () => {
     mockStudyPage({
       study: baseStudy,
       path: [{ id: "folder-1", name: "Astro" }],
     })
 
-    expect(await screen.findByRole("button", { name: "← Astro" })).toBeInTheDocument()
+    expect(
+      await screen.findByRole("button", { name: "← Astro" }),
+    ).toBeInTheDocument()
+    expect(screen.getByText("Astro")).toBeInTheDocument()
     expect(screen.getByText("3 slides")).toBeInTheDocument()
-    expect(screen.getByText("Generated 25 Apr")).toBeInTheDocument()
   })
 })

@@ -5,316 +5,289 @@
 @import "@xyflow/react/dist/style.css";
 
 @custom-variant dark (&:is(.dark *));
-@custom-variant light (&:is(.light *));
 
 @theme inline {
-  --font-sans: -apple-system, "SF Pro Display", "SF Pro Text", BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  /* Editorial serif — used for study titles, section headings, and quiz
-     questions via `font-editorial` utility. App chrome stays on --font-sans. */
+  /* === Type ===
+     UI = system sans for chrome. Editorial = Newsreader for everything readable.
+     Mono = JetBrains Mono for eyebrows, indices, code. */
+  --font-ui: -apple-system, "SF Pro Text", BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
   --font-editorial: "Newsreader", "Source Serif 4", Georgia, serif;
-  /* Heading still falls back to sans for app chrome. Study surfaces opt in
-     to the editorial serif explicitly. */
-  --font-heading: var(--font-sans);
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --font-sans: var(--font-ui);
+  --font-heading: var(--font-editorial);
 
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
-  --color-popover: var(--popover);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-primary: var(--primary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-secondary: var(--secondary);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-muted: var(--muted);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-destructive: var(--destructive);
-  --color-destructive-foreground: var(--destructive-foreground);
-  --color-border: var(--border);
-  --color-border-subtle: var(--border-subtle);
-  --color-input: var(--input);
-  --color-ring: var(--ring);
-
-  /* Text hierarchy */
-  --color-text-secondary: var(--text-secondary);
-  --color-text-muted: var(--text-muted);
-
-  /* Surfaces */
+  /* === v3 color tokens — Tailwind utility names ===
+     Use these in new components: bg-bg-deep, bg-bg, bg-bg-elev, bg-surface,
+     text-fg, text-fg-secondary, text-fg-muted, text-fg-faint, text-fg-ghost,
+     border-edge-faint, border-edge, border-edge-strong, text-correct/warning/info. */
+  --color-bg-deep: var(--bg-deep);
+  --color-bg: var(--bg);
+  --color-bg-elev: var(--bg-elev);
   --color-surface: var(--surface);
-  --color-surface-hover: var(--surface-hover);
-  --color-surface-subtle: var(--surface-subtle);
-  --color-surface-avatar: var(--surface-avatar);
-  --color-surface-code: var(--surface-code);
-  --color-code-text: var(--code-text);
-  --color-slider-track: var(--slider-track);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-fg: var(--fg);
+  --color-fg-secondary: var(--fg-secondary);
+  --color-fg-muted: var(--fg-muted);
+  --color-fg-faint: var(--fg-faint);
+  --color-fg-ghost: var(--fg-ghost);
+  --color-edge: var(--edge);
+  --color-edge-faint: var(--edge-faint);
+  --color-edge-strong: var(--edge-strong);
+  --color-correct: var(--correct);
+  --color-correct-soft: var(--correct-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
 
-  /* Chart colors */
-  --color-chart-1: var(--chart-1);
-  --color-chart-2: var(--chart-2);
-  --color-chart-3: var(--chart-3);
-  --color-chart-4: var(--chart-4);
-  --color-chart-5: var(--chart-5);
+  /* === Back-compat shadcn / v2 utility names ===
+     Existing components still reference bg-background, text-foreground, etc.
+     These alias v3 tokens so v2 components keep rendering on the v3 surface
+     until Stages 2-4 rewrite them. */
+  --color-background: var(--bg);
+  --color-foreground: var(--fg);
+  --color-card: var(--surface);
+  --color-card-foreground: var(--fg);
+  --color-popover: var(--bg-elev);
+  --color-popover-foreground: var(--fg);
+  --color-primary: var(--fg);
+  --color-primary-foreground: var(--bg-deep);
+  --color-secondary: var(--surface-2);
+  --color-secondary-foreground: var(--fg);
+  --color-muted: var(--surface);
+  --color-muted-foreground: var(--fg-muted);
+  --color-accent: var(--surface-2);
+  --color-accent-foreground: var(--fg);
+  --color-destructive: var(--warning);
+  --color-destructive-foreground: var(--bg);
+  --color-border: var(--edge);
+  --color-border-subtle: var(--edge-faint);
+  --color-input: var(--edge);
+  --color-ring: var(--fg);
+  --color-text-secondary: var(--fg-secondary);
+  --color-text-muted: var(--fg-muted);
+  --color-surface-hover: var(--surface-2);
+  --color-surface-subtle: var(--bg-elev);
+  --color-surface-avatar: var(--surface-3);
+  --color-surface-code: var(--bg-deep);
+  --color-code-text: var(--fg);
+  --color-slider-track: var(--surface-3);
 
-  /* Sidebar */
-  --color-sidebar: var(--sidebar);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-ring: var(--sidebar-ring);
+  /* v2 nebula palette → collapse to v3 semantics. Kept as aliases until consumers
+     are restyled in Stages 2-4. */
+  --color-nebula-primary: var(--fg);
+  --color-nebula-emerald: var(--correct);
+  --color-nebula-emerald-bg: var(--correct-soft);
+  --color-nebula-amber: var(--warning);
+  --color-nebula-amber-bg: var(--warning-soft);
+  --color-nebula-rose: var(--warning);
+  --color-nebula-rose-bg: var(--warning-soft);
+  --color-nebula-cyan: var(--info);
+  --color-nebula-cyan-bg: var(--info-soft);
+  --color-nebula-violet: var(--fg);
+  --color-nebula-violet-bg: var(--fg-ghost);
+  --color-nebula-slate: var(--fg-muted);
+  --color-nebula-slate-bg: var(--edge-faint);
 
+  /* Animations */
   --animate-thinking-dot-pulse: thinking-dot-pulse 1.4s ease-in-out infinite;
   --animate-thinking-glow: thinking-glow 4s ease-in-out infinite;
   --animate-correct-pulse: correct-pulse 0.6s ease-out;
   --animate-code-shimmer: code-shimmer 1.2s ease-in-out;
+  --animate-neb-twinkle: nebStarTwinkle 18s ease-in-out infinite;
+  --animate-neb-drift-1: nebDrift1 90s ease-in-out infinite;
+  --animate-neb-drift-2: nebDrift2 110s ease-in-out infinite;
+  --animate-neb-drift-3: nebDrift3 130s ease-in-out infinite;
 
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
-  --radius-3xl: calc(var(--radius) * 2.2);
-  --radius-4xl: calc(var(--radius) * 2.6);
-
-  /* Nebula brand */
-  --color-nebula-primary: var(--nebula-primary);
-
-  /* Nebula section colors (6 semantic colors) */
-  --color-nebula-emerald: var(--nebula-emerald);
-  --color-nebula-emerald-bg: var(--nebula-emerald-bg);
-
-  --color-nebula-amber: var(--nebula-amber);
-  --color-nebula-amber-bg: var(--nebula-amber-bg);
-
-  --color-nebula-rose: var(--nebula-rose);
-  --color-nebula-rose-bg: var(--nebula-rose-bg);
-
-  --color-nebula-cyan: var(--nebula-cyan);
-  --color-nebula-cyan-bg: var(--nebula-cyan-bg);
-
-  --color-nebula-violet: var(--nebula-violet);
-  --color-nebula-violet-bg: var(--nebula-violet-bg);
-
-  --color-nebula-slate: var(--nebula-slate);
-  --color-nebula-slate-bg: var(--nebula-slate-bg);
+  /* Radii — v3 scale */
+  --radius-sm: var(--r-1);
+  --radius-md: var(--r-2);
+  --radius-lg: var(--r-3);
+  --radius-xl: var(--r-4);
+  --radius-2xl: calc(var(--r-4) * 1.4);
+  --radius-3xl: calc(var(--r-4) * 1.8);
+  --radius-4xl: calc(var(--r-4) * 2.2);
 }
 
 :root {
-  --radius: 0.625rem;
+  /* === Surfaces (OKLCH) ===
+     Deep indigo void. Slight hue shift across the elevation scale so surfaces
+     feel atmospheric, not flat-stepped. */
+  --bg-deep:        oklch(0.10 0.030 265);   /* page underlayer */
+  --bg:             oklch(0.13 0.030 270);   /* default surface */
+  --bg-elev:        oklch(0.16 0.028 272);   /* lifted regions (chat, modals) */
+  --surface:        oklch(0.18 0.025 272);   /* cards (used sparingly) */
+  --surface-2:      oklch(0.22 0.022 272);   /* hover */
+  --surface-3:      oklch(0.26 0.020 272);   /* pressed */
 
-  /* ── Nebula v2 — “cosmic study companion” ──
-     Cooler, more atmospheric backgrounds with a faint indigo undertone.
-     Lavender brand replaces neon green; warm amber as second-tier accent. */
+  /* Translucent fills — preferred over hard surfaces */
+  --tint-light:     rgba(255, 255, 255, 0.03);
+  --tint-lighter:   rgba(255, 255, 255, 0.05);
+  --tint-lightest:  rgba(255, 255, 255, 0.08);
 
-  /* Core surfaces — elevation ladder */
-  --background: #0b0b13;       /* deep void */
-  --foreground: #ecedf3;
-  --surface: #16161f;
-  --surface-hover: #1c1c27;
-  --surface-subtle: #11111b;
-  --surface-avatar: #232330;
-  --surface-code: #0d0d16;
-  --code-text: #c4c4cc;
-  --slider-track: #232330;
+  /* Luminous edges — fade-at-ends dividers, not 1px solids */
+  --edge-faint:     rgba(220, 225, 255, 0.06);
+  --edge:           rgba(220, 225, 255, 0.10);
+  --edge-strong:    rgba(220, 225, 255, 0.16);
 
-  /* shadcn semantic tokens */
-  --card: #16161f;
-  --card-foreground: #ecedf3;
-  --popover: #16161f;
-  --popover-foreground: #ecedf3;
-  --primary: #a78bfa;          /* lavender — was #39d98a */
-  --primary-foreground: #0b0b13;
-  --secondary: #1c1c27;
-  --secondary-foreground: #d8dae6;
-  --muted: #16161f;
-  --muted-foreground: #7c7e92;
-  --accent: #1c1c27;
-  --accent-foreground: #ecedf3;
-  --destructive: #fb7185;
-  --destructive-foreground: #0b0b13;
-  --border: #232330;
-  --border-subtle: #1a1a25;
-  --input: #232330;
-  --ring: #a78bfa;
+  /* === Text — single warm-white === */
+  --fg:             #f4f5fb;
+  --fg-secondary:   rgba(244, 245, 251, 0.74);
+  --fg-muted:       rgba(244, 245, 251, 0.50);
+  --fg-faint:       rgba(244, 245, 251, 0.28);
+  --fg-ghost:       rgba(244, 245, 251, 0.14);
 
-  /* Text hierarchy */
-  --text: #ecedf3;
-  --text-secondary: #b3b5c4;
-  --text-muted: #7c7e92;
+  /* === Accent (placeholder — TBD) ===
+     Currently equals --fg so any reference renders as warm white. */
+  --nebula-accent:        var(--fg);
+  --nebula-accent-strong: var(--fg);
+  --nebula-accent-soft:   rgba(244, 245, 251, 0.10);
+  --nebula-accent-glow:   rgba(244, 245, 251, 0.18);
 
-  /* Nebula brand */
-  --nebula-primary: #a78bfa;
+  /* === Semantic (kept small, used sparingly) === */
+  --correct:        oklch(0.78 0.13 165);
+  --correct-soft:   oklch(0.78 0.13 165 / 0.10);
+  --warning:        oklch(0.74 0.12 50);
+  --warning-soft:   oklch(0.74 0.12 50 / 0.10);
+  --info:           oklch(0.78 0.08 230);
+  --info-soft:      oklch(0.78 0.08 230 / 0.10);
 
-  /* Nebula section colors — dark mode
-     Reduced from 6 to 4 (slate dropped — use --text-muted for neutral notes). */
-  --nebula-emerald: #4ade80;
-  --nebula-amber: #f5b454;     /* was #fbbf24 — warmer */
-  --nebula-rose: #fb7185;
-  --nebula-cyan: #67e8f9;
-  --nebula-violet: #a78bfa;
-  --nebula-slate: #94a3b8;     /* kept for back-compat; prefer --text-muted */
+  /* === Type scale === */
+  --t-display:      56px;
+  --t-h1:           44px;
+  --t-h2:           32px;
+  --t-h3:           22px;
+  --t-lead:         18px;
+  --t-body:         16px;
+  --t-small:        14px;
+  --t-tiny:         12px;
+  --t-mono:         10.5px;
 
-  /* Nebula section backgrounds — dark mode */
-  --nebula-emerald-bg: rgba(74, 222, 128, 0.08);
-  --nebula-amber-bg: rgba(245, 180, 84, 0.08);
-  --nebula-rose-bg: rgba(251, 113, 133, 0.08);
-  --nebula-cyan-bg: rgba(103, 232, 249, 0.08);
-  --nebula-violet-bg: rgba(167, 139, 250, 0.10);
-  --nebula-slate-bg: rgba(148, 163, 184, 0.08);
+  --ls-display:    -0.028em;
+  --ls-h1:         -0.025em;
+  --ls-h2:         -0.020em;
+  --ls-eyebrow:     0.22em;
 
-  /* Chart colors */
-  --chart-1: #a78bfa;
-  --chart-2: #f5b454;
-  --chart-3: #67e8f9;
-  --chart-4: #fb7185;
-  --chart-5: #4ade80;
+  --lh-tight:       1.05;
+  --lh-snug:        1.2;
+  --lh-comfy:       1.55;
+  --lh-loose:       1.75;
 
-  /* Sidebar */
-  --sidebar: #11111b;
-  --sidebar-foreground: #ecedf3;
-  --sidebar-primary: #a78bfa;
-  --sidebar-primary-foreground: #0b0b13;
-  --sidebar-accent: #16161f;
-  --sidebar-accent-foreground: #ecedf3;
-  --sidebar-border: #1a1a25;
-  --sidebar-ring: #a78bfa;
+  /* === Radii === */
+  --r-1: 6px;
+  --r-2: 10px;
+  --r-3: 14px;
+  --r-4: 20px;
+  --radius: var(--r-2);
+
+  /* === Shadows — atmospheric, low-contrast === */
+  --shadow-card:    0 30px 80px -40px rgba(0, 0, 0, 0.6);
+  --shadow-lift:    0 40px 120px -50px rgba(0, 0, 0, 0.7);
+
+  /* === Back-compat aliases ===
+     v2 token names that the existing app still references. Each maps to a
+     v3 equivalent. As Stages 2-4 rewrite components, the corresponding
+     alias becomes orphaned and can be removed. */
+  --background: var(--bg);
+  --foreground: var(--fg);
+  --card: var(--surface);
+  --card-foreground: var(--fg);
+  --popover: var(--bg-elev);
+  --popover-foreground: var(--fg);
+  --primary: var(--fg);
+  --primary-foreground: var(--bg-deep);
+  --secondary: var(--surface-2);
+  --secondary-foreground: var(--fg);
+  --muted: var(--surface);
+  --muted-foreground: var(--fg-muted);
+  --accent: var(--surface-2);
+  --accent-foreground: var(--fg);
+  --destructive: var(--warning);
+  --destructive-foreground: var(--bg);
+  --border: var(--edge);
+  --border-subtle: var(--edge-faint);
+  --input: var(--edge);
+  --ring: var(--fg);
+  --text: var(--fg);
+  --text-secondary: var(--fg-secondary);
+  --text-muted: var(--fg-muted);
+  --surface-hover: var(--surface-2);
+  --surface-subtle: var(--bg-elev);
+  --surface-avatar: var(--surface-3);
+  --surface-code: var(--bg-deep);
+  --code-text: var(--fg);
+  --slider-track: var(--surface-3);
+
+  /* v2 nebula palette aliased to v3 semantics */
+  --nebula-primary: var(--fg);
+  --nebula-emerald: var(--correct);
+  --nebula-amber: var(--warning);
+  --nebula-rose: var(--warning);
+  --nebula-cyan: var(--info);
+  --nebula-violet: var(--fg);
+  --nebula-slate: var(--fg-muted);
+  --nebula-emerald-bg: var(--correct-soft);
+  --nebula-amber-bg: var(--warning-soft);
+  --nebula-rose-bg: var(--warning-soft);
+  --nebula-cyan-bg: var(--info-soft);
+  --nebula-violet-bg: var(--fg-ghost);
+  --nebula-slate-bg: var(--edge-faint);
 }
 
-.light {
-  /* ── Nebula v2 light — warm paper, deeper violet brand ── */
+* { box-sizing: border-box; }
 
-  /* Core surfaces */
-  --background: #faf9f6;       /* warm paper */
-  --foreground: #1c1c27;
-  --surface: #ffffff;
-  --surface-hover: #f3f2ee;
-  --surface-subtle: #f3f2ee;
-  --surface-avatar: #e9e7e1;
-  --surface-code: #f3f2ee;
-  --code-text: #3d3d4a;
-  --slider-track: #e6e4dd;
+html, body { background: var(--bg-deep); }
 
-  /* shadcn semantic tokens */
-  --card: #ffffff;
-  --card-foreground: #1c1c27;
-  --popover: #ffffff;
-  --popover-foreground: #1c1c27;
-  --primary: #6d4dcc;          /* deeper violet for AA contrast on paper */
-  --primary-foreground: #ffffff;
-  --secondary: #f3f2ee;
-  --secondary-foreground: #4a4c5d;
-  --muted: #f3f2ee;
-  --muted-foreground: #7c7e92;
-  --accent: #f3f2ee;
-  --accent-foreground: #1c1c27;
-  --destructive: #dc2626;
-  --destructive-foreground: #ffffff;
-  --border: #e6e4dd;
-  --border-subtle: #efedea;
-  --input: #e6e4dd;
-  --ring: #6d4dcc;
-
-  /* Text hierarchy */
-  --text: #1c1c27;
-  --text-secondary: #4a4c5d;
-  --text-muted: #7c7e92;
-
-  /* Nebula brand */
-  --nebula-primary: #6d4dcc;
-
-  /* Nebula section colors — light mode */
-  --nebula-emerald: #16a34a;
-  --nebula-amber: #c47a1e;     /* warm amber, was #b45309 */
-  --nebula-rose: #dc2626;
-  --nebula-cyan: #0e7490;
-  --nebula-violet: #6d4dcc;
-  --nebula-slate: #64748b;
-
-  /* Nebula section backgrounds — light mode */
-  --nebula-emerald-bg: rgba(22, 163, 74, 0.07);
-  --nebula-amber-bg: rgba(196, 122, 30, 0.08);
-  --nebula-rose-bg: rgba(220, 38, 38, 0.06);
-  --nebula-cyan-bg: rgba(14, 116, 144, 0.07);
-  --nebula-violet-bg: rgba(109, 77, 204, 0.08);
-  --nebula-slate-bg: rgba(100, 116, 139, 0.06);
-
-  /* Chart colors */
-  --chart-1: #6d4dcc;
-  --chart-2: #c47a1e;
-  --chart-3: #0e7490;
-  --chart-4: #dc2626;
-  --chart-5: #16a34a;
-
-  /* Sidebar */
-  --sidebar: #f3f2ee;
-  --sidebar-foreground: #1c1c27;
-  --sidebar-primary: #6d4dcc;
-  --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #e9e7e1;
-  --sidebar-accent-foreground: #1c1c27;
-  --sidebar-border: #e6e4dd;
-  --sidebar-ring: #6d4dcc;
+/* === Atmospheric keyframes === */
+@keyframes nebStarTwinkle {
+  0%, 100% { opacity: 0.35; }
+  50%      { opacity: 0.70; }
 }
+@keyframes nebDrift1 { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(40px, 30px); } }
+@keyframes nebDrift2 { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(-50px, -20px); } }
+@keyframes nebDrift3 { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(30px, -40px); } }
 
+/* === Existing keyframes — retained, neutralized to v3 palette === */
 @keyframes thinking-dot-pulse {
-  0%,
-  80%,
-  100% {
-    opacity: 0.2;
-    transform: scale(0.8);
-  }
-  40% {
-    opacity: 1;
-    transform: scale(1);
-  }
+  0%, 80%, 100% { opacity: 0.2; transform: scale(0.8); }
+  40% { opacity: 1; transform: scale(1); }
 }
-
 @keyframes thinking-glow {
-  0%,
-  100% {
-    border-color: var(--border);
-  }
-  50% {
-    border-color: var(--ring);
-  }
+  0%, 100% { border-color: var(--edge-faint); }
+  50% { border-color: var(--edge-strong); }
 }
-
 @keyframes correct-pulse {
-  0% {
-    box-shadow: 0 0 0 0 rgba(74, 222, 128, 0.4);
-  }
-  70% {
-    box-shadow: 0 0 0 10px rgba(74, 222, 128, 0);
-  }
-  100% {
-    box-shadow: 0 0 0 0 rgba(74, 222, 128, 0);
-  }
+  0% { box-shadow: 0 0 0 0 var(--correct-soft); }
+  70% { box-shadow: 0 0 0 10px transparent; }
+  100% { box-shadow: 0 0 0 0 transparent; }
 }
-
 @keyframes code-shimmer {
-  0% {
-    background-position: -200% 0;
-  }
-  100% {
-    background-position: 200% 0;
-  }
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
 }
 
-/* React Flow theme overrides */
+@keyframes neb-skeleton-pulse {
+  0%, 100% { opacity: 0.5; }
+  50%      { opacity: 1; }
+}
+
+.study-skeleton-pulse {
+  height: 6rem;
+  animation: neb-skeleton-pulse 2s ease-in-out infinite;
+}
+
+/* === React Flow theme overrides === */
 .react-flow {
   --xy-background-color: transparent;
-  --xy-edge-stroke: var(--text-muted);
+  --xy-edge-stroke: var(--fg-faint);
   --xy-edge-label-background-color: var(--surface);
-  --xy-edge-label-color: var(--text-muted);
+  --xy-edge-label-color: var(--fg-muted);
   --xy-controls-button-background-color: var(--surface);
-  --xy-controls-button-background-color-hover: var(--surface-hover);
-  --xy-controls-button-color: var(--text-secondary);
-  --xy-controls-button-color-hover: var(--foreground);
-  --xy-controls-button-border-color: var(--border);
+  --xy-controls-button-background-color-hover: var(--surface-2);
+  --xy-controls-button-color: var(--fg-secondary);
+  --xy-controls-button-color-hover: var(--fg);
+  --xy-controls-button-border-color: var(--edge);
 }
 
 @layer base {
@@ -322,6 +295,10 @@
     @apply border-border outline-ring/50;
   }
   body {
-    @apply bg-background text-foreground font-sans transition-colors duration-200;
+    @apply bg-background text-foreground font-sans;
   }
 }
+
+/* === Typography opt-in classes — used in v3 content surfaces === */
+.serif { font-family: var(--font-editorial); }
+.mono  { font-family: var(--font-mono); }

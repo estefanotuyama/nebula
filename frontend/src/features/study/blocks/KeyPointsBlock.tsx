@@ -1,8 +1,10 @@
 import { motion } from "framer-motion"
-import type { NebulaColor } from "@/features/study/lib/sectionColors"
-import { sectionColorMap } from "@/features/study/lib/sectionColors"
+import { Eyebrow, NebCard } from "@/components/atmosphere"
 import { useBlockInView } from "@/features/study/useBlockInView"
-import { staggerContainerVariants, staggerItemVariants } from "@/features/study/lib/animationVariants"
+import {
+  staggerContainerVariants,
+  staggerItemVariants,
+} from "@/features/study/lib/animationVariants"
 import { SourceBadge } from "./SourceBadge"
 
 interface KeyPointsBlockProps {
@@ -12,48 +14,43 @@ interface KeyPointsBlockProps {
     items: { text: string; icon: string | null }[]
     source_slides: number[]
   }
-  sectionColor?: NebulaColor
 }
 
-// v2: numbered list (01, 02, \u2026) instead of icon glyphs \u2014 reads as a tight
-// editorial enumeration. Section colour stays as the eyebrow accent.
-export function KeyPointsBlock({ block, sectionColor }: KeyPointsBlockProps) {
-  const colorClasses = sectionColor ? sectionColorMap[sectionColor] : null
+export function KeyPointsBlock({ block }: KeyPointsBlockProps) {
   const { ref, isInView } = useBlockInView()
 
   return (
-    <div
-      ref={ref}
-      className="group my-4 rounded-xl border border-border-subtle bg-surface px-6 py-5"
-    >
-      {block.title && (
-        <p
-          className={`m-0 mb-4 text-[11px] font-bold uppercase tracking-[0.16em] ${colorClasses ? colorClasses.text : "text-nebula-violet"}`}
+    <div ref={ref} className="group my-5">
+      <NebCard padding="22px 24px">
+        <Eyebrow>{block.title ?? "Key points"}</Eyebrow>
+        <motion.ol
+          className="m-0 mt-3 flex list-none flex-col gap-3 p-0"
+          variants={staggerContainerVariants}
+          initial="hidden"
+          animate={isInView ? "visible" : "hidden"}
         >
-          {block.title}
-        </p>
-      )}
-      <motion.ol
-        className="m-0 flex list-none flex-col gap-2.5 p-0"
-        variants={staggerContainerVariants}
-        initial="hidden"
-        animate={isInView ? "visible" : "hidden"}
-      >
-        {block.items.slice(0, 7).map((item, index) => (
-          <motion.li
-            key={index}
-            className="grid grid-cols-[auto_1fr] items-baseline gap-3.5"
-            variants={staggerItemVariants}
-          >
-            <span className="font-mono text-[11px] tracking-wider text-text-muted tabular-nums">
-              {String(index + 1).padStart(2, "0")}
-            </span>
-            <span className="text-[14.5px] leading-[1.55] text-text-secondary">
-              {item.text}
-            </span>
-          </motion.li>
-        ))}
-      </motion.ol>
+          {block.items.slice(0, 7).map((item, index) => (
+            <motion.li
+              key={index}
+              className="grid grid-cols-[auto_1fr] items-baseline gap-4"
+              variants={staggerItemVariants}
+            >
+              <span
+                className="mono tabular-nums text-fg-faint"
+                style={{ fontSize: 11, letterSpacing: "0.04em" }}
+              >
+                {String(index + 1).padStart(2, "0")}
+              </span>
+              <span
+                className="text-fg-secondary"
+                style={{ fontSize: 14.5, lineHeight: 1.55 }}
+              >
+                {item.text}
+              </span>
+            </motion.li>
+          ))}
+        </motion.ol>
+      </NebCard>
       <SourceBadge sourceSlides={block.source_slides} />
     </div>
   )

@@ -1,7 +1,11 @@
 import { useState } from "react"
 import { AnimatePresence, motion } from "framer-motion"
+import { Eyebrow, NebCard } from "@/components/atmosphere"
 import { useBlockInView } from "@/features/study/useBlockInView"
-import { cascadeContainerVariants, cascadeItemVariants } from "@/features/study/lib/animationVariants"
+import {
+  cascadeContainerVariants,
+  cascadeItemVariants,
+} from "@/features/study/lib/animationVariants"
 import { InlineMarkdown } from "./InlineMarkdown"
 import { SourceBadge } from "./SourceBadge"
 
@@ -38,85 +42,133 @@ export function WorkedExampleBlock({ block }: WorkedExampleBlockProps) {
   }
 
   return (
-    <div ref={ref} className="group my-4 rounded-[10px] border border-border bg-surface p-[22px]">
-      <p className="mb-1 text-sm font-semibold text-foreground">
-        {block.title}
-      </p>
-      <p className="mb-[18px] text-[13px] leading-relaxed text-text-secondary">
-        <InlineMarkdown>{block.problem}</InlineMarkdown>
-      </p>
+    <div ref={ref} className="group my-5">
+      <NebCard padding="22px 24px">
+        <Eyebrow>Worked example</Eyebrow>
+        <p
+          className="serif mt-2 text-fg"
+          style={{ fontSize: 17, fontWeight: 500, lineHeight: 1.35 }}
+        >
+          {block.title}
+        </p>
+        <p
+          className="mt-1.5 mb-5 text-fg-secondary"
+          style={{ fontSize: 14, lineHeight: 1.6 }}
+        >
+          <InlineMarkdown>{block.problem}</InlineMarkdown>
+        </p>
 
-      <motion.div
-        className="flex flex-col gap-2"
-        variants={cascadeContainerVariants}
-        initial="hidden"
-        animate={isInView ? "visible" : "hidden"}
-      >
-        {block.subgoals.map((subgoal, idx) => {
-          const isOpen = openIndices.has(idx)
+        <motion.div
+          className="flex flex-col gap-2"
+          variants={cascadeContainerVariants}
+          initial="hidden"
+          animate={isInView ? "visible" : "hidden"}
+        >
+          {block.subgoals.map((subgoal, idx) => {
+            const isOpen = openIndices.has(idx)
 
-          return (
-            <motion.div key={idx} variants={cascadeItemVariants}>
-              <button
-                type="button"
-                onClick={() => toggle(idx)}
-                className="flex w-full items-center gap-2 rounded-lg bg-surface-subtle px-4 py-2.5 text-left transition-colors hover:bg-border/50"
-              >
-                <motion.span
-                  className="text-xs text-text-muted"
-                  animate={{ rotate: isOpen ? 90 : 0 }}
-                  transition={{ duration: 0.2 }}
+            return (
+              <motion.div key={idx} variants={cascadeItemVariants}>
+                <button
+                  type="button"
+                  onClick={() => toggle(idx)}
+                  className="flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-left transition-colors hover:bg-fg/5"
+                  style={{
+                    background: "rgba(244, 245, 251, 0.03)",
+                    boxShadow: "inset 0 0 0 1px rgba(244, 245, 251, 0.06)",
+                  }}
                 >
-                  {"\u25B6"}
-                </motion.span>
-                <span className="text-sm font-medium text-foreground">
-                  {subgoal.label}
-                </span>
-              </button>
-
-              <AnimatePresence initial={false}>
-                {isOpen && (
-                  <motion.div
-                    initial={{ height: 0, opacity: 0 }}
-                    animate={{ height: "auto", opacity: 1 }}
-                    exit={{ height: 0, opacity: 0 }}
-                    transition={{ duration: 0.25, ease: "easeOut" }}
-                    className="overflow-hidden"
+                  <span
+                    className="mono tabular-nums text-fg-faint"
+                    style={{ fontSize: 11, letterSpacing: "0.04em" }}
                   >
-                    <div className="ml-4 mt-2 flex flex-col gap-2 border-l border-border pl-4">
-                      {subgoal.steps.map((step, stepIdx) => (
-                        <div key={stepIdx}>
-                          <p className="text-[13px] font-medium text-foreground">
-                            {step.action}
-                          </p>
-                          <p className="mt-0.5 text-[13px] italic text-text-muted">
-                            {step.reasoning}
-                          </p>
-                        </div>
-                      ))}
-                    </div>
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </motion.div>
-          )
-        })}
-      </motion.div>
+                    {String(idx + 1).padStart(2, "0")}
+                  </span>
+                  <span
+                    className="serif flex-1 text-fg"
+                    style={{ fontSize: 14.5, fontWeight: 500 }}
+                  >
+                    {subgoal.label}
+                  </span>
+                  <motion.span
+                    className="mono text-fg-faint"
+                    style={{ fontSize: 11 }}
+                    animate={{ rotate: isOpen ? 90 : 0 }}
+                    transition={{ duration: 0.2 }}
+                  >
+                    {"\u25B6"}
+                  </motion.span>
+                </button>
 
-      <motion.div
-        className="mt-4 rounded-lg border-l-2 border-l-nebula-emerald bg-nebula-emerald-bg p-[14px_18px]"
-        initial={{ opacity: 0, y: 8 }}
-        animate={isInView ? { opacity: 1, y: 0 } : { opacity: 0, y: 8 }}
-        transition={{ duration: 0.35, delay: block.subgoals.length * 0.15 + 0.3 }}
-      >
-        <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-widest text-nebula-emerald">
-          Takeaway
-        </p>
-        <p className="text-[13px] leading-relaxed text-text-secondary">
-          <InlineMarkdown>{block.takeaway}</InlineMarkdown>
-        </p>
-      </motion.div>
+                <AnimatePresence initial={false}>
+                  {isOpen && (
+                    <motion.div
+                      initial={{ height: 0, opacity: 0 }}
+                      animate={{ height: "auto", opacity: 1 }}
+                      exit={{ height: 0, opacity: 0 }}
+                      transition={{ duration: 0.25, ease: "easeOut" }}
+                      className="overflow-hidden"
+                    >
+                      <div
+                        className="ml-3 mt-2 flex flex-col gap-3 pl-4"
+                        style={{
+                          borderLeft: "1px solid rgba(244, 245, 251, 0.08)",
+                        }}
+                      >
+                        {subgoal.steps.map((step, stepIdx) => (
+                          <div key={stepIdx}>
+                            <p
+                              className="text-fg"
+                              style={{
+                                fontSize: 13.5,
+                                lineHeight: 1.55,
+                                fontWeight: 500,
+                              }}
+                            >
+                              {step.action}
+                            </p>
+                            <p
+                              className="serif mt-1 italic text-fg-muted"
+                              style={{ fontSize: 13.5, lineHeight: 1.55 }}
+                            >
+                              {step.reasoning}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </motion.div>
+            )
+          })}
+        </motion.div>
 
+        <motion.div
+          className="mt-5 rounded-md px-4 py-3"
+          style={{
+            background: "rgba(244, 245, 251, 0.03)",
+            boxShadow:
+              "inset 0 0 0 1px rgba(244, 245, 251, 0.06), 0 0 30px -10px var(--correct-soft)",
+          }}
+          initial={{ opacity: 0, y: 8 }}
+          animate={isInView ? { opacity: 1, y: 0 } : { opacity: 0, y: 8 }}
+          transition={{
+            duration: 0.35,
+            delay: block.subgoals.length * 0.15 + 0.3,
+          }}
+        >
+          <Eyebrow as="span" style={{ color: "var(--correct)" }}>
+            Takeaway
+          </Eyebrow>
+          <p
+            className="mt-1.5 text-fg-secondary"
+            style={{ fontSize: 14, lineHeight: 1.6 }}
+          >
+            <InlineMarkdown>{block.takeaway}</InlineMarkdown>
+          </p>
+        </motion.div>
+      </NebCard>
       <SourceBadge sourceSlides={block.source_slides} />
     </div>
   )

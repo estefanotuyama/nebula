@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react"
 import { X } from "lucide-react"
+import { Eyebrow } from "@/components/atmosphere"
 import { ChatMessageBubble } from "./ChatMessage"
 import { ChatInput } from "./ChatInput"
 import { SuggestedQuestions } from "./SuggestedQuestions"
@@ -12,6 +13,10 @@ interface ChatPanelProps {
   onClose: () => void
 }
 
+function formatBlockTopic(type: string) {
+  return type.replace(/_/g, " ")
+}
+
 export function ChatPanel({ studyId, blockContext, onClose }: ChatPanelProps) {
   const { messages, isStreaming, error, sendMessage, resetChat } =
     useChatStream()
@@ -22,7 +27,6 @@ export function ChatPanel({ studyId, blockContext, onClose }: ChatPanelProps) {
   })
   const scrollRef = useRef<HTMLDivElement>(null)
 
-  // Auto-scroll to bottom on new messages
   useEffect(() => {
     const el = scrollRef.current
     if (el) {
@@ -30,7 +34,6 @@ export function ChatPanel({ studyId, blockContext, onClose }: ChatPanelProps) {
     }
   }, [messages])
 
-  // Reset chat when block context changes
   useEffect(() => {
     resetChat()
   }, [blockContext?.id, resetChat])
@@ -43,55 +46,59 @@ export function ChatPanel({ studyId, blockContext, onClose }: ChatPanelProps) {
 
   return (
     <>
-      {/* Backdrop */}
       <div
-        className="fixed inset-0 z-40 bg-black/30"
+        className="fixed inset-0 z-40"
+        style={{ background: "rgba(0, 0, 0, 0.45)" }}
         onClick={onClose}
       />
 
-      {/* Panel */}
       <div
         ref={panelRef}
-        className="fixed right-0 top-0 z-50 flex h-dvh w-full flex-col border-l border-border bg-background animate-in slide-in-from-right duration-200 md:w-auto"
-        style={{ width: window.innerWidth >= 768 ? initialWidth : undefined }}
+        className="fixed right-0 top-0 z-50 flex h-dvh w-full flex-col bg-bg animate-in slide-in-from-right duration-200 md:w-auto"
+        style={{
+          width: window.innerWidth >= 768 ? initialWidth : undefined,
+          borderLeft: "1px solid rgba(244, 245, 251, 0.08)",
+        }}
       >
-        {/* Drag handle */}
         <div
           onPointerDown={handlePointerDown}
           className="group absolute left-0 top-0 z-10 hidden h-full w-1.5 cursor-col-resize md:block"
         >
-          <div className="absolute inset-y-0 left-0 w-0.5 bg-primary/40 opacity-0 transition-opacity group-hover:opacity-100" />
+          <div className="absolute inset-y-0 left-0 w-0.5 bg-fg/40 opacity-0 transition-opacity group-hover:opacity-100" />
         </div>
 
-        {/* Header */}
-        <div className="flex items-center justify-between border-b border-border px-4 py-3">
-          <div>
-            <h3 className="text-sm font-semibold text-foreground">
-              Ask AI
-            </h3>
+        <div className="flex items-center justify-between px-6 pt-7 pb-3">
+          <div className="flex flex-col gap-1">
+            <Eyebrow>Tutor</Eyebrow>
             {blockContext && (
-              <p className="text-xs text-text-muted">
-                About this {blockContext.type.replace("_", " ")} block
+              <p>
+                <Eyebrow as="span">About:</Eyebrow>{" "}
+                <span
+                  className="serif text-fg italic"
+                  style={{ fontSize: 12.5 }}
+                >
+                  {formatBlockTopic(blockContext.type)}
+                </span>
               </p>
             )}
           </div>
           <button
             onClick={onClose}
-            className="flex size-7 items-center justify-center rounded-md text-text-muted transition-colors hover:bg-surface-hover hover:text-foreground"
+            className="flex size-7 items-center justify-center rounded-md text-fg-muted transition-colors hover:bg-fg/10 hover:text-fg"
+            aria-label="Close chat"
           >
             <X className="size-4" />
           </button>
         </div>
 
-        {/* Messages */}
-        <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-4">
+        <div ref={scrollRef} className="flex-1 overflow-y-auto px-6 py-4">
           {isEmpty ? (
             <SuggestedQuestions
               blockType={blockContext?.type}
               onSelect={handleSend}
             />
           ) : (
-            <div className="flex flex-col gap-3">
+            <div className="flex flex-col gap-4">
               {messages.map((msg, i) => (
                 <ChatMessageBubble
                   key={i}
@@ -108,13 +115,15 @@ export function ChatPanel({ studyId, blockContext, onClose }: ChatPanelProps) {
           )}
 
           {error && (
-            <p className="mt-3 text-center text-xs text-nebula-rose">
+            <p
+              className="mt-3 text-center text-warning"
+              style={{ fontSize: 12 }}
+            >
               {error}
             </p>
           )}
         </div>
 
-        {/* Input */}
         <ChatInput onSend={handleSend} isStreaming={isStreaming} />
       </div>
     </>

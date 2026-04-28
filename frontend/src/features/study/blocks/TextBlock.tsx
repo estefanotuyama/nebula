@@ -10,19 +10,23 @@ interface TextBlockProps {
   }
 }
 
-// v2: lead paragraphs render in editorial serif italic for a confident
-// opening voice; default paragraphs stay on the sans body face.
 export function TextBlock({ block }: TextBlockProps) {
   const isLead = block.style === "lead"
 
   return (
     <div className="group mt-1 mb-1">
       {isLead ? (
-        <p className="m-0 font-editorial text-[19px] italic leading-[1.5] text-text-secondary">
+        <p
+          className="serif m-0 italic text-fg-secondary"
+          style={{ fontSize: 18, lineHeight: 1.55 }}
+        >
           <InlineMarkdown>{block.content}</InlineMarkdown>
         </p>
       ) : (
-        <p className="m-0 text-[16px] leading-[26px] text-text-secondary">
+        <p
+          className="m-0 text-fg-secondary"
+          style={{ fontSize: 16, lineHeight: 1.75 }}
+        >
           <InlineMarkdown>{block.content}</InlineMarkdown>
         </p>
       )}
