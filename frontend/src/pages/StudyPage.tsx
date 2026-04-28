@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useState } from "react"
 import { useParams, useNavigate, useLocation } from "react-router"
-import { ListTree, MessageCircle, Trash2 } from "lucide-react"
+import { MessageCircle, Trash2 } from "lucide-react"
 
 import { apiFetch, type StudyDetail, type FolderPathItem } from "@/lib/api"
-import { cn } from "@/lib/utils"
 import type { BreadcrumbSegment } from "@/features/library/LibraryBreadcrumb"
 import { DeleteStudyDialog } from "@/features/library/DeleteStudyDialog"
 import { BlockRenderer, type Block } from "@/features/study/blocks/BlockRenderer"
@@ -13,7 +12,7 @@ import { GenerationProgress } from "@/features/study/GenerationProgress"
 import { ChatPanel } from "@/features/study/chat/ChatPanel"
 import { ChatDock } from "@/features/study/chat/ChatDock"
 import { useChatSessions } from "@/features/study/chat/useChatSessions"
-import { StudyToc } from "@/features/study/StudyToc"
+import { StudyOutline } from "@/features/study/StudyOutline"
 import { deriveToc, useActiveSection } from "@/features/study/toc"
 import { useStudyStream } from "@/hooks/useStudyStream"
 
@@ -109,30 +108,26 @@ function StudyBlocks({
 
 function StudyHeader({
   study,
-  folderPath,
-  backLabel,
-  onBack,
-  onFolderClick,
   onDelete,
 }: {
   study: StudyDetail
-  folderPath: FolderPathItem[]
-  backLabel: string
-  onBack: () => void
-  onFolderClick: (index: number) => void
   onDelete: () => void
 }) {
-  const hasFolderPath = folderPath.length > 0
-
   return (
-    <header className="mb-6">
-      <div className="mb-4 flex items-center justify-between gap-3">
-        <button
-          onClick={onBack}
-          className="font-sans text-[11px] uppercase tracking-[0.14em] text-text-muted transition-colors hover:text-foreground"
-        >
-          ← {backLabel}
-        </button>
+    <header className="mb-6 flex items-start justify-between gap-4">
+      <div className="min-w-0">
+        {study.title && (
+          <h1 className="font-editorial text-[40px] leading-[1.1] font-normal tracking-[-0.025em] text-foreground">
+            {study.title}
+          </h1>
+        )}
+        {study.summary && (
+          <p className="mt-2 max-w-2xl font-editorial text-[18px] leading-[1.5] italic text-text-secondary">
+            {study.summary}
+          </p>
+        )}
+      </div>
+      <div className="shrink-0 pt-1">
         <button
           onClick={onDelete}
           className="flex size-8 items-center justify-center rounded-md text-text-muted transition-colors hover:bg-surface hover:text-nebula-rose"
@@ -142,95 +137,58 @@ function StudyHeader({
           <Trash2 className="size-4" />
         </button>
       </div>
-
-      <div className="mb-2 flex flex-wrap items-center gap-2 text-xs text-text-muted">
-        {hasFolderPath && (
-          <span className="flex flex-wrap items-center gap-1.5">
-            {folderPath.map((folder, index) => (
-              <span key={folder.id} className="flex items-center gap-1.5">
-                {index > 0 && <span className="opacity-60">/</span>}
-                <button
-                  type="button"
-                  onClick={() => onFolderClick(index)}
-                  className="transition-colors hover:text-foreground"
-                >
-                  {folder.name}
-                </button>
-              </span>
-            ))}
-          </span>
-        )}
-        {hasFolderPath && (study.total_slides !== null || study.language) && (
-          <span className="opacity-60">·</span>
-        )}
-        {study.total_slides !== null && (
-          <>
-            <span>{study.total_slides} slides</span>
-            <span className="opacity-60">·</span>
-          </>
-        )}
-        <span>{study.language.toUpperCase()}</span>
-      </div>
-
-      {study.title && (
-        <h1 className="font-editorial text-[40px] leading-[1.1] font-normal tracking-[-0.025em] text-foreground">
-          {study.title}
-        </h1>
-      )}
-      {study.summary && (
-        <p className="mt-2 max-w-2xl font-editorial text-[18px] leading-[1.5] italic text-text-secondary">
-          {study.summary}
-        </p>
-      )}
     </header>
   )
 }
 
-function StickyReaderHeader({
+function StudyTopContext({
   backLabel,
-  title,
-  progress,
-  isVisible,
+  totalSlides,
+  generatedAt,
   onBack,
 }: {
   backLabel: string
-  title: string
-  progress: number
-  isVisible: boolean
+  totalSlides: number | null
+  generatedAt: string | null
   onBack: () => void
 }) {
+  const generatedLabel = formatGeneratedDate(generatedAt)
+
   return (
-    <div className="sticky top-0 z-20 mx-auto h-0 w-full max-w-3xl">
-      <div
-        className={cn(
-          "bg-background/95 pt-3 backdrop-blur-md transition-all duration-150",
-          isVisible
-            ? "translate-y-0 opacity-100"
-            : "pointer-events-none -translate-y-3 opacity-0",
-        )}
+    <div className="flex flex-wrap items-center gap-3 px-6 pt-3 font-sans text-xs text-text-muted md:px-10 lg:px-14">
+      <button
+        type="button"
+        onClick={onBack}
+        className="transition-colors hover:text-foreground"
       >
-        <div className="flex items-center gap-3 border-b border-border-subtle pb-2">
-          <button
-            type="button"
-            onClick={onBack}
-            className="shrink-0 font-sans text-[11px] uppercase tracking-[0.14em] text-text-muted transition-colors hover:text-foreground"
-          >
-            ← {backLabel}
-          </button>
-          <p className="min-w-0 truncate font-heading text-sm font-medium text-foreground">
-            {title}
-          </p>
-        </div>
-        <div className="h-0.5 overflow-hidden bg-transparent">
-          <div
-            className="h-full bg-nebula-primary transition-[width] duration-150"
-            style={{ width: `${progress}%` }}
-            aria-label="Reading progress"
-          />
-        </div>
-      </div>
+        ← {backLabel}
+      </button>
+      {totalSlides !== null && (
+        <>
+          <span className="opacity-50">·</span>
+          <span>{totalSlides} slides</span>
+        </>
+      )}
+      {generatedLabel && (
+        <>
+          <span className="opacity-50">·</span>
+          <span>{generatedLabel}</span>
+        </>
+      )}
     </div>
   )
+}
+
+function formatGeneratedDate(value: string | null) {
+  if (!value) return null
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return null
+
+  return `Generated ${new Intl.DateTimeFormat("en-GB", {
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+  }).format(date)}`
 }
 
 export default function StudyPage() {
@@ -248,10 +206,6 @@ export default function StudyPage() {
   >(null)
   const [isDeleteOpen, setIsDeleteOpen] = useState(false)
   const [readerEl, setReaderEl] = useState<HTMLElement | null>(null)
-  const [largeHeaderEl, setLargeHeaderEl] = useState<HTMLElement | null>(null)
-  const [readerProgress, setReaderProgress] = useState(0)
-  const [isStickyHeaderVisible, setIsStickyHeaderVisible] = useState(false)
-  const [isOutlineCollapsed, setIsOutlineCollapsed] = useState(false)
 
   const isDesktop = useIsDesktop()
   const chatSessions = useChatSessions(id ?? "")
@@ -322,35 +276,6 @@ export default function StudyPage() {
 
   const blocks = useMemo(() => (study?.blocks ?? []) as unknown[], [study?.blocks])
 
-  useEffect(() => {
-    if (!readerEl) return
-    const currentReader = readerEl
-    const currentLargeHeader = largeHeaderEl
-
-    function updateProgress() {
-      const scrollable = currentReader.scrollHeight - currentReader.clientHeight
-      const next =
-        scrollable > 0 ? (currentReader.scrollTop / scrollable) * 100 : 0
-      setReaderProgress(Math.min(100, Math.max(0, next)))
-      if (currentLargeHeader) {
-        const threshold =
-          currentLargeHeader.offsetTop + currentLargeHeader.offsetHeight - 48
-        setIsStickyHeaderVisible(currentReader.scrollTop > threshold)
-      } else {
-        setIsStickyHeaderVisible(false)
-      }
-    }
-
-    updateProgress()
-    currentReader.addEventListener("scroll", updateProgress, { passive: true })
-    window.addEventListener("resize", updateProgress)
-
-    return () => {
-      currentReader.removeEventListener("scroll", updateProgress)
-      window.removeEventListener("resize", updateProgress)
-    }
-  }, [blocks.length, largeHeaderEl, readerEl, study?.status])
-
   const tocSections = useMemo(
     () =>
       deriveToc(
@@ -383,111 +308,67 @@ export default function StudyPage() {
 
   const canChat = study.status === "ready" && study.blocks !== null
   const parentLabel = folderPath[folderPath.length - 1]?.name ?? "Library"
-  const studyTitle = study.title ?? study.source_filename
 
   return (
     <div className="h-dvh w-full">
-      <div
-        className={cn(
-          "grid h-full grid-cols-1",
-          isOutlineCollapsed
-            ? "lg:grid-cols-[3rem_minmax(0,1fr)_21rem]"
-            : "lg:grid-cols-[11rem_minmax(0,1fr)_21rem]",
-        )}
-      >
-        <aside className="hidden border-r border-border-subtle lg:block">
-          {isOutlineCollapsed ? (
-            <div className="sticky top-0 flex h-dvh justify-center px-2 py-10">
-              <button
-                type="button"
-                onClick={() => setIsOutlineCollapsed(false)}
-                className="flex size-8 items-center justify-center rounded-lg border border-border bg-surface/60 text-text-muted transition-colors hover:bg-surface-hover hover:text-foreground"
-                aria-label="Show outline"
-                title="Show outline"
-              >
-                <ListTree className="size-4" />
-              </button>
-            </div>
-          ) : study.status === "ready" && study.blocks !== null && tocSections.length > 0 ? (
-            <StudyToc
-              sections={tocSections}
-              activeId={activeSectionId}
-              onJump={jumpToSection}
-              onCollapse={() => setIsOutlineCollapsed(true)}
-            />
-          ) : (
-            <div className="sticky top-0 px-4 py-10">
-              <div className="mb-1 flex items-center justify-between gap-2">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-text-muted">
-                  Outline
-                </p>
-                <button
-                  type="button"
-                  onClick={() => setIsOutlineCollapsed(true)}
-                  className="rounded-md px-2 py-1 text-[11px] font-medium text-text-muted transition-colors hover:bg-surface hover:text-foreground"
-                  aria-label="Collapse outline"
-                  title="Hide outline"
-                >
-                  Hide
-                </button>
-              </div>
-              <p className="text-xs text-text-muted">
-                {study.status === "ready" && study.blocks !== null
-                  ? "Outline unavailable for this study."
-                  : "Available when study content is ready."}
-              </p>
-            </div>
-          )}
-        </aside>
-
-        <article
-          ref={setReaderEl}
-          className="overflow-y-auto px-6 pb-14 md:px-10 lg:px-14"
-        >
-          <StickyReaderHeader
+      <div className="grid h-full grid-cols-1 lg:grid-cols-[minmax(0,1fr)_21rem]">
+        <main className="relative flex min-h-0 flex-col overflow-hidden">
+          <StudyTopContext
             backLabel={parentLabel}
-            title={studyTitle}
-            progress={readerProgress}
-            isVisible={isStickyHeaderVisible}
+            totalSlides={study.total_slides}
+            generatedAt={study.generated_at}
             onBack={() => goToLibrary()}
           />
 
-          <div className="mx-auto w-full max-w-3xl pt-8">
-            <div ref={setLargeHeaderEl}>
+          <article
+            ref={setReaderEl}
+            className="min-h-0 flex-1 overflow-y-auto px-6 pb-14 pt-6 md:px-10 lg:px-14"
+          >
+            <div className="mx-auto w-full max-w-4xl">
+              {study.status === "ready" && study.blocks !== null && tocSections.length > 0 && (
+                <StudyOutline
+                  sections={tocSections}
+                  activeId={activeSectionId}
+                  onJump={jumpToSection}
+                />
+              )}
+
               <StudyHeader
                 study={study}
-                folderPath={folderPath}
-                backLabel={parentLabel}
-                onBack={() => goToLibrary()}
-                onFolderClick={(index) => goToLibrary(index + 1)}
                 onDelete={() => setIsDeleteOpen(true)}
               />
+
+              {study.status === "ready" && study.blocks !== null && tocSections.length === 0 && (
+                <p className="mb-6 rounded-lg border border-border-subtle bg-surface/40 px-4 py-3 text-sm text-text-muted">
+                  Outline unavailable for this study.
+                </p>
+              )}
+
+              {isProcessing && !streamError && <GenerationProgress progress={progress} />}
+
+              {streamError && <InlineError message={streamError} />}
+
+              {study.status === "failed" && !streamError && (
+                <InlineError message="Study generation failed" />
+              )}
+
+              {study.status === "ready" && study.blocks !== null && (
+                <StudyBlocks
+                  blocks={blocks}
+                  onChatBlock={(block) => {
+                    const blockContext = { id: block.id, type: block.type }
+                    setChatBlockContext(blockContext)
+                    if (!isDesktop) {
+                      setIsChatOpen(true)
+                    } else {
+                      chatSessions.openBlockSession(blockContext)
+                    }
+                  }}
+                />
+              )}
             </div>
-
-            {isProcessing && !streamError && <GenerationProgress progress={progress} />}
-
-            {streamError && <InlineError message={streamError} />}
-
-            {study.status === "failed" && !streamError && (
-              <InlineError message="Study generation failed" />
-            )}
-
-            {study.status === "ready" && study.blocks !== null && (
-              <StudyBlocks
-                blocks={blocks}
-                onChatBlock={(block) => {
-                  const blockContext = { id: block.id, type: block.type }
-                  setChatBlockContext(blockContext)
-                  if (!isDesktop) {
-                    setIsChatOpen(true)
-                  } else {
-                    chatSessions.openBlockSession(blockContext)
-                  }
-                }}
-              />
-            )}
-          </div>
-        </article>
+          </article>
+        </main>
 
         {isDesktop && (
           <aside className="border-l border-border-subtle">
