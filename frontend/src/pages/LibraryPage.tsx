@@ -11,7 +11,6 @@ import {
     type BreadcrumbSegment,
 } from "@/features/library/LibraryBreadcrumb"
 import { LibraryNav } from "@/features/library/LibraryNav"
-import { LibraryTutorRail } from "@/features/library/LibraryTutorRail"
 import { NewFolderDialog } from "@/features/library/NewFolderDialog"
 import { RenameFolderDialog } from "@/features/library/RenameFolderDialog"
 import { RenameStudyDialog } from "@/features/library/RenameStudyDialog"
@@ -151,7 +150,7 @@ export default function LibraryPage() {
     }
 
     return (
-        <div className="grid h-dvh w-full grid-cols-[200px_1fr_280px]">
+        <div className="grid h-dvh w-full grid-cols-[200px_1fr]">
             <LibraryNav
                 activeRoute="library"
                 onLibraryClick={() => {
@@ -331,8 +330,6 @@ export default function LibraryPage() {
                     </div>
                 )}
             </main>
-
-            <LibraryTutorRail />
 
             <NewFolderDialog
                 open={dialogOpen}
