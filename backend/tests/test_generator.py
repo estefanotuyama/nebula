@@ -183,3 +183,4 @@ def test_format_system_prompt_language():
 
     assert "Portuguese" in result
     assert "{language}" not in result
+    assert '"level": "1" | "2" | "3"' in result

@@ -15,6 +15,7 @@ from app.core.events import StudyEventPublisher, study_event_bus
 from app.core.exceptions import GenerationError
 from app.core.supabase import upload_file
 from app.generation.generator import generate_study_content_stream
+from app.generation.normalizer import normalize_study_content
 from app.generation.parser import ParsedSlides, parse_pdf, parse_pptx
 from app.generation.schemas import StudyContent
 from app.generation.validator import validate_study_content
@@ -146,7 +147,9 @@ async def _generation_pipeline(
             if not full_message:
                 raise GenerationError("Empty response from Gemini")
 
-            content = StudyContent.model_validate_json(full_message)
+            content = normalize_study_content(
+                StudyContent.model_validate_json(full_message)
+            )
 
             await publisher.publish(
                 _progress_event("generating", 85, "Content generated")

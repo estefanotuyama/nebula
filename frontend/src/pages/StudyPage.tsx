@@ -432,7 +432,9 @@ export default function StudyPage() {
                 </button>
               </div>
               <p className="text-xs text-text-muted">
-                Available when study content is ready.
+                {study.status === "ready" && study.blocks !== null
+                  ? "Outline unavailable for this study."
+                  : "Available when study content is ready."}
               </p>
             </div>
           )}

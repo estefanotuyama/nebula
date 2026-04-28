@@ -141,7 +141,7 @@ Organizes content into thematic sections. Group related slides under meaningful 
 ```json
 {
   "type": "heading",
-  "level": 1 | 2 | 3,
+  "level": "1" | "2" | "3",
   "text": "string",
   "color": "string | null"
 }

@@ -75,8 +75,9 @@ export function StudyToc({
             <li key={s.id}>
               <button
                 onClick={() => onJump(s.id)}
+                title={s.label}
                 className={cn(
-                  "flex w-full items-center gap-2 border-l-2 py-1.5 pl-2 pr-1 text-left transition-colors",
+                  "flex w-full items-start gap-2 border-l-2 py-1.5 pl-2 pr-1 text-left transition-colors",
                   // h2s sit slightly indented & smaller
                   s.level === 2 && "pl-4 text-[12px]",
                   s.level === 1 && "text-[12.5px]",
@@ -90,6 +91,7 @@ export function StudyToc({
                 <span
                   className={cn(
                     "flex size-3.5 shrink-0 items-center justify-center rounded-full",
+                    "mt-0.5",
                     isDone
                       ? "bg-nebula-primary text-background"
                       : isActive
@@ -100,7 +102,7 @@ export function StudyToc({
                 >
                   {isDone && <Check className="size-2.5" strokeWidth={3} />}
                 </span>
-                <span className="truncate">{s.label}</span>
+                <span className="line-clamp-2 leading-snug">{s.label}</span>
               </button>
             </li>
           )
