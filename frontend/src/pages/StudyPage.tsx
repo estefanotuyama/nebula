@@ -13,7 +13,7 @@ import { GenerationProgress } from "@/features/study/GenerationProgress"
 import { ChatPanel } from "@/features/study/chat/ChatPanel"
 import { ChatDock } from "@/features/study/chat/ChatDock"
 import { useChatSessions } from "@/features/study/chat/useChatSessions"
-import { StudyOutlineRail } from "@/features/study/StudyOutlineRail"
+import { StudyOutline } from "@/features/study/StudyOutline"
 import { deriveToc, useActiveSection } from "@/features/study/toc"
 import { useStudyStream } from "@/hooks/useStudyStream"
 
@@ -370,34 +370,30 @@ export default function StudyPage() {
 
   return (
     <div className="h-dvh w-full">
-      <div className="grid h-full grid-cols-1 lg:grid-cols-[200px_minmax(0,1fr)_20rem]">
-        {showOutline ? (
-          <StudyOutlineRail
-            sections={tocSections}
-            activeId={activeSectionId}
-            backLabel={parentLabel}
-            onBack={() => goToLibrary()}
-            onJump={jumpToSection}
-          />
-        ) : (
-          <aside className="relative hidden h-full px-[22px] py-11 lg:block">
-            <button
-              type="button"
-              onClick={() => goToLibrary()}
-              className="text-left text-fg-muted transition-colors hover:text-fg"
-              style={{ fontSize: 12.5 }}
-            >
-              ← {parentLabel}
-            </button>
-          </aside>
-        )}
-
+      <div className="grid h-full grid-cols-1 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <main className="relative flex min-h-0 flex-col overflow-hidden">
           <article
             ref={setReaderEl}
-            className="min-h-0 flex-1 overflow-y-auto px-6 pt-12 pb-14 md:px-10 lg:px-14"
+            className="min-h-0 flex-1 overflow-y-auto px-6 pt-8 pb-14 md:px-10 lg:px-14"
           >
-            <div className="mx-auto w-full max-w-3xl">
+            <div className="relative mx-auto w-full max-w-3xl">
+              <button
+                type="button"
+                onClick={() => goToLibrary()}
+                className="mb-6 text-left text-fg-muted transition-colors hover:text-fg"
+                style={{ fontSize: 12.5 }}
+              >
+                ← {parentLabel}
+              </button>
+
+              {showOutline && (
+                <StudyOutline
+                  sections={tocSections}
+                  activeId={activeSectionId}
+                  onJump={jumpToSection}
+                />
+              )}
+
               <StudyMetaEyebrow
                 parentLabel={parentLabel}
                 totalSlides={study.total_slides}

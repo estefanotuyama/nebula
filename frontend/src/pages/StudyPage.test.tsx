@@ -99,7 +99,7 @@ describe("StudyPage", () => {
     ).toBeInTheDocument()
   })
 
-  it("renders the persistent outline rail with section rows and pagination for ready studies", async () => {
+  it("renders the floating outline pill with the active section label for ready studies", async () => {
     mockStudyPage({
       study: {
         ...baseStudy,
@@ -122,11 +122,8 @@ describe("StudyPage", () => {
       },
     })
 
-    expect(
-      await screen.findByRole("button", { name: "Introduction" }),
-    ).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "Round Robin" })).toBeInTheDocument()
-    expect(screen.getByText(/^\d{2} \/ 02$/)).toBeInTheDocument()
+    expect(await screen.findByText("Introduction")).toBeInTheDocument()
+    expect(screen.getByText(/§\d \/ 2/)).toBeInTheDocument()
   })
 
   it("renders the back affordance with the parent folder name and slide count", async () => {
