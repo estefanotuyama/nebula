@@ -14,6 +14,7 @@ import { ChatPanel } from "@/features/study/chat/ChatPanel"
 import { ChatDock } from "@/features/study/chat/ChatDock"
 import { useChatSessions } from "@/features/study/chat/useChatSessions"
 import { StudyOutline } from "@/features/study/StudyOutline"
+import { StudySideRail } from "@/features/study/StudySideRail"
 import { deriveToc, useActiveSection } from "@/features/study/toc"
 import { useStudyStream } from "@/hooks/useStudyStream"
 
@@ -369,8 +370,9 @@ export default function StudyPage() {
     tocSections.length > 0
 
   return (
-    <div className="h-dvh w-full">
-      <div className="grid h-full grid-cols-1 lg:grid-cols-[minmax(0,1fr)_20rem]">
+    <div className="flex h-dvh w-full">
+      <StudySideRail />
+      <div className="grid h-full min-w-0 flex-1 grid-cols-1 grid-rows-1 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <main className="relative flex min-h-0 flex-col overflow-hidden">
           <article
             ref={setReaderEl}
@@ -451,7 +453,7 @@ export default function StudyPage() {
         </main>
 
         {isDesktop && (
-          <aside className="h-full">
+          <aside className="flex h-full min-h-0 flex-col overflow-hidden">
             {canChat && id ? (
               <ChatDock
                 activeSession={chatSessions.activeSession}
@@ -463,7 +465,10 @@ export default function StudyPage() {
                 onSend={chatSessions.sendMessage}
               />
             ) : (
-              <div className="flex h-full items-center justify-center px-6 text-center text-fg-muted" style={{ fontSize: 12.5 }}>
+              <div
+                className="flex h-full items-center justify-center px-6 text-center text-fg-muted"
+                style={{ fontSize: 12.5 }}
+              >
                 Tutor unlocks once generation completes.
               </div>
             )}

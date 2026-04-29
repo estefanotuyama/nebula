@@ -115,12 +115,12 @@ export function ChatDock({
   }
 
   return (
-    <div className="relative flex h-full flex-col">
+    <div className="relative flex h-full min-h-0 flex-col overflow-hidden">
       <div className="absolute left-0 top-[10%] bottom-[10%]">
         <LumDivider direction="v" strength="faint" />
       </div>
 
-      <div className="flex items-center justify-between px-6 pt-7 pb-3">
+      <div className="flex shrink-0 items-center justify-between px-6 pt-7 pb-3">
         <Eyebrow>Tutor</Eyebrow>
         <div className="flex items-center gap-1">
           <button
@@ -143,7 +143,7 @@ export function ChatDock({
       </div>
 
       {blockContext && (
-        <div className="flex items-center justify-between gap-3 px-6 pb-3">
+        <div className="flex shrink-0 items-center justify-between gap-3 px-6 pb-3">
           <p>
             <Eyebrow as="span">About:</Eyebrow>{" "}
             <span
@@ -165,7 +165,10 @@ export function ChatDock({
       )}
 
       <div className="flex min-h-0 flex-1 flex-col">
-        <div ref={scrollRef} className="flex-1 overflow-y-auto px-6 py-4">
+        <div
+          ref={scrollRef}
+          className="min-h-0 flex-1 overflow-y-auto px-6 py-4"
+        >
           {isEmpty ? (
             <SuggestedQuestions
               blockType={blockContext?.type}
@@ -198,10 +201,12 @@ export function ChatDock({
           )}
         </div>
 
-        <ChatInput
-          onSend={handleSend}
-          isStreaming={activeSession.isStreaming}
-        />
+        <div className="shrink-0">
+          <ChatInput
+            onSend={handleSend}
+            isStreaming={activeSession.isStreaming}
+          />
+        </div>
       </div>
     </div>
   )

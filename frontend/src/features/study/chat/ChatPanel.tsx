@@ -67,7 +67,7 @@ export function ChatPanel({ studyId, blockContext, onClose }: ChatPanelProps) {
           <div className="absolute inset-y-0 left-0 w-0.5 bg-fg/40 opacity-0 transition-opacity group-hover:opacity-100" />
         </div>
 
-        <div className="flex items-center justify-between px-6 pt-7 pb-3">
+        <div className="flex shrink-0 items-center justify-between px-6 pt-7 pb-3">
           <div className="flex flex-col gap-1">
             <Eyebrow>Tutor</Eyebrow>
             {blockContext && (
@@ -91,7 +91,10 @@ export function ChatPanel({ studyId, blockContext, onClose }: ChatPanelProps) {
           </button>
         </div>
 
-        <div ref={scrollRef} className="flex-1 overflow-y-auto px-6 py-4">
+        <div
+          ref={scrollRef}
+          className="min-h-0 flex-1 overflow-y-auto px-6 py-4"
+        >
           {isEmpty ? (
             <SuggestedQuestions
               blockType={blockContext?.type}
@@ -124,7 +127,9 @@ export function ChatPanel({ studyId, blockContext, onClose }: ChatPanelProps) {
           )}
         </div>
 
-        <ChatInput onSend={handleSend} isStreaming={isStreaming} />
+        <div className="shrink-0">
+          <ChatInput onSend={handleSend} isStreaming={isStreaming} />
+        </div>
       </div>
     </>
   )
