@@ -48,7 +48,7 @@ export function StudySideRail({ userName = "Estéfano" }: { userName?: string })
   return (
     <aside
       className={cn(
-        "relative hidden h-full shrink-0 flex-col overflow-hidden pt-8 pb-9 lg:flex",
+        "relative hidden h-full shrink-0 flex-col overflow-hidden pt-3 pb-9 lg:flex",
         isExpanded ? "w-[12.5rem] px-3" : "w-14 px-2",
       )}
       style={{

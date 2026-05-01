@@ -9,7 +9,7 @@ type NebCardProps = {
     style?: CSSProperties
 }
 
-const BG = `rgba(255, 255, 255, 0.03)`
+const BG = `linear-gradient(145deg, rgba(255, 255, 255, 0.065) 0%, rgba(255, 255, 255, 0.025) 55%, rgba(255, 255, 255, 0.012) 100%)`
 
 export function NebCard({
     children,
@@ -20,11 +20,11 @@ export function NebCard({
 }: NebCardProps) {
     const boxShadow = glow
         ? [
-              "inset 0 1px 0 rgba(255, 255, 255, 0.12)",   /* specular top edge */
+              "inset 0 1px 0 rgba(255, 255, 255, 0.14)",  /* subtle top specular */
               "inset 0 0 0 1px rgba(255, 255, 255, 0.05)", /* outer rim */
               "0 30px 80px -40px rgba(0, 0, 0, 0.5)",
           ].join(", ")
-        : "inset 0 1px 0 rgba(255, 255, 255, 0.12), inset 0 0 0 1px rgba(255, 255, 255, 0.05)"
+        : "inset 0 1px 0 rgba(255, 255, 255, 0.14), inset 0 0 0 1px rgba(255, 255, 255, 0.05)"
     return (
         <div
             className={cn("relative rounded-lg", className)}
@@ -32,8 +32,8 @@ export function NebCard({
                 borderRadius: 14,
                 padding,
                 background: BG,
-                backdropFilter: "blur(20px) saturate(160%)",
-                WebkitBackdropFilter: "blur(20px) saturate(160%)",
+                backdropFilter: "blur(24px) saturate(180%)",
+                WebkitBackdropFilter: "blur(24px) saturate(180%)",
                 boxShadow,
                 ...style,
             }}

@@ -56,10 +56,13 @@ export function ChatDock({
           <button
             type="button"
             onClick={onNewChat}
-            className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-fg transition-colors hover:bg-fg/10"
+            className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-fg transition-colors hover:bg-white/10"
             style={{
               fontSize: 12,
-              boxShadow: "inset 0 0 0 1px rgba(255, 255, 255, 0.14)",
+              background: "linear-gradient(145deg, rgba(255,255,255,0.09) 0%, rgba(255,255,255,0.04) 100%)",
+              backdropFilter: "blur(12px)",
+              WebkitBackdropFilter: "blur(12px)",
+              boxShadow: "inset 0 1.5px 0 rgba(255,255,255,0.24), inset 0 0 0 1px rgba(255,255,255,0.10)",
             }}
           >
             <Plus className="size-3" />
@@ -74,9 +77,12 @@ export function ChatDock({
                 key={session.id}
                 type="button"
                 onClick={() => onRestore(session.id)}
-                className="rounded-md px-3 py-2.5 text-left transition-colors hover:bg-fg/5"
+                className="rounded-md px-3 py-2.5 text-left transition-colors hover:bg-white/10"
                 style={{
-                  background: "rgba(244, 245, 251, 0.04)",
+                  background: "linear-gradient(145deg, rgba(255,255,255,0.065) 0%, rgba(255,255,255,0.025) 100%)",
+                  backdropFilter: "blur(16px) saturate(160%)",
+                  WebkitBackdropFilter: "blur(16px) saturate(160%)",
+                  boxShadow: "inset 0 1.5px 0 rgba(255,255,255,0.20), inset 0 0 0 1px rgba(255,255,255,0.08)",
                 }}
               >
                 <p className="serif truncate text-fg" style={{ fontSize: 14 }}>
