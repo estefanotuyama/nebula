@@ -10,7 +10,8 @@ export function SourceBadge({ sourceSlides }: SourceBadgeProps) {
       {sourceSlides.map((slide) => (
         <span
           key={slide}
-          className="font-sans text-[10px] tracking-[0.02em] text-text-muted"
+          className="mono text-fg-faint"
+          style={{ fontSize: 10, letterSpacing: "0.04em" }}
         >
           s.{slide}
         </span>

@@ -56,7 +56,7 @@ describe("KeyPointsBlock", () => {
     expect(screen.getByText("Third item")).toBeInTheDocument()
   })
 
-  it("renders default icon when icon is null", () => {
+  it("renders numbered markers for items", () => {
     render(
       <KeyPointsBlock
         block={{
@@ -69,7 +69,7 @@ describe("KeyPointsBlock", () => {
     )
 
     expect(screen.getByText("Item with default icon")).toBeInTheDocument()
-    expect(screen.getByText("·")).toBeInTheDocument()
+    expect(screen.getByText("01")).toBeInTheDocument()
   })
 
   it("limits to 7 items", () => {

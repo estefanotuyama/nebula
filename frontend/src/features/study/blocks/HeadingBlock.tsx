@@ -1,7 +1,4 @@
-import { motion } from "framer-motion"
-import type { NebulaColor } from "@/features/study/lib/sectionColors"
-import { sectionColorMap } from "@/features/study/lib/sectionColors"
-import { useBlockInView } from "@/features/study/useBlockInView"
+import { Eyebrow } from "@/components/atmosphere"
 import { SourceBadge } from "./SourceBadge"
 
 interface HeadingBlockProps {
@@ -12,58 +9,68 @@ interface HeadingBlockProps {
     color?: string | null
     source_slides: number[]
   }
-  sectionColor?: NebulaColor
+  blockIndex?: number
 }
 
-const headingStyles: Record<string, { size: string; fontWeight: string; color: string; marginTop: string }> = {
+const headingStyles: Record<
+  string,
+  {
+    fontSize: number
+    lineHeight: number
+    letterSpacing: string
+    fontWeight: number
+    marginTop: string
+  }
+> = {
   "1": {
-    size: "text-[24px] leading-[32px]",
-    fontWeight: "font-semibold",
-    color: "text-foreground",
-    marginTop: "mt-10",
+    fontSize: 36,
+    lineHeight: 1.12,
+    letterSpacing: "-0.025em",
+    fontWeight: 400,
+    marginTop: "mt-12",
   },
   "2": {
-    size: "text-[20px] leading-[28px]",
-    fontWeight: "font-semibold",
-    color: "text-foreground",
-    marginTop: "mt-8",
+    fontSize: 26,
+    lineHeight: 1.22,
+    letterSpacing: "-0.020em",
+    fontWeight: 400,
+    marginTop: "mt-10",
   },
   "3": {
-    size: "text-[16px] leading-[26px]",
-    fontWeight: "font-semibold",
-    color: "text-text-secondary",
+    fontSize: 18,
+    lineHeight: 1.4,
+    letterSpacing: "-0.015em",
+    fontWeight: 500,
     marginTop: "mt-6",
   },
 }
 
-export function HeadingBlock({ block, sectionColor }: HeadingBlockProps) {
+function pad2(n: number) {
+  return n.toString().padStart(2, "0")
+}
+
+export function HeadingBlock({ block, blockIndex }: HeadingBlockProps) {
   const level = String(block.level) as "1" | "2" | "3"
   const style = headingStyles[level]
   const Tag = `h${level}` as "h1" | "h2" | "h3"
-  const { ref, isInView } = useBlockInView()
-  const showUnderline = (level === "1" || level === "2") && sectionColor
-  const colorClasses = sectionColor ? sectionColorMap[sectionColor] : null
+  const showSection = level === "2" && typeof blockIndex === "number"
 
   return (
-    <div ref={ref} className={`group ${style.marginTop} mb-2`}>
+    <div className={`group ${style.marginTop} mb-3`}>
+      {showSection && (
+        <Eyebrow className="mb-2">§ {pad2((blockIndex ?? 0) + 1)}</Eyebrow>
+      )}
       <Tag
-        className={`${style.size} ${style.fontWeight} ${style.color} m-0`}
+        className="serif m-0 text-fg"
+        style={{
+          fontSize: style.fontSize,
+          lineHeight: style.lineHeight,
+          letterSpacing: style.letterSpacing,
+          fontWeight: style.fontWeight,
+        }}
       >
         {block.text}
       </Tag>
-      {showUnderline && colorClasses && (
-        <motion.div
-          className={`mt-2 h-0.5 ${colorClasses.bg} rounded-full`}
-          style={{
-            originX: 0,
-            background: `var(--nebula-${sectionColor})`,
-            opacity: 0.4,
-          }}
-          initial={{ scaleX: 0 }}
-          animate={isInView ? { scaleX: 1 } : { scaleX: 0 }}
-          transition={{ duration: 0.5, ease: "easeOut", delay: 0.2 }}
-        />
-      )}
       <SourceBadge sourceSlides={block.source_slides} />
     </div>
   )

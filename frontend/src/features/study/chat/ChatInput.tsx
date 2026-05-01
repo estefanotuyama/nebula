@@ -5,9 +5,14 @@ import { cn } from "@/lib/utils"
 interface ChatInputProps {
   onSend: (message: string) => void
   isStreaming: boolean
+  placeholder?: string
 }
 
-export function ChatInput({ onSend, isStreaming }: ChatInputProps) {
+export function ChatInput({
+  onSend,
+  isStreaming,
+  placeholder = "Ask anything…",
+}: ChatInputProps) {
   const textareaRef = useRef<HTMLTextAreaElement>(null)
 
   useEffect(() => {
@@ -39,12 +44,16 @@ export function ChatInput({ onSend, isStreaming }: ChatInputProps) {
   }
 
   return (
-    <div className="flex items-end gap-2 border-t border-border px-4 py-3">
+    <div
+      className="flex items-end gap-2 px-4 py-3"
+      style={{ borderTop: "1px solid rgba(244, 245, 251, 0.10)" }}
+    >
       <textarea
         ref={textareaRef}
         rows={1}
-        placeholder="Ask about this content..."
-        className="flex-1 resize-none bg-transparent text-base text-foreground placeholder:text-text-muted outline-none"
+        placeholder={placeholder}
+        className="serif flex-1 resize-none bg-transparent text-fg italic placeholder:text-fg-muted outline-none"
+        style={{ fontSize: 14, fontStyle: "italic" }}
         onKeyDown={handleKeyDown}
         onInput={handleInput}
         disabled={isStreaming}
@@ -55,9 +64,14 @@ export function ChatInput({ onSend, isStreaming }: ChatInputProps) {
         className={cn(
           "flex size-7 shrink-0 items-center justify-center rounded-lg transition-colors",
           isStreaming
-            ? "cursor-not-allowed text-text-muted"
-            : "bg-primary text-primary-foreground hover:bg-primary/80",
+            ? "cursor-not-allowed text-fg-muted"
+            : "text-fg hover:bg-fg/10",
         )}
+        style={
+          !isStreaming
+            ? { boxShadow: "inset 0 0 0 1px rgba(255, 255, 255, 0.14)" }
+            : undefined
+        }
       >
         <ArrowUp className="size-4" />
       </button>

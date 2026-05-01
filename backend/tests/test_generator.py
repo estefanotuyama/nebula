@@ -183,3 +183,14 @@ def test_format_system_prompt_language():
 
     assert "Portuguese" in result
     assert "{language}" not in result
+    assert '"level": "1" | "2" | "3"' in result
+
+
+def test_format_system_prompt_intro_pattern():
+    from app.generation.prompts import format_system_prompt
+
+    result = format_system_prompt("English")
+
+    assert "A **lead text** block that directly frames the topic" in result
+    assert "A compact **key_points** block" in result
+    assert 'Do NOT default to "Imagine..." openings' in result

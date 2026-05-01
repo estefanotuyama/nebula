@@ -1,7 +1,6 @@
 import { useState } from "react"
 import { motion } from "framer-motion"
-import type { NebulaColor } from "@/features/study/lib/sectionColors"
-import { sectionColorMap } from "@/features/study/lib/sectionColors"
+import { Eyebrow, NebCard } from "@/components/atmosphere"
 import { useBlockInView } from "@/features/study/useBlockInView"
 import { staggerItemVariants } from "@/features/study/lib/animationVariants"
 import { SourceBadge } from "./SourceBadge"
@@ -16,10 +15,9 @@ interface QuizBlockProps {
     explanation: string
     source_slides: number[]
   }
-  sectionColor?: NebulaColor
 }
 
-export function QuizBlock({ block, sectionColor }: QuizBlockProps) {
+export function QuizBlock({ block }: QuizBlockProps) {
   const [selected, setSelected] = useState<string | null>(null)
   const [input, setInput] = useState("")
   const [checked, setChecked] = useState(false)
@@ -44,12 +42,15 @@ export function QuizBlock({ block, sectionColor }: QuizBlockProps) {
       ? ["True", "False"]
       : block.options ?? []
 
-  const colorClasses = sectionColor ? sectionColorMap[sectionColor] : null
-
   return (
-    <div ref={ref} className="group my-4">
-      <div className={`rounded-[10px] ${colorClasses ? `border-l-2 ${colorClasses.borderLeft} ${colorClasses.bg}` : "border border-border bg-surface"} p-[22px]`}>
-        <p className="mb-4 text-sm font-semibold text-foreground">
+    <div ref={ref} className="group my-6">
+      <NebCard padding="22px 24px">
+        <Eyebrow>Check yourself</Eyebrow>
+
+        <p
+          className="serif mt-3 mb-5 text-fg"
+          style={{ fontSize: 19, lineHeight: 1.4, fontWeight: 500 }}
+        >
           {block.question}
         </p>
 
@@ -66,29 +67,45 @@ export function QuizBlock({ block, sectionColor }: QuizBlockProps) {
               },
             }}
           >
-            {options.map((option) => {
+            {options.map((option, idx) => {
               const isSelected = selected === option
               const showResult = checked && isSelected
               const isCorrectOption =
                 option.toLowerCase() === block.correct_answer.toLowerCase()
+              const letter = String.fromCharCode(65 + idx)
 
-              let optionClasses =
-                "w-full rounded-lg border px-4 py-2.5 text-left text-sm transition-colors"
+              const showCorrectGlow =
+                (showResult && isCorrect) || (checked && isCorrectOption)
+              const showWrongGlow = showResult && !isCorrect
 
-              if (showResult) {
-                optionClasses += isCorrect
-                  ? " border-nebula-emerald bg-nebula-emerald-bg text-nebula-emerald"
-                  : " border-nebula-rose bg-nebula-rose-bg text-nebula-rose"
-              } else if (checked && isCorrectOption) {
-                optionClasses +=
-                  " border-nebula-emerald bg-nebula-emerald-bg text-nebula-emerald"
-              } else if (isSelected) {
-                optionClasses +=
-                  " border-text-muted bg-surface-subtle text-foreground"
-              } else {
-                optionClasses +=
-                  " border-border bg-transparent text-text-secondary hover:border-text-muted hover:text-foreground"
+              const baseStyle: React.CSSProperties = {
+                borderRadius: 12,
+                padding: "10px 14px",
+                background: "rgba(244, 245, 251, 0.03)",
+                boxShadow: showCorrectGlow
+                  ? "inset 0 0 0 1px var(--correct), 0 0 30px -8px var(--correct-soft)"
+                  : showWrongGlow
+                    ? "inset 0 0 0 1px var(--warning), 0 0 30px -8px var(--warning-soft)"
+                    : isSelected
+                      ? "inset 0 0 0 1px rgba(244, 245, 251, 0.2)"
+                      : "inset 0 0 0 1px rgba(244, 245, 251, 0.06)",
               }
+
+              const chipStyle: React.CSSProperties = {
+                width: 22,
+                height: 22,
+                borderRadius: 6,
+                fontSize: 11,
+                fontWeight: 600,
+                background: showCorrectGlow
+                  ? "var(--correct)"
+                  : showWrongGlow
+                    ? "var(--warning)"
+                    : "rgba(244, 245, 251, 0.06)",
+                color: showCorrectGlow || showWrongGlow ? "var(--bg)" : undefined,
+              }
+
+              const showCheck = showCorrectGlow
 
               return (
                 <motion.button
@@ -96,10 +113,33 @@ export function QuizBlock({ block, sectionColor }: QuizBlockProps) {
                   type="button"
                   onClick={() => !checked && setSelected(option)}
                   disabled={checked}
-                  className={`${optionClasses}${checked && isCorrectOption && isCorrect ? " animate-correct-pulse" : ""}`}
+                  className="flex w-full items-center gap-3 text-left text-fg-secondary transition-all hover:text-fg disabled:cursor-default"
+                  style={baseStyle}
                   variants={staggerItemVariants}
                 >
-                  {option}
+                  <span
+                    className="mono flex flex-shrink-0 items-center justify-center text-fg-faint"
+                    style={chipStyle}
+                  >
+                    {showCheck ? (
+                      <svg
+                        viewBox="0 0 24 24"
+                        className="h-3 w-3"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="3"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      >
+                        <path d="M20 6 9 17l-5-5" />
+                      </svg>
+                    ) : (
+                      letter
+                    )}
+                  </span>
+                  <span className="flex-1" style={{ fontSize: 13.5 }}>
+                    {option}
+                  </span>
                 </motion.button>
               )
             })}
@@ -113,17 +153,26 @@ export function QuizBlock({ block, sectionColor }: QuizBlockProps) {
             onChange={(e) => !checked && setInput(e.target.value)}
             disabled={checked}
             placeholder="Type your answer..."
-            className="w-full rounded-lg border border-border bg-transparent px-4 py-2.5 text-sm text-foreground placeholder:text-text-muted focus:border-text-muted focus:outline-none disabled:opacity-60"
+            className="w-full rounded-md px-4 py-2.5 text-fg placeholder:text-fg-muted focus:outline-none disabled:opacity-60"
+            style={{
+              fontSize: 14,
+              background: "rgba(244, 245, 251, 0.04)",
+              boxShadow: "inset 0 0 0 1px rgba(244, 245, 251, 0.08)",
+            }}
           />
         )}
 
-        <div className="mt-4 flex items-center gap-3">
+        <div className="mt-5 flex items-center gap-3">
           {!checked ? (
             <button
               type="button"
               onClick={handleCheck}
               disabled={!userAnswer}
-              className="rounded-lg bg-surface-subtle px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-border disabled:opacity-40"
+              className="rounded-full px-4 py-1.5 text-fg transition-colors hover:bg-fg/10 disabled:opacity-40"
+              style={{
+                fontSize: 13,
+                boxShadow: "inset 0 0 0 1px rgba(255, 255, 255, 0.18)",
+              }}
             >
               Check
             </button>
@@ -131,7 +180,11 @@ export function QuizBlock({ block, sectionColor }: QuizBlockProps) {
             <button
               type="button"
               onClick={handleReset}
-              className="rounded-lg bg-surface-subtle px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-border"
+              className="rounded-full px-4 py-1.5 text-fg-secondary transition-colors hover:text-fg"
+              style={{
+                fontSize: 13,
+                boxShadow: "inset 0 0 0 1px rgba(255, 255, 255, 0.10)",
+              }}
             >
               Try again
             </button>
@@ -139,29 +192,49 @@ export function QuizBlock({ block, sectionColor }: QuizBlockProps) {
 
           {checked && (
             <motion.span
-              className={`text-sm font-medium ${isCorrect ? "text-nebula-emerald" : "text-nebula-rose"}`}
-              initial={{ opacity: 0, scale: 0.8 }}
+              className="serif italic"
+              style={{
+                fontSize: 14,
+                color: isCorrect ? "var(--correct)" : "var(--warning)",
+              }}
+              initial={{ opacity: 0, scale: 0.9 }}
               animate={{ opacity: 1, scale: 1 }}
               transition={{ duration: 0.3, ease: [0.34, 1.56, 0.64, 1] }}
             >
-              {isCorrect ? "Correct!" : "Incorrect"}
+              {isCorrect ? "Right — nice." : "Not quite."}
             </motion.span>
           )}
         </div>
 
         {checked && (
           <motion.div
-            className="mt-4 rounded-lg border border-border bg-surface-subtle px-4 py-3"
+            className="mt-4 rounded-md px-4 py-3"
+            style={{
+              background: "rgba(244, 245, 251, 0.03)",
+              boxShadow: "inset 0 0 0 1px rgba(244, 245, 251, 0.06)",
+            }}
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.35, ease: "easeOut" }}
           >
-            <p className="text-[13px] leading-relaxed text-text-secondary">
+            <p
+              className="text-fg-secondary"
+              style={{ fontSize: 13.5, lineHeight: 1.6 }}
+            >
+              <span
+                className="mr-1.5"
+                style={{
+                  fontWeight: 550,
+                  color: isCorrect ? "var(--correct)" : "var(--warning)",
+                }}
+              >
+                {isCorrect ? "Why —" : "Because —"}
+              </span>
               {block.explanation}
             </p>
           </motion.div>
         )}
-      </div>
+      </NebCard>
 
       <SourceBadge sourceSlides={block.source_slides} />
     </div>

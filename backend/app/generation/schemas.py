@@ -1,6 +1,6 @@
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 BlockType = Literal[
     "heading",
@@ -26,6 +26,13 @@ class HeadingBlock(BaseModel):
     level: Literal["1", "2", "3"]
     text: str
     color: str | None = None
+
+    @field_validator("level", mode="before")
+    @classmethod
+    def normalize_level(cls, value: object) -> object:
+        if value in (1, 2, 3, "1", "2", "3"):
+            return str(value)
+        return value
 
 
 class TextBlock(BaseModel):

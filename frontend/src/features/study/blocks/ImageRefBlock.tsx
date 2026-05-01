@@ -1,3 +1,4 @@
+import { Eyebrow, NebCard } from "@/components/atmosphere"
 import { SourceBadge } from "./SourceBadge"
 
 interface ImageRefBlockProps {
@@ -14,16 +15,27 @@ interface ImageRefBlockProps {
 
 export function ImageRefBlock({ block }: ImageRefBlockProps) {
   return (
-    <div className="group my-4">
-      <div className="overflow-hidden rounded-[10px] border border-border bg-surface">
+    <div className="group my-5">
+      <NebCard padding={0}>
         {block.image_url ? (
           <img
             src={block.image_url}
             alt={block.alt_text}
             className="max-h-[500px] w-full object-contain"
+            style={{
+              borderTopLeftRadius: 14,
+              borderTopRightRadius: 14,
+            }}
           />
         ) : (
-          <div className="flex h-40 items-center justify-center bg-surface-subtle text-text-muted">
+          <div
+            className="flex h-40 items-center justify-center text-fg-faint"
+            style={{
+              background: "rgba(244, 245, 251, 0.03)",
+              borderTopLeftRadius: 14,
+              borderTopRightRadius: 14,
+            }}
+          >
             <svg
               width="20"
               height="20"
@@ -40,14 +52,27 @@ export function ImageRefBlock({ block }: ImageRefBlockProps) {
             </svg>
           </div>
         )}
-        <div className="p-[18px]">
-          <p className="text-sm font-medium text-foreground">{block.alt_text}</p>
-          <p className="mt-1 text-[13px] leading-relaxed text-text-secondary">
+        <div
+          className="px-[20px] py-[18px]"
+          style={{
+            borderTop: "1px solid rgba(244, 245, 251, 0.06)",
+          }}
+        >
+          <Eyebrow as="span">Figure</Eyebrow>
+          <p
+            className="serif mt-1.5 text-fg"
+            style={{ fontSize: 15, fontWeight: 500, lineHeight: 1.4 }}
+          >
+            {block.alt_text}
+          </p>
+          <p
+            className="serif mt-1 italic text-fg-secondary"
+            style={{ fontSize: 14, lineHeight: 1.6 }}
+          >
             {block.explanation}
           </p>
         </div>
-      </div>
-
+      </NebCard>
       <SourceBadge sourceSlides={block.source_slides} />
     </div>
   )

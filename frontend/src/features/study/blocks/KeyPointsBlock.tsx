@@ -1,8 +1,10 @@
 import { motion } from "framer-motion"
-import type { NebulaColor } from "@/features/study/lib/sectionColors"
-import { sectionColorMap } from "@/features/study/lib/sectionColors"
+import { Eyebrow, NebCard } from "@/components/atmosphere"
 import { useBlockInView } from "@/features/study/useBlockInView"
-import { staggerContainerVariants, staggerItemVariants } from "@/features/study/lib/animationVariants"
+import {
+  staggerContainerVariants,
+  staggerItemVariants,
+} from "@/features/study/lib/animationVariants"
 import { SourceBadge } from "./SourceBadge"
 
 interface KeyPointsBlockProps {
@@ -12,37 +14,43 @@ interface KeyPointsBlockProps {
     items: { text: string; icon: string | null }[]
     source_slides: number[]
   }
-  sectionColor?: NebulaColor
 }
 
-export function KeyPointsBlock({ block, sectionColor }: KeyPointsBlockProps) {
-  const colorClasses = sectionColor ? sectionColorMap[sectionColor] : null
+export function KeyPointsBlock({ block }: KeyPointsBlockProps) {
   const { ref, isInView } = useBlockInView()
 
   return (
-    <div ref={ref} className={`group my-4 rounded-lg ${colorClasses ? `border-l-2 ${colorClasses.borderLeft} ${colorClasses.bg}` : "border border-border bg-surface"} p-[18px_22px]`}>
-      {block.title && (
-        <p className={`m-0 mb-3 text-[11px] font-semibold uppercase tracking-widest ${colorClasses ? colorClasses.text : "text-text-muted"}`}>
-          {block.title}
-        </p>
-      )}
-      <motion.div
-        className="flex flex-col gap-2"
-        variants={staggerContainerVariants}
-        initial="hidden"
-        animate={isInView ? "visible" : "hidden"}
-      >
-        {block.items.slice(0, 7).map((item, index) => (
-          <motion.div key={index} className="flex gap-2.5 align-baseline" variants={staggerItemVariants}>
-            <span className={`flex-shrink-0 font-sans text-xs ${colorClasses ? colorClasses.text : "text-text-muted"}`}>
-              {item.icon || "·"}
-            </span>
-            <span className="text-sm leading-relaxed text-text-secondary">
-              {item.text}
-            </span>
-          </motion.div>
-        ))}
-      </motion.div>
+    <div ref={ref} className="group my-5">
+      <NebCard padding="22px 24px">
+        <Eyebrow>{block.title ?? "Key points"}</Eyebrow>
+        <motion.ol
+          className="m-0 mt-3 flex list-none flex-col gap-3 p-0"
+          variants={staggerContainerVariants}
+          initial="hidden"
+          animate={isInView ? "visible" : "hidden"}
+        >
+          {block.items.slice(0, 7).map((item, index) => (
+            <motion.li
+              key={index}
+              className="grid grid-cols-[auto_1fr] items-baseline gap-4"
+              variants={staggerItemVariants}
+            >
+              <span
+                className="mono tabular-nums text-fg-faint"
+                style={{ fontSize: 11, letterSpacing: "0.04em" }}
+              >
+                {String(index + 1).padStart(2, "0")}
+              </span>
+              <span
+                className="text-fg-secondary"
+                style={{ fontSize: 14.5, lineHeight: 1.55 }}
+              >
+                {item.text}
+              </span>
+            </motion.li>
+          ))}
+        </motion.ol>
+      </NebCard>
       <SourceBadge sourceSlides={block.source_slides} />
     </div>
   )

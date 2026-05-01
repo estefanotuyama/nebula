@@ -1,4 +1,5 @@
 import { motion } from "framer-motion"
+import { Eyebrow, NebCard } from "@/components/atmosphere"
 import { useBlockInView } from "@/features/study/useBlockInView"
 import { InlineMarkdown } from "./InlineMarkdown"
 import { SourceBadge } from "./SourceBadge"
@@ -24,85 +25,90 @@ export function AnalogyBlock({ block }: AnalogyBlockProps) {
   const { ref, isInView } = useBlockInView()
 
   return (
-    <div ref={ref} className="group my-4 rounded-[10px] border border-border bg-surface p-[22px]">
-      <p className="mb-4 text-sm font-semibold text-foreground">
-        {block.title}
-      </p>
-
-      <div className="mb-3 grid grid-cols-[1fr_auto_1fr] items-center gap-x-3">
-        <span className="text-center text-[11px] font-semibold uppercase tracking-widest text-nebula-cyan">
-          {block.base_domain}
-        </span>
-        <span className="text-text-muted" />
-        <span className="text-center text-[11px] font-semibold uppercase tracking-widest text-nebula-amber">
-          {block.target_domain}
-        </span>
-      </div>
-
-      <motion.div
-        className="flex flex-col gap-2"
-        initial="hidden"
-        animate={isInView ? "visible" : "hidden"}
-        variants={{
-          hidden: { opacity: 0 },
-          visible: {
-            opacity: 1,
-            transition: { staggerChildren: 0.1, duration: 0.2 },
-          },
-        }}
-      >
-        {block.mappings.map((mapping, idx) => (
-          <motion.div
-            key={idx}
-            className="grid grid-cols-[1fr_auto_1fr] items-start gap-x-3"
-            variants={rowVariants}
+    <div ref={ref} className="group my-5">
+      <NebCard padding="22px 24px">
+        <div className="mb-4 flex items-baseline gap-3">
+          <Eyebrow as="span">Analogy</Eyebrow>
+          <span
+            className="serif text-fg"
+            style={{ fontSize: 15, fontWeight: 500 }}
           >
+            {block.title}
+          </span>
+        </div>
+
+        <div className="mb-2 grid grid-cols-[1fr_auto_1fr] items-center gap-x-3">
+          <Eyebrow as="span">{block.base_domain}</Eyebrow>
+          <span />
+          <Eyebrow as="span" className="text-right">
+            {block.target_domain}
+          </Eyebrow>
+        </div>
+
+        <motion.div
+          className="flex flex-col"
+          initial="hidden"
+          animate={isInView ? "visible" : "hidden"}
+          variants={{
+            hidden: { opacity: 0 },
+            visible: {
+              opacity: 1,
+              transition: { staggerChildren: 0.1, duration: 0.2 },
+            },
+          }}
+        >
+          {block.mappings.map((mapping, idx) => (
             <motion.div
-              className="rounded-lg border-l-2 border-l-nebula-cyan bg-nebula-cyan-bg px-3 py-2"
-              initial={{ opacity: 0, x: -8 }}
-              animate={isInView ? { opacity: 1, x: 0 } : { opacity: 0, x: -8 }}
-              transition={{ duration: 0.3, delay: idx * 0.1 }}
+              key={idx}
+              className="grid grid-cols-[1fr_auto_1fr] items-center gap-x-3 py-2.5"
+              style={{
+                borderTop: "1px solid rgba(244, 245, 251, 0.06)",
+              }}
+              variants={rowVariants}
             >
-              <p className="text-[13px] leading-relaxed text-text-secondary">
+              <p
+                className="serif m-0 text-fg-secondary"
+                style={{ fontSize: 14, lineHeight: 1.55 }}
+              >
                 {mapping.base}
               </p>
-            </motion.div>
-            <motion.span
-              className="mt-2 font-sans text-sm text-text-muted"
-              initial={{ opacity: 0, scale: 0 }}
-              animate={isInView ? { opacity: 1, scale: 1 } : { opacity: 0, scale: 0 }}
-              transition={{ duration: 0.2, delay: idx * 0.1 + 0.15 }}
-            >
-              {"\u2192"}
-            </motion.span>
-            <motion.div
-              className="rounded-lg border-l-2 border-l-nebula-amber bg-nebula-amber-bg px-3 py-2"
-              initial={{ opacity: 0, x: 8 }}
-              animate={isInView ? { opacity: 1, x: 0 } : { opacity: 0, x: 8 }}
-              transition={{ duration: 0.3, delay: idx * 0.1 + 0.2 }}
-            >
-              <p className="text-[13px] leading-relaxed text-text-secondary">
+              <span className="mono text-fg-faint">{"\u2192"}</span>
+              <p
+                className="serif m-0 text-right text-fg-secondary"
+                style={{ fontSize: 14, lineHeight: 1.55 }}
+              >
                 {mapping.target}
               </p>
             </motion.div>
-          </motion.div>
-        ))}
-      </motion.div>
+          ))}
+        </motion.div>
 
-      <motion.div
-        className="mt-4 rounded-lg border-l-2 border-l-nebula-rose bg-nebula-rose-bg p-[14px_18px]"
-        initial={{ opacity: 0, y: 10 }}
-        animate={isInView ? { opacity: 1, y: 0 } : { opacity: 0, y: 10 }}
-        transition={{ duration: 0.35, delay: block.mappings.length * 0.1 + 0.3 }}
-      >
-        <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-widest text-nebula-rose">
-          Where it breaks down
-        </p>
-        <p className="text-[13px] leading-relaxed text-text-secondary">
-          <InlineMarkdown>{block.breaks}</InlineMarkdown>
-        </p>
-      </motion.div>
-
+        <motion.div
+          className="mt-4 pt-3"
+          style={{
+            borderTop: "1px solid rgba(244, 245, 251, 0.06)",
+          }}
+          initial={{ opacity: 0, y: 6 }}
+          animate={isInView ? { opacity: 1, y: 0 } : { opacity: 0, y: 6 }}
+          transition={{
+            duration: 0.35,
+            delay: block.mappings.length * 0.1 + 0.2,
+          }}
+        >
+          <p
+            className="m-0 text-fg-muted"
+            style={{ fontSize: 13, lineHeight: 1.6 }}
+          >
+            <span
+              className="mr-1.5"
+              style={{ fontWeight: 550, color: "var(--warning)" }}
+            >
+              Where it breaks —
+            </span>
+            <InlineMarkdown>{block.breaks}</InlineMarkdown>
+          </p>
+        </motion.div>
+      </NebCard>
       <SourceBadge sourceSlides={block.source_slides} />
     </div>
   )

@@ -1,143 +1,140 @@
 import { useEffect, useMemo, useState } from "react"
 import { useParams, useNavigate, useLocation } from "react-router"
-import { MessageCircle, Trash2 } from "lucide-react"
-import { Button } from "@/components/ui/button"
+import { Ellipsis, MessageCircle, Pencil, Trash2 } from "lucide-react"
+
+import { Eyebrow, LumDivider, NebCard } from "@/components/atmosphere"
 import { apiFetch, type StudyDetail, type FolderPathItem } from "@/lib/api"
 import type { BreadcrumbSegment } from "@/features/library/LibraryBreadcrumb"
 import { DeleteStudyDialog } from "@/features/library/DeleteStudyDialog"
+import { RenameStudyDialog } from "@/features/library/RenameStudyDialog"
+import {
+  DropdownMenu,
+  DropdownMenuItem,
+  DropdownMenuPopup,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import { BlockRenderer, type Block } from "@/features/study/blocks/BlockRenderer"
 import { AnimatedBlock } from "@/features/study/blocks/AnimatedBlock"
 import { deriveSectionColors } from "@/features/study/lib/sectionColors"
 import { GenerationProgress } from "@/features/study/GenerationProgress"
 import { ChatPanel } from "@/features/study/chat/ChatPanel"
+import { ChatDock } from "@/features/study/chat/ChatDock"
+import { useChatSessions } from "@/features/study/chat/useChatSessions"
+import { StudyOutline } from "@/features/study/StudyOutline"
+import { StudySideRail } from "@/features/study/StudySideRail"
+import { deriveToc, useActiveSection } from "@/features/study/toc"
 import { useStudyStream } from "@/hooks/useStudyStream"
 
 function LoadingSkeleton() {
   return (
-    <div className="space-y-4">
-      <div className="h-8 w-48 animate-pulse rounded bg-surface" />
-      <div className="h-4 w-96 animate-pulse rounded bg-surface" />
-      <div className="space-y-2">
-        {Array.from({ length: 3 }).map((_, i) => (
-          <div key={i} className="h-20 animate-pulse rounded-lg bg-surface" />
-        ))}
+    <div className="mx-auto w-full max-w-3xl px-8 py-10">
+      <LumDivider strength="faint" />
+      <div className="mt-8 space-y-4">
+        <NebCard padding="20px 22px" className="study-skeleton-pulse" />
+        <NebCard padding="20px 22px" className="study-skeleton-pulse" />
+        <NebCard padding="20px 22px" className="study-skeleton-pulse" />
       </div>
     </div>
   )
 }
 
-function ErrorState({ message }: { message: string }) {
-  return (
-    <div className="py-15 text-center">
-      <p className="text-sm text-nebula-rose">{message}</p>
-    </div>
-  )
-}
-
-
-function ReadingProgress() {
-  const [progress, setProgress] = useState(0)
-
-  useEffect(() => {
-    function handleScroll() {
-      const scrollTop = window.scrollY
-      const docHeight = document.body.scrollHeight - window.innerHeight
-      const scrollPercent = docHeight > 0 ? (scrollTop / docHeight) * 100 : 0
-      setProgress(scrollPercent)
-    }
-
-    window.addEventListener("scroll", handleScroll, { passive: true })
-    return () => window.removeEventListener("scroll", handleScroll)
-  }, [])
-
-  return (
-    <div className="fixed left-0 right-0 top-0 z-50 h-1 bg-background">
-      <div
-        className="relative h-full bg-nebula-primary transition-all duration-150"
-        style={{ width: `${progress}%` }}
-      >
-        {progress > 0 && progress < 100 && (
-          <div className="absolute right-0 top-1/2 h-3 w-6 -translate-y-1/2 rounded-full bg-nebula-primary/60 blur-md" />
-        )}
-      </div>
-    </div>
-  )
-}
-
-function Header({
-  folderPath,
-  study,
-  onBack,
-  onFolderClick,
-  onDelete,
+function ErrorState({
+  message,
+  onRetry,
 }: {
-  folderPath: FolderPathItem[]
-  study: StudyDetail
-  onBack: () => void
-  onFolderClick: (folder: FolderPathItem, index: number) => void
-  onDelete: () => void
+  message: string
+  onRetry?: () => void
 }) {
   return (
-    <div className="mb-6">
-      <div className="mb-4 flex items-center justify-between">
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={onBack}
-          className="pl-0 text-text-muted hover:text-foreground hover:pl-0"
+    <div className="mx-auto w-full max-w-2xl px-8 py-16">
+      <NebCard
+        padding="22px 24px"
+        style={{
+          boxShadow:
+            "inset 0 0 0 1px rgba(255, 255, 255, 0.06), 0 0 40px -8px var(--warning-soft), 0 30px 80px -40px rgba(0, 0, 0, 0.6)",
+        }}
+      >
+        <Eyebrow>Error</Eyebrow>
+        <p
+          className="serif mt-2 text-fg"
+          style={{ fontSize: 17, lineHeight: 1.5 }}
         >
-          ← Back
-        </Button>
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={onDelete}
-          className="text-text-muted hover:text-nebula-rose"
-          title="Delete study"
-        >
-          <Trash2 className="size-4" />
-        </Button>
-      </div>
-
-      <div className="flex flex-col gap-3">
-        <div className="flex items-center gap-2 text-xs text-text-muted">
-          {folderPath.length > 0 && (
-            <span className="flex items-center gap-1">
-              {folderPath.map((f, i) => (
-                <span key={f.id} className="flex items-center gap-1">
-                  {i > 0 && <span>/</span>}
-                  <button
-                    onClick={() => onFolderClick(f, i)}
-                    className="hover:text-foreground transition-colors"
-                  >
-                    {f.name}
-                  </button>
-                </span>
-              ))}
-              <span>/</span>
-            </span>
-          )}
-          {study.total_slides !== null && (
-            <>
-              <span className="font-sans">{study.total_slides} slides</span>
-              <span>·</span>
-            </>
-          )}
-          <span className="font-sans">{study.language.toUpperCase()}</span>
-        </div>
-      </div>
+          {message}
+        </p>
+        {onRetry && (
+          <button
+            type="button"
+            onClick={onRetry}
+            className="mt-4 rounded-full px-4 py-1.5 text-fg transition-colors hover:bg-fg/10"
+            style={{
+              fontSize: 13,
+              boxShadow: "inset 0 0 0 1px rgba(255, 255, 255, 0.18)",
+            }}
+          >
+            Try again
+          </button>
+        )}
+      </NebCard>
     </div>
   )
 }
 
-function StudyTitle({ title }: { title: string | null }) {
-  if (!title) return null
-
+function InlineError({ message }: { message: string }) {
   return (
-    <h1 className="mb-2 text-[24px] font-semibold leading-[32px] text-foreground">
-      {title}
-    </h1>
+    <div className="my-5">
+      <NebCard
+        padding="18px 20px"
+        style={{
+          boxShadow:
+            "inset 0 0 0 1px rgba(255, 255, 255, 0.06), 0 0 40px -8px var(--warning-soft), 0 30px 80px -40px rgba(0, 0, 0, 0.6)",
+        }}
+      >
+        <Eyebrow>Error</Eyebrow>
+        <p
+          className="serif mt-1.5 text-fg-secondary"
+          style={{ fontSize: 14.5, lineHeight: 1.55 }}
+        >
+          {message}
+        </p>
+      </NebCard>
+    </div>
   )
+}
+
+function EmptyState() {
+  return (
+    <div className="my-10 flex justify-center">
+      <NebCard padding="22px 28px">
+        <p
+          className="serif italic text-fg-muted"
+          style={{ fontSize: 16, lineHeight: 1.55 }}
+        >
+          Nothing here yet.
+        </p>
+      </NebCard>
+    </div>
+  )
+}
+
+function useIsDesktop(query = "(min-width: 1024px)") {
+  const [isDesktop, setIsDesktop] = useState(() => {
+    if (typeof window === "undefined") return false
+    return window.matchMedia(query).matches
+  })
+
+  useEffect(() => {
+    if (typeof window === "undefined") return
+    const media = window.matchMedia(query)
+
+    function onChange(event: MediaQueryListEvent) {
+      setIsDesktop(event.matches)
+    }
+
+    media.addEventListener("change", onChange)
+    return () => media.removeEventListener("change", onChange)
+  }, [query])
+
+  return isDesktop
 }
 
 function StudyBlocks({
@@ -148,7 +145,10 @@ function StudyBlocks({
   onChatBlock?: (block: Block) => void
 }) {
   const sectionColors = useMemo(
-    () => deriveSectionColors(blocks as { type: string; color?: string | null; level?: string | number }[]),
+    () =>
+      deriveSectionColors(
+        blocks as { type: string; color?: string | null; level?: string | number }[],
+      ),
     [blocks],
   )
 
@@ -160,7 +160,8 @@ function StudyBlocks({
         return (
           <AnimatedBlock key={blockId} blockType={blockType}>
             <BlockRenderer
-              block={block}
+              block={block as Block}
+              blockIndex={i}
               sectionColor={sectionColors[i] ?? undefined}
               onChatBlock={onChatBlock}
             />
@@ -168,6 +169,64 @@ function StudyBlocks({
         )
       })}
     </>
+  )
+}
+
+function StudyHeader({ study }: { study: StudyDetail }) {
+  return (
+    <header className="mb-8">
+      {study.title && (
+        <h1
+          className="serif text-fg"
+          style={{
+            fontSize: 44,
+            lineHeight: 1.1,
+            fontWeight: 400,
+            letterSpacing: "-0.025em",
+          }}
+        >
+          {study.title}
+        </h1>
+      )}
+      {study.summary && (
+        <p
+          className="mt-4 max-w-2xl text-fg-secondary"
+          style={{ fontSize: 16, lineHeight: 1.65 }}
+        >
+          {study.summary}
+        </p>
+      )}
+    </header>
+  )
+}
+
+function StudyMetaEyebrow({
+  parentLabel,
+  totalSlides,
+}: {
+  parentLabel: string
+  totalSlides: number | null
+}) {
+  const segments: string[] = []
+  if (parentLabel) segments.push(parentLabel)
+  if (totalSlides !== null) {
+    segments.push(`${totalSlides} ${totalSlides === 1 ? "slide" : "slides"}`)
+  }
+  if (segments.length === 0) return null
+
+  return (
+    <Eyebrow className="mb-6">
+      {segments.map((s, i) => (
+        <span key={i}>
+          {i > 0 && (
+            <span aria-hidden style={{ margin: "0 0.6em" }}>
+              —
+            </span>
+          )}
+          {s}
+        </span>
+      ))}
+    </Eyebrow>
   )
 }
 
@@ -181,19 +240,21 @@ export default function StudyPage() {
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [isChatOpen, setIsChatOpen] = useState(false)
-  const [chatBlockContext, setChatBlockContext] = useState<{ id?: string; type: string } | null>(null)
+  const [chatBlockContext, setChatBlockContext] = useState<
+    { id?: string; type: string } | null
+  >(null)
   const [isDeleteOpen, setIsDeleteOpen] = useState(false)
+  const [isRenameOpen, setIsRenameOpen] = useState(false)
+  const [readerEl, setReaderEl] = useState<HTMLElement | null>(null)
 
-  // The folder path passed via router state (from LibraryPage) is used to
-  // restore context for back navigation and clickable breadcrumb segments.
+  const isDesktop = useIsDesktop()
+  const chatSessions = useChatSessions(id ?? "")
+
   const stateFolderPath: BreadcrumbSegment[] = (
     location.state as { folderPath?: BreadcrumbSegment[] } | null
   )?.folderPath ?? []
 
   function goToLibrary(upToIndex?: number) {
-    // Prefer the router state path (set by LibraryPage when navigating here).
-    // Fall back to the API-provided folderPath so breadcrumb clicks work even
-    // when the user arrives via a direct URL with no router state.
     const basePath: BreadcrumbSegment[] =
       stateFolderPath.length > 0
         ? stateFolderPath
@@ -227,13 +288,8 @@ export default function StudyPage() {
         setStudy(studyData)
         setFolderPath(pathData)
       } catch (err) {
-        const message =
-          err instanceof Error ? err.message : "Failed to load study"
-        if (message.includes("404")) {
-          setError("Study not found")
-        } else {
-          setError(message)
-        }
+        const message = err instanceof Error ? err.message : "Failed to load study"
+        setError(message.includes("404") ? "Study not found" : message)
       } finally {
         setIsLoading(false)
       }
@@ -253,80 +309,214 @@ export default function StudyPage() {
     refetch()
   }, [streamComplete, id])
 
-  if (isLoading) {
+  useEffect(() => {
+    if (!isDesktop) return
+    setIsChatOpen(false)
+  }, [isDesktop])
+
+  const blocks = useMemo(() => (study?.blocks ?? []) as unknown[], [study?.blocks])
+
+  const tocSections = useMemo(
+    () =>
+      deriveToc(
+        blocks as {
+          type: string
+          id?: string
+          level?: 1 | 2 | 3 | "1" | "2" | "3"
+          text?: string
+        }[],
+      ),
+    [blocks],
+  )
+  const tocSectionIds = useMemo(
+    () => tocSections.map((section) => section.id),
+    [tocSections],
+  )
+  const activeSectionId = useActiveSection(
+    tocSectionIds,
+    readerEl,
+  )
+
+  if (isLoading) return <LoadingSkeleton />
+  if (error || !study)
     return (
-      <div className="mx-auto max-w-3xl py-8">
-        <ReadingProgress />
-        <LoadingSkeleton />
-      </div>
+      <ErrorState
+        message={error ?? "Study not found"}
+        onRetry={() => goToLibrary()}
+      />
     )
+
+  function jumpToSection(sectionId: string) {
+    const node = document.getElementById(sectionId)
+    if (!node) return
+    node.scrollIntoView({ behavior: "smooth", block: "start" })
   }
 
-  if (error || !study) {
-    return (
-      <div className="mx-auto max-w-3xl py-8">
-        <ReadingProgress />
-        <ErrorState message={error ?? "Study not found"} />
-      </div>
-    )
-  }
+  const canChat = study.status === "ready" && study.blocks !== null
+  const parentLabel = folderPath[folderPath.length - 1]?.name ?? "Library"
+  const showOutline =
+    study.status === "ready" &&
+    study.blocks !== null &&
+    tocSections.length > 0
 
   return (
-    <div className="mx-auto max-w-3xl py-8">
-      <ReadingProgress />
-      <Header
-        folderPath={folderPath}
-        study={study}
-        onBack={() => goToLibrary()}
-        onFolderClick={(_, i) => goToLibrary(i + 1)}
-        onDelete={() => setIsDeleteOpen(true)}
-      />
-      <StudyTitle title={study.title} />
+    <div className="flex h-dvh w-full">
+      <StudySideRail />
+      <div className="grid h-full min-w-0 flex-1 grid-cols-1 grid-rows-1 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <main className="relative flex min-h-0 flex-col overflow-hidden">
+          {/* Top chrome — never scrolls */}
+          <div className="shrink-0 px-6 py-3 md:px-10 lg:px-14">
+            <div className="mx-auto flex w-full max-w-3xl items-center justify-between gap-4">
+              <button
+                type="button"
+                onClick={() => goToLibrary()}
+                className="shrink-0 text-fg-muted transition-colors hover:text-fg"
+                style={{ fontSize: 12.5 }}
+              >
+                ← {parentLabel}
+              </button>
 
-      {isProcessing && !streamError && (
-        <GenerationProgress progress={progress} />
-      )}
+              {showOutline && (
+                <StudyOutline
+                  sections={tocSections}
+                  activeId={activeSectionId}
+                  onJump={jumpToSection}
+                />
+              )}
 
-      {streamError && (
-        <ErrorState message={streamError} />
-      )}
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  className="flex size-7 shrink-0 items-center justify-center rounded-md text-fg-muted transition-colors hover:bg-fg/10 hover:text-fg"
+                  aria-label="Study options"
+                >
+                  <Ellipsis className="size-4" />
+                </DropdownMenuTrigger>
+                <DropdownMenuPopup>
+                  <DropdownMenuItem onClick={() => setIsRenameOpen(true)}>
+                    <Pencil className="mr-2 inline size-3.5" />
+                    Rename
+                  </DropdownMenuItem>
+                  <DropdownMenuItem variant="destructive" onClick={() => setIsDeleteOpen(true)}>
+                    <Trash2 className="mr-2 inline size-3.5" />
+                    Delete
+                  </DropdownMenuItem>
+                </DropdownMenuPopup>
+              </DropdownMenu>
+            </div>
+          </div>
 
-      {study.status === "failed" && !streamError && (
-        <ErrorState message="Study generation failed" />
-      )}
+          <article
+            ref={setReaderEl}
+            className="min-h-0 flex-1 overflow-y-auto px-6 pb-14 md:px-10 lg:px-14"
+          >
+            <div className="relative mx-auto w-full max-w-3xl">
+              <StudyMetaEyebrow
+                parentLabel={parentLabel}
+                totalSlides={study.total_slides}
+              />
 
-      {study.status === "ready" && study.blocks !== null && (
-        <StudyBlocks
-          blocks={study.blocks}
-          onChatBlock={(block) => {
-            setChatBlockContext({ id: block.id, type: block.type })
-            setIsChatOpen(true)
-          }}
-        />
-      )}
+              <StudyHeader study={study} />
 
-      {/* Chat FAB */}
-      {study.status === "ready" && !isChatOpen && (
+              {study.status === "ready" &&
+                study.blocks !== null &&
+                tocSections.length === 0 && (
+                  <p
+                    className="mb-6 rounded-md px-4 py-3 text-fg-muted"
+                    style={{
+                      fontSize: 13,
+                      background: "rgba(244, 245, 251, 0.03)",
+                    }}
+                  >
+                    Outline unavailable for this study.
+                  </p>
+                )}
+
+              {isProcessing && !streamError && (
+                <GenerationProgress progress={progress} />
+              )}
+
+              {streamError && <InlineError message={streamError} />}
+
+              {study.status === "failed" && !streamError && (
+                <InlineError message="Study generation failed" />
+              )}
+
+              {study.status === "ready" &&
+                study.blocks !== null &&
+                (blocks.length === 0 ? (
+                  <EmptyState />
+                ) : (
+                  <StudyBlocks
+                    blocks={blocks}
+                    onChatBlock={(block) => {
+                      const blockContext = { id: block.id, type: block.type }
+                      setChatBlockContext(blockContext)
+                      if (!isDesktop) {
+                        setIsChatOpen(true)
+                      } else {
+                        chatSessions.openBlockSession(blockContext)
+                      }
+                    }}
+                  />
+                ))}
+            </div>
+          </article>
+        </main>
+
+        {isDesktop && (
+          <aside className="flex h-full min-h-0 flex-col overflow-hidden">
+            {canChat && id ? (
+              <ChatDock
+                activeSession={chatSessions.activeSession}
+                stackedSessions={chatSessions.stackedSessions}
+                onNewChat={chatSessions.startNewSession}
+                onMinimize={chatSessions.minimizeSession}
+                onRestore={chatSessions.restoreSession}
+                onClearContext={chatSessions.clearBlockContext}
+                onSend={chatSessions.sendMessage}
+              />
+            ) : (
+              <div
+                className="flex h-full items-center justify-center px-6 text-center text-fg-muted"
+                style={{ fontSize: 12.5 }}
+              >
+                Tutor unlocks once generation completes.
+              </div>
+            )}
+          </aside>
+        )}
+      </div>
+
+      {canChat && !isDesktop && !isChatOpen && (
         <button
           onClick={() => {
             setChatBlockContext(null)
             setIsChatOpen(true)
           }}
-          className="fixed bottom-6 right-6 z-30 flex size-12 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg transition-transform hover:scale-105 active:scale-95"
+          className="fixed bottom-6 right-6 z-30 flex size-12 items-center justify-center rounded-full bg-fg text-bg shadow-lg transition-transform hover:scale-105 active:scale-95"
           title="Ask AI"
         >
           <MessageCircle className="size-5" />
         </button>
       )}
 
-      {/* Chat Panel */}
-      {isChatOpen && id && (
+      {canChat && !isDesktop && isChatOpen && id && (
         <ChatPanel
           studyId={id}
           blockContext={chatBlockContext}
           onClose={() => setIsChatOpen(false)}
         />
       )}
+
+      <RenameStudyDialog
+        study={
+          isRenameOpen
+            ? { id: id!, title: study.title ?? "" }
+            : null
+        }
+        onOpenChange={(open) => setIsRenameOpen(open)}
+        onRenamed={(_id, newTitle) => setStudy((s) => s ? { ...s, title: newTitle } : s)}
+      />
 
       <DeleteStudyDialog
         study={
@@ -335,7 +525,9 @@ export default function StudyPage() {
             : null
         }
         onOpenChange={(open) => setIsDeleteOpen(open)}
-        onDeleted={() => navigate("/library", { state: { folderPath: stateFolderPath } })}
+        onDeleted={() =>
+          navigate("/library", { state: { folderPath: stateFolderPath } })
+        }
       />
     </div>
   )

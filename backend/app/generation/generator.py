@@ -5,6 +5,7 @@ from google.genai import types
 
 from app.core.config import settings
 from app.core.exceptions import GenerationError
+from app.generation.normalizer import normalize_study_content
 from app.generation.parser import ParsedSlide, ParsedSlides
 from app.generation.prompts import format_system_prompt
 from app.generation.schemas import StudyContent
@@ -72,7 +73,7 @@ def generate_study_content(
     if not response.parsed:
         raise GenerationError("Empty response from Gemini")
 
-    return response.parsed
+    return normalize_study_content(response.parsed)
 
 
 async def generate_study_content_stream(

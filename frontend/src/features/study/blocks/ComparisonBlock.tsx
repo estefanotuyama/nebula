@@ -1,4 +1,5 @@
 import { motion } from "framer-motion"
+import { Eyebrow, NebCard } from "@/components/atmosphere"
 import { useBlockInView } from "@/features/study/useBlockInView"
 import { staggerItemVariants } from "@/features/study/lib/animationVariants"
 import { SourceBadge } from "./SourceBadge"
@@ -17,12 +18,13 @@ interface ComparisonBlockProps {
   }
 }
 
-const colorMap: Record<string, string> = {
-  accent: "text-nebula-cyan",
-  muted: "text-text-muted",
-}
-
-function CardsLayout({ columns, isInView }: { columns: ComparisonBlockProps["block"]["columns"]; isInView: boolean }) {
+function CardsLayout({
+  columns,
+  isInView,
+}: {
+  columns: ComparisonBlockProps["block"]["columns"]
+  isInView: boolean
+}) {
   return (
     <motion.div
       className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3"
@@ -37,47 +39,61 @@ function CardsLayout({ columns, isInView }: { columns: ComparisonBlockProps["blo
       }}
     >
       {columns.map((col, idx) => (
-        <motion.div
-          key={idx}
-          className="rounded-lg border border-border bg-surface p-4"
-          variants={staggerItemVariants}
-        >
-          <div
-            className={`mb-3 border-b border-border pb-2 text-center font-semibold break-words ${
-              col.color ? colorMap[col.color] || "text-foreground" : "text-foreground"
-            }`}
-          >
-            {col.label}
-          </div>
-          <div className="space-y-2">
-            {col.items.map((item, itemIdx) => (
-              <div key={itemIdx} className="text-sm">
-                <span className="text-text-muted">{item.dimension}</span>
-                <p className="mt-0.5 break-words text-text-secondary">{item.value}</p>
-              </div>
-            ))}
-          </div>
+        <motion.div key={idx} variants={staggerItemVariants}>
+          <NebCard padding="20px 22px">
+            <Eyebrow>{col.label}</Eyebrow>
+            <div className="mt-3 flex flex-col gap-3">
+              {col.items.map((item, itemIdx) => (
+                <div key={itemIdx}>
+                  <p
+                    className="mono m-0 text-fg-faint uppercase"
+                    style={{ fontSize: 10.5, letterSpacing: "0.1em" }}
+                  >
+                    {item.dimension}
+                  </p>
+                  <p
+                    className="mt-1 break-words text-fg-secondary"
+                    style={{ fontSize: 13.5, lineHeight: 1.5 }}
+                  >
+                    {item.value}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </NebCard>
         </motion.div>
       ))}
     </motion.div>
   )
 }
 
-function TableLayout({ columns }: { columns: ComparisonBlockProps["block"]["columns"] }) {
+function TableLayout({
+  columns,
+}: {
+  columns: ComparisonBlockProps["block"]["columns"]
+}) {
   const maxItems = Math.max(...columns.map((col) => col.items.length))
 
   return (
-    <div className="overflow-x-auto">
+    <NebCard padding={0}>
       <table className="w-full border-collapse text-sm">
         <thead>
           <tr>
-            <th className="border-b border-border bg-surface-subtle p-3 text-left font-medium text-text-muted" />
+            <th
+              className="p-3 text-left"
+              style={{
+                borderBottom: "1px solid rgba(244, 245, 251, 0.08)",
+              }}
+            />
             {columns.map((col, idx) => (
               <th
                 key={idx}
-                className={`border-b border-border bg-surface-subtle p-3 text-center font-semibold break-words ${
-                  col.color ? colorMap[col.color] || "text-foreground" : "text-foreground"
-                }`}
+                className="serif break-words p-3 text-center text-fg"
+                style={{
+                  fontSize: 14,
+                  fontWeight: 500,
+                  borderBottom: "1px solid rgba(244, 245, 251, 0.08)",
+                }}
               >
                 {col.label}
               </th>
@@ -86,12 +102,27 @@ function TableLayout({ columns }: { columns: ComparisonBlockProps["block"]["colu
         </thead>
         <tbody>
           {Array.from({ length: maxItems }, (_, itemIdx) => (
-            <tr key={itemIdx} className="border-b border-border/50">
-              <td className="p-3 break-words text-text-muted">
+            <tr
+              key={itemIdx}
+              style={{
+                borderTop:
+                  itemIdx === 0
+                    ? undefined
+                    : "1px solid rgba(244, 245, 251, 0.05)",
+              }}
+            >
+              <td
+                className="mono p-3 uppercase break-words text-fg-faint"
+                style={{ fontSize: 10.5, letterSpacing: "0.1em" }}
+              >
                 {columns[0]?.items[itemIdx]?.dimension ?? ""}
               </td>
               {columns.map((col, colIdx) => (
-                <td key={colIdx} className="p-3 text-center break-words text-text-secondary">
+                <td
+                  key={colIdx}
+                  className="break-words p-3 text-center text-fg-secondary"
+                  style={{ fontSize: 13.5 }}
+                >
                   {col.items[itemIdx]?.value ?? "\u2014"}
                 </td>
               ))}
@@ -99,7 +130,7 @@ function TableLayout({ columns }: { columns: ComparisonBlockProps["block"]["colu
           ))}
         </tbody>
       </table>
-    </div>
+    </NebCard>
   )
 }
 
@@ -107,9 +138,19 @@ export function ComparisonBlock({ block }: ComparisonBlockProps) {
   const { ref, isInView } = useBlockInView()
 
   return (
-    <div ref={ref} className="group my-4">
+    <div ref={ref} className="group my-5">
       {block.title && (
-        <h3 className="mb-3 text-[16px] font-semibold leading-[26px] text-foreground">{block.title}</h3>
+        <h3
+          className="serif mb-4 text-fg"
+          style={{
+            fontSize: 22,
+            lineHeight: 1.25,
+            fontWeight: 500,
+            letterSpacing: "-0.015em",
+          }}
+        >
+          {block.title}
+        </h3>
       )}
       {block.layout === "cards" ? (
         <CardsLayout columns={block.columns} isInView={isInView} />

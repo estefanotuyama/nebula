@@ -1,4 +1,4 @@
-import { lazy, Suspense } from "react"
+import { lazy, Suspense, type ComponentType } from "react"
 import { MessageCircle } from "lucide-react"
 import type { NebulaColor } from "@/features/study/lib/sectionColors"
 import { HeadingBlock } from "./HeadingBlock"
@@ -49,6 +49,9 @@ type Block =
 
 interface BlockRendererProps {
   block: Block
+  // Index of this block in the study — used to derive a stable section id
+  // (heading-only) so the TOC rail can scroll-jump and observe in-view.
+  blockIndex?: number
   sectionColor?: NebulaColor
   onChatBlock?: (block: Block) => void
 }
@@ -74,15 +77,24 @@ const blockMap = {
 
 const chatExcludedTypes = new Set(["heading"])
 
-export function BlockRenderer({ block, sectionColor, onChatBlock }: BlockRendererProps) {
-  const Component = blockMap[block.type as keyof typeof blockMap]
+export function BlockRenderer({ block, blockIndex, sectionColor, onChatBlock }: BlockRendererProps) {
+  const Component = blockMap[block.type as keyof typeof blockMap] as
+    | ComponentType<{ block: Block; sectionColor?: NebulaColor }>
+    | undefined
   if (!Component) return null
 
   const showChatAction = onChatBlock && !chatExcludedTypes.has(block.type)
 
+  // Tag heading blocks with a stable DOM id so the TOC rail can jump/track.
+  // We mirror the same id derivation in deriveToc().
+  const sectionId =
+    block.type === "heading"
+      ? (block.id ?? (blockIndex !== undefined ? `section-${blockIndex}` : undefined))
+      : undefined
+
   return (
-    <div className="group/chat relative">
-      <Component block={block as Parameters<typeof Component>[0]["block"]} sectionColor={sectionColor as never} />
+    <div id={sectionId} className="group/chat relative scroll-mt-12">
+      <Component block={block} sectionColor={sectionColor} />
       {showChatAction && (
         <button
           onClick={() => onChatBlock(block)}

@@ -9,6 +9,7 @@ import {
   type Edge,
 } from "@xyflow/react"
 import dagre from "@dagrejs/dagre"
+import { Eyebrow, NebCard } from "@/components/atmosphere"
 import { useBlockInView } from "@/features/study/useBlockInView"
 import { SourceBadge } from "./SourceBadge"
 
@@ -41,14 +42,31 @@ interface NebulaNodeData {
   [key: string]: unknown
 }
 
-const styleClasses: Record<string, string> = {
-  highlight: "border-2 border-nebula-cyan bg-surface text-foreground",
-  muted: "border border-nebula-rose/50 bg-surface-subtle text-text-muted",
-  default: "border border-border bg-surface text-foreground",
+const nodeStyleMap: Record<
+  NebulaNodeData["nodeStyle"],
+  { background: string; boxShadow: string; color: string }
+> = {
+  highlight: {
+    background: "rgba(244, 245, 251, 0.06)",
+    boxShadow:
+      "inset 0 0 0 1px rgba(244, 245, 251, 0.18), 0 0 24px -8px rgba(244, 245, 251, 0.18)",
+    color: "var(--fg)",
+  },
+  muted: {
+    background: "rgba(244, 245, 251, 0.02)",
+    boxShadow: "inset 0 0 0 1px rgba(244, 245, 251, 0.05)",
+    color: "var(--fg-muted)",
+  },
+  default: {
+    background: "rgba(244, 245, 251, 0.03)",
+    boxShadow: "inset 0 0 0 1px rgba(244, 245, 251, 0.08)",
+    color: "var(--fg-secondary)",
+  },
 }
 
 const NebulaNode = memo(({ data }: { data: NebulaNodeData }) => {
   const isHorizontal = data.direction === "LR"
+  const tone = nodeStyleMap[data.nodeStyle] ?? nodeStyleMap.default
   return (
     <>
       <Handle
@@ -56,7 +74,16 @@ const NebulaNode = memo(({ data }: { data: NebulaNodeData }) => {
         position={isHorizontal ? Position.Left : Position.Top}
         className="!opacity-0"
       />
-      <div className={`max-w-[12.5rem] rounded-md px-4 py-2 text-center text-sm font-medium whitespace-normal break-words ${styleClasses[data.nodeStyle] ?? styleClasses.default}`}>
+      <div
+        className="serif max-w-[12.5rem] rounded-md px-4 py-2 text-center whitespace-normal break-words"
+        style={{
+          fontSize: 13.5,
+          fontWeight: 500,
+          background: tone.background,
+          boxShadow: tone.boxShadow,
+          color: tone.color,
+        }}
+      >
         {data.label}
       </div>
       <Handle
@@ -191,38 +218,61 @@ export function DiagramBlock({ block }: DiagramBlockProps) {
     : null
 
   return (
-    <div ref={ref} className="group my-4">
+    <div ref={ref} className="group my-5">
       {block.title && (
-        <h3 className="mb-3 text-[16px] font-semibold leading-[26px] text-foreground">{block.title}</h3>
+        <h3
+          className="serif mb-3 text-fg"
+          style={{
+            fontSize: 22,
+            fontWeight: 500,
+            lineHeight: 1.25,
+            letterSpacing: "-0.015em",
+          }}
+        >
+          {block.title}
+        </h3>
       )}
 
-      <div className="rounded-lg border border-border bg-surface-subtle" style={{ height: containerHeight }}>
-        <ReactFlowProvider>
-          <ReactFlow
-            nodes={visibleNodes}
-            edges={visibleEdges}
-            nodeTypes={nodeTypes}
-            onNodeClick={(_, node) =>
-              setSelectedNode(selectedNode === node.id ? null : node.id)
-            }
-            fitView
-            fitViewOptions={{ padding: 0.2 }}
-            nodesDraggable={false}
-            nodesConnectable={false}
-            elementsSelectable={false}
-            panOnDrag
-            zoomOnScroll
-            preventScrolling
-            proOptions={{ hideAttribution: true }}
-          >
-            <Controls showInteractive={false} />
-          </ReactFlow>
-        </ReactFlowProvider>
-      </div>
+      <NebCard padding={0}>
+        <div style={{ height: containerHeight }}>
+          <ReactFlowProvider>
+            <ReactFlow
+              nodes={visibleNodes}
+              edges={visibleEdges}
+              nodeTypes={nodeTypes}
+              onNodeClick={(_, node) =>
+                setSelectedNode(selectedNode === node.id ? null : node.id)
+              }
+              fitView
+              fitViewOptions={{ padding: 0.2 }}
+              nodesDraggable={false}
+              nodesConnectable={false}
+              elementsSelectable={false}
+              panOnDrag
+              zoomOnScroll
+              preventScrolling
+              proOptions={{ hideAttribution: true }}
+            >
+              <Controls showInteractive={false} />
+            </ReactFlow>
+          </ReactFlowProvider>
+        </div>
+      </NebCard>
 
       {selectedData?.description && (
-        <div className="mt-3 rounded-lg border border-nebula-cyan/30 bg-nebula-cyan-bg p-3">
-          <p className="text-sm text-text-secondary">
+        <div
+          className="mt-3 rounded-md px-4 py-3"
+          style={{
+            background: "rgba(244, 245, 251, 0.03)",
+            boxShadow:
+              "inset 0 0 0 1px rgba(244, 245, 251, 0.06), 0 0 30px -10px var(--info-soft)",
+          }}
+        >
+          <Eyebrow as="span">{selectedData.label}</Eyebrow>
+          <p
+            className="mt-1.5 text-fg-secondary"
+            style={{ fontSize: 14, lineHeight: 1.6 }}
+          >
             {selectedData.description}
           </p>
         </div>

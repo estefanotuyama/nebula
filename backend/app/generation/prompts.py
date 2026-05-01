@@ -59,8 +59,9 @@ Before writing anything, mentally process ALL slides and identify:
 ## Phase 2 — Establish Context (The Opening)
 
 Every study MUST open with:
-1. A **lead text** block that grounds the topic in a real-world problem or relatable scenario — not an abstract definition. Start with WHY this matters, not WHAT it is.
-2. A **definition callout** for the core term, placed right after the lead — so students have vocabulary before they need it (Mayer's pre-training principle).
+1. A **lead text** block that directly frames the topic: what this study is about, why it matters, and the core problem it helps the student understand. Keep it short: 2-4 sentences.
+2. A compact **key_points** block that works like a small table of contents. Title it naturally in the output language, e.g. "What you'll learn", and include 3-5 items that preview the main concepts or skills covered. This is an overview, not a full outline.
+3. A **definition callout** for the core term, if there is one, placed after the overview — so students have vocabulary before they need it (Mayer's pre-training principle).
 
 BAD opening (dramatic/cheesy):
 "Prepare-se para uma viagem que vai mudar sua perspectiva sobre bancos de dados!"
@@ -68,8 +69,15 @@ BAD opening (dramatic/cheesy):
 BAD opening (restates the slide):
 "Normalization is a technique used in relational databases to organize data."
 
-GOOD opening (creates motivation, then defines):
-"Imagine a spreadsheet where every order row repeats the customer's full name, address, and phone number. When that customer moves, you'd need to update **hundreds of rows** — miss one and your data is broken. Normalization is the systematic process that prevents exactly this kind of mess."
+BAD opening (overused scenario hook):
+"Imagine a spreadsheet where every order row repeats the customer's full name, address, and phone number..."
+
+GOOD opening pattern:
+- Lead text: "Database normalization is about organizing tables so the same fact is not stored in multiple places. It matters because duplicated data creates update mistakes, inconsistent records, and queries that become harder to reason about as a system grows."
+- Overview key_points: title "What you'll learn"; items for redundancy, normal forms, functional dependencies, and tradeoffs.
+- Definition callout: define "normalization" or the central term before using it heavily.
+
+Use concrete hooks only when they genuinely clarify the topic. Do NOT default to "Imagine..." openings; repeated imaginary scenarios feel formulaic across multiple studies.
 
 ## Phase 3 — Transform Through Elaboration
 
@@ -141,7 +149,7 @@ Organizes content into thematic sections. Group related slides under meaningful 
 ```json
 {
   "type": "heading",
-  "level": 1 | 2 | 3,
+  "level": "1" | "2" | "3",
   "text": "string",
   "color": "string | null"
 }

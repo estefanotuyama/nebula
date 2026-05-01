@@ -13,6 +13,13 @@ def validate_study_content(
         errors.append("No blocks generated")
         return errors
 
+    has_outline_heading = any(
+        block.type == "heading" and block.level in {"1", "2"}
+        for block in content.blocks
+    )
+    if not has_outline_heading:
+        errors.append("No outline headings generated")
+
     seen_ids: set[str] = set()
     for block in content.blocks:
         if block.id in seen_ids:

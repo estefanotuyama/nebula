@@ -1,6 +1,6 @@
 import { useState } from "react"
-import type { NebulaColor } from "@/features/study/lib/sectionColors"
-import { sectionColorMap } from "@/features/study/lib/sectionColors"
+import { motion } from "framer-motion"
+import { Eyebrow, NebCard } from "@/components/atmosphere"
 import { InlineMarkdown } from "./InlineMarkdown"
 import { SourceBadge } from "./SourceBadge"
 
@@ -12,41 +12,63 @@ interface PredictRevealBlockProps {
     answer: string
     source_slides: number[]
   }
-  sectionColor?: NebulaColor
 }
 
-export function PredictRevealBlock({ block, sectionColor }: PredictRevealBlockProps) {
+export function PredictRevealBlock({ block }: PredictRevealBlockProps) {
   const [revealed, setRevealed] = useState(false)
-  const colorClasses = sectionColor ? sectionColorMap[sectionColor] : null
 
   return (
-    <div className={`group my-4 rounded-[10px] ${colorClasses ? `border-l-2 ${colorClasses.borderLeft} ${colorClasses.bg}` : "border border-border bg-surface"} p-[22px]`}>
-      <p className="mb-4 text-sm font-semibold text-foreground">
-        {block.question}
-      </p>
-
-      {block.hint && (
-        <p className="mb-4 text-[13px] italic text-text-muted">
-          {block.hint}
+    <div className="group my-5">
+      <NebCard padding="22px 24px">
+        <Eyebrow>Predict & reveal</Eyebrow>
+        <p
+          className="serif mt-3 mb-4 text-fg"
+          style={{ fontSize: 17, fontWeight: 500, lineHeight: 1.4 }}
+        >
+          {block.question}
         </p>
-      )}
 
-      <button
-        type="button"
-        onClick={() => setRevealed((prev) => !prev)}
-        className="rounded-lg bg-surface-subtle px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-border"
-      >
-        {revealed ? "Hide Answer" : "Reveal Answer"}
-      </button>
-
-      {revealed && (
-        <div className="mt-3 rounded-lg border border-border bg-surface-subtle px-4 py-3">
-          <p className="text-[13px] leading-relaxed text-text-secondary">
-            <InlineMarkdown>{block.answer}</InlineMarkdown>
+        {block.hint && (
+          <p
+            className="serif mb-4 italic text-fg-muted"
+            style={{ fontSize: 14, lineHeight: 1.55 }}
+          >
+            {block.hint}
           </p>
-        </div>
-      )}
+        )}
 
+        <button
+          type="button"
+          onClick={() => setRevealed((prev) => !prev)}
+          className="rounded-full px-4 py-1.5 text-fg transition-colors hover:bg-fg/10"
+          style={{
+            fontSize: 13,
+            boxShadow: "inset 0 0 0 1px rgba(255, 255, 255, 0.18)",
+          }}
+        >
+          {revealed ? "Hide Answer" : "Reveal Answer"}
+        </button>
+
+        {revealed && (
+          <motion.div
+            className="mt-4 rounded-md px-4 py-3"
+            style={{
+              background: "rgba(244, 245, 251, 0.03)",
+              boxShadow: "inset 0 0 0 1px rgba(244, 245, 251, 0.06)",
+            }}
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.35, ease: "easeOut" }}
+          >
+            <p
+              className="text-fg-secondary"
+              style={{ fontSize: 14, lineHeight: 1.6 }}
+            >
+              <InlineMarkdown>{block.answer}</InlineMarkdown>
+            </p>
+          </motion.div>
+        )}
+      </NebCard>
       <SourceBadge sourceSlides={block.source_slides} />
     </div>
   )
