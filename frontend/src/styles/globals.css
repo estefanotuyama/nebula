@@ -112,31 +112,30 @@
 
 :root {
   /* === Surfaces (OKLCH) ===
-     Deep indigo void. Slight hue shift across the elevation scale so surfaces
-     feel atmospheric, not flat-stepped. */
-  --bg-deep:        oklch(0.10 0.030 265);   /* page underlayer */
-  --bg:             oklch(0.13 0.030 270);   /* default surface */
-  --bg-elev:        oklch(0.16 0.028 272);   /* lifted regions (chat, modals) */
-  --surface:        oklch(0.18 0.025 272);   /* cards (used sparingly) */
-  --surface-2:      oklch(0.22 0.022 272);   /* hover */
-  --surface-3:      oklch(0.26 0.020 272);   /* pressed */
+     Neutral grey — near-zero chroma for a liquid glass feel. */
+  --bg-deep:        oklch(0.10 0.006 260);   /* page underlayer */
+  --bg:             oklch(0.13 0.006 260);   /* default surface */
+  --bg-elev:        oklch(0.16 0.005 260);   /* lifted regions (chat, modals) */
+  --surface:        oklch(0.18 0.005 260);   /* cards (used sparingly) */
+  --surface-2:      oklch(0.22 0.004 260);   /* hover */
+  --surface-3:      oklch(0.26 0.004 260);   /* pressed */
 
   /* Translucent fills — preferred over hard surfaces */
   --tint-light:     rgba(255, 255, 255, 0.03);
   --tint-lighter:   rgba(255, 255, 255, 0.05);
   --tint-lightest:  rgba(255, 255, 255, 0.08);
 
-  /* Luminous edges — fade-at-ends dividers, not 1px solids */
-  --edge-faint:     rgba(220, 225, 255, 0.06);
-  --edge:           rgba(220, 225, 255, 0.10);
-  --edge-strong:    rgba(220, 225, 255, 0.16);
+  /* Luminous edges — neutral white, no blue cast */
+  --edge-faint:     rgba(220, 220, 220, 0.07);
+  --edge:           rgba(220, 220, 220, 0.11);
+  --edge-strong:    rgba(220, 220, 220, 0.18);
 
-  /* === Text — single warm-white === */
-  --fg:             #f4f5fb;
-  --fg-secondary:   rgba(244, 245, 251, 0.74);
-  --fg-muted:       rgba(244, 245, 251, 0.50);
-  --fg-faint:       rgba(244, 245, 251, 0.28);
-  --fg-ghost:       rgba(244, 245, 251, 0.14);
+  /* === Text — neutral white, no blue cast === */
+  --fg:             #f5f5f5;
+  --fg-secondary:   rgba(245, 245, 245, 0.74);
+  --fg-muted:       rgba(245, 245, 245, 0.50);
+  --fg-faint:       rgba(245, 245, 245, 0.28);
+  --fg-ghost:       rgba(245, 245, 245, 0.14);
 
   /* === Accent (placeholder — TBD) ===
      Currently equals --fg so any reference renders as warm white. */
