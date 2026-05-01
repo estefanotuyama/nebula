@@ -17,8 +17,8 @@ export function TextBlock({ block }: TextBlockProps) {
     <div className="group mt-1 mb-1">
       {isLead ? (
         <p
-          className="serif m-0 italic text-fg-secondary"
-          style={{ fontSize: 18, lineHeight: 1.55 }}
+          className="m-0 text-fg"
+          style={{ fontSize: 17, lineHeight: 1.65, fontWeight: 400 }}
         >
           <InlineMarkdown>{block.content}</InlineMarkdown>
         </p>

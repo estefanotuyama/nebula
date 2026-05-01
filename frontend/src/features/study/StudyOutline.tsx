@@ -178,17 +178,18 @@ export function StudyOutline({ sections, activeId, onJump }: StudyOutlineProps) 
   }
 
   return (
-    <>
-      <div className="sticky top-0 z-[6] -ml-2 mb-6 hidden lg:block">
-        <button
+    <div className="relative">
+      <button
           ref={pillRef}
           type="button"
           onClick={toggleOverlay}
           className="inline-flex max-w-full items-center gap-2.5 rounded-full px-3.5 py-2 text-fg transition-colors hover:bg-fg/5 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg-muted"
           style={{
             fontSize: 12.5,
-            background: "rgba(244, 245, 251, 0.04)",
-            boxShadow: "inset 0 0 0 1px rgba(244, 245, 251, 0.08)",
+            background: "rgba(244, 245, 251, 0.05)",
+            backdropFilter: "blur(12px)",
+            WebkitBackdropFilter: "blur(12px)",
+            boxShadow: "inset 0 1px 0 rgba(255,255,255,0.10), inset 0 0 0 1px rgba(244, 245, 251, 0.08)",
           }}
           aria-haspopup="dialog"
           aria-expanded={isOpen}
@@ -212,17 +213,6 @@ export function StudyOutline({ sections, activeId, onJump }: StudyOutlineProps) 
           >
             {activeSection.label}
           </span>
-          <span
-            className="h-3 w-px"
-            style={{ background: "rgba(244, 245, 251, 0.10)" }}
-            aria-hidden
-          />
-          <span
-            className="mono text-fg-faint"
-            style={{ fontSize: 10.5, letterSpacing: "0.04em" }}
-          >
-            {pad2(readCount)} / {pad2(sections.length)}
-          </span>
           <ChevronDown
             className="size-3 text-fg-faint"
             aria-hidden
@@ -237,7 +227,6 @@ export function StudyOutline({ sections, activeId, onJump }: StudyOutlineProps) 
             O
           </span>
         </button>
-      </div>
 
       {isOpen && (
         <>
@@ -253,7 +242,7 @@ export function StudyOutline({ sections, activeId, onJump }: StudyOutlineProps) 
             role="dialog"
             aria-modal="true"
             aria-labelledby="study-outline-title"
-            className="absolute left-0 top-12 z-20 hidden max-h-[80%] w-[22.5rem] flex-col animate-in fade-in slide-in-from-top-1 duration-150 lg:flex"
+            className="absolute left-1/2 top-full z-20 mt-2 hidden max-h-[80vh] w-[22.5rem] -translate-x-1/2 flex-col animate-in fade-in slide-in-from-top-1 duration-150 lg:flex"
           >
             <NebCard padding="14px 16px">
               <div className="mb-3 flex items-center justify-between px-1">
@@ -334,6 +323,6 @@ export function StudyOutline({ sections, activeId, onJump }: StudyOutlineProps) 
           </div>
         </>
       )}
-    </>
+    </div>
   )
 }

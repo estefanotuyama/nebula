@@ -1,11 +1,18 @@
 import { useEffect, useMemo, useState } from "react"
 import { useParams, useNavigate, useLocation } from "react-router"
-import { MessageCircle, Trash2 } from "lucide-react"
+import { Ellipsis, MessageCircle, Pencil, Trash2 } from "lucide-react"
 
 import { Eyebrow, LumDivider, NebCard } from "@/components/atmosphere"
 import { apiFetch, type StudyDetail, type FolderPathItem } from "@/lib/api"
 import type { BreadcrumbSegment } from "@/features/library/LibraryBreadcrumb"
 import { DeleteStudyDialog } from "@/features/library/DeleteStudyDialog"
+import { RenameStudyDialog } from "@/features/library/RenameStudyDialog"
+import {
+  DropdownMenu,
+  DropdownMenuItem,
+  DropdownMenuPopup,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import { BlockRenderer, type Block } from "@/features/study/blocks/BlockRenderer"
 import { AnimatedBlock } from "@/features/study/blocks/AnimatedBlock"
 import { deriveSectionColors } from "@/features/study/lib/sectionColors"
@@ -165,48 +172,30 @@ function StudyBlocks({
   )
 }
 
-function StudyHeader({
-  study,
-  onDelete,
-}: {
-  study: StudyDetail
-  onDelete: () => void
-}) {
+function StudyHeader({ study }: { study: StudyDetail }) {
   return (
-    <header className="mb-8 flex items-start justify-between gap-4">
-      <div className="min-w-0">
-        {study.title && (
-          <h1
-            className="serif text-fg"
-            style={{
-              fontSize: 44,
-              lineHeight: 1.1,
-              fontWeight: 400,
-              letterSpacing: "-0.025em",
-            }}
-          >
-            {study.title}
-          </h1>
-        )}
-        {study.summary && (
-          <p
-            className="serif mt-3 max-w-2xl text-fg-secondary italic"
-            style={{ fontSize: 18, lineHeight: 1.55 }}
-          >
-            {study.summary}
-          </p>
-        )}
-      </div>
-      <div className="shrink-0 pt-1">
-        <button
-          onClick={onDelete}
-          className="flex size-8 items-center justify-center rounded-md text-fg-muted transition-colors hover:bg-fg/10 hover:text-warning"
-          title="Delete study"
-          aria-label="Delete study"
+    <header className="mb-8">
+      {study.title && (
+        <h1
+          className="serif text-fg"
+          style={{
+            fontSize: 44,
+            lineHeight: 1.1,
+            fontWeight: 400,
+            letterSpacing: "-0.025em",
+          }}
         >
-          <Trash2 className="size-4" />
-        </button>
-      </div>
+          {study.title}
+        </h1>
+      )}
+      {study.summary && (
+        <p
+          className="mt-4 max-w-2xl text-fg-secondary"
+          style={{ fontSize: 16, lineHeight: 1.65 }}
+        >
+          {study.summary}
+        </p>
+      )}
     </header>
   )
 }
@@ -255,6 +244,7 @@ export default function StudyPage() {
     { id?: string; type: string } | null
   >(null)
   const [isDeleteOpen, setIsDeleteOpen] = useState(false)
+  const [isRenameOpen, setIsRenameOpen] = useState(false)
   const [readerEl, setReaderEl] = useState<HTMLElement | null>(null)
 
   const isDesktop = useIsDesktop()
@@ -374,15 +364,13 @@ export default function StudyPage() {
       <StudySideRail />
       <div className="grid h-full min-w-0 flex-1 grid-cols-1 grid-rows-1 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <main className="relative flex min-h-0 flex-col overflow-hidden">
-          <article
-            ref={setReaderEl}
-            className="min-h-0 flex-1 overflow-y-auto px-6 pt-8 pb-14 md:px-10 lg:px-14"
-          >
-            <div className="relative mx-auto w-full max-w-3xl">
+          {/* Top chrome — never scrolls */}
+          <div className="shrink-0 px-6 py-3 md:px-10 lg:px-14">
+            <div className="mx-auto flex w-full max-w-3xl items-center justify-between gap-4">
               <button
                 type="button"
                 onClick={() => goToLibrary()}
-                className="mb-6 text-left text-fg-muted transition-colors hover:text-fg"
+                className="shrink-0 text-fg-muted transition-colors hover:text-fg"
                 style={{ fontSize: 12.5 }}
               >
                 ← {parentLabel}
@@ -396,15 +384,38 @@ export default function StudyPage() {
                 />
               )}
 
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  className="flex size-7 shrink-0 items-center justify-center rounded-md text-fg-muted transition-colors hover:bg-fg/10 hover:text-fg"
+                  aria-label="Study options"
+                >
+                  <Ellipsis className="size-4" />
+                </DropdownMenuTrigger>
+                <DropdownMenuPopup>
+                  <DropdownMenuItem onClick={() => setIsRenameOpen(true)}>
+                    <Pencil className="mr-2 inline size-3.5" />
+                    Rename
+                  </DropdownMenuItem>
+                  <DropdownMenuItem variant="destructive" onClick={() => setIsDeleteOpen(true)}>
+                    <Trash2 className="mr-2 inline size-3.5" />
+                    Delete
+                  </DropdownMenuItem>
+                </DropdownMenuPopup>
+              </DropdownMenu>
+            </div>
+          </div>
+
+          <article
+            ref={setReaderEl}
+            className="min-h-0 flex-1 overflow-y-auto px-6 pb-14 md:px-10 lg:px-14"
+          >
+            <div className="relative mx-auto w-full max-w-3xl">
               <StudyMetaEyebrow
                 parentLabel={parentLabel}
                 totalSlides={study.total_slides}
               />
 
-              <StudyHeader
-                study={study}
-                onDelete={() => setIsDeleteOpen(true)}
-              />
+              <StudyHeader study={study} />
 
               {study.status === "ready" &&
                 study.blocks !== null &&
@@ -496,6 +507,16 @@ export default function StudyPage() {
           onClose={() => setIsChatOpen(false)}
         />
       )}
+
+      <RenameStudyDialog
+        study={
+          isRenameOpen
+            ? { id: id!, title: study.title ?? "" }
+            : null
+        }
+        onOpenChange={(open) => setIsRenameOpen(open)}
+        onRenamed={(_id, newTitle) => setStudy((s) => s ? { ...s, title: newTitle } : s)}
+      />
 
       <DeleteStudyDialog
         study={
