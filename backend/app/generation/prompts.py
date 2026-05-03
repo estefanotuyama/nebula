@@ -1009,7 +1009,7 @@ SLIDE_GROUNDING_GUIDELINE = '''## 1. GROUNDING (Non-negotiable)
 Every block must be traceable to specific slide(s) via `source_slides`. Do NOT add information that isn't in the slides. If a slide is too sparse, say so honestly: "This topic was briefly introduced in the slides; the explanation here stays close to what was covered."'''
 
 TOPIC_GROUNDING_GUIDELINE = """## 1. GROUNDING (Non-negotiable)
-Every block must be grounded in the topic the student described. Don't fabricate specific data, statistics, or quotes. If the student's request is broad, make pedagogical choices about what to cover and announce them in the lead text. Use `source_slides: [1]` on every block as a no-op marker because the schema still requires at least one source slide."""
+Every block must be grounded in the topic the student described. Don't fabricate specific data, statistics, or quotes. If the student's request is broad, make pedagogical choices about what to cover and announce them in the lead text. Use exactly `source_slides: [1]` on every block as a no-op marker because the schema still requires at least one source slide. Never use `source_slides` to represent topic numbers, sections, or ordering."""
 
 
 def build_user_message(parsed: ParsedSlides) -> str:

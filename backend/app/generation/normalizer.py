@@ -28,6 +28,14 @@ def normalize_study_content(content: StudyContent) -> StudyContent:
     return content.model_copy(update={"blocks": blocks})
 
 
+def normalize_topic_source_markers(content: StudyContent) -> StudyContent:
+    """Use the virtual source marker required by the shared block schema."""
+    blocks = [
+        block.model_copy(update={"source_slides": [1]}) for block in content.blocks
+    ]
+    return content.model_copy(update={"blocks": blocks})
+
+
 def _has_outline_heading(content: StudyContent) -> bool:
     return any(
         block.type == "heading" and block.level in {"1", "2"}

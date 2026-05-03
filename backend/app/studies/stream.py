@@ -19,7 +19,10 @@ from app.generation.generator import (
     generate_study_content_stream,
     generate_study_content_stream_from_topic,
 )
-from app.generation.normalizer import normalize_study_content
+from app.generation.normalizer import (
+    normalize_study_content,
+    normalize_topic_source_markers,
+)
 from app.generation.parser import ParsedSlides, parse_pdf, parse_pptx
 from app.generation.schemas import StudyContent
 from app.generation.validator import validate_study_content
@@ -165,7 +168,9 @@ async def _generation_pipeline(
                 if not full_message:
                     raise GenerationError("Empty response from Gemini")
 
-                content = _parse_generated_content(full_message)
+                content = normalize_topic_source_markers(
+                    _parse_generated_content(full_message)
+                )
 
                 await publisher.publish(
                     _progress_event("generating", 85, "Content generated")

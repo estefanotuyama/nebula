@@ -1,4 +1,7 @@
-from app.generation.normalizer import normalize_study_content
+from app.generation.normalizer import (
+    normalize_study_content,
+    normalize_topic_source_markers,
+)
 from app.generation.schemas import (
     AnalogyBlock,
     HeadingBlock,
@@ -193,3 +196,30 @@ def test_topic_source_slide_marker_validates_against_single_virtual_slide():
     )
 
     assert validate_study_content(content, total_slides=1) == []
+
+
+def test_normalize_topic_source_markers_replaces_pseudo_slide_numbers():
+    content = StudyContent(
+        title="TCP/IP",
+        summary="How packets move across networks.",
+        blocks=[
+            HeadingBlock(
+                id="blk_01",
+                source_slides=[2],
+                order=1,
+                level="1",
+                text="Packets and Routing",
+            ),
+            TextBlock(
+                id="blk_02",
+                source_slides=[3, 4],
+                order=2,
+                content="Routers forward packets using destination IP addresses.",
+            ),
+        ],
+    )
+
+    normalized = normalize_topic_source_markers(content)
+
+    assert [block.source_slides for block in normalized.blocks] == [[1], [1]]
+    assert validate_study_content(normalized, total_slides=1) == []
