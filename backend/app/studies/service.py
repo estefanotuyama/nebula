@@ -178,6 +178,10 @@ async def create_study_from_topic(
     if not any(message["role"] == "user" for message in transcript):
         raise BadRequestError("Transcript must include at least one user message")
 
+    outline_payload = (
+        data.outline.model_dump(mode="json") if data.outline is not None else None
+    )
+
     study = Study(
         id=uuid.uuid4(),
         folder_id=data.folder_id,
@@ -186,6 +190,7 @@ async def create_study_from_topic(
         source_filename=None,
         source_file_url=None,
         source_text=json.dumps(transcript),
+        source_outline=outline_payload,
         total_slides=1,
         status="processing",
     )

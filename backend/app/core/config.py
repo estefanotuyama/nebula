@@ -14,6 +14,7 @@ class Settings(BaseSettings):
     GEMINI_TEMPERATURE: float = 0.0
     GEMINI_MAX_OUTPUT_TOKENS: int = 65536
     GEMINI_THINKING_BUDGET: int = 1024
+    GEMINI_PLANNER_THINKING_BUDGET: int = 4096
     SUPABASE_URL: str = ""
     SUPABASE_SECRET_KEY: str = ""
     SUPABASE_STORAGE_BUCKET: str = "studydocs"

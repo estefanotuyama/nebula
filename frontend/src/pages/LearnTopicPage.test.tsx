@@ -45,13 +45,34 @@ function renderPage() {
   )
 }
 
+const SAMPLE_OUTLINE = {
+  title: "TCP/IP Foundations",
+  scope_summary: "Covers the layered model and packet flow.",
+  core_insight: "Reliability is built on top of unreliable delivery.",
+  prerequisites: ["basic networking vocabulary"],
+  sections: [
+    {
+      heading: "Why a layered model",
+      color: "violet",
+      learning_goal: "Explain why TCP/IP is split into layers.",
+      concepts: ["abstraction", "modularity"],
+      suggested_blocks: ["text", "callout", "key_points"],
+      pedagogy_notes: "Establish motivation before mechanics.",
+    },
+  ],
+  estimated_block_count: 18,
+}
+
 describe("LearnTopicPage", () => {
-  let createStudyBody: unknown
+  let createStudyBody: { outline?: unknown } | null
+  let planRequestBody: { feedback?: string | null } | null
   let chatResponseText: string
 
   beforeEach(() => {
     createStudyBody = null
+    planRequestBody = null
     chatResponseText = "event: done\ndata: {}\n\n"
+
     vi.stubGlobal(
       "fetch",
       vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -61,6 +82,14 @@ describe("LearnTopicPage", () => {
           return new Response(chatResponseText, {
             status: 200,
             headers: { "Content-Type": "text/event-stream" },
+          })
+        }
+
+        if (url.endsWith("/learn/plan")) {
+          planRequestBody = JSON.parse(String(init?.body))
+          return new Response(JSON.stringify(SAMPLE_OUTLINE), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
           })
         }
 
@@ -84,42 +113,37 @@ describe("LearnTopicPage", () => {
     vi.unstubAllGlobals()
   })
 
-  it("renders the initial assistant greeting and disables generation", () => {
+  it("renders the hero state with no assistant greeting bubble", () => {
     renderPage()
 
+    expect(screen.getByText("What do you want to learn?")).toBeInTheDocument()
     expect(
-      screen.getByText("What would you like to learn about today?"),
+      screen.queryByText("What would you like to learn about today?"),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.getByPlaceholderText("Describe a topic, a concept, or a syllabus…"),
     ).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "Generate now" })).toBeDisabled()
+    // Suggestion chips are present
+    expect(
+      screen.getByRole("button", { name: "Database normalization" }),
+    ).toBeInTheDocument()
   })
 
-  it("posts the transcript and navigates when generating a study", async () => {
+  it("transitions from hero to chat when a user message is sent", async () => {
+    chatResponseText = 'event: token\ndata: {"text":"What focus?"}\n\nevent: done\ndata: {}\n\n'
+
     renderPage()
 
-    await userEvent.type(
-      screen.getByPlaceholderText("Describe what you want to learn..."),
-      "I want to learn TCP/IP{Enter}",
+    await userEvent.click(
+      screen.getByRole("button", { name: "Database normalization" }),
     )
 
     await waitFor(() => {
-      expect(screen.getByRole("button", { name: "Generate now" })).toBeEnabled()
+      expect(screen.getByText("Learn Anything")).toBeInTheDocument()
     })
-
-    await userEvent.click(screen.getByRole("button", { name: "Generate now" }))
-
-    await screen.findByText("Study page")
-
-    expect(createStudyBody).toEqual({
-      transcript: [{ role: "user", content: "I want to learn TCP/IP" }],
-      language: "en",
-      folder_id: "networks",
-    })
-    expect(screen.getByTestId("folder-path")).toHaveTextContent(
-      "Library / Networks",
-    )
   })
 
-  it("automatically creates the study when intake marks the transcript ready", async () => {
+  it("requests a plan when intake signals ready, shows OutlinePreview, and creates study with outline", async () => {
     chatResponseText = [
       'event: token\ndata: {"text":"I have enough context."}\n\n',
       "event: ready\ndata: {}\n\n",
@@ -129,22 +153,63 @@ describe("LearnTopicPage", () => {
     renderPage()
 
     await userEvent.type(
-      screen.getByPlaceholderText("Describe what you want to learn..."),
-      "I want to learn every topic on my networking exam{Enter}",
+      screen.getByPlaceholderText("Describe a topic, a concept, or a syllabus…"),
+      "Teach me TCP/IP{Enter}",
+    )
+
+    // Outline appears
+    await screen.findByText("TCP/IP Foundations")
+    expect(planRequestBody).toMatchObject({
+      transcript: [
+        { role: "user", content: "Teach me TCP/IP" },
+        { role: "assistant", content: "I have enough context." },
+      ],
+      language: "en",
+    })
+
+    await userEvent.click(
+      screen.getByRole("button", { name: /Looks good/ }),
     )
 
     await screen.findByText("Study page")
 
-    expect(createStudyBody).toEqual({
-      transcript: [
-        {
-          role: "user",
-          content: "I want to learn every topic on my networking exam",
-        },
-        { role: "assistant", content: "I have enough context." },
-      ],
+    expect(createStudyBody).not.toBeNull()
+    expect(createStudyBody).toMatchObject({
       language: "en",
       folder_id: "networks",
+      outline: { title: "TCP/IP Foundations" },
+    })
+    expect(screen.getByTestId("folder-path")).toHaveTextContent(
+      "Library / Networks",
+    )
+  })
+
+  it("re-requests the plan with feedback when user clicks Tweak", async () => {
+    chatResponseText = [
+      'event: token\ndata: {"text":"Got it."}\n\n',
+      "event: ready\ndata: {}\n\n",
+      'event: done\ndata: {"ready":true}\n\n',
+    ].join("")
+
+    renderPage()
+
+    await userEvent.type(
+      screen.getByPlaceholderText("Describe a topic, a concept, or a syllabus…"),
+      "Teach me TCP/IP{Enter}",
+    )
+
+    await screen.findByText("TCP/IP Foundations")
+
+    await userEvent.click(
+      screen.getByRole("button", { name: /Tweak the plan/ }),
+    )
+
+    const feedbackBox = await screen.findByPlaceholderText(/What should change/)
+    await userEvent.type(feedbackBox, "Make it shorter")
+    await userEvent.click(screen.getByRole("button", { name: "Replan" }))
+
+    await waitFor(() => {
+      expect(planRequestBody).toMatchObject({ feedback: "Make it shorter" })
     })
   })
 })

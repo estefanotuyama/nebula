@@ -8,7 +8,11 @@ from app.core.config import settings
 from app.core.exceptions import GenerationError
 from app.generation.normalizer import normalize_study_content
 from app.generation.parser import ParsedSlide, ParsedSlides
-from app.generation.prompts import build_topic_user_message, format_system_prompt
+from app.generation.prompts import (
+    build_topic_user_message,
+    build_topic_with_outline_user_message,
+    format_system_prompt,
+)
 from app.generation.schemas import StudyContent
 
 
@@ -42,9 +46,16 @@ def _build_topic_contents(transcript: Sequence[Any]) -> list[types.Part]:
     return [types.Part(text=build_topic_user_message(transcript))]
 
 
+def _build_topic_with_outline_contents(
+    transcript: Sequence[Any],
+    outline: Any,
+) -> list[types.Part]:
+    return [types.Part(text=build_topic_with_outline_user_message(transcript, outline))]
+
+
 def _generation_config(
     language: str,
-    source_type: Literal["file", "topic"],
+    source_type: Literal["file", "topic", "topic_with_outline"],
 ) -> types.GenerateContentConfig:
     thinking_config = None
     if settings.GEMINI_THINKING_BUDGET >= 0:
@@ -159,14 +170,23 @@ async def generate_study_content_stream(
 async def generate_study_content_stream_from_topic(
     transcript: Sequence[Any],
     language: str,
+    outline: Any | None = None,
 ) -> AsyncGenerator[str, None]:
-    """Stream study content generation from an intake transcript using Gemini API."""
+    """Stream study content generation from an intake transcript using Gemini API.
+
+    If ``outline`` is provided, the renderer follows the confirmed plan.
+    """
     if not settings.GEMINI_API_KEY:
         raise GenerationError("GEMINI_API_KEY not configured")
 
     client = genai.Client(api_key=settings.GEMINI_API_KEY)
-    contents = _build_topic_contents(transcript)
-    generation_config = _generation_config(language, "topic")
+
+    if outline is not None:
+        contents = _build_topic_with_outline_contents(transcript, outline)
+        generation_config = _generation_config(language, "topic_with_outline")
+    else:
+        contents = _build_topic_contents(transcript)
+        generation_config = _generation_config(language, "topic")
 
     try:
         async for chunk in await client.aio.models.generate_content_stream(

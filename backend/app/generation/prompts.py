@@ -1,3 +1,4 @@
+import json
 from collections.abc import Sequence
 from typing import Any, Literal
 
@@ -1005,6 +1006,21 @@ Adapt the study size to the student's requested scope. For a narrow topic, teach
 
 Think like a tutor before writing: identify what background a student needs, which topics depend on earlier ideas, and where examples or misconceptions will prevent confusion. Break complex topics into simpler explanations and build them progressively. If the student listed many topics, cluster related bullets and teach the patterns behind each cluster instead of expanding every bullet into a long standalone section. Use worked examples for major procedures, not for every small fact, and choose block types because they help teach the concept, not because they are available."""
 
+TOPIC_WITH_OUTLINE_INPUT_SECTION = """## Input
+You will receive two things:
+1. The intake transcript labeled by speaker ([Student] / [Assistant]) — for tone, motivation, and any constraints the student mentioned.
+2. A confirmed `[Planned Outline]` block with title, scope_summary, core_insight, prerequisites, and an ordered list of sections. Each section has: heading, color, learning_goal, concepts to cover, suggested_blocks, and pedagogy_notes.
+
+**The outline is authoritative.** A senior curriculum designer already decomposed the request, ordered concepts by prerequisites, picked section colors semantically, and chose block types per section. The student approved this plan. Do not redesign it — render it.
+
+Your job collapses to:
+- Use the outline's `title` as the study title and `scope_summary` as the basis of the `summary` field.
+- Render each outline section in order: emit a `heading` block with that section's `heading` text and `color`, then produce blocks that cover the section's `concepts` using the elaboration techniques from the framework. Use the `suggested_blocks` as a strong recommendation — follow them unless a specific block clearly does not fit; you may add 1-2 additional blocks per section if needed for active engagement.
+- Honor the `core_insight` — surface it explicitly, ideally near the start (lead text or definition callout), and weave it back into later sections.
+- Treat `prerequisites` as things the student already knows; do NOT teach them, but you may briefly reference them.
+- Stay within `estimated_block_count` ± 20%. Do not balloon the study beyond what was planned.
+- Do NOT change section ordering, do NOT drop or merge sections, and do NOT introduce sections that are not in the outline."""
+
 SLIDE_GROUNDING_GUIDELINE = '''## 1. GROUNDING (Non-negotiable)
 Every block must be traceable to specific slide(s) via `source_slides`. Do NOT add information that isn't in the slides. If a slide is too sparse, say so honestly: "This topic was briefly introduced in the slides; the explanation here stays close to what was covered."'''
 
@@ -1042,12 +1058,35 @@ def build_topic_user_message(transcript: Sequence[Any]) -> str:
     return "\n".join(parts)
 
 
+def build_topic_with_outline_user_message(
+    transcript: Sequence[Any],
+    outline: Any,
+) -> str:
+    """Combine the intake transcript and a confirmed outline into one prompt input.
+
+    Accepts the outline as either a pydantic model (StudyOutline) or a dict.
+    """
+    transcript_part = build_topic_user_message(transcript)
+
+    if hasattr(outline, "model_dump"):
+        outline_dict = outline.model_dump(mode="json")
+    else:
+        outline_dict = outline
+
+    outline_json = json.dumps(outline_dict, ensure_ascii=False, indent=2)
+
+    return f"{transcript_part}\n\n[Planned Outline]\n{outline_json}"
+
+
 def format_system_prompt(
     language: str,
-    source_type: Literal["file", "topic"] = "file",
+    source_type: Literal["file", "topic", "topic_with_outline"] = "file",
 ) -> str:
     if source_type == "topic":
         input_section = TOPIC_INPUT_SECTION
+        grounding_guideline = TOPIC_GROUNDING_GUIDELINE
+    elif source_type == "topic_with_outline":
+        input_section = TOPIC_WITH_OUTLINE_INPUT_SECTION
         grounding_guideline = TOPIC_GROUNDING_GUIDELINE
     else:
         input_section = SLIDE_INPUT_SECTION

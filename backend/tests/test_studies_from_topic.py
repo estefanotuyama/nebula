@@ -84,6 +84,47 @@ async def test_create_study_from_topic_rejects_transcript_without_user_message(
 
 
 @pytest.mark.asyncio
+async def test_create_study_from_topic_persists_outline(
+    client: AsyncClient,
+    db_session: AsyncSession,
+):
+    transcript = [{"role": "user", "content": "Teach me database normalization."}]
+    outline = {
+        "title": "Database Normalization",
+        "scope_summary": "Covers 1NF, 2NF, 3NF with examples.",
+        "core_insight": "Every fact lives in exactly one place.",
+        "prerequisites": ["SQL basics"],
+        "sections": [
+            {
+                "heading": "Why normalize",
+                "color": "violet",
+                "learning_goal": "Explain update anomalies.",
+                "concepts": ["redundancy", "anomalies"],
+                "suggested_blocks": ["text", "comparison", "key_points"],
+                "pedagogy_notes": "Open with motivation, not formalism.",
+            }
+        ],
+        "estimated_block_count": 18,
+    }
+
+    response = await client.post(
+        "/studies/from-topic",
+        json={
+            "transcript": transcript,
+            "language": "en",
+            "outline": outline,
+        },
+    )
+
+    assert response.status_code == 201
+    study = await db_session.get(Study, uuid.UUID(response.json()["study_id"]))
+    assert study is not None
+    assert study.source_outline is not None
+    assert study.source_outline["title"] == "Database Normalization"
+    assert study.source_outline["sections"][0]["color"] == "violet"
+
+
+@pytest.mark.asyncio
 async def test_create_study_from_topic_returns_404_for_missing_folder(
     client: AsyncClient,
 ):

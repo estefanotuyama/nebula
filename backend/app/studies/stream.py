@@ -153,6 +153,12 @@ async def _generation_pipeline(
                 study.total_slides = 1
                 await session.commit()
 
+                outline = study.source_outline
+                if outline is not None:
+                    await publisher.publish(
+                        _progress_event("planning_loaded", 35, "Loaded study plan")
+                    )
+
                 await publisher.publish(
                     _progress_event("generating", 60, "Starting generation...")
                 )
@@ -161,6 +167,7 @@ async def _generation_pipeline(
                 async for text in generate_study_content_stream_from_topic(
                     transcript,
                     study.language,
+                    outline=outline,
                 ):
                     message_chunks.append(text)
 

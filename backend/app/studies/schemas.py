@@ -6,6 +6,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, field_validator
 
+from app.learn.schemas import StudyOutline
+
 
 class StudyListItem(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -46,6 +48,7 @@ class StudyFromTopicCreate(BaseModel):
     transcript: list[TopicTranscriptMessage]
     language: str = "en"
     folder_id: uuid.UUID | None = None
+    outline: StudyOutline | None = None
 
 
 class StudyUpdate(BaseModel):

@@ -255,6 +255,67 @@ async def test_generate_study_content_stream_from_topic_uses_topic_prompt(
 
 
 @pytest.mark.asyncio
+async def test_generate_study_content_stream_from_topic_with_outline(mock_genai):
+    with patch("app.generation.generator.settings") as mock_settings:
+        _configure_mock_settings(mock_settings)
+
+        chunk = SimpleNamespace(
+            candidates=[
+                SimpleNamespace(
+                    content=SimpleNamespace(
+                        parts=[SimpleNamespace(text='{"title":"TCP/IP"}')]
+                    )
+                )
+            ]
+        )
+
+        async def stream():
+            yield chunk
+
+        mock_generate_stream = AsyncMock(return_value=stream())
+        mock_genai.Client.return_value.aio.models.generate_content_stream = (
+            mock_generate_stream
+        )
+
+        transcript = [{"role": "user", "content": "Teach me TCP/IP"}]
+        outline = {
+            "title": "TCP/IP Foundations",
+            "scope_summary": "Covers the layered model and packet flow.",
+            "core_insight": "Reliability is built on top of unreliable delivery.",
+            "prerequisites": ["basic networking vocabulary"],
+            "sections": [
+                {
+                    "heading": "Why TCP/IP",
+                    "color": "violet",
+                    "learning_goal": "Explain why a layered model exists.",
+                    "concepts": ["layering", "abstraction"],
+                    "suggested_blocks": ["text", "callout", "key_points"],
+                    "pedagogy_notes": "Establish motivation before mechanics.",
+                }
+            ],
+            "estimated_block_count": 18,
+        }
+
+        result = [
+            text
+            async for text in generate_study_content_stream_from_topic(
+                transcript,
+                "English",
+                outline=outline,
+            )
+        ]
+
+        assert result == ['{"title":"TCP/IP"}']
+
+        call_kwargs = mock_generate_stream.call_args.kwargs
+        contents_text = call_kwargs["contents"][0].text
+        assert "[Planned Outline]" in contents_text
+        assert "TCP/IP Foundations" in contents_text
+        sys_instruction = call_kwargs["config"].system_instruction
+        assert "The outline is authoritative." in sys_instruction
+
+
+@pytest.mark.asyncio
 async def test_generate_study_content_stream_from_topic_reports_token_truncation(
     mock_genai,
 ):

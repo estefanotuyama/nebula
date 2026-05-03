@@ -61,6 +61,7 @@ class Study(Base):
         String(16), nullable=False, default="file", server_default="file"
     )
     source_text: Mapped[str | None] = mapped_column(Text, nullable=True)
+    source_outline: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
     total_slides: Mapped[int | None] = mapped_column(Integer, nullable=True)
     blocks: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
     generated_at: Mapped[datetime | None] = mapped_column(
