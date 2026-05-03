@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, field_validator
 
@@ -15,14 +15,14 @@ class StudyListItem(BaseModel):
     summary: str | None
     status: str
     language: str
-    source_filename: str
+    source_filename: str | None
     total_slides: int | None
     created_at: datetime
 
 
 class StudyDetail(StudyListItem):
     blocks: Any | None
-    source_file_url: str
+    source_file_url: str | None
     generated_at: datetime | None
     updated_at: datetime
 
@@ -35,6 +35,17 @@ class FolderPathItem(BaseModel):
 class StudyCreateResponse(BaseModel):
     study_id: uuid.UUID
     status: str
+
+
+class TopicTranscriptMessage(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str
+
+
+class StudyFromTopicCreate(BaseModel):
+    transcript: list[TopicTranscriptMessage]
+    language: str = "en"
+    folder_id: uuid.UUID | None = None
 
 
 class StudyUpdate(BaseModel):

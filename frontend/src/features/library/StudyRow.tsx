@@ -114,7 +114,9 @@ export function StudyRow({
                         className="mono text-fg-faint"
                         style={{ fontSize: 10.5, letterSpacing: "0.06em" }}
                     >
-                        {totalSlides !== null ? `${totalSlides} slides` : ""}
+                        {totalSlides !== null
+                            ? `${totalSlides} ${totalSlides === 1 ? "slide" : "slides"}`
+                            : ""}
                     </span>
                 )}
             </div>

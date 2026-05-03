@@ -521,7 +521,7 @@ export default function StudyPage() {
       <DeleteStudyDialog
         study={
           isDeleteOpen
-            ? { id: id!, title: study.title ?? study.source_filename }
+            ? { id: id!, title: study.title ?? study.source_filename ?? "Untitled" }
             : null
         }
         onOpenChange={(open) => setIsDeleteOpen(open)}

@@ -1,18 +1,20 @@
 from __future__ import annotations
 
+import json
 import logging
 import uuid
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.exceptions import NotFoundError
+from app.core.exceptions import BadRequestError, NotFoundError
 from app.folders.models import Folder
 from app.studies.models import Study
 from app.studies.schemas import (
     FolderPathItem,
     StudyCreateResponse,
     StudyDetail,
+    StudyFromTopicCreate,
     StudyListItem,
     StudyUpdate,
 )
@@ -114,12 +116,13 @@ async def delete_study(
 
     from app.core import supabase
 
-    try:
-        await supabase.delete_file(study_id, study.source_filename)
-    except Exception:
-        logger.warning(
-            "Failed to delete storage file for study %s", study_id, exc_info=True
-        )
+    if study.source_filename:
+        try:
+            await supabase.delete_file(study_id, study.source_filename)
+        except Exception:
+            logger.warning(
+                "Failed to delete storage file for study %s", study_id, exc_info=True
+            )
 
     await db.delete(study)
     await db.flush()
@@ -138,6 +141,7 @@ async def create_study(
         language=language,
         source_filename=filename,
         source_file_url="",
+        source_type="file",
         status="processing",
     )
     db.add(study)
@@ -147,5 +151,45 @@ async def create_study(
 
     file_url = await supabase.upload_file(file_content, filename, study.id)
     study.source_file_url = file_url
+
+    return StudyCreateResponse(study_id=study.id, status=study.status)
+
+
+async def create_study_from_topic(
+    db: AsyncSession,
+    data: StudyFromTopicCreate,
+) -> StudyCreateResponse:
+    if not data.transcript:
+        raise BadRequestError("Transcript is required")
+
+    if not any(message.role == "user" for message in data.transcript):
+        raise BadRequestError("Transcript must include at least one user message")
+
+    if data.folder_id is not None:
+        folder = await db.get(Folder, data.folder_id)
+        if folder is None:
+            raise NotFoundError("Folder", str(data.folder_id))
+
+    transcript = [
+        message.model_dump(mode="json")
+        for message in data.transcript
+        if message.content.strip()
+    ]
+    if not any(message["role"] == "user" for message in transcript):
+        raise BadRequestError("Transcript must include at least one user message")
+
+    study = Study(
+        id=uuid.uuid4(),
+        folder_id=data.folder_id,
+        language=data.language,
+        source_type="topic",
+        source_filename=None,
+        source_file_url=None,
+        source_text=json.dumps(transcript),
+        total_slides=1,
+        status="processing",
+    )
+    db.add(study)
+    await db.flush()
 
     return StudyCreateResponse(study_id=study.id, status=study.status)

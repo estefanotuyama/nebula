@@ -2,6 +2,7 @@ import { useState } from "react"
 import { useLocation, useNavigate } from "react-router"
 
 import { Eyebrow, LumDivider } from "@/components/atmosphere"
+import { NewStudyDialog } from "@/components/new-study-dialog"
 import { Button } from "@/components/ui/button"
 import { DeleteFolderDialog } from "@/features/library/DeleteFolderDialog"
 import { DeleteStudyDialog } from "@/features/library/DeleteStudyDialog"
@@ -101,7 +102,8 @@ export default function LibraryPage() {
             ?.folderPath ?? [{ id: null, name: "Library" }]
 
     const [path, setPath] = useState<BreadcrumbSegment[]>(initialPath)
-    const [dialogOpen, setDialogOpen] = useState(false)
+    const [newStudyOpen, setNewStudyOpen] = useState(false)
+    const [newFolderOpen, setNewFolderOpen] = useState(false)
     const [renamingFolder, setRenamingFolder] = useState<{
         id: string
         name: string
@@ -209,20 +211,10 @@ export default function LibraryPage() {
                 )}
 
                 <div className="mt-9 flex gap-2.5">
-                    <Button
-                        onClick={() => {
-                            const targetFolderId = currentFolderId ?? undefined
-                            navigate(
-                                targetFolderId
-                                    ? `/upload?folder_id=${targetFolderId}`
-                                    : "/upload",
-                                { state: { folderPath: path } },
-                            )
-                        }}
-                    >
+                    <Button onClick={() => setNewStudyOpen(true)}>
                         New study
                     </Button>
-                    <Button variant="outline" onClick={() => setDialogOpen(true)}>
+                    <Button variant="outline" onClick={() => setNewFolderOpen(true)}>
                         New folder
                     </Button>
                 </div>
@@ -331,9 +323,15 @@ export default function LibraryPage() {
                 )}
             </main>
 
+            <NewStudyDialog
+                open={newStudyOpen}
+                onOpenChange={setNewStudyOpen}
+                folderId={currentFolderId}
+                folderPath={path}
+            />
             <NewFolderDialog
-                open={dialogOpen}
-                onOpenChange={setDialogOpen}
+                open={newFolderOpen}
+                onOpenChange={setNewFolderOpen}
                 parentId={currentFolderId}
                 onCreated={addFolder}
             />

@@ -8,13 +8,17 @@ from collections.abc import AsyncGenerator
 from datetime import UTC, datetime
 
 import httpx
+from pydantic import ValidationError
 from starlette.requests import Request
 
 from app.core.database import async_session
 from app.core.events import StudyEventPublisher, study_event_bus
 from app.core.exceptions import GenerationError
 from app.core.supabase import upload_file
-from app.generation.generator import generate_study_content_stream
+from app.generation.generator import (
+    generate_study_content_stream,
+    generate_study_content_stream_from_topic,
+)
 from app.generation.normalizer import normalize_study_content
 from app.generation.parser import ParsedSlides, parse_pdf, parse_pptx
 from app.generation.schemas import StudyContent
@@ -33,6 +37,8 @@ _MIME_TO_EXT: dict[str, str] = {
     "image/heic": "heic",
     "image/heif": "heif",
 }
+
+TopicTranscript = list[dict[str, str]]
 
 
 async def _upload_study_images(
@@ -78,6 +84,43 @@ def _error_event(message: str) -> dict:
     }
 
 
+def _load_topic_transcript(source_text: str | None) -> TopicTranscript:
+    if not source_text:
+        raise GenerationError("Topic transcript is missing")
+
+    try:
+        raw = json.loads(source_text)
+    except json.JSONDecodeError as e:
+        raise GenerationError("Topic transcript is invalid JSON") from e
+
+    if not isinstance(raw, list):
+        raise GenerationError("Topic transcript must be a list")
+
+    transcript: TopicTranscript = []
+    for message in raw:
+        if not isinstance(message, dict):
+            raise GenerationError("Topic transcript messages must be objects")
+        role = message.get("role")
+        content = message.get("content")
+        if role not in {"user", "assistant"} or not isinstance(content, str):
+            raise GenerationError("Topic transcript messages are invalid")
+        transcript.append({"role": role, "content": content})
+
+    return transcript
+
+
+def _parse_generated_content(full_message: str) -> StudyContent:
+    try:
+        return normalize_study_content(StudyContent.model_validate_json(full_message))
+    except ValidationError as e:
+        if any(error.get("type") == "json_invalid" for error in e.errors()):
+            raise GenerationError(
+                "Gemini returned incomplete JSON. The requested scope may be too "
+                "large for one generation; try narrowing the study topic."
+            ) from e
+        raise
+
+
 async def _generation_pipeline(
     study_id: uuid.UUID,
     publisher: StudyEventPublisher,
@@ -99,10 +142,66 @@ async def _generation_pipeline(
                 await publisher.publish(_error_event("Study not found"))
                 return
 
+            if study.source_type == "topic":
+                await publisher.publish(
+                    _progress_event("parsing", 10, "Reading topic transcript...")
+                )
+                transcript = _load_topic_transcript(study.source_text)
+                study.total_slides = 1
+                await session.commit()
+
+                await publisher.publish(
+                    _progress_event("generating", 60, "Starting generation...")
+                )
+
+                message_chunks: list[str] = []
+                async for text in generate_study_content_stream_from_topic(
+                    transcript,
+                    study.language,
+                ):
+                    message_chunks.append(text)
+
+                full_message = "".join(message_chunks)
+                if not full_message:
+                    raise GenerationError("Empty response from Gemini")
+
+                content = _parse_generated_content(full_message)
+
+                await publisher.publish(
+                    _progress_event("generating", 85, "Content generated")
+                )
+
+                await publisher.publish(
+                    _progress_event("validating", 90, "Validating content...")
+                )
+
+                errors = validate_study_content(content, total_slides=1)
+                if errors:
+                    raise ValueError(f"Validation failed: {'; '.join(errors)}")
+
+                await publisher.publish(
+                    _progress_event("saving", 95, "Saving study...")
+                )
+
+                study.title = content.title
+                study.summary = content.summary
+                study.blocks = [
+                    block.model_dump(by_alias=True) for block in content.blocks
+                ]
+                study.status = "ready"
+                study.generated_at = datetime.now(UTC)
+                await session.commit()
+
+                await publisher.publish(_complete_event(str(study_id)))
+                return
+
             # --- Step 1: Download file from storage ---
             await publisher.publish(
                 _progress_event("parsing", 10, "Downloading file...")
             )
+
+            if not study.source_file_url or not study.source_filename:
+                raise GenerationError("Study source file is missing")
 
             async with httpx.AsyncClient() as http_client:
                 resp = await http_client.get(study.source_file_url, timeout=60)
@@ -147,9 +246,7 @@ async def _generation_pipeline(
             if not full_message:
                 raise GenerationError("Empty response from Gemini")
 
-            content = normalize_study_content(
-                StudyContent.model_validate_json(full_message)
-            )
+            content = _parse_generated_content(full_message)
 
             await publisher.publish(
                 _progress_event("generating", 85, "Content generated")

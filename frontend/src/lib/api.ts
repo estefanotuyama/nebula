@@ -39,13 +39,13 @@ export interface StudyListItem {
   summary: string | null
   status: string
   language: string
-  source_filename: string
+  source_filename: string | null
   total_slides: number | null
   created_at: string
 }
 
 export interface StudyDetail extends StudyListItem {
-  source_file_url: string
+  source_file_url: string | null
   blocks: unknown[] | null
   generated_at: string | null
   updated_at: string

@@ -15,7 +15,17 @@ BlockType = Literal[
     "image_ref",
     "interactive",
     "quiz",
+    "analogy",
+    "worked_example",
+    "misconception",
+    "predict_reveal",
 ]
+
+
+class BlockBase(BaseModel):
+    id: str
+    source_slides: list[int] = Field(min_length=1)
+    order: int
 
 
 class HeadingBlock(BaseModel):
@@ -252,6 +262,53 @@ class QuizBlock(BaseModel):
     explanation: str
 
 
+class AnalogyMapping(BaseModel):
+    base: str
+    target: str
+
+
+class AnalogyBlock(BlockBase):
+    type: Literal["analogy"] = "analogy"
+    title: str
+    base_domain: str
+    target_domain: str
+    mappings: list[AnalogyMapping] = Field(min_length=1)
+    breaks: str
+
+
+class WorkedExampleStep(BaseModel):
+    action: str
+    reasoning: str
+
+
+class WorkedExampleSubgoal(BaseModel):
+    label: str
+    steps: list[WorkedExampleStep] = Field(min_length=1)
+
+
+class WorkedExampleBlock(BlockBase):
+    type: Literal["worked_example"] = "worked_example"
+    title: str
+    problem: str
+    subgoals: list[WorkedExampleSubgoal] = Field(min_length=1)
+    takeaway: str
+
+
+class MisconceptionBlock(BlockBase):
+    type: Literal["misconception"] = "misconception"
+    title: str
+    wrong: str
+    why_wrong: str
+    correct: str
+
+
+class PredictRevealBlock(BlockBase):
+    type: Literal["predict_reveal"] = "predict_reveal"
+    question: str
+    hint: str | None = None
+    answer: str
+
+
 Block = (
     HeadingBlock
     | TextBlock
@@ -265,6 +322,10 @@ Block = (
     | ImageRefBlock
     | InteractiveBlock
     | QuizBlock
+    | AnalogyBlock
+    | WorkedExampleBlock
+    | MisconceptionBlock
+    | PredictRevealBlock
 )
 
 

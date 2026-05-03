@@ -12,6 +12,8 @@ class Settings(BaseSettings):
     GEMINI_API_KEY: str = ""
     GEMINI_MODEL: str = "gemini-2.5-flash"
     GEMINI_TEMPERATURE: float = 0.0
+    GEMINI_MAX_OUTPUT_TOKENS: int = 65536
+    GEMINI_THINKING_BUDGET: int = 1024
     SUPABASE_URL: str = ""
     SUPABASE_SECRET_KEY: str = ""
     SUPABASE_STORAGE_BUCKET: str = "studydocs"

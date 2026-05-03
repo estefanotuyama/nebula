@@ -18,6 +18,7 @@ from app.studies.schemas import (
     FolderPathItem,
     StudyCreateResponse,
     StudyDetail,
+    StudyFromTopicCreate,
     StudyListItem,
     StudyUpdate,
 )
@@ -58,6 +59,18 @@ async def list_studies(
 @router.get("/{study_id}/stream")
 async def stream_study(study_id: uuid.UUID, request: Request):
     return EventSourceResponse(study_stream(study_id, request))
+
+
+@router.post(
+    "/from-topic",
+    response_model=StudyCreateResponse,
+    status_code=201,
+)
+async def create_study_from_topic(
+    body: StudyFromTopicCreate,
+    db: AsyncSession = Depends(get_db),
+) -> StudyCreateResponse:
+    return await service.create_study_from_topic(db, body)
 
 
 @router.get("/{study_id}", response_model=StudyDetail)

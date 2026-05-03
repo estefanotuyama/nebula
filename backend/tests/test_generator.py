@@ -1,9 +1,13 @@
-from unittest.mock import MagicMock, patch
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
 from app.core.exceptions import GenerationError
-from app.generation.generator import generate_study_content
+from app.generation.generator import (
+    generate_study_content,
+    generate_study_content_stream_from_topic,
+)
 from app.generation.parser import ImageRef, ParsedSlide, ParsedSlides
 from app.generation.schemas import (
     HeadingBlock,
@@ -43,11 +47,21 @@ def _setup_mock_response(mock_genai, parsed_value):
     return mock_response
 
 
+def _configure_mock_settings(mock_settings):
+    mock_settings.GEMINI_API_KEY = "test-key"
+    mock_settings.GEMINI_MODEL = "gemini-2.5-flash"
+    mock_settings.GEMINI_TEMPERATURE = 0.0
+    mock_settings.GEMINI_MAX_OUTPUT_TOKENS = 65536
+    mock_settings.GEMINI_THINKING_BUDGET = 1024
+
+
 def test_generate_study_content_missing_api_key(mock_genai):
     with patch("app.generation.generator.settings") as mock_settings:
         mock_settings.GEMINI_API_KEY = ""
         mock_settings.GEMINI_MODEL = "gemini-2.5-flash"
         mock_settings.GEMINI_TEMPERATURE = 0.0
+        mock_settings.GEMINI_MAX_OUTPUT_TOKENS = 65536
+        mock_settings.GEMINI_THINKING_BUDGET = 1024
 
         parsed = _make_parsed_slides()
 
@@ -59,9 +73,7 @@ def test_generate_study_content_missing_api_key(mock_genai):
 
 def test_generate_study_content_success(mock_genai):
     with patch("app.generation.generator.settings") as mock_settings:
-        mock_settings.GEMINI_API_KEY = "test-key"
-        mock_settings.GEMINI_MODEL = "gemini-2.5-flash"
-        mock_settings.GEMINI_TEMPERATURE = 0.0
+        _configure_mock_settings(mock_settings)
 
         parsed = _make_parsed_slides(text="What is Python?")
 
@@ -97,9 +109,7 @@ def test_generate_study_content_success(mock_genai):
 
 def test_generate_study_content_api_error(mock_genai):
     with patch("app.generation.generator.settings") as mock_settings:
-        mock_settings.GEMINI_API_KEY = "test-key"
-        mock_settings.GEMINI_MODEL = "gemini-2.5-flash"
-        mock_settings.GEMINI_TEMPERATURE = 0.0
+        _configure_mock_settings(mock_settings)
 
         parsed = _make_parsed_slides(text="Test")
 
@@ -115,9 +125,7 @@ def test_generate_study_content_api_error(mock_genai):
 
 def test_generate_study_content_empty_response(mock_genai):
     with patch("app.generation.generator.settings") as mock_settings:
-        mock_settings.GEMINI_API_KEY = "test-key"
-        mock_settings.GEMINI_MODEL = "gemini-2.5-flash"
-        mock_settings.GEMINI_TEMPERATURE = 0.0
+        _configure_mock_settings(mock_settings)
 
         parsed = _make_parsed_slides(text="Test")
 
@@ -131,9 +139,7 @@ def test_generate_study_content_empty_response(mock_genai):
 
 def test_generate_study_content_with_images(mock_genai):
     with patch("app.generation.generator.settings") as mock_settings:
-        mock_settings.GEMINI_API_KEY = "test-key"
-        mock_settings.GEMINI_MODEL = "gemini-2.5-flash"
-        mock_settings.GEMINI_TEMPERATURE = 0.0
+        _configure_mock_settings(mock_settings)
 
         image_data = b"\x89PNG\r\n\x1a\n" + b"\x00" * 10
         parsed = ParsedSlides(
@@ -194,3 +200,90 @@ def test_format_system_prompt_intro_pattern():
     assert "A **lead text** block that directly frames the topic" in result
     assert "A compact **key_points** block" in result
     assert 'Do NOT default to "Imagine..." openings' in result
+
+
+@pytest.mark.asyncio
+async def test_generate_study_content_stream_from_topic_uses_topic_prompt(
+    mock_genai,
+):
+    with patch("app.generation.generator.settings") as mock_settings:
+        _configure_mock_settings(mock_settings)
+
+        chunk = SimpleNamespace(
+            candidates=[
+                SimpleNamespace(
+                    content=SimpleNamespace(
+                        parts=[SimpleNamespace(text='{"title":"TCP/IP"}')]
+                    )
+                )
+            ]
+        )
+
+        async def stream():
+            yield chunk
+
+        mock_generate_stream = AsyncMock(return_value=stream())
+        mock_genai.Client.return_value.aio.models.generate_content_stream = (
+            mock_generate_stream
+        )
+
+        transcript = [
+            {"role": "user", "content": "I want to learn TCP/IP."},
+            {"role": "assistant", "content": "Any specific focus?"},
+            {"role": "user", "content": "Routing and packets."},
+        ]
+
+        result = [
+            text
+            async for text in generate_study_content_stream_from_topic(
+                transcript,
+                "English",
+            )
+        ]
+
+        assert result == ['{"title":"TCP/IP"}']
+
+        call_kwargs = mock_generate_stream.call_args.kwargs
+        assert call_kwargs["model"] == "gemini-2.5-flash"
+        assert "[Student] I want to learn TCP/IP." in call_kwargs["contents"][0].text
+        assert "[Assistant] Any specific focus?" in call_kwargs["contents"][0].text
+        assert call_kwargs["config"].max_output_tokens == 65536
+        assert call_kwargs["config"].thinking_config.thinking_budget == 1024
+        assert call_kwargs["config"].thinking_config.include_thoughts is False
+        assert "conversation transcript" in call_kwargs["config"].system_instruction
+        assert "source_slides: [1]" in call_kwargs["config"].system_instruction
+
+
+@pytest.mark.asyncio
+async def test_generate_study_content_stream_from_topic_reports_token_truncation(
+    mock_genai,
+):
+    with patch("app.generation.generator.settings") as mock_settings:
+        _configure_mock_settings(mock_settings)
+
+        chunk = SimpleNamespace(
+            candidates=[
+                SimpleNamespace(
+                    finish_reason="MAX_TOKENS",
+                    content=SimpleNamespace(parts=[SimpleNamespace(text='{"title":')]),
+                )
+            ]
+        )
+
+        async def stream():
+            yield chunk
+
+        mock_genai.Client.return_value.aio.models.generate_content_stream = AsyncMock(
+            return_value=stream()
+        )
+
+        with pytest.raises(GenerationError) as exc_info:
+            [
+                text
+                async for text in generate_study_content_stream_from_topic(
+                    [{"role": "user", "content": "All networking topics"}],
+                    "English",
+                )
+            ]
+
+        assert "token limit" in exc_info.value.message

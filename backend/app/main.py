@@ -14,6 +14,7 @@ from app.core.exceptions import (
 )
 from app.folders.router import router as folders_router
 from app.generation.router import router as generation_router
+from app.learn.router import router as learn_router
 from app.studies.router import router as studies_router
 
 app = FastAPI(title="Nebula API", version="0.1.0")
@@ -35,6 +36,7 @@ app.include_router(folders_router, prefix="/folders", tags=["folders"])
 app.include_router(studies_router, prefix="/studies", tags=["studies"])
 app.include_router(generation_router, prefix="/generation", tags=["generation"])
 app.include_router(chat_router, prefix="/studies", tags=["chat"])
+app.include_router(learn_router, prefix="/learn", tags=["learn"])
 
 
 @app.get("/health")
