@@ -333,3 +333,9 @@ class StudyContent(BaseModel):
     title: str
     summary: str
     blocks: list[Block]
+
+
+class SectionBlocks(BaseModel):
+    """Response shape for a single-section render call."""
+
+    blocks: list[Block]

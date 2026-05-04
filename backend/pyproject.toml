@@ -68,6 +68,7 @@ ignore = [
 "app/generation/prompts.py" = ["E501", "RUF001"]  # embedded system prompt documentation
 "app/chat/prompts.py" = ["E501", "RUF001"]
 "app/learn/planner_prompts.py" = ["E501", "RUF001"]
+"app/generation/section_prompts.py" = ["E501", "RUF001"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["app"]
