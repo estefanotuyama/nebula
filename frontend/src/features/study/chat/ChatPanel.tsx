@@ -21,6 +21,7 @@ export function ChatPanel({ studyId, blockContext, onClose }: ChatPanelProps) {
   const { messages, isStreaming, error, sendMessage, resetChat } =
     useChatStream()
   const { panelRef, initialWidth, handlePointerDown } = useResizablePanel({
+    storageKey: "nebula-chat-panel-width",
     minWidth: 320,
     maxWidth: 700,
     defaultWidth: 400,

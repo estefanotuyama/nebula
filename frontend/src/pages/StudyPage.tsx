@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react"
 import { useParams, useNavigate, useLocation } from "react-router"
-import { Ellipsis, MessageCircle, Pencil, Trash2 } from "lucide-react"
+import { Ellipsis, MessageCircle, Pencil, Sparkles, Trash2 } from "lucide-react"
 
 import { Eyebrow, LumDivider, NebCard } from "@/components/atmosphere"
 import { apiFetch, type StudyDetail, type FolderPathItem } from "@/lib/api"
@@ -240,6 +240,17 @@ export default function StudyPage() {
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [isChatOpen, setIsChatOpen] = useState(false)
+  const [isChatCollapsed, setIsChatCollapsed] = useState<boolean>(() => {
+    if (typeof window === "undefined") return false
+    return localStorage.getItem("nebula-chat-collapsed") === "1"
+  })
+
+  function toggleChatCollapsed(next: boolean) {
+    setIsChatCollapsed(next)
+    if (typeof window !== "undefined") {
+      localStorage.setItem("nebula-chat-collapsed", next ? "1" : "0")
+    }
+  }
   const [chatBlockContext, setChatBlockContext] = useState<
     { id?: string; type: string } | null
   >(null)
