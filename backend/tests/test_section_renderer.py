@@ -7,6 +7,7 @@ from app.generation.schemas import HeadingBlock, SectionBlocks, TextBlock
 from app.generation.section_renderer import (
     SECTION_BLOCK_THRESHOLD,
     SECTION_COUNT_THRESHOLD,
+    _classify_finish_reason,
     generate_preamble_blocks,
     generate_section_blocks,
     should_render_by_section,
@@ -165,10 +166,143 @@ async def test_section_render_wraps_api_errors(mock_genai):
         mock_generate = AsyncMock(side_effect=RuntimeError("boom"))
         mock_genai.Client.return_value.aio.models.generate_content = mock_generate
 
+        sleep_mock = AsyncMock()
+        with (
+            patch("app.generation.section_renderer.asyncio.sleep", sleep_mock),
+            pytest.raises(GenerationError) as exc_info,
+        ):
+            await generate_preamble_blocks(
+                [{"role": "user", "content": "x"}],
+                _outline(),
+                "en",
+            )
+        assert "preamble API error" in exc_info.value.message
+        # All retries exhausted: 1 initial + _MAX_RETRIES retries
+        assert mock_generate.call_count == 3
+
+
+# ---------------------------------------------------------------------------
+# _classify_finish_reason unit tests
+# ---------------------------------------------------------------------------
+
+
+def test_classify_finish_reason_uses_enum_value():
+    """Must use .value, not str(), so matching is exact not substring-based."""
+    reason = MagicMock()
+    reason.value = "SAFETY"
+    assert _classify_finish_reason(reason) == "safety_block"
+
+
+def test_classify_finish_reason_prohibited_content_is_safety():
+    """PROHIBITED_CONTENT is a safety block — was missed by the old substring approach."""
+    reason = MagicMock()
+    reason.value = "PROHIBITED_CONTENT"
+    assert _classify_finish_reason(reason) == "safety_block"
+
+
+def test_classify_finish_reason_spii_is_safety():
+    reason = MagicMock()
+    reason.value = "SPII"
+    assert _classify_finish_reason(reason) == "safety_block"
+
+
+def test_classify_finish_reason_max_tokens():
+    reason = MagicMock()
+    reason.value = "MAX_TOKENS"
+    assert _classify_finish_reason(reason) == "token_overflow"
+
+
+def test_classify_finish_reason_stop():
+    reason = MagicMock()
+    reason.value = "STOP"
+    assert _classify_finish_reason(reason) == "stop"
+
+
+def test_classify_finish_reason_none():
+    assert _classify_finish_reason(None) == "unknown"
+
+
+# ---------------------------------------------------------------------------
+# parsed=None paths
+# ---------------------------------------------------------------------------
+
+
+def _unparsed_response(finish_reason_value: str, text: str | None):
+    """Build a mock response with parsed=None."""
+    mock_response = MagicMock()
+    mock_response.parsed = None
+    mock_response.text = text
+
+    finish_reason = MagicMock()
+    finish_reason.value = finish_reason_value
+    mock_response.candidates = [MagicMock()]
+    mock_response.candidates[0].finish_reason = finish_reason
+    return mock_response
+
+
+@pytest.mark.asyncio
+async def test_safety_block_raises_immediately_without_retry(mock_genai):
+    """A safety-blocked response must raise immediately, not retry."""
+    with patch("app.generation.section_renderer.settings") as mock_settings:
+        _configure_settings(mock_settings)
+
+        mock_generate = AsyncMock(return_value=_unparsed_response("SAFETY", None))
+        mock_genai.Client.return_value.aio.models.generate_content = mock_generate
+
         with pytest.raises(GenerationError) as exc_info:
             await generate_preamble_blocks(
                 [{"role": "user", "content": "x"}],
                 _outline(),
                 "en",
             )
-        assert "preamble render error" in exc_info.value.message
+        assert "safety" in exc_info.value.message.lower()
+        assert mock_generate.call_count == 1  # no retries
+
+
+@pytest.mark.asyncio
+async def test_token_overflow_raises_immediately_without_retry(mock_genai):
+    """A token-limit response must raise immediately, not retry."""
+    with patch("app.generation.section_renderer.settings") as mock_settings:
+        _configure_settings(mock_settings)
+
+        mock_generate = AsyncMock(return_value=_unparsed_response("MAX_TOKENS", None))
+        mock_genai.Client.return_value.aio.models.generate_content = mock_generate
+
+        with pytest.raises(GenerationError) as exc_info:
+            await generate_preamble_blocks(
+                [{"role": "user", "content": "x"}],
+                _outline(),
+                "en",
+            )
+        assert "token limit" in exc_info.value.message.lower()
+        assert mock_generate.call_count == 1  # no retries
+
+
+@pytest.mark.asyncio
+async def test_fallback_json_parse_succeeds_when_parsed_is_none(mock_genai):
+    """When parsed=None but response.text contains valid JSON, fallback parse must succeed."""
+    with patch("app.generation.section_renderer.settings") as mock_settings:
+        _configure_settings(mock_settings)
+
+        valid_json = SectionBlocks(
+            blocks=[
+                TextBlock(
+                    id="blk_01",
+                    source_slides=[1],
+                    order=1,
+                    content="Fallback text.",
+                    style="default",
+                )
+            ]
+        ).model_dump_json()
+
+        mock_generate = AsyncMock(return_value=_unparsed_response("STOP", valid_json))
+        mock_genai.Client.return_value.aio.models.generate_content = mock_generate
+
+        result = await generate_preamble_blocks(
+            [{"role": "user", "content": "x"}],
+            _outline(),
+            "en",
+        )
+        assert len(result) == 1
+        assert result[0].content == "Fallback text."

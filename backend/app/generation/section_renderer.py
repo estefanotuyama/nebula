@@ -9,11 +9,16 @@ in the studies layer.
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
+import logging
 from collections.abc import Sequence
 from typing import Any
 
 from google import genai
 from google.genai import types
+from opentelemetry import trace
+from pydantic import ValidationError
 
 from app.core.config import settings
 from app.core.exceptions import GenerationError
@@ -25,6 +30,12 @@ from app.generation.section_prompts import (
     build_section_user_message,
 )
 from app.learn.schemas import StudyOutline
+
+logger = logging.getLogger(__name__)
+tracer = trace.get_tracer(__name__)
+
+_MAX_RETRIES = 2
+_RETRY_BASE_DELAY = 2.0  # seconds
 
 # Hybrid threshold: outlines above either of these limits use section-by-section
 # rendering. Tuned for Gemini 2.5 Flash's 65k output-token cap — a 22-block study
@@ -62,6 +73,34 @@ def _section_config(language: str, system_prompt: str) -> types.GenerateContentC
     )
 
 
+def _classify_finish_reason(finish_reason: object) -> str:
+    """Return a human-readable label for a Gemini finish_reason value.
+
+    Uses the enum's ``.value`` (e.g. ``"SAFETY"``, ``"MAX_TOKENS"``) rather than
+    ``str()`` (``"FinishReason.SAFETY"``), so matching is exact and unambiguous.
+    Falls back to ``str()`` for non-enum objects.
+    """
+    if finish_reason is None:
+        return "unknown"
+    value = getattr(finish_reason, "value", str(finish_reason)).upper()
+    if value in {
+        "SAFETY",
+        "RECITATION",
+        "BLOCKLIST",
+        "PROHIBITED_CONTENT",
+        "SPII",
+        "IMAGE_SAFETY",
+        "IMAGE_RECITATION",
+        "IMAGE_PROHIBITED_CONTENT",
+    }:
+        return "safety_block"
+    if value == "MAX_TOKENS":
+        return "token_overflow"
+    if value == "STOP":
+        return "stop"
+    return f"other({value})"
+
+
 async def _render_blocks(
     user_message: str,
     system_prompt: str,
@@ -74,24 +113,115 @@ async def _render_blocks(
     client = genai.Client(api_key=settings.GEMINI_API_KEY)
     config = _section_config(language, system_prompt)
 
-    try:
-        response = await client.aio.models.generate_content(
-            model=settings.GEMINI_MODEL,
-            contents=[types.Part(text=user_message)],
-            config=config,
-        )
-    except Exception as e:
-        raise GenerationError(f"Gemini {label} render error: {e}") from e
+    last_error: GenerationError | None = None
 
-    parsed = response.parsed
-    if not parsed:
-        raise GenerationError(f"Empty response from Gemini for {label}")
-    if not isinstance(parsed, SectionBlocks):
-        raise GenerationError(
-            f"Gemini returned an unexpected response shape for {label}"
-        )
+    for attempt in range(_MAX_RETRIES + 1):
+        if attempt > 0:
+            delay = _RETRY_BASE_DELAY * (2 ** (attempt - 1))
+            logger.warning(
+                "Retrying %s (attempt %d/%d) after %.1fs",
+                label,
+                attempt + 1,
+                _MAX_RETRIES + 1,
+                delay,
+            )
+            await asyncio.sleep(delay)
 
-    return list(parsed.blocks)
+        with tracer.start_as_current_span(f"gemini.section_render.{label}") as span:
+            span.set_attribute("llm.model", settings.GEMINI_MODEL)
+            span.set_attribute("llm.label", label)
+            span.set_attribute("llm.attempt", attempt + 1)
+
+            try:
+                response = await client.aio.models.generate_content(
+                    model=settings.GEMINI_MODEL,
+                    contents=[types.Part(text=user_message)],
+                    config=config,
+                )
+            except Exception as e:
+                span.set_attribute("llm.error", str(e))
+                span.record_exception(e)
+                last_error = GenerationError(f"Gemini {label} API error: {e}")
+                logger.warning(
+                    "Gemini API error for %s (attempt %d): %s", label, attempt + 1, e
+                )
+                continue
+
+            # Inspect finish_reason for diagnostic context
+            finish_reason = None
+            with contextlib.suppress(AttributeError, IndexError):
+                finish_reason = response.candidates[0].finish_reason
+            finish_label = _classify_finish_reason(finish_reason)
+            span.set_attribute("llm.finish_reason", finish_label)
+
+            parsed = response.parsed
+
+            if not parsed:
+                # Log diagnostic info before attempting fallback / raising
+                raw_text = getattr(response, "text", None) or ""
+                span.set_attribute("llm.parsed", False)
+                span.set_attribute("llm.raw_text_preview", raw_text[:1000])
+                logger.warning(
+                    "Gemini returned unparsed response for %s "
+                    "(attempt %d, finish_reason=%s, text_preview=%r)",
+                    label,
+                    attempt + 1,
+                    finish_label,
+                    raw_text[:500],
+                )
+
+                if finish_label == "safety_block":
+                    raise GenerationError(
+                        f"Gemini blocked {label} due to safety filters "
+                        f"(finish_reason={finish_reason})"
+                    )
+                if finish_label == "token_overflow":
+                    raise GenerationError(
+                        f"Gemini hit token limit for {label} — section may be too large"
+                    )
+
+                # Attempt manual JSON parse as fallback when schema validation failed
+                if raw_text:
+                    try:
+                        section_blocks = SectionBlocks.model_validate_json(raw_text)
+                        span.set_attribute("llm.fallback_parse", True)
+                        n_blocks = len(section_blocks.blocks)
+                        span.set_attribute("llm.blocks_count", n_blocks)
+                        logger.info(
+                            "Fallback JSON parse succeeded for %s (%d blocks)",
+                            label,
+                            len(section_blocks.blocks),
+                        )
+                        return list(section_blocks.blocks)
+                    except (ValidationError, ValueError) as parse_err:
+                        span.set_attribute("llm.fallback_parse", False)
+                        logger.warning(
+                            "Fallback JSON parse failed for %s: %s", label, parse_err
+                        )
+                        last_error = GenerationError(
+                            f"Schema validation failure for {label} "
+                            f"(finish_reason={finish_label}): {parse_err}"
+                        )
+                else:
+                    last_error = GenerationError(
+                        f"Empty response from Gemini for {label} "
+                        f"(finish_reason={finish_label})"
+                    )
+                continue
+
+            if not isinstance(parsed, SectionBlocks):
+                raise GenerationError(
+                    f"Gemini returned an unexpected response shape for {label}"
+                )
+
+            span.set_attribute("llm.parsed", True)
+            span.set_attribute("llm.blocks_count", len(parsed.blocks))
+            return list(parsed.blocks)
+
+    if last_error is None:
+        attempts = _MAX_RETRIES + 1
+        raise GenerationError(f"Gemini {label} failed after {attempts} attempts")
+    raise last_error
 
 
 async def generate_preamble_blocks(

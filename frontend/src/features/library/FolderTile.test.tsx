@@ -52,4 +52,30 @@ describe("FolderTile", () => {
         )
         expect(onClick).not.toHaveBeenCalled()
     })
+
+    it("calls onRename without navigating when Rename is clicked", async () => {
+        const onClick = vi.fn()
+        render(<FolderTile {...defaultProps} onClick={onClick} />)
+
+        await userEvent.click(
+            screen.getByRole("button", { name: "Folder options" }),
+        )
+        await userEvent.click(await screen.findByText("Rename"))
+
+        expect(defaultProps.onRename).toHaveBeenCalledWith("folder-1", "2026")
+        expect(onClick).not.toHaveBeenCalled()
+    })
+
+    it("calls onDelete without navigating when Delete is clicked", async () => {
+        const onClick = vi.fn()
+        render(<FolderTile {...defaultProps} onClick={onClick} />)
+
+        await userEvent.click(
+            screen.getByRole("button", { name: "Folder options" }),
+        )
+        await userEvent.click(await screen.findByText("Delete"))
+
+        expect(defaultProps.onDelete).toHaveBeenCalledWith("folder-1", "2026")
+        expect(onClick).not.toHaveBeenCalled()
+    })
 })

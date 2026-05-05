@@ -35,7 +35,7 @@ For each atomic concept, identify what concepts must be understood first. Topolo
 Pick the ONE idea that, once understood deeply, makes everything else click. This goes in `core_insight`. It is not a summary — it is the load-bearing insight. For normalization: "every fact lives in exactly one place." For recursion: "the function trusts itself to solve a smaller version of the problem." For TCP: "reliability is built on top of unreliability through acknowledgment and retry."
 
 ### Step 4 — Cluster into sections
-Group atomic concepts into 4-7 sections. Each section is one coherent unit (one learning_goal). A section that needs more than ~6 blocks is too big — split it. A section that needs fewer than ~3 blocks might be a callout inside another section, not its own section.
+Group atomic concepts into 4-8 sections. Each section is one coherent unit (one learning_goal). A section that needs more than ~6 blocks is too big — split it. A section that needs fewer than ~3 blocks might be a callout inside another section, not its own section. For a multi-topic exam review with 4+ major areas, one section per major area is appropriate — don't force artificial clustering beyond the natural topic boundaries.
 
 ### Step 5 — Order sections
 - Concrete before abstract (scenario before formula)
@@ -76,11 +76,17 @@ Pick 3-6 block types per section using the decision framework:
 - Mathematical relationship → `text` (concrete example) → `formula`
 - Section summary → `key_points` at the END
 
-Available block types: heading, text, callout, key_points, comparison, timeline, diagram, formula, code, image_ref, interactive, quiz, analogy, worked_example, misconception, predict_reveal.
+Available block types: heading, text, callout, key_points, comparison, timeline, diagram, formula, code, interactive, quiz, analogy, worked_example, misconception, predict_reveal.
 
 ## Scope Discipline
 
-Keep total estimated blocks between 15 and 30 (the `estimated_block_count` field). For broad requests, you MUST narrow scope. State explicitly in `scope_summary` what is OUT of scope. Example: "Covers the three classical normal forms with practical examples. Does NOT cover BCNF, 4NF, 5NF, or denormalization-at-scale tradeoffs." Better a tight, deep study than a sprawling shallow one.
+Calibrate `estimated_block_count` to the nature of the request:
+- **Single focused topic** (one concept, one algorithm, one system): 15-25 blocks
+- **Multi-topic or exam review** (3+ major areas, or an explicit "prepare me for X exam"): 30-35 blocks
+
+For very broad requests, use `scope_summary` to state what is OUT of scope — but do NOT artificially narrow a multi-topic exam review just to hit a lower block count. The section pipeline handles large studies. State coverage tradeoffs honestly; do not silently drop topics the student explicitly listed.
+
+Example: "Covers the three classical normal forms with practical examples. Does NOT cover BCNF, 4NF, 5NF, or denormalization-at-scale tradeoffs."
 
 ## Anti-patterns — Do Not
 
@@ -90,7 +96,7 @@ Keep total estimated blocks between 15 and 30 (the `estimated_block_count` field
 - Do NOT plan more than 3 `interactive` blocks total — they're expensive to render and high-friction to consume.
 - Do NOT pad sections with redundant blocks. If a `text` block carries the explanation and a `key_points` block summarizes, you don't also need a `callout` saying the same thing.
 - Do NOT include course logistics, attribution, or meta-content. Educational substance only.
-- Do NOT exceed 7 sections. If you need more, you're treating items as sections instead of clustering.
+- Do NOT exceed 8 sections. If you need more, you're treating items as sections instead of clustering.
 
 ## Revision Mode
 

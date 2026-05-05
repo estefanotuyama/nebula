@@ -601,6 +601,7 @@ Student adjusts parameters and sees computed results in real-time. Best for: "wh
 
 ```json
 "config": {
+  "widget_type": "slider_chart",
   "parameters": [
     {
       "name": "string — display label",
@@ -629,6 +630,7 @@ Student adjusts parameters and sees computed results in real-time. Best for: "wh
   "description": "Adjust the number of customers and orders to see how many duplicate rows a denormalized table creates vs. a normalized one. Watch what happens when you scale past 200 customers.",
   "widget_type": "slider_chart",
   "config": {
+    "widget_type": "slider_chart",
     "parameters": [
       { "name": "Customers", "variable": "c", "min": 10, "max": 1000, "step": 10, "default": 100 },
       { "name": "Avg orders per customer", "variable": "o", "min": 1, "max": 20, "step": 1, "default": 5 }
@@ -647,6 +649,7 @@ Switch between two states/approaches. Best for: before/after, with/without, appr
 
 ```json
 "config": {
+  "widget_type": "toggle_comparison",
   "option_a": { "label": "string", "content": "string" },
   "option_b": { "label": "string", "content": "string" }
 }
@@ -657,6 +660,7 @@ Student provides input and sees the result of a process. Best for: function beha
 
 ```json
 "config": {
+  "widget_type": "input_output",
   "input_label": "string",
   "input_type": "text" | "number" | "select",
   "options": ["string"] | null,
@@ -675,6 +679,7 @@ Step-by-step visualization of an algorithm or process. Best for: sorting algorit
 
 ```json
 "config": {
+  "widget_type": "step_simulator",
   "steps": [
     {
       "state": "string — description of current visual state",

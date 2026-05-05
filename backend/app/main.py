@@ -1,3 +1,5 @@
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -12,12 +14,20 @@ from app.core.exceptions import (
     not_found_handler,
     unsupported_file_type_handler,
 )
+from app.core.tracing import setup_tracing
 from app.folders.router import router as folders_router
 from app.generation.router import router as generation_router
 from app.learn.router import router as learn_router
 from app.studies.router import router as studies_router
 
-app = FastAPI(title="Nebula API", version="0.1.0")
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    setup_tracing()
+    yield
+
+
+app = FastAPI(title="Nebula API", version="0.1.0", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,

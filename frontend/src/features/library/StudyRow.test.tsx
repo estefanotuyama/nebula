@@ -74,6 +74,7 @@ describe("StudyRow", () => {
             "study-1",
             "Database Normalization",
         )
+        expect(defaultProps.onClick).not.toHaveBeenCalled()
     })
 
     it("calls onDelete with id and title when Delete is clicked", async () => {
@@ -88,6 +89,7 @@ describe("StudyRow", () => {
             "study-1",
             "Database Normalization",
         )
+        expect(defaultProps.onClick).not.toHaveBeenCalled()
     })
 
     it("does not call onClick when the dropdown trigger is clicked", async () => {

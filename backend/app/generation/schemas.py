@@ -1,6 +1,6 @@
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 BlockType = Literal[
     "heading",
@@ -195,6 +195,7 @@ class InteractiveOutput(BaseModel):
 
 
 class SliderChartConfig(BaseModel):
+    widget_type: Literal["slider_chart"] = "slider_chart"
     parameters: list[InteractiveParameter]
     outputs: list[InteractiveOutput]
 
@@ -205,6 +206,7 @@ class ToggleContent(BaseModel):
 
 
 class ToggleComparisonConfig(BaseModel):
+    widget_type: Literal["toggle_comparison"] = "toggle_comparison"
     option_a: ToggleContent
     option_b: ToggleContent
 
@@ -216,6 +218,7 @@ class InputOutputCase(BaseModel):
 
 
 class InputOutputConfig(BaseModel):
+    widget_type: Literal["input_output"] = "input_output"
     input_label: str
     input_type: Literal["text", "number", "select"]
     options: list[str] | None = None
@@ -229,6 +232,7 @@ class StepState(BaseModel):
 
 
 class StepSimulatorConfig(BaseModel):
+    widget_type: Literal["step_simulator"] = "step_simulator"
     steps: list[StepState]
 
 
@@ -242,12 +246,22 @@ class InteractiveBlock(BaseModel):
     widget_type: Literal[
         "slider_chart", "toggle_comparison", "input_output", "step_simulator"
     ]
-    config: (
+    config: Annotated[
         SliderChartConfig
         | ToggleComparisonConfig
         | InputOutputConfig
-        | StepSimulatorConfig
-    )
+        | StepSimulatorConfig,
+        Field(discriminator="widget_type"),
+    ]
+
+    @model_validator(mode="after")
+    def _check_widget_type_consistency(self) -> "InteractiveBlock":
+        if self.config.widget_type != self.widget_type:
+            raise ValueError(
+                f"widget_type mismatch: block has '{self.widget_type}' "
+                f"but config has '{self.config.widget_type}'"
+            )
+        return self
 
 
 class QuizBlock(BaseModel):
