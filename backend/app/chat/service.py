@@ -6,11 +6,20 @@ import uuid
 from collections.abc import AsyncGenerator
 
 from openai import AsyncOpenAI
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.chat.models import ChatSession
 from app.chat.prompts import build_system_prompt
-from app.chat.schemas import ChatRequest
+from app.chat.schemas import (
+    ChatBlockContext,
+    ChatRequest,
+    ChatSessionCreate,
+    ChatSessionResponse,
+    ChatSessionUpdate,
+)
 from app.core.config import settings
+from app.core.exceptions import NotFoundError
 from app.studies.models import Study
 
 logger = logging.getLogger(__name__)
@@ -21,6 +30,126 @@ def _find_block(blocks: list[dict], block_id: str) -> dict | None:
         if block.get("id") == block_id:
             return block
     return None
+
+
+def _format_block_type(block_type: str) -> str:
+    return block_type.replace("_", " ")
+
+
+def _default_title(block_context: ChatBlockContext | None) -> str:
+    if block_context is None:
+        return "Tutor"
+    return f"About {_format_block_type(block_context.type)}"
+
+
+def _dump_messages(messages: list) -> list[dict]:
+    return [
+        message.model_dump(mode="json")
+        if hasattr(message, "model_dump")
+        else dict(message)
+        for message in messages
+    ]
+
+
+async def _require_study(db: AsyncSession, study_id: uuid.UUID) -> Study:
+    study = await db.get(Study, study_id)
+    if study is None:
+        raise NotFoundError("Study", str(study_id))
+    return study
+
+
+async def _require_chat_session(
+    db: AsyncSession,
+    study_id: uuid.UUID,
+    session_id: uuid.UUID,
+) -> ChatSession:
+    stmt = select(ChatSession).where(
+        ChatSession.id == session_id,
+        ChatSession.study_id == study_id,
+    )
+    result = await db.execute(stmt)
+    session = result.scalar_one_or_none()
+    if session is None:
+        raise NotFoundError("Chat session", str(session_id))
+    return session
+
+
+async def list_chat_sessions(
+    db: AsyncSession,
+    study_id: uuid.UUID,
+) -> list[ChatSessionResponse]:
+    await _require_study(db, study_id)
+
+    stmt = (
+        select(ChatSession)
+        .where(ChatSession.study_id == study_id)
+        .order_by(ChatSession.updated_at.desc())
+    )
+    result = await db.execute(stmt)
+    return [
+        ChatSessionResponse.model_validate(session)
+        for session in result.scalars().all()
+    ]
+
+
+async def create_chat_session(
+    db: AsyncSession,
+    study_id: uuid.UUID,
+    data: ChatSessionCreate,
+) -> ChatSessionResponse:
+    await _require_study(db, study_id)
+
+    block_context = (
+        data.block_context.model_dump(mode="json")
+        if data.block_context is not None
+        else None
+    )
+    session = ChatSession(
+        study_id=study_id,
+        title=data.title.strip() if data.title else _default_title(data.block_context),
+        block_context=block_context,
+        messages=_dump_messages(data.messages),
+    )
+    db.add(session)
+    await db.flush()
+    await db.refresh(session)
+    return ChatSessionResponse.model_validate(session)
+
+
+async def update_chat_session(
+    db: AsyncSession,
+    study_id: uuid.UUID,
+    session_id: uuid.UUID,
+    data: ChatSessionUpdate,
+) -> ChatSessionResponse:
+    await _require_study(db, study_id)
+    session = await _require_chat_session(db, study_id, session_id)
+
+    if data.title is not None:
+        session.title = data.title.strip()
+    if "block_context" in data.model_fields_set:
+        session.block_context = (
+            data.block_context.model_dump(mode="json")
+            if data.block_context is not None
+            else None
+        )
+    if data.messages is not None:
+        session.messages = _dump_messages(data.messages)
+
+    await db.flush()
+    await db.refresh(session)
+    return ChatSessionResponse.model_validate(session)
+
+
+async def delete_chat_session(
+    db: AsyncSession,
+    study_id: uuid.UUID,
+    session_id: uuid.UUID,
+) -> None:
+    await _require_study(db, study_id)
+    session = await _require_chat_session(db, study_id, session_id)
+    await db.delete(session)
+    await db.flush()
 
 
 async def stream_chat_response(

@@ -26,7 +26,10 @@ function DropdownMenuItem({
   variant,
   onClick,
   ...props
-}: Menu.Item.Props & { variant?: "destructive" }) {
+}: Omit<Menu.Item.Props, "onClick"> & {
+  variant?: "destructive"
+  onClick?: () => void
+}) {
   return (
     <Menu.Item
       className={cn(
@@ -38,7 +41,7 @@ function DropdownMenuItem({
       )}
       onClick={(event) => {
         event.stopPropagation()
-        onClick?.(event)
+        window.setTimeout(() => onClick?.(), 0)
       }}
       {...props}
     />

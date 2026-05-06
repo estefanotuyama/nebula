@@ -70,9 +70,11 @@ describe("StudyRow", () => {
         )
         await userEvent.click(await screen.findByText("Rename"))
 
-        expect(defaultProps.onRename).toHaveBeenCalledWith(
-            "study-1",
-            "Database Normalization",
+        await waitFor(() =>
+            expect(defaultProps.onRename).toHaveBeenCalledWith(
+                "study-1",
+                "Database Normalization",
+            ),
         )
         expect(defaultProps.onClick).not.toHaveBeenCalled()
     })
@@ -85,9 +87,11 @@ describe("StudyRow", () => {
         )
         await userEvent.click(await screen.findByText("Delete"))
 
-        expect(defaultProps.onDelete).toHaveBeenCalledWith(
-            "study-1",
-            "Database Normalization",
+        await waitFor(() =>
+            expect(defaultProps.onDelete).toHaveBeenCalledWith(
+                "study-1",
+                "Database Normalization",
+            ),
         )
         expect(defaultProps.onClick).not.toHaveBeenCalled()
     })

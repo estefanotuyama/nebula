@@ -13,7 +13,12 @@ function loadWidth(
   max: number,
   fallback: number,
 ): number {
-  const stored = localStorage.getItem(storageKey)
+  const storage =
+    typeof window !== "undefined" &&
+    typeof window.localStorage?.getItem === "function"
+      ? window.localStorage
+      : null
+  const stored = storage?.getItem(storageKey)
   if (stored) {
     const parsed = Number(stored)
     if (!Number.isNaN(parsed) && parsed >= min && parsed <= max) return parsed
@@ -28,15 +33,15 @@ export function useResizablePanel({
   defaultWidth,
 }: UseResizablePanelOptions) {
   const panelRef = useRef<HTMLDivElement>(null)
-  const [initialWidth] = useState(() =>
+  const [width, setWidth] = useState(() =>
     loadWidth(storageKey, minWidth, maxWidth, defaultWidth),
   )
-  const widthRef = useRef(initialWidth)
+  const widthRef = useRef(width)
 
   const handlePointerDown = useCallback(
     (e: React.PointerEvent) => {
       e.preventDefault()
-      ;(e.target as HTMLElement).setPointerCapture(e.pointerId)
+      ;(e.target as HTMLElement).setPointerCapture?.(e.pointerId)
 
       const panel = panelRef.current
       if (!panel) return
@@ -60,7 +65,7 @@ export function useResizablePanel({
             Math.max(minWidth, window.innerWidth - latestX),
           )
           widthRef.current = w
-          panel!.style.width = `${w}px`
+          setWidth(w)
         })
       }
 
@@ -70,7 +75,9 @@ export function useResizablePanel({
         document.body.style.userSelect = ""
         panel!.classList.remove("select-none")
         panel!.style.transition = previousTransition
-        localStorage.setItem(storageKey, String(widthRef.current))
+        if (typeof window.localStorage?.setItem === "function") {
+          window.localStorage.setItem(storageKey, String(widthRef.current))
+        }
         document.removeEventListener("pointermove", onPointerMove)
         document.removeEventListener("pointerup", onPointerUp)
       }
@@ -81,5 +88,5 @@ export function useResizablePanel({
     [storageKey, minWidth, maxWidth],
   )
 
-  return { panelRef, initialWidth, handlePointerDown }
+  return { panelRef, width, handlePointerDown }
 }

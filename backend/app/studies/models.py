@@ -20,6 +20,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.core.database import Base
 
 if TYPE_CHECKING:
+    from app.chat.models import ChatSession
     from app.folders.models import Folder
 
 
@@ -73,3 +74,8 @@ class Study(Base):
     )
 
     folder: Mapped[Folder | None] = relationship("Folder", back_populates="studies")
+    chat_sessions: Mapped[list[ChatSession]] = relationship(
+        "ChatSession",
+        back_populates="study",
+        passive_deletes=True,
+    )

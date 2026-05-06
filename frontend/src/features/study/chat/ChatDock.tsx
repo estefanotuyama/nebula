@@ -1,8 +1,16 @@
-import { useEffect, useRef } from "react"
-import { ChevronRight, Plus, X } from "lucide-react"
+import { useEffect, useRef, useState } from "react"
+import { ChevronRight, Ellipsis, Pencil, Plus, Trash2, X } from "lucide-react"
 import { Eyebrow, LumDivider } from "@/components/atmosphere"
+import {
+  DropdownMenu,
+  DropdownMenuItem,
+  DropdownMenuPopup,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+import { DeleteChatDialog } from "@/features/study/chat/DeleteChatDialog"
 import { ChatInput } from "@/features/study/chat/ChatInput"
 import { ChatMessageBubble } from "@/features/study/chat/ChatMessage"
+import { RenameChatDialog } from "@/features/study/chat/RenameChatDialog"
 import { SuggestedQuestions } from "@/features/study/chat/SuggestedQuestions"
 import type { ChatSession } from "@/features/study/chat/useChatSessions"
 import { useResizablePanel } from "@/features/study/chat/useResizablePanel"
@@ -13,9 +21,44 @@ interface ChatDockProps {
   onNewChat: () => void
   onMinimize: (sessionId: string) => void
   onRestore: (sessionId: string) => void
+  onRename: (sessionId: string, title: string) => Promise<void> | void
+  onDelete: (sessionId: string) => Promise<void> | void
   onClearContext: (sessionId: string) => void
   onSend: (sessionId: string, message: string) => void
   onCollapse: () => void
+}
+
+function ChatSessionMenu({
+  session,
+  label,
+  onRename,
+  onDelete,
+}: {
+  session: ChatSession
+  label: string
+  onRename: (session: ChatSession) => void
+  onDelete: (session: ChatSession) => void
+}) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        className="flex size-7 items-center justify-center rounded-md text-fg-muted transition-colors hover:bg-fg/10 hover:text-fg data-[popup-open]:bg-fg/10 data-[popup-open]:text-fg"
+        aria-label={label}
+      >
+        <Ellipsis className="size-4" />
+      </DropdownMenuTrigger>
+      <DropdownMenuPopup>
+        <DropdownMenuItem onClick={() => onRename(session)}>
+          <Pencil className="mr-2 inline size-3.5" />
+          Rename
+        </DropdownMenuItem>
+        <DropdownMenuItem variant="destructive" onClick={() => onDelete(session)}>
+          <Trash2 className="mr-2 inline size-3.5" />
+          Delete
+        </DropdownMenuItem>
+      </DropdownMenuPopup>
+    </DropdownMenu>
+  )
 }
 
 function formatBlockTopic(type: string) {
@@ -28,12 +71,16 @@ export function ChatDock({
   onNewChat,
   onMinimize,
   onRestore,
+  onRename,
+  onDelete,
   onClearContext,
   onSend,
   onCollapse,
 }: ChatDockProps) {
+  const [renamingSession, setRenamingSession] = useState<ChatSession | null>(null)
+  const [deletingSession, setDeletingSession] = useState<ChatSession | null>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
-  const { panelRef, initialWidth, handlePointerDown } = useResizablePanel({
+  const { panelRef, width, handlePointerDown } = useResizablePanel({
     storageKey: "nebula-chat-dock-width",
     minWidth: 320,
     maxWidth: 720,
@@ -56,7 +103,7 @@ export function ChatDock({
   return (
     <div
       ref={panelRef}
-      style={{ width: initialWidth }}
+      style={{ width }}
       className="relative flex h-full min-h-0 flex-col overflow-hidden bg-bg"
     >
       <div
@@ -106,11 +153,9 @@ export function ChatDock({
           {stackedSessions.length > 0 ? (
             <div className="flex flex-col gap-2">
               {stackedSessions.map((session) => (
-                <button
+                <div
                   key={session.id}
-                  type="button"
-                  onClick={() => onRestore(session.id)}
-                  className="rounded-md px-3 py-2.5 text-left transition-colors hover:bg-white/10"
+                  className="flex items-start gap-1 rounded-md py-2.5 pl-3 pr-1 transition-colors hover:bg-white/10"
                   style={{
                     background:
                       "linear-gradient(145deg, rgba(255,255,255,0.065) 0%, rgba(255,255,255,0.025) 100%)",
@@ -120,19 +165,31 @@ export function ChatDock({
                       "inset 0 1.5px 0 rgba(255,255,255,0.20), inset 0 0 0 1px rgba(255,255,255,0.08)",
                   }}
                 >
-                  <p className="serif truncate text-fg" style={{ fontSize: 14 }}>
-                    {session.title}
-                  </p>
-                  <p
-                    className="mt-1 truncate text-fg-muted"
-                    style={{ fontSize: 12 }}
+                  <button
+                    type="button"
+                    onClick={() => onRestore(session.id)}
+                    className="min-w-0 flex-1 text-left"
                   >
-                    {session.messages[0]?.content ??
-                      (session.blockContext
-                        ? `About ${formatBlockTopic(session.blockContext.type)}`
-                        : "Empty chat")}
-                  </p>
-                </button>
+                    <p className="serif truncate text-fg" style={{ fontSize: 14 }}>
+                      {session.title}
+                    </p>
+                    <p
+                      className="mt-1 truncate text-fg-muted"
+                      style={{ fontSize: 12 }}
+                    >
+                      {session.messages[0]?.content ??
+                        (session.blockContext
+                          ? `About ${formatBlockTopic(session.blockContext.type)}`
+                          : "Empty chat")}
+                    </p>
+                  </button>
+                  <ChatSessionMenu
+                    session={session}
+                    label={`Chat options: ${session.title}`}
+                    onRename={setRenamingSession}
+                    onDelete={setDeletingSession}
+                  />
+                </div>
               ))}
             </div>
           ) : (
@@ -158,8 +215,13 @@ export function ChatDock({
             <LumDivider direction="v" strength="faint" />
           </div>
 
-          <div className="flex shrink-0 items-center justify-between px-6 pt-7 pb-3">
-            <Eyebrow>Tutor</Eyebrow>
+          <div className="flex shrink-0 items-start justify-between gap-3 px-6 pt-7 pb-3">
+            <div className="min-w-0">
+              <Eyebrow>Tutor</Eyebrow>
+              <p className="serif mt-1 truncate text-fg" style={{ fontSize: 15 }}>
+                {activeSession.title}
+              </p>
+            </div>
             <div className="flex items-center gap-1">
               <button
                 type="button"
@@ -169,6 +231,12 @@ export function ChatDock({
               >
                 <Plus className="size-4" />
               </button>
+              <ChatSessionMenu
+                session={activeSession}
+                label="Active chat options"
+                onRename={setRenamingSession}
+                onDelete={setDeletingSession}
+              />
               <button
                 type="button"
                 onClick={() => onMinimize(activeSession.id)}
@@ -256,6 +324,28 @@ export function ChatDock({
           </div>
         </div>
       )}
+      <RenameChatDialog
+        session={
+          renamingSession
+            ? { id: renamingSession.id, title: renamingSession.title }
+            : null
+        }
+        onOpenChange={(open) => {
+          if (!open) setRenamingSession(null)
+        }}
+        onRenamed={onRename}
+      />
+      <DeleteChatDialog
+        session={
+          deletingSession
+            ? { id: deletingSession.id, title: deletingSession.title }
+            : null
+        }
+        onOpenChange={(open) => {
+          if (!open) setDeletingSession(null)
+        }}
+        onDeleted={onDelete}
+      />
     </div>
   )
 }

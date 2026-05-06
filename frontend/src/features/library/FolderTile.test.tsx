@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react"
+import { render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { describe, expect, it, vi } from "vitest"
 
@@ -62,7 +62,9 @@ describe("FolderTile", () => {
         )
         await userEvent.click(await screen.findByText("Rename"))
 
-        expect(defaultProps.onRename).toHaveBeenCalledWith("folder-1", "2026")
+        await waitFor(() =>
+            expect(defaultProps.onRename).toHaveBeenCalledWith("folder-1", "2026"),
+        )
         expect(onClick).not.toHaveBeenCalled()
     })
 
@@ -75,7 +77,9 @@ describe("FolderTile", () => {
         )
         await userEvent.click(await screen.findByText("Delete"))
 
-        expect(defaultProps.onDelete).toHaveBeenCalledWith("folder-1", "2026")
+        await waitFor(() =>
+            expect(defaultProps.onDelete).toHaveBeenCalledWith("folder-1", "2026"),
+        )
         expect(onClick).not.toHaveBeenCalled()
     })
 })

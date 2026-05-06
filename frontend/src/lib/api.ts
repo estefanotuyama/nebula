@@ -72,3 +72,74 @@ export async function updateStudy(id: string, data: StudyUpdate): Promise<StudyD
 export async function deleteStudy(id: string): Promise<void> {
   return apiFetch<void>(`/studies/${id}`, { method: "DELETE" })
 }
+
+export interface StudyChatMessage {
+  role: "user" | "assistant"
+  content: string
+}
+
+export interface StudyChatBlockContext {
+  id?: string
+  type: string
+}
+
+export interface StudyChatSession {
+  id: string
+  study_id: string
+  title: string
+  block_context: StudyChatBlockContext | null
+  messages: StudyChatMessage[]
+  created_at: string
+  updated_at: string
+}
+
+export interface StudyChatSessionCreate {
+  title?: string
+  block_context?: StudyChatBlockContext | null
+  messages?: StudyChatMessage[]
+}
+
+export interface StudyChatSessionUpdate {
+  title?: string
+  block_context?: StudyChatBlockContext | null
+  messages?: StudyChatMessage[]
+}
+
+export async function listStudyChatSessions(
+  studyId: string,
+): Promise<StudyChatSession[]> {
+  return apiFetch<StudyChatSession[]>(`/studies/${studyId}/chat-sessions`)
+}
+
+export async function createStudyChatSession(
+  studyId: string,
+  data: StudyChatSessionCreate,
+): Promise<StudyChatSession> {
+  return apiFetch<StudyChatSession>(`/studies/${studyId}/chat-sessions`, {
+    method: "POST",
+    body: JSON.stringify(data),
+  })
+}
+
+export async function updateStudyChatSession(
+  studyId: string,
+  sessionId: string,
+  data: StudyChatSessionUpdate,
+): Promise<StudyChatSession> {
+  return apiFetch<StudyChatSession>(
+    `/studies/${studyId}/chat-sessions/${sessionId}`,
+    {
+      method: "PATCH",
+      body: JSON.stringify(data),
+    },
+  )
+}
+
+export async function deleteStudyChatSession(
+  studyId: string,
+  sessionId: string,
+): Promise<void> {
+  return apiFetch<void>(`/studies/${studyId}/chat-sessions/${sessionId}`, {
+    method: "DELETE",
+  })
+}
