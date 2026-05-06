@@ -276,19 +276,20 @@ export function useChatSessions(studyId: string) {
   )
 
   const deleteSession = useCallback(
-    (sessionId: string) => {
+    async (sessionId: string) => {
       if (!studyId) return
       const session = sessionsRef.current.find((item) => item.id === sessionId)
       if (!session) return
 
       abortRefs.current.get(sessionId)?.abort()
       abortRefs.current.delete(sessionId)
-      setSessions((prev) => prev.filter((session) => session.id !== sessionId))
-      setActiveSessionId((current) => (current === sessionId ? null : current))
 
       if (session.serverId) {
-        void deleteStudyChatSession(studyId, session.serverId)
+        await deleteStudyChatSession(studyId, session.serverId)
       }
+
+      setSessions((prev) => prev.filter((s) => s.id !== sessionId))
+      setActiveSessionId((current) => (current === sessionId ? null : current))
     },
     [studyId],
   )
@@ -309,10 +310,12 @@ export function useChatSessions(studyId: string) {
         void updateStudyChatSession(studyId, session.serverId, {
           title: "Tutor",
           block_context: null,
+        }).catch(() => {
+          setSessionError(sessionId, "Could not clear context.")
         })
       }
     },
-    [studyId],
+    [setSessionError, studyId],
   )
 
   const appendAssistantToken = useCallback((sessionId: string, text: string) => {
@@ -431,6 +434,8 @@ export function useChatSessions(studyId: string) {
         void updateStudyChatSession(currentStudyId, latestSession.serverId, {
           title,
           messages: finalMessages,
+        }).catch(() => {
+          setSessionError(sessionId, "Messages could not be saved. Refresh may lose this conversation.")
         })
       }
 

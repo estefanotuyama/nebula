@@ -155,7 +155,7 @@ export function ChatDock({
               {stackedSessions.map((session) => (
                 <div
                   key={session.id}
-                  className="flex items-start gap-1 rounded-md py-2.5 pl-3 pr-1 transition-colors hover:bg-white/10"
+                  className="flex items-start gap-1 rounded-md py-2.5 pl-3 pr-1"
                   style={{
                     background:
                       "linear-gradient(145deg, rgba(255,255,255,0.065) 0%, rgba(255,255,255,0.025) 100%)",
@@ -168,7 +168,7 @@ export function ChatDock({
                   <button
                     type="button"
                     onClick={() => onRestore(session.id)}
-                    className="min-w-0 flex-1 text-left"
+                    className="min-w-0 flex-1 rounded-md text-left transition-colors hover:bg-white/10"
                   >
                     <p className="serif truncate text-fg" style={{ fontSize: 14 }}>
                       {session.title}

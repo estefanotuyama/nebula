@@ -45,18 +45,18 @@ export function DeleteChatDialog({
   return (
     <DialogRoot open={session !== null} onOpenChange={handleOpenChange}>
       <DialogPopup>
-        <DialogTitle className="mb-2 text-base font-semibold text-foreground">
+        <DialogTitle className="mb-2 text-base font-semibold text-fg">
           Delete chat
         </DialogTitle>
 
-        <p className="text-sm text-text-secondary">
+        <p className="text-sm text-fg-muted">
           Are you sure you want to delete{" "}
-          <span className="font-semibold text-foreground">{session?.title}</span>?
+          <span className="font-semibold text-fg">{session?.title}</span>?
           This action cannot be undone.
         </p>
 
         {error && (
-          <p className="mt-2 text-[13px] text-nebula-rose">{error}</p>
+          <p className="mt-2 text-[0.8125rem] text-nebula-rose">{error}</p>
         )}
 
         <div className="mt-4 flex justify-end gap-2">

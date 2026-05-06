@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { useParams, useNavigate, useLocation } from "react-router"
 import { Ellipsis, MessageCircle, Pencil, Trash2 } from "lucide-react"
 
@@ -319,6 +319,10 @@ export default function StudyPage() {
     setIsTutorCollapsed(false)
   }, [id])
 
+  useEffect(() => {
+    if (isDesktop) setIsTutorCollapsed(false)
+  }, [isDesktop])
+
   const blocks = useMemo(() => (study?.blocks ?? []) as unknown[], [study?.blocks])
 
   const tocSections = useMemo(
@@ -342,6 +346,34 @@ export default function StudyPage() {
     readerEl,
   )
 
+  const contentContainerRef = useRef<HTMLDivElement>(null)
+  const chatAsideRef = useRef<HTMLElement>(null)
+  const [isChatOverStudy, setIsChatOverStudy] = useState(false)
+  const canChat = study !== null && study.status === "ready" && study.blocks !== null
+
+  useEffect(() => {
+    const container = contentContainerRef.current
+    const aside = chatAsideRef.current
+    if (!container || !aside) {
+      setIsChatOverStudy(false)
+      return
+    }
+
+    function check() {
+      const containerWidth = container!.offsetWidth
+      const chatWidth = aside!.offsetWidth
+      // 768px = max-w-3xl. Overlap when chat intrudes past the article's right edge.
+      const threshold = Math.max(0, (containerWidth - 768) / 2)
+      setIsChatOverStudy(chatWidth > threshold)
+    }
+
+    check()
+    const ro = new ResizeObserver(check)
+    ro.observe(container)
+    ro.observe(aside)
+    return () => ro.disconnect()
+  }, [isDesktop, canChat, isTutorCollapsed])
+
   if (isLoading) return <LoadingSkeleton />
   if (error || !study)
     return (
@@ -357,7 +389,6 @@ export default function StudyPage() {
     node.scrollIntoView({ behavior: "smooth", block: "start" })
   }
 
-  const canChat = study.status === "ready" && study.blocks !== null
   const parentLabel = folderPath[folderPath.length - 1]?.name ?? "Library"
   const showOutline =
     study.status === "ready" &&
@@ -367,8 +398,11 @@ export default function StudyPage() {
   return (
     <div className="flex h-dvh w-full">
       <StudySideRail />
-      <div className="relative h-full min-w-0 flex-1 overflow-hidden">
-        <main className="relative flex min-h-0 flex-col overflow-hidden">
+      <div ref={contentContainerRef} className="relative h-full min-w-0 flex-1 overflow-hidden">
+        <main
+          className="relative flex min-h-0 flex-col overflow-hidden"
+          inert={isChatOverStudy}
+        >
           {/* Top chrome — never scrolls */}
           <div className="shrink-0 px-6 py-3 md:px-10 lg:px-14">
             <div className="mx-auto flex w-full max-w-3xl items-center justify-between gap-4">
@@ -471,11 +505,13 @@ export default function StudyPage() {
 
         {isDesktop && canChat && id && !isTutorCollapsed && (
           <>
-            <div
-              aria-hidden
-              className="pointer-events-none absolute inset-0 z-10 bg-bg/35"
-            />
-            <aside className="absolute inset-y-0 right-0 z-20 flex min-h-0 flex-col overflow-hidden">
+            {isChatOverStudy && (
+              <div
+                aria-hidden
+                className="pointer-events-none absolute inset-0 z-10 bg-bg/20"
+              />
+            )}
+            <aside ref={chatAsideRef} className="absolute inset-y-0 right-0 z-20 flex min-h-0 flex-col overflow-hidden">
               <ChatDock
                 activeSession={chatSessions.activeSession}
                 stackedSessions={chatSessions.stackedSessions}

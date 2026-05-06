@@ -63,7 +63,7 @@ export function RenameChatDialog({
           return true
         }}
       >
-        <DialogTitle className="mb-4 text-base font-semibold text-foreground">
+        <DialogTitle className="mb-4 text-base font-semibold text-fg">
           Rename chat
         </DialogTitle>
 
@@ -78,7 +78,7 @@ export function RenameChatDialog({
           />
 
           {error && (
-            <p className="mt-2 text-[13px] text-nebula-rose">{error}</p>
+            <p className="mt-2 text-[0.8125rem] text-nebula-rose">{error}</p>
           )}
 
           <div className="mt-4 flex justify-end gap-2">

@@ -65,7 +65,7 @@ export function useResizablePanel({
             Math.max(minWidth, window.innerWidth - latestX),
           )
           widthRef.current = w
-          setWidth(w)
+          panel!.style.width = `${w}px`
         })
       }
 
@@ -75,6 +75,7 @@ export function useResizablePanel({
         document.body.style.userSelect = ""
         panel!.classList.remove("select-none")
         panel!.style.transition = previousTransition
+        setWidth(widthRef.current)
         if (typeof window.localStorage?.setItem === "function") {
           window.localStorage.setItem(storageKey, String(widthRef.current))
         }
