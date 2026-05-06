@@ -52,19 +52,24 @@ async def test_list_chat_sessions_orders_by_recent_update(
 ):
     first = await client.post(
         f"/studies/{ready_study.id}/chat-sessions",
-        json={"title": "Older"},
+        json={"title": "First"},
     )
     second = await client.post(
         f"/studies/{ready_study.id}/chat-sessions",
-        json={"title": "Newer"},
+        json={"title": "Second"},
+    )
+    # Bump first session's updated_at so it becomes the most recently updated
+    await client.patch(
+        f"/studies/{ready_study.id}/chat-sessions/{first.json()['id']}",
+        json={"title": "First (updated)"},
     )
 
     response = await client.get(f"/studies/{ready_study.id}/chat-sessions")
 
     assert response.status_code == 200
     assert [item["id"] for item in response.json()] == [
-        second.json()["id"],
         first.json()["id"],
+        second.json()["id"],
     ]
 
 

@@ -38,6 +38,12 @@ class GenerationError(Exception):
         self.message = message
 
 
+async def generation_error_handler(
+    request: Request, exc: GenerationError
+) -> JSONResponse:
+    return JSONResponse(status_code=500, content={"detail": exc.message})
+
+
 async def file_too_large_handler(
     request: Request, exc: FileTooLargeError
 ) -> JSONResponse:

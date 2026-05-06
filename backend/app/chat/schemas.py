@@ -17,6 +17,12 @@ class ChatBlockContext(BaseModel):
     type: str
 
 
+def _validate_title(value: str | None) -> str | None:
+    if value is not None and not value.strip():
+        raise ValueError("Chat title cannot be empty")
+    return value
+
+
 class ChatRequest(BaseModel):
     message: str
     history: list[ChatMessage] = Field(default_factory=list)
@@ -30,10 +36,8 @@ class ChatSessionCreate(BaseModel):
 
     @field_validator("title")
     @classmethod
-    def title_not_empty(cls, value: str | None) -> str | None:
-        if value is not None and not value.strip():
-            raise ValueError("Chat title cannot be empty")
-        return value
+    def title_not_empty(cls, v: str | None) -> str | None:
+        return _validate_title(v)
 
 
 class ChatSessionUpdate(BaseModel):
@@ -43,10 +47,8 @@ class ChatSessionUpdate(BaseModel):
 
     @field_validator("title")
     @classmethod
-    def title_not_empty(cls, value: str | None) -> str | None:
-        if value is not None and not value.strip():
-            raise ValueError("Chat title cannot be empty")
-        return value
+    def title_not_empty(cls, v: str | None) -> str | None:
+        return _validate_title(v)
 
 
 class ChatSessionResponse(BaseModel):

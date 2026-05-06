@@ -6,7 +6,9 @@ import uuid
 from collections.abc import AsyncGenerator
 
 from openai import AsyncOpenAI
-from sqlalchemy import select
+from pydantic import BaseModel
+from sqlalchemy import func, select
+from sqlalchemy import update as sa_update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.chat.models import ChatSession
@@ -44,10 +46,8 @@ def _default_title(block_context: ChatBlockContext | None) -> str:
 
 def _dump_messages(messages: list) -> list[dict]:
     return [
-        message.model_dump(mode="json")
-        if hasattr(message, "model_dump")
-        else dict(message)
-        for message in messages
+        m.model_dump(mode="json") if isinstance(m, BaseModel) else dict(m)
+        for m in messages
     ]
 
 
@@ -83,7 +83,7 @@ async def list_chat_sessions(
     stmt = (
         select(ChatSession)
         .where(ChatSession.study_id == study_id)
-        .order_by(ChatSession.updated_at.desc())
+        .order_by(ChatSession.updated_at.desc(), ChatSession.created_at.desc())
     )
     result = await db.execute(stmt)
     return [
@@ -122,21 +122,26 @@ async def update_chat_session(
     session_id: uuid.UUID,
     data: ChatSessionUpdate,
 ) -> ChatSessionResponse:
-    await _require_study(db, study_id)
     session = await _require_chat_session(db, study_id, session_id)
 
+    updates: dict = {"updated_at": func.now()}
     if data.title is not None:
-        session.title = data.title.strip()
+        updates["title"] = data.title.strip()
     if "block_context" in data.model_fields_set:
-        session.block_context = (
+        updates["block_context"] = (
             data.block_context.model_dump(mode="json")
             if data.block_context is not None
             else None
         )
     if data.messages is not None:
-        session.messages = _dump_messages(data.messages)
+        updates["messages"] = _dump_messages(data.messages)
 
-    await db.flush()
+    await db.execute(
+        sa_update(ChatSession)
+        .where(ChatSession.id == session_id)
+        .values(**updates)
+        .execution_options(synchronize_session=False)
+    )
     await db.refresh(session)
     return ChatSessionResponse.model_validate(session)
 
@@ -146,10 +151,8 @@ async def delete_chat_session(
     study_id: uuid.UUID,
     session_id: uuid.UUID,
 ) -> None:
-    await _require_study(db, study_id)
     session = await _require_chat_session(db, study_id, session_id)
     await db.delete(session)
-    await db.flush()
 
 
 async def stream_chat_response(
