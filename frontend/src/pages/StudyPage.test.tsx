@@ -1,9 +1,9 @@
-import { render, screen } from "@testing-library/react"
+import { render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { MemoryRouter, Route, Routes } from "react-router"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-import { apiFetch, type StudyDetail, type FolderPathItem } from "@/lib/api"
+import { apiFetch, retryStudy, type StudyDetail, type FolderPathItem } from "@/lib/api"
 import StudyPage from "@/pages/StudyPage"
 
 vi.mock("@/lib/api", async () => {
@@ -11,6 +11,7 @@ vi.mock("@/lib/api", async () => {
   return {
     ...actual,
     apiFetch: vi.fn(),
+    retryStudy: vi.fn(),
     listStudyChatSessions: vi.fn().mockResolvedValue([]),
     createStudyChatSession: vi.fn(),
     updateStudyChatSession: vi.fn(),
@@ -23,12 +24,14 @@ vi.mock("@/hooks/useStudyStream", () => ({
     progress: null,
     isComplete: false,
     error: null,
+    reset: vi.fn(),
   }),
 }))
 
 describe("StudyPage", () => {
   beforeEach(() => {
     vi.mocked(apiFetch).mockReset()
+    vi.mocked(retryStudy).mockReset()
     Object.defineProperty(window, "matchMedia", {
       writable: true,
       value: vi.fn().mockImplementation((query: string) => ({
@@ -170,5 +173,65 @@ describe("StudyPage", () => {
     await userEvent.click(screen.getByLabelText("Show chat"))
 
     expect(await screen.findByLabelText("Hide chat")).toBeInTheDocument()
+  })
+
+  it("shows retry and start-over buttons when generation has failed", async () => {
+    mockStudyPage({
+      study: { ...baseStudy, status: "failed", blocks: null },
+    })
+
+    expect(
+      await screen.findByRole("button", { name: "Retry generation" }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole("button", { name: "Start over" }),
+    ).toBeInTheDocument()
+    expect(screen.getByText("Study generation failed")).toBeInTheDocument()
+  })
+
+  it("calls retry endpoint and clears the failed-state UI on retry click", async () => {
+    const failedStudy: StudyDetail = {
+      ...baseStudy,
+      status: "failed",
+      blocks: null,
+    }
+    const processingStudy: StudyDetail = { ...failedStudy, status: "processing" }
+
+    let studyFetchCount = 0
+    vi.mocked(apiFetch).mockImplementation(async (path: string) => {
+      if (path === `/studies/${failedStudy.id}`) {
+        studyFetchCount += 1
+        // First fetch: failed (initial load). Refetch after retry: processing.
+        return studyFetchCount === 1 ? failedStudy : processingStudy
+      }
+      if (path === `/studies/${failedStudy.id}/path`) {
+        return []
+      }
+      throw new Error(`Unexpected path: ${path}`)
+    })
+    vi.mocked(retryStudy).mockResolvedValue({
+      study_id: failedStudy.id,
+      status: "processing",
+    })
+
+    render(
+      <MemoryRouter initialEntries={[`/study/${failedStudy.id}`]}>
+        <Routes>
+          <Route path="/study/:id" element={<StudyPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    const retryButton = await screen.findByRole("button", { name: "Retry generation" })
+    await userEvent.click(retryButton)
+
+    expect(vi.mocked(retryStudy)).toHaveBeenCalledWith(failedStudy.id)
+
+    // Once the study refetches as processing, the failed-state buttons disappear.
+    await waitFor(() => {
+      expect(
+        screen.queryByRole("button", { name: "Retry generation" }),
+      ).not.toBeInTheDocument()
+    })
   })
 })
