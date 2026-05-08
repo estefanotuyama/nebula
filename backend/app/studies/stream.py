@@ -15,17 +15,13 @@ from app.core.database import async_session
 from app.core.events import StudyEventPublisher, study_event_bus
 from app.core.exceptions import GenerationError
 from app.core.supabase import upload_file
-from app.generation.generator import (
-    generate_study_content_stream,
-    generate_study_content_stream_from_topic,
-)
+from app.generation.generator import generate_study_content_stream
 from app.generation.normalizer import normalize_study_content
 from app.generation.parser import ParsedSlides, parse_pdf, parse_pptx
 from app.generation.schemas import Block, StudyContent
 from app.generation.section_renderer import (
     generate_preamble_blocks,
     generate_section_blocks,
-    should_render_by_section,
 )
 from app.generation.validator import validate_study_content
 from app.learn.schemas import StudyOutline
@@ -228,42 +224,27 @@ async def _generation_pipeline(
                 transcript = _load_topic_transcript(study.source_text)
                 await session.commit()
 
-                raw_outline = study.source_outline
-                outline_model: StudyOutline | None = None
-                use_section_pipeline = False
-                if raw_outline is not None:
-                    outline_model = StudyOutline.model_validate(raw_outline)
-                    use_section_pipeline = should_render_by_section(outline_model)
-                    plan_label = (
-                        f"Loaded plan ({len(outline_model.sections)} sections)"
-                        if use_section_pipeline
-                        else "Loaded study plan"
+                if study.source_outline is None:
+                    raise GenerationError(
+                        "Topic study is missing a confirmed outline. The intake "
+                        "flow must produce one before generation can start."
                     )
-                    await publisher.publish(_progress_event("planning_loaded", 35, plan_label))
 
-                if use_section_pipeline and outline_model is not None:
-                    content = await _render_topic_by_sections(
-                        transcript,
-                        outline_model,
-                        study.language,
-                        publisher,
+                outline_model = StudyOutline.model_validate(study.source_outline)
+                await publisher.publish(
+                    _progress_event(
+                        "planning_loaded",
+                        35,
+                        f"Loaded plan ({len(outline_model.sections)} sections)",
                     )
-                else:
-                    await publisher.publish(_progress_event("generating", 60, "Starting generation..."))
+                )
 
-                    message_chunks: list[str] = []
-                    async for text in generate_study_content_stream_from_topic(
-                        transcript,
-                        study.language,
-                        outline=raw_outline,
-                    ):
-                        message_chunks.append(text)
-
-                    full_message = "".join(message_chunks)
-                    if not full_message:
-                        raise GenerationError("Empty response from Gemini")
-
-                    content = _parse_generated_content(full_message)
+                content = await _render_topic_by_sections(
+                    transcript,
+                    outline_model,
+                    study.language,
+                    publisher,
+                )
 
                 await publisher.publish(_progress_event("generating", 92, "Content generated"))
 

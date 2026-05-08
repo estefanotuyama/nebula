@@ -1,6 +1,5 @@
-import json
 from collections.abc import Sequence
-from typing import Any, Literal
+from typing import Any
 
 from app.generation.parser import ParsedSlides
 
@@ -1001,36 +1000,8 @@ You will receive:
 1. Extracted text from each slide, prefixed with [Slide N]
 2. Images from slides, labeled as [Slide N - Image M]"""
 
-TOPIC_INPUT_SECTION = """## Input
-You will receive a conversation transcript where the student described what they want to learn.
-The transcript is labeled by speaker:
-- [Student] messages are the student's goals, context, constraints, and preferences.
-- [Assistant] messages are clarifying questions or confirmations from the intake chat.
-
-Adapt the study size to the student's requested scope. For a narrow topic, teach it with a compact sequence of high-signal blocks. For a broad exam-style topic list, create a complete but bounded study guide, usually 18-32 blocks, grouped by concept cluster. Cover the student's stated topics, but do not attempt an exhaustive textbook-length treatment.
-
-Think like a tutor before writing: identify what background a student needs, which topics depend on earlier ideas, and where examples or misconceptions will prevent confusion. Break complex topics into simpler explanations and build them progressively. If the student listed many topics, cluster related bullets and teach the patterns behind each cluster instead of expanding every bullet into a long standalone section. Use worked examples for major procedures, not for every small fact, and choose block types because they help teach the concept, not because they are available."""
-
-TOPIC_WITH_OUTLINE_INPUT_SECTION = """## Input
-You will receive two things:
-1. The intake transcript labeled by speaker ([Student] / [Assistant]) — for tone, motivation, and any constraints the student mentioned.
-2. A confirmed `[Planned Outline]` block with title, scope_summary, core_insight, prerequisites, and an ordered list of sections. Each section has: heading, color, learning_goal, concepts to cover, suggested_blocks, and pedagogy_notes.
-
-**The outline is authoritative.** A senior curriculum designer already decomposed the request, ordered concepts by prerequisites, picked section colors semantically, and chose block types per section. The student approved this plan. Do not redesign it — render it.
-
-Your job collapses to:
-- Use the outline's `title` as the study title and `scope_summary` as the basis of the `summary` field.
-- Render each outline section in order: emit a `heading` block with that section's `heading` text and `color`, then produce blocks that cover the section's `concepts` using the elaboration techniques from the framework. Use the `suggested_blocks` as a strong recommendation — follow them unless a specific block clearly does not fit; you may add 1-2 additional blocks per section if needed for active engagement.
-- Honor the `core_insight` — surface it explicitly, ideally near the start (lead text or definition callout), and weave it back into later sections.
-- Treat `prerequisites` as things the student already knows; do NOT teach them, but you may briefly reference them.
-- Stay within `estimated_block_count` ± 20%. Do not balloon the study beyond what was planned.
-- Do NOT change section ordering, do NOT drop or merge sections, and do NOT introduce sections that are not in the outline."""
-
 SLIDE_GROUNDING_GUIDELINE = '''## 1. GROUNDING (Non-negotiable)
 Every block must be traceable to specific slide(s) via `source_slides`. Do NOT add information that isn't in the slides. If a slide is too sparse, say so honestly: "This topic was briefly introduced in the slides; the explanation here stays close to what was covered."'''
-
-TOPIC_GROUNDING_GUIDELINE = """## 1. GROUNDING (Non-negotiable)
-Every block must be grounded in the topic the student described. Don't fabricate specific data, statistics, or quotes. If the student's request is broad, make pedagogical choices about what to cover and announce them in the lead text. Use exactly `source_slides: [1]` on every block as a no-op marker because the schema still requires at least one source slide. Never use `source_slides` to represent topic numbers, sections, or ordering."""
 
 
 def build_user_message(parsed: ParsedSlides) -> str:
@@ -1054,6 +1025,9 @@ def _message_field(message: Any, field: str) -> str:
 
 
 def build_topic_user_message(transcript: Sequence[Any]) -> str:
+    """Format an intake transcript into the `[Speaker] content` form used by the
+    section prompts. Lives here (not in section_prompts.py) so the helper stays
+    available alongside the other prompt builders."""
     parts: list[str] = []
     for message in transcript:
         role = _message_field(message, "role")
@@ -1063,39 +1037,10 @@ def build_topic_user_message(transcript: Sequence[Any]) -> str:
     return "\n".join(parts)
 
 
-def build_topic_with_outline_user_message(
-    transcript: Sequence[Any],
-    outline: Any,
-) -> str:
-    """Combine the intake transcript and a confirmed outline into one prompt input.
-
-    Accepts the outline as either a pydantic model (StudyOutline) or a dict.
-    """
-    transcript_part = build_topic_user_message(transcript)
-
-    outline_dict = outline.model_dump(mode="json") if hasattr(outline, "model_dump") else outline
-
-    outline_json = json.dumps(outline_dict, ensure_ascii=False, indent=2)
-
-    return f"{transcript_part}\n\n[Planned Outline]\n{outline_json}"
-
-
-def format_system_prompt(
-    language: str,
-    source_type: Literal["file", "topic", "topic_with_outline"] = "file",
-) -> str:
-    if source_type == "topic":
-        input_section = TOPIC_INPUT_SECTION
-        grounding_guideline = TOPIC_GROUNDING_GUIDELINE
-    elif source_type == "topic_with_outline":
-        input_section = TOPIC_WITH_OUTLINE_INPUT_SECTION
-        grounding_guideline = TOPIC_GROUNDING_GUIDELINE
-    else:
-        input_section = SLIDE_INPUT_SECTION
-        grounding_guideline = SLIDE_GROUNDING_GUIDELINE
-
+def format_system_prompt(language: str) -> str:
+    """Render the slides-path system prompt. Topic studies use section_prompts.py."""
     return (
         BASE_PROMPT.replace("{language}", language)
-        .replace("{input_section}", input_section)
-        .replace("{grounding_guideline}", grounding_guideline)
+        .replace("{input_section}", SLIDE_INPUT_SECTION)
+        .replace("{grounding_guideline}", SLIDE_GROUNDING_GUIDELINE)
     )
