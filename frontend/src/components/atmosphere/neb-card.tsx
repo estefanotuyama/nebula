@@ -2,7 +2,7 @@ import type { CSSProperties, ReactNode } from "react"
 import { cn } from "@/lib/utils"
 
 type NebCardProps = {
-    children: ReactNode
+    children?: ReactNode
     glow?: boolean
     padding?: string | number
     className?: string

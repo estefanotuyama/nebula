@@ -1,0 +1,145 @@
+from unittest.mock import AsyncMock, MagicMock, patch
+
+import pytest
+
+from app.core.exceptions import GenerationError
+from app.learn.planner import plan_study
+from app.learn.schemas import IntakeChatMessage, OutlineSection, StudyOutline
+
+
+def _configure_settings(mock_settings):
+    mock_settings.GEMINI_API_KEY = "test-key"
+    mock_settings.GEMINI_MODEL = "gemini-2.5-flash"
+    mock_settings.GEMINI_TEMPERATURE = 0.0
+    mock_settings.GEMINI_MAX_OUTPUT_TOKENS = 65536
+    mock_settings.GEMINI_PLANNER_THINKING_BUDGET = 4096
+
+
+def _sample_outline() -> StudyOutline:
+    return StudyOutline(
+        title="Database Normalization",
+        scope_summary="Covers 1NF, 2NF, 3NF.",
+        core_insight="Every fact lives in exactly one place.",
+        prerequisites=["SQL basics"],
+        sections=[
+            OutlineSection(
+                heading="Why normalize",
+                color="violet",
+                learning_goal="Explain update anomalies.",
+                concepts=["redundancy", "anomalies"],
+                suggested_blocks=["text", "comparison", "key_points"],
+                pedagogy_notes="Motivation before formalism.",
+            )
+        ],
+        estimated_block_count=18,
+    )
+
+
+@pytest.fixture
+def mock_genai():
+    with patch("app.learn.planner.genai") as mock:
+        yield mock
+
+
+@pytest.mark.asyncio
+async def test_plan_study_missing_api_key():
+    with patch("app.learn.planner.settings") as mock_settings:
+        mock_settings.GEMINI_API_KEY = ""
+        with pytest.raises(GenerationError) as exc_info:
+            await plan_study([IntakeChatMessage(role="user", content="hi")], "en")
+    assert "not configured" in exc_info.value.message
+
+
+@pytest.mark.asyncio
+async def test_plan_study_empty_transcript(mock_genai):
+    with patch("app.learn.planner.settings") as mock_settings:
+        _configure_settings(mock_settings)
+        with pytest.raises(GenerationError) as exc_info:
+            await plan_study([], "en")
+    assert "empty transcript" in exc_info.value.message
+
+
+@pytest.mark.asyncio
+async def test_plan_study_returns_outline(mock_genai):
+    with patch("app.learn.planner.settings") as mock_settings:
+        _configure_settings(mock_settings)
+
+        outline = _sample_outline()
+        mock_response = MagicMock()
+        mock_response.parsed = outline
+
+        mock_generate = AsyncMock(return_value=mock_response)
+        mock_genai.Client.return_value.aio.models.generate_content = mock_generate
+
+        result = await plan_study(
+            [IntakeChatMessage(role="user", content="Teach me normalization")],
+            "English",
+        )
+
+        assert isinstance(result, StudyOutline)
+        assert result.title == "Database Normalization"
+        assert result.sections[0].color == "violet"
+
+        call_kwargs = mock_generate.call_args.kwargs
+        assert call_kwargs["model"] == "gemini-2.5-flash"
+        assert call_kwargs["config"].response_schema is StudyOutline
+        assert call_kwargs["config"].thinking_config.thinking_budget == 4096
+        assert "curriculum designer" in call_kwargs["config"].system_instruction
+        assert "English" in call_kwargs["config"].system_instruction
+        contents_text = call_kwargs["contents"][0].text
+        assert "[Student] Teach me normalization" in contents_text
+
+
+@pytest.mark.asyncio
+async def test_plan_study_passes_feedback(mock_genai):
+    with patch("app.learn.planner.settings") as mock_settings:
+        _configure_settings(mock_settings)
+
+        outline = _sample_outline()
+        mock_response = MagicMock()
+        mock_response.parsed = outline
+        mock_generate = AsyncMock(return_value=mock_response)
+        mock_genai.Client.return_value.aio.models.generate_content = mock_generate
+
+        await plan_study(
+            [IntakeChatMessage(role="user", content="Teach me normalization")],
+            "en",
+            feedback="Make it shorter and skip BCNF",
+        )
+
+        contents_text = mock_generate.call_args.kwargs["contents"][0].text
+        assert "Make it shorter and skip BCNF" in contents_text
+
+
+@pytest.mark.asyncio
+async def test_plan_study_wraps_api_errors(mock_genai):
+    with patch("app.learn.planner.settings") as mock_settings:
+        _configure_settings(mock_settings)
+        mock_generate = AsyncMock(side_effect=RuntimeError("boom"))
+        mock_genai.Client.return_value.aio.models.generate_content = mock_generate
+
+        with pytest.raises(GenerationError) as exc_info:
+            await plan_study([IntakeChatMessage(role="user", content="x")], "en")
+        assert "Gemini planner error" in exc_info.value.message
+
+
+@pytest.mark.asyncio
+async def test_plan_endpoint(client):
+    outline = _sample_outline()
+
+    async def _fake_plan(*_args, **_kwargs):
+        return outline
+
+    with patch("app.learn.router.plan_study", _fake_plan):
+        response = await client.post(
+            "/learn/plan",
+            json={
+                "transcript": [{"role": "user", "content": "Teach me normalization"}],
+                "language": "en",
+            },
+        )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["title"] == "Database Normalization"
+    assert body["sections"][0]["color"] == "violet"

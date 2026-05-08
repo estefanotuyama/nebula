@@ -20,7 +20,8 @@ function formatBlockTopic(type: string) {
 export function ChatPanel({ studyId, blockContext, onClose }: ChatPanelProps) {
   const { messages, isStreaming, error, sendMessage, resetChat } =
     useChatStream()
-  const { panelRef, initialWidth, handlePointerDown } = useResizablePanel({
+  const { panelRef, width, handlePointerDown } = useResizablePanel({
+    storageKey: "nebula-chat-panel-width",
     minWidth: 320,
     maxWidth: 700,
     defaultWidth: 400,
@@ -56,7 +57,7 @@ export function ChatPanel({ studyId, blockContext, onClose }: ChatPanelProps) {
         ref={panelRef}
         className="fixed right-0 top-0 z-50 flex h-dvh w-full flex-col bg-bg animate-in slide-in-from-right duration-200 md:w-auto"
         style={{
-          width: window.innerWidth >= 768 ? initialWidth : undefined,
+          width: window.innerWidth >= 768 ? width : undefined,
           borderLeft: "1px solid rgba(244, 245, 251, 0.08)",
         }}
       >

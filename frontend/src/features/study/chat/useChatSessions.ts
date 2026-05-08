@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
-import { BASE_URL } from "@/lib/api"
+import {
+  BASE_URL,
+  createStudyChatSession,
+  deleteStudyChatSession,
+  listStudyChatSessions,
+  updateStudyChatSession,
+  type StudyChatSession,
+} from "@/lib/api"
 import type { ChatMessage } from "@/features/study/chat/useChatStream"
 
 export interface ChatBlockContext {
@@ -10,6 +17,7 @@ export interface ChatBlockContext {
 
 export interface ChatSession {
   id: string
+  serverId: string | null
   title: string
   blockContext: ChatBlockContext | null
   messages: ChatMessage[]
@@ -30,16 +38,40 @@ function formatBlockType(type: string): string {
   return type.replace(/_/g, " ")
 }
 
-function createSession(blockContext: ChatBlockContext | null = null): ChatSession {
+function defaultTitle(blockContext: ChatBlockContext | null): string {
+  return blockContext ? `About ${formatBlockType(blockContext.type)}` : "Tutor"
+}
+
+function createLocalSession(
+  blockContext: ChatBlockContext | null = null,
+): ChatSession {
   return {
     id: createId(),
-    title: blockContext ? `About ${formatBlockType(blockContext.type)}` : "Tutor",
+    serverId: null,
+    title: defaultTitle(blockContext),
     blockContext,
     messages: [],
     isStreaming: false,
     error: null,
     updatedAt: Date.now(),
     isMinimized: false,
+  }
+}
+
+function fromApiSession(
+  session: StudyChatSession,
+  isMinimized = true,
+): ChatSession {
+  return {
+    id: session.id,
+    serverId: session.id,
+    title: session.title,
+    blockContext: session.block_context,
+    messages: session.messages,
+    isStreaming: false,
+    error: null,
+    updatedAt: Date.parse(session.updated_at) || Date.now(),
+    isMinimized,
   }
 }
 
@@ -73,6 +105,30 @@ export function useChatSessions(studyId: string) {
     abortRefs.current.clear()
     setSessions([])
     setActiveSessionId(null)
+
+    if (!studyId) return
+
+    let cancelled = false
+
+    async function loadSessions() {
+      try {
+        const loaded = await listStudyChatSessions(studyId)
+        if (cancelled) return
+        setSessions((current) =>
+          current.length > 0
+            ? current
+            : loaded.map((session) => fromApiSession(session)),
+        )
+      } catch {
+        if (!cancelled) setSessions([])
+      }
+    }
+
+    void loadSessions()
+
+    return () => {
+      cancelled = true
+    }
   }, [studyId])
 
   const activeSession = useMemo(
@@ -88,14 +144,72 @@ export function useChatSessions(studyId: string) {
     [activeSessionId, sessions],
   )
 
-  const startNewSession = useCallback(() => {
-    const session = createSession()
+  const setSessionError = useCallback((sessionId: string, error: string | null) => {
+    setSessions((prev) =>
+      prev.map((session) =>
+        session.id === sessionId ? { ...session, error } : session,
+      ),
+    )
+  }, [])
+
+  const activateSession = useCallback((session: ChatSession) => {
     setSessions((prev) => [
-      ...prev.map((item) => ({ ...item, isMinimized: true })),
-      session,
+      ...prev
+        .filter((item) => item.id !== session.id)
+        .map((item) => ({ ...item, isMinimized: true })),
+      { ...session, isMinimized: false },
     ])
     setActiveSessionId(session.id)
   }, [])
+
+  const createAndActivateSession = useCallback(
+    async (blockContext: ChatBlockContext | null) => {
+      if (!studyId) return
+
+      const localSession = createLocalSession(blockContext)
+      activateSession(localSession)
+
+      try {
+        const savedSession = await createStudyChatSession(studyId, {
+          block_context: blockContext,
+        })
+        const currentSession = sessionsRef.current.find(
+          (session) => session.id === localSession.id,
+        )
+        const title = currentSession?.title ?? savedSession.title
+        const messages = currentSession?.messages ?? savedSession.messages
+
+        setSessions((prev) =>
+          prev.map((session) =>
+            session.id === localSession.id
+              ? {
+                  ...session,
+                  serverId: savedSession.id,
+                  title,
+                  updatedAt: Date.parse(savedSession.updated_at) || Date.now(),
+                }
+              : session,
+          ),
+        )
+        if (title !== savedSession.title || messages.length > 0) {
+          void updateStudyChatSession(studyId, savedSession.id, {
+            title,
+            messages,
+          })
+        }
+      } catch {
+        setSessionError(
+          localSession.id,
+          "Chat could not be saved yet. You can still use it in this tab.",
+        )
+      }
+    },
+    [activateSession, setSessionError, studyId],
+  )
+
+  const startNewSession = useCallback(() => {
+    void createAndActivateSession(null)
+  }, [createAndActivateSession])
 
   const minimizeSession = useCallback((sessionId: string) => {
     setSessions((prev) =>
@@ -119,33 +233,90 @@ export function useChatSessions(studyId: string) {
     setActiveSessionId(sessionId)
   }, [])
 
-  const openBlockSession = useCallback((blockContext: ChatBlockContext) => {
-    const existing = sessionsRef.current.find((session) =>
-      sameBlockContext(session, blockContext),
-    )
+  const openBlockSession = useCallback(
+    (blockContext: ChatBlockContext) => {
+      const existing = sessionsRef.current.find((session) =>
+        sameBlockContext(session, blockContext),
+      )
 
-    if (existing) {
-      restoreSession(existing.id)
-      return
-    }
+      if (existing) {
+        restoreSession(existing.id)
+        return
+      }
 
-    const session = createSession(blockContext)
-    setSessions((prev) => [
-      ...prev.map((item) => ({ ...item, isMinimized: true })),
-      session,
-    ])
-    setActiveSessionId(session.id)
-  }, [restoreSession])
+      void createAndActivateSession(blockContext)
+    },
+    [createAndActivateSession, restoreSession],
+  )
 
-  const clearBlockContext = useCallback((sessionId: string) => {
-    setSessions((prev) =>
-      prev.map((session) =>
-        session.id === sessionId
-          ? { ...session, blockContext: null, title: "Tutor" }
-          : session,
-      ),
-    )
-  }, [])
+  const renameSession = useCallback(
+    (sessionId: string, title: string) => {
+      if (!studyId) return
+      const session = sessionsRef.current.find((item) => item.id === sessionId)
+      if (!session) return
+
+      const nextTitle = title.trim()
+      setSessions((prev) =>
+        prev.map((item) =>
+          item.id === sessionId
+            ? { ...item, title: nextTitle, updatedAt: Date.now() }
+            : item,
+        ),
+      )
+
+      if (!session.serverId) return
+
+      void updateStudyChatSession(studyId, session.serverId, {
+        title: nextTitle,
+      }).catch(() => {
+        setSessionError(sessionId, "Chat rename could not be saved.")
+      })
+    },
+    [setSessionError, studyId],
+  )
+
+  const deleteSession = useCallback(
+    async (sessionId: string) => {
+      if (!studyId) return
+      const session = sessionsRef.current.find((item) => item.id === sessionId)
+      if (!session) return
+
+      abortRefs.current.get(sessionId)?.abort()
+      abortRefs.current.delete(sessionId)
+
+      if (session.serverId) {
+        await deleteStudyChatSession(studyId, session.serverId)
+      }
+
+      setSessions((prev) => prev.filter((s) => s.id !== sessionId))
+      setActiveSessionId((current) => (current === sessionId ? null : current))
+    },
+    [studyId],
+  )
+
+  const clearBlockContext = useCallback(
+    (sessionId: string) => {
+      const session = sessionsRef.current.find((item) => item.id === sessionId)
+      if (!session || !studyId) return
+
+      setSessions((prev) =>
+        prev.map((item) =>
+          item.id === sessionId
+            ? { ...item, blockContext: null, title: "Tutor" }
+            : item,
+        ),
+      )
+      if (session.serverId) {
+        void updateStudyChatSession(studyId, session.serverId, {
+          title: "Tutor",
+          block_context: null,
+        }).catch(() => {
+          setSessionError(sessionId, "Could not clear context.")
+        })
+      }
+    },
+    [setSessionError, studyId],
+  )
 
   const appendAssistantToken = useCallback((sessionId: string, text: string) => {
     setSessions((prev) =>
@@ -161,14 +332,6 @@ export function useChatSessions(studyId: string) {
         }
         return { ...session, messages, updatedAt: Date.now() }
       }),
-    )
-  }, [])
-
-  const setSessionError = useCallback((sessionId: string, error: string | null) => {
-    setSessions((prev) =>
-      prev.map((session) =>
-        session.id === sessionId ? { ...session, error } : session,
-      ),
     )
   }, [])
 
@@ -188,12 +351,14 @@ export function useChatSessions(studyId: string) {
     sessionId: string,
     currentMessages: ChatMessage[],
     blockId: string | null,
+    title: string,
   ) {
     const controller = new AbortController()
     abortRefs.current.set(sessionId, controller)
 
     const history = currentMessages.slice(0, -2)
     const message = currentMessages[currentMessages.length - 2]?.content ?? ""
+    let assistantContent = ""
 
     try {
       const res = await fetch(`${BASE_URL}/studies/${currentStudyId}/chat`, {
@@ -235,6 +400,7 @@ export function useChatSessions(studyId: string) {
               const parsed = JSON.parse(data)
 
               if (currentEvent === "token" && parsed.text) {
+                assistantContent += parsed.text
                 appendAssistantToken(sessionId, parsed.text)
               } else if (currentEvent === "error") {
                 setSessionError(sessionId, parsed.message ?? "Chat error")
@@ -254,6 +420,25 @@ export function useChatSessions(studyId: string) {
         )
       }
     } finally {
+      const finalMessages = currentMessages.map((item, index) =>
+        index === currentMessages.length - 1 && item.role === "assistant"
+          ? { ...item, content: assistantContent }
+          : item,
+      )
+
+      const latestSession = sessionsRef.current.find(
+        (session) => session.id === sessionId,
+      )
+
+      if (!controller.signal.aborted && latestSession?.serverId) {
+        void updateStudyChatSession(currentStudyId, latestSession.serverId, {
+          title,
+          messages: finalMessages,
+        }).catch(() => {
+          setSessionError(sessionId, "Messages could not be saved. Refresh may lose this conversation.")
+        })
+      }
+
       setSessionStreaming(sessionId, false)
       abortRefs.current.delete(sessionId)
     }
@@ -270,16 +455,17 @@ export function useChatSessions(studyId: string) {
         userMessage,
         { role: "assistant", content: "" },
       ]
+      const nextTitle =
+        session.messages.length === 0 && !session.blockContext
+          ? titleFromMessage(message)
+          : session.title
 
       setSessions((prev) =>
         prev.map((item) =>
           item.id === sessionId
             ? {
                 ...item,
-                title:
-                  item.messages.length === 0 && !item.blockContext
-                    ? titleFromMessage(message)
-                    : item.title,
+                title: nextTitle,
                 messages: nextMessages,
                 error: null,
                 isStreaming: true,
@@ -295,6 +481,7 @@ export function useChatSessions(studyId: string) {
           sessionId,
           nextMessages,
           session.blockContext?.id ?? null,
+          nextTitle,
         )
       })
     },
@@ -310,6 +497,8 @@ export function useChatSessions(studyId: string) {
     minimizeSession,
     restoreSession,
     openBlockSession,
+    renameSession,
+    deleteSession,
     clearBlockContext,
     sendMessage,
   }

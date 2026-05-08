@@ -1,15 +1,24 @@
 import { useCallback, useRef, useState } from "react"
 
-const STORAGE_KEY = "nebula-chat-panel-width"
-
 interface UseResizablePanelOptions {
+  storageKey: string
   minWidth: number
   maxWidth: number
   defaultWidth: number
 }
 
-function loadWidth(min: number, max: number, fallback: number): number {
-  const stored = localStorage.getItem(STORAGE_KEY)
+function loadWidth(
+  storageKey: string,
+  min: number,
+  max: number,
+  fallback: number,
+): number {
+  const storage =
+    typeof window !== "undefined" &&
+    typeof window.localStorage?.getItem === "function"
+      ? window.localStorage
+      : null
+  const stored = storage?.getItem(storageKey)
   if (stored) {
     const parsed = Number(stored)
     if (!Number.isNaN(parsed) && parsed >= min && parsed <= max) return parsed
@@ -18,18 +27,21 @@ function loadWidth(min: number, max: number, fallback: number): number {
 }
 
 export function useResizablePanel({
+  storageKey,
   minWidth,
   maxWidth,
   defaultWidth,
 }: UseResizablePanelOptions) {
   const panelRef = useRef<HTMLDivElement>(null)
-  const [initialWidth] = useState(() => loadWidth(minWidth, maxWidth, defaultWidth))
-  const widthRef = useRef(initialWidth)
+  const [width, setWidth] = useState(() =>
+    loadWidth(storageKey, minWidth, maxWidth, defaultWidth),
+  )
+  const widthRef = useRef(width)
 
   const handlePointerDown = useCallback(
     (e: React.PointerEvent) => {
       e.preventDefault()
-      ;(e.target as HTMLElement).setPointerCapture(e.pointerId)
+      ;(e.target as HTMLElement).setPointerCapture?.(e.pointerId)
 
       const panel = panelRef.current
       if (!panel) return
@@ -37,6 +49,7 @@ export function useResizablePanel({
       document.body.style.cursor = "col-resize"
       document.body.style.userSelect = "none"
       panel.classList.add("select-none")
+      const previousTransition = panel.style.transition
       panel.style.transition = "none"
 
       let rafId = 0
@@ -61,8 +74,11 @@ export function useResizablePanel({
         document.body.style.cursor = ""
         document.body.style.userSelect = ""
         panel!.classList.remove("select-none")
-        panel!.style.transition = ""
-        localStorage.setItem(STORAGE_KEY, String(widthRef.current))
+        panel!.style.transition = previousTransition
+        setWidth(widthRef.current)
+        if (typeof window.localStorage?.setItem === "function") {
+          window.localStorage.setItem(storageKey, String(widthRef.current))
+        }
         document.removeEventListener("pointermove", onPointerMove)
         document.removeEventListener("pointerup", onPointerUp)
       }
@@ -70,8 +86,8 @@ export function useResizablePanel({
       document.addEventListener("pointermove", onPointerMove)
       document.addEventListener("pointerup", onPointerUp)
     },
-    [minWidth, maxWidth],
+    [storageKey, minWidth, maxWidth],
   )
 
-  return { panelRef, initialWidth, handlePointerDown }
+  return { panelRef, width, handlePointerDown }
 }

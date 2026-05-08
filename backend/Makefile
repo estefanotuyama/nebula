@@ -1,4 +1,4 @@
-.PHONY: backend-up bdev backend-migrate backend-test backend-install backend-ruff backend-seed
+.PHONY: backend-up bdev backend-migrate backend-test backend-install backend-ruff backend-seed phoenix phoenix-install
 
 # Start PostgreSQL in the background (http://localhost:5432)
 backend-up:
@@ -27,3 +27,11 @@ backend-ruff:
 # Populate database with sample folders and studies
 backend-seed:
 	uv run python -m scripts.seed
+
+# Install Phoenix server (run once)
+phoenix-install:
+	uv pip install "arize-phoenix>=4.0"
+
+# Start Phoenix tracing UI (http://localhost:6006)
+phoenix:
+	uv run python -m phoenix.server.main serve

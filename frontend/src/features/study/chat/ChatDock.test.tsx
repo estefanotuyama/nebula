@@ -9,6 +9,7 @@ import type { ChatSession } from "@/features/study/chat/useChatSessions"
 function createSession(id: string, title = "Tutor"): ChatSession {
   return {
     id,
+    serverId: id,
     title,
     blockContext: null,
     messages: [],
@@ -58,8 +59,20 @@ function Probe({ startsActive = true }: { startsActive?: boolean }) {
         )
         setActiveId(sessionId)
       }}
+      onRename={(sessionId, title) => {
+        setSessions((prev) =>
+          prev.map((session) =>
+            session.id === sessionId ? { ...session, title } : session,
+          ),
+        )
+      }}
+      onDelete={(sessionId) => {
+        setSessions((prev) => prev.filter((session) => session.id !== sessionId))
+        setActiveId((current) => (current === sessionId ? null : current))
+      }}
       onClearContext={() => {}}
       onSend={() => {}}
+      onCollapse={() => {}}
     />
   )
 }
@@ -81,9 +94,13 @@ describe("ChatDock", () => {
     await userEvent.click(screen.getByLabelText("Minimize chat"))
 
     expect(screen.queryByText("Try asking")).not.toBeInTheDocument()
-    expect(screen.getByRole("button", { name: /Tutor/i })).toBeInTheDocument()
+    expect(
+      screen.getByRole("button", { name: /Tutor Empty chat/i }),
+    ).toBeInTheDocument()
 
-    await userEvent.click(screen.getByRole("button", { name: /Tutor/i }))
+    await userEvent.click(
+      screen.getByRole("button", { name: /Tutor Empty chat/i }),
+    )
 
     expect(screen.getByText("Try asking")).toBeInTheDocument()
   })
@@ -94,5 +111,43 @@ describe("ChatDock", () => {
     await userEvent.click(screen.getByRole("button", { name: /New chat/i }))
 
     expect(screen.getByText("Try asking")).toBeInTheDocument()
+  })
+
+  it("renames an active chat from its options menu", async () => {
+    render(<Probe />)
+
+    await userEvent.click(screen.getByLabelText("Active chat options"))
+    await userEvent.click(await screen.findByText("Rename"))
+
+    const input = await screen.findByRole("textbox")
+    await userEvent.clear(input)
+    await userEvent.type(input, "Exam prep")
+    await userEvent.click(screen.getByRole("button", { name: "Rename" }))
+
+    expect(await screen.findByText("Exam prep")).toBeInTheDocument()
+  })
+
+  it("deletes an active chat from its options menu", async () => {
+    render(<Probe />)
+
+    await userEvent.click(screen.getByLabelText("Active chat options"))
+    await userEvent.click(await screen.findByText("Delete"))
+    expect(await screen.findByText("Delete chat")).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole("button", { name: "Delete" }))
+
+    expect(
+      await screen.findByText("Tutor is ready when you need it."),
+    ).toBeInTheDocument()
+  })
+
+  it("opens a stacked chat options menu without restoring the chat", async () => {
+    render(<Probe />)
+
+    await userEvent.click(screen.getByLabelText("Minimize chat"))
+    await userEvent.click(screen.getByLabelText("Chat options: Tutor"))
+
+    expect(await screen.findByText("Rename")).toBeInTheDocument()
+    expect(screen.queryByText("Try asking")).not.toBeInTheDocument()
   })
 })

@@ -1,6 +1,6 @@
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 BlockType = Literal[
     "heading",
@@ -15,7 +15,17 @@ BlockType = Literal[
     "image_ref",
     "interactive",
     "quiz",
+    "analogy",
+    "worked_example",
+    "misconception",
+    "predict_reveal",
 ]
+
+
+class BlockBase(BaseModel):
+    id: str
+    source_slides: list[int] = Field(min_length=1)
+    order: int
 
 
 class HeadingBlock(BaseModel):
@@ -185,6 +195,7 @@ class InteractiveOutput(BaseModel):
 
 
 class SliderChartConfig(BaseModel):
+    widget_type: Literal["slider_chart"] = "slider_chart"
     parameters: list[InteractiveParameter]
     outputs: list[InteractiveOutput]
 
@@ -195,6 +206,7 @@ class ToggleContent(BaseModel):
 
 
 class ToggleComparisonConfig(BaseModel):
+    widget_type: Literal["toggle_comparison"] = "toggle_comparison"
     option_a: ToggleContent
     option_b: ToggleContent
 
@@ -206,6 +218,7 @@ class InputOutputCase(BaseModel):
 
 
 class InputOutputConfig(BaseModel):
+    widget_type: Literal["input_output"] = "input_output"
     input_label: str
     input_type: Literal["text", "number", "select"]
     options: list[str] | None = None
@@ -219,6 +232,7 @@ class StepState(BaseModel):
 
 
 class StepSimulatorConfig(BaseModel):
+    widget_type: Literal["step_simulator"] = "step_simulator"
     steps: list[StepState]
 
 
@@ -232,12 +246,22 @@ class InteractiveBlock(BaseModel):
     widget_type: Literal[
         "slider_chart", "toggle_comparison", "input_output", "step_simulator"
     ]
-    config: (
+    config: Annotated[
         SliderChartConfig
         | ToggleComparisonConfig
         | InputOutputConfig
-        | StepSimulatorConfig
-    )
+        | StepSimulatorConfig,
+        Field(discriminator="widget_type"),
+    ]
+
+    @model_validator(mode="after")
+    def _check_widget_type_consistency(self) -> "InteractiveBlock":
+        if self.config.widget_type != self.widget_type:
+            raise ValueError(
+                f"widget_type mismatch: block has '{self.widget_type}' "
+                f"but config has '{self.config.widget_type}'"
+            )
+        return self
 
 
 class QuizBlock(BaseModel):
@@ -250,6 +274,53 @@ class QuizBlock(BaseModel):
     options: list[str] | None = None
     correct_answer: str
     explanation: str
+
+
+class AnalogyMapping(BaseModel):
+    base: str
+    target: str
+
+
+class AnalogyBlock(BlockBase):
+    type: Literal["analogy"] = "analogy"
+    title: str
+    base_domain: str
+    target_domain: str
+    mappings: list[AnalogyMapping] = Field(min_length=1)
+    breaks: str
+
+
+class WorkedExampleStep(BaseModel):
+    action: str
+    reasoning: str
+
+
+class WorkedExampleSubgoal(BaseModel):
+    label: str
+    steps: list[WorkedExampleStep] = Field(min_length=1)
+
+
+class WorkedExampleBlock(BlockBase):
+    type: Literal["worked_example"] = "worked_example"
+    title: str
+    problem: str
+    subgoals: list[WorkedExampleSubgoal] = Field(min_length=1)
+    takeaway: str
+
+
+class MisconceptionBlock(BlockBase):
+    type: Literal["misconception"] = "misconception"
+    title: str
+    wrong: str
+    why_wrong: str
+    correct: str
+
+
+class PredictRevealBlock(BlockBase):
+    type: Literal["predict_reveal"] = "predict_reveal"
+    question: str
+    hint: str | None = None
+    answer: str
 
 
 Block = (
@@ -265,10 +336,20 @@ Block = (
     | ImageRefBlock
     | InteractiveBlock
     | QuizBlock
+    | AnalogyBlock
+    | WorkedExampleBlock
+    | MisconceptionBlock
+    | PredictRevealBlock
 )
 
 
 class StudyContent(BaseModel):
     title: str
     summary: str
+    blocks: list[Block]
+
+
+class SectionBlocks(BaseModel):
+    """Response shape for a single-section render call."""
+
     blocks: list[Block]

@@ -1,4 +1,5 @@
 import { render, screen } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
 import { MemoryRouter, Route, Routes } from "react-router"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -10,6 +11,10 @@ vi.mock("@/lib/api", async () => {
   return {
     ...actual,
     apiFetch: vi.fn(),
+    listStudyChatSessions: vi.fn().mockResolvedValue([]),
+    createStudyChatSession: vi.fn(),
+    updateStudyChatSession: vi.fn(),
+    deleteStudyChatSession: vi.fn(),
   }
 })
 
@@ -137,5 +142,33 @@ describe("StudyPage", () => {
     ).toBeInTheDocument()
     expect(screen.getByText("Astro")).toBeInTheDocument()
     expect(screen.getByText("3 slides")).toBeInTheDocument()
+  })
+
+  it("opens study rename and delete dialogs from the options menu", async () => {
+    mockStudyPage({ study: baseStudy })
+
+    await userEvent.click(await screen.findByLabelText("Study options"))
+    await userEvent.click(await screen.findByText("Rename"))
+
+    expect(await screen.findByRole("textbox")).toHaveValue("Indexes")
+
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }))
+    await userEvent.click(screen.getByLabelText("Study options"))
+    await userEvent.click(await screen.findByText("Delete"))
+
+    expect(await screen.findByText("Delete study")).toBeInTheDocument()
+    expect(screen.getByText(/This action cannot be undone/)).toBeInTheDocument()
+  })
+
+  it("collapses and restores the desktop Tutor sidebar", async () => {
+    mockStudyPage({ study: baseStudy })
+
+    await userEvent.click(await screen.findByLabelText("Hide chat"))
+
+    expect(await screen.findByLabelText("Show chat")).toBeInTheDocument()
+
+    await userEvent.click(screen.getByLabelText("Show chat"))
+
+    expect(await screen.findByLabelText("Hide chat")).toBeInTheDocument()
   })
 })

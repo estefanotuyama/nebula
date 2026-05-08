@@ -72,7 +72,7 @@ export function FolderTile({
             </div>
 
             <div
-                className="absolute right-2 top-2 opacity-0 transition-opacity group-hover:opacity-100"
+                className="absolute right-2 top-2 opacity-100 transition-opacity focus-within:opacity-100 md:opacity-0 md:group-hover:opacity-100"
                 onClick={(e) => e.stopPropagation()}
             >
                 <DropdownMenu>

@@ -20,6 +20,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.core.database import Base
 
 if TYPE_CHECKING:
+    from app.chat.models import ChatSession
     from app.folders.models import Folder
 
 
@@ -29,6 +30,10 @@ class Study(Base):
         CheckConstraint(
             "status IN ('processing', 'ready', 'failed')",
             name="ck_studies_status",
+        ),
+        CheckConstraint(
+            "source_type IN ('file', 'topic')",
+            name="ck_studies_source_type",
         ),
         Index("ix_studies_folder_id", "folder_id"),
         Index("ix_studies_status", "status"),
@@ -51,8 +56,13 @@ class Study(Base):
         String, nullable=False, server_default="processing"
     )
     language: Mapped[str] = mapped_column(String, nullable=False, server_default="en")
-    source_filename: Mapped[str] = mapped_column(String, nullable=False)
-    source_file_url: Mapped[str] = mapped_column(String, nullable=False)
+    source_filename: Mapped[str | None] = mapped_column(String, nullable=True)
+    source_file_url: Mapped[str | None] = mapped_column(String, nullable=True)
+    source_type: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="file", server_default="file"
+    )
+    source_text: Mapped[str | None] = mapped_column(Text, nullable=True)
+    source_outline: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
     total_slides: Mapped[int | None] = mapped_column(Integer, nullable=True)
     blocks: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
     generated_at: Mapped[datetime | None] = mapped_column(
@@ -64,3 +74,8 @@ class Study(Base):
     )
 
     folder: Mapped[Folder | None] = relationship("Folder", back_populates="studies")
+    chat_sessions: Mapped[list[ChatSession]] = relationship(
+        "ChatSession",
+        back_populates="study",
+        passive_deletes=True,
+    )

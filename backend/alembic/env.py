@@ -12,6 +12,7 @@ from alembic import context
 # Make app importable when running alembic from backend/
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from app.chat.models import ChatSession  # noqa: F401
 from app.core.config import settings
 from app.core.database import Base
 from app.folders.models import Folder  # noqa: F401

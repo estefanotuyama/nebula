@@ -114,7 +114,9 @@ export function StudyRow({
                         className="mono text-fg-faint"
                         style={{ fontSize: 10.5, letterSpacing: "0.06em" }}
                     >
-                        {totalSlides !== null ? `${totalSlides} slides` : ""}
+                        {totalSlides !== null
+                            ? `${totalSlides} ${totalSlides === 1 ? "slide" : "slides"}`
+                            : ""}
                     </span>
                 )}
             </div>
@@ -141,7 +143,7 @@ export function StudyRow({
                 </span>
                 <DropdownMenu>
                     <DropdownMenuTrigger
-                        className="flex size-7 items-center justify-center rounded-md text-fg-muted opacity-0 transition-opacity hover:bg-surface-2 hover:text-fg group-hover:opacity-100 data-[popup-open]:opacity-100"
+                        className="flex size-7 items-center justify-center rounded-md text-fg-muted opacity-100 transition-opacity hover:bg-surface-2 hover:text-fg focus-visible:opacity-100 data-[popup-open]:opacity-100 md:opacity-0 md:group-hover:opacity-100"
                         aria-label="Study options"
                     >
                         <Ellipsis className="size-4" />

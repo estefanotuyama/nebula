@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { useParams, useNavigate, useLocation } from "react-router"
 import { Ellipsis, MessageCircle, Pencil, Trash2 } from "lucide-react"
 
@@ -240,6 +240,7 @@ export default function StudyPage() {
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [isChatOpen, setIsChatOpen] = useState(false)
+  const [isTutorCollapsed, setIsTutorCollapsed] = useState(false)
   const [chatBlockContext, setChatBlockContext] = useState<
     { id?: string; type: string } | null
   >(null)
@@ -314,6 +315,14 @@ export default function StudyPage() {
     setIsChatOpen(false)
   }, [isDesktop])
 
+  useEffect(() => {
+    setIsTutorCollapsed(false)
+  }, [id])
+
+  useEffect(() => {
+    if (isDesktop) setIsTutorCollapsed(false)
+  }, [isDesktop])
+
   const blocks = useMemo(() => (study?.blocks ?? []) as unknown[], [study?.blocks])
 
   const tocSections = useMemo(
@@ -337,6 +346,34 @@ export default function StudyPage() {
     readerEl,
   )
 
+  const contentContainerRef = useRef<HTMLDivElement>(null)
+  const chatAsideRef = useRef<HTMLElement>(null)
+  const [isChatOverStudy, setIsChatOverStudy] = useState(false)
+  const canChat = study !== null && study.status === "ready" && study.blocks !== null
+
+  useEffect(() => {
+    const container = contentContainerRef.current
+    const aside = chatAsideRef.current
+    if (!container || !aside) {
+      setIsChatOverStudy(false)
+      return
+    }
+
+    function check() {
+      const containerWidth = container!.offsetWidth
+      const chatWidth = aside!.offsetWidth
+      // 768px = max-w-3xl. Overlap when chat intrudes past the article's right edge.
+      const threshold = Math.max(0, (containerWidth - 768) / 2)
+      setIsChatOverStudy(chatWidth > threshold)
+    }
+
+    check()
+    const ro = new ResizeObserver(check)
+    ro.observe(container)
+    ro.observe(aside)
+    return () => ro.disconnect()
+  }, [isDesktop, canChat, isTutorCollapsed])
+
   if (isLoading) return <LoadingSkeleton />
   if (error || !study)
     return (
@@ -352,7 +389,6 @@ export default function StudyPage() {
     node.scrollIntoView({ behavior: "smooth", block: "start" })
   }
 
-  const canChat = study.status === "ready" && study.blocks !== null
   const parentLabel = folderPath[folderPath.length - 1]?.name ?? "Library"
   const showOutline =
     study.status === "ready" &&
@@ -362,8 +398,11 @@ export default function StudyPage() {
   return (
     <div className="flex h-dvh w-full">
       <StudySideRail />
-      <div className="grid h-full min-w-0 flex-1 grid-cols-1 grid-rows-1 lg:grid-cols-[minmax(0,1fr)_20rem]">
-        <main className="relative flex min-h-0 flex-col overflow-hidden">
+      <div ref={contentContainerRef} className="relative h-full min-w-0 flex-1 overflow-hidden">
+        <main
+          className="relative flex min-h-0 flex-col overflow-hidden"
+          inert={isChatOverStudy}
+        >
           {/* Top chrome — never scrolls */}
           <div className="shrink-0 px-6 py-3 md:px-10 lg:px-14">
             <div className="mx-auto flex w-full max-w-3xl items-center justify-between gap-4">
@@ -451,6 +490,7 @@ export default function StudyPage() {
                     onChatBlock={(block) => {
                       const blockContext = { id: block.id, type: block.type }
                       setChatBlockContext(blockContext)
+                      setIsTutorCollapsed(false)
                       if (!isDesktop) {
                         setIsChatOpen(true)
                       } else {
@@ -463,37 +503,63 @@ export default function StudyPage() {
           </article>
         </main>
 
-        {isDesktop && (
-          <aside className="flex h-full min-h-0 flex-col overflow-hidden">
-            {canChat && id ? (
+        {isDesktop && canChat && id && !isTutorCollapsed && (
+          <>
+            {isChatOverStudy && (
+              <div
+                aria-hidden
+                className="pointer-events-none absolute inset-0 z-10 bg-bg/20"
+              />
+            )}
+            <aside ref={chatAsideRef} className="absolute inset-y-0 right-0 z-20 flex min-h-0 flex-col overflow-hidden">
               <ChatDock
                 activeSession={chatSessions.activeSession}
                 stackedSessions={chatSessions.stackedSessions}
                 onNewChat={chatSessions.startNewSession}
                 onMinimize={chatSessions.minimizeSession}
                 onRestore={chatSessions.restoreSession}
+                onRename={chatSessions.renameSession}
+                onDelete={chatSessions.deleteSession}
                 onClearContext={chatSessions.clearBlockContext}
                 onSend={chatSessions.sendMessage}
+                onCollapse={() => setIsTutorCollapsed(true)}
               />
-            ) : (
-              <div
-                className="flex h-full items-center justify-center px-6 text-center text-fg-muted"
-                style={{ fontSize: 12.5 }}
-              >
-                Tutor unlocks once generation completes.
-              </div>
-            )}
+            </aside>
+          </>
+        )}
+
+        {isDesktop && canChat && id && isTutorCollapsed && (
+          <aside className="absolute inset-y-0 right-0 z-20 flex w-14 items-start justify-center border-l border-edge-faint bg-bg pt-6">
+            <button
+              type="button"
+              onClick={() => setIsTutorCollapsed(false)}
+              className="flex size-9 items-center justify-center rounded-md text-fg-muted transition-colors hover:bg-fg/10 hover:text-fg"
+              aria-label="Show chat"
+            >
+              <MessageCircle className="size-4" />
+            </button>
+          </aside>
+        )}
+
+        {isDesktop && !canChat && (
+          <aside
+            className="absolute inset-y-0 right-0 flex w-80 items-center justify-center px-6 text-center text-fg-muted"
+            style={{ fontSize: 12.5 }}
+          >
+            Tutor unlocks once generation completes.
           </aside>
         )}
       </div>
 
       {canChat && !isDesktop && !isChatOpen && (
         <button
+          type="button"
           onClick={() => {
             setChatBlockContext(null)
             setIsChatOpen(true)
           }}
           className="fixed bottom-6 right-6 z-30 flex size-12 items-center justify-center rounded-full bg-fg text-bg shadow-lg transition-transform hover:scale-105 active:scale-95"
+          aria-label="Ask AI"
           title="Ask AI"
         >
           <MessageCircle className="size-5" />
@@ -521,7 +587,7 @@ export default function StudyPage() {
       <DeleteStudyDialog
         study={
           isDeleteOpen
-            ? { id: id!, title: study.title ?? study.source_filename }
+            ? { id: id!, title: study.title ?? study.source_filename ?? "Untitled" }
             : null
         }
         onOpenChange={(open) => setIsDeleteOpen(open)}

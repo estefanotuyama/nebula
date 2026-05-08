@@ -70,10 +70,13 @@ describe("StudyRow", () => {
         )
         await userEvent.click(await screen.findByText("Rename"))
 
-        expect(defaultProps.onRename).toHaveBeenCalledWith(
-            "study-1",
-            "Database Normalization",
+        await waitFor(() =>
+            expect(defaultProps.onRename).toHaveBeenCalledWith(
+                "study-1",
+                "Database Normalization",
+            ),
         )
+        expect(defaultProps.onClick).not.toHaveBeenCalled()
     })
 
     it("calls onDelete with id and title when Delete is clicked", async () => {
@@ -84,10 +87,13 @@ describe("StudyRow", () => {
         )
         await userEvent.click(await screen.findByText("Delete"))
 
-        expect(defaultProps.onDelete).toHaveBeenCalledWith(
-            "study-1",
-            "Database Normalization",
+        await waitFor(() =>
+            expect(defaultProps.onDelete).toHaveBeenCalledWith(
+                "study-1",
+                "Database Normalization",
+            ),
         )
+        expect(defaultProps.onClick).not.toHaveBeenCalled()
     })
 
     it("does not call onClick when the dropdown trigger is clicked", async () => {

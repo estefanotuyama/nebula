@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react"
+import { render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { describe, expect, it, vi } from "vitest"
 
@@ -49,6 +49,36 @@ describe("FolderTile", () => {
 
         await userEvent.click(
             screen.getByRole("button", { name: "Folder options" }),
+        )
+        expect(onClick).not.toHaveBeenCalled()
+    })
+
+    it("calls onRename without navigating when Rename is clicked", async () => {
+        const onClick = vi.fn()
+        render(<FolderTile {...defaultProps} onClick={onClick} />)
+
+        await userEvent.click(
+            screen.getByRole("button", { name: "Folder options" }),
+        )
+        await userEvent.click(await screen.findByText("Rename"))
+
+        await waitFor(() =>
+            expect(defaultProps.onRename).toHaveBeenCalledWith("folder-1", "2026"),
+        )
+        expect(onClick).not.toHaveBeenCalled()
+    })
+
+    it("calls onDelete without navigating when Delete is clicked", async () => {
+        const onClick = vi.fn()
+        render(<FolderTile {...defaultProps} onClick={onClick} />)
+
+        await userEvent.click(
+            screen.getByRole("button", { name: "Folder options" }),
+        )
+        await userEvent.click(await screen.findByText("Delete"))
+
+        await waitFor(() =>
+            expect(defaultProps.onDelete).toHaveBeenCalledWith("folder-1", "2026"),
         )
         expect(onClick).not.toHaveBeenCalled()
     })

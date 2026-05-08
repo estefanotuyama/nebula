@@ -24,8 +24,12 @@ function DropdownMenuPopup({ className, ...props }: Menu.Popup.Props) {
 function DropdownMenuItem({
   className,
   variant,
+  onClick,
   ...props
-}: Menu.Item.Props & { variant?: "destructive" }) {
+}: Omit<Menu.Item.Props, "onClick"> & {
+  variant?: "destructive"
+  onClick?: () => void
+}) {
   return (
     <Menu.Item
       className={cn(
@@ -35,6 +39,10 @@ function DropdownMenuItem({
           : "text-foreground",
         className,
       )}
+      onClick={(event) => {
+        event.stopPropagation()
+        window.setTimeout(() => onClick?.(), 0)
+      }}
       {...props}
     />
   )
