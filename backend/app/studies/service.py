@@ -7,7 +7,7 @@ import uuid
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.exceptions import BadRequestError, NotFoundError
+from app.core.exceptions import BadRequestError, ConflictError, NotFoundError
 from app.folders.models import Folder
 from app.studies.models import Study
 from app.studies.schemas import (
@@ -149,6 +149,30 @@ async def create_study(
 
     file_url = await supabase.upload_file(file_content, filename, study.id)
     study.source_file_url = file_url
+
+    return StudyCreateResponse(study_id=study.id, status=study.status)
+
+
+async def retry_study(
+    db: AsyncSession,
+    study_id: uuid.UUID,
+) -> StudyCreateResponse:
+    """Reset a failed study to ``processing`` so the SSE stream re-runs the pipeline.
+
+    The pipeline restarts when a client subscribes to ``/studies/{id}/stream``
+    and finds ``status == "processing"`` with no live publisher; no extra task
+    wiring is needed here.
+    """
+    study = await db.get(Study, study_id)
+    if study is None:
+        raise NotFoundError("Study", str(study_id))
+
+    if study.status != "failed":
+        raise ConflictError(f"Study cannot be retried from status '{study.status}'")
+
+    study.status = "processing"
+    study.generated_at = None
+    await db.flush()
 
     return StudyCreateResponse(study_id=study.id, status=study.status)
 

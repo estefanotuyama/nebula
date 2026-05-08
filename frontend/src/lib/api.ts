@@ -73,6 +73,15 @@ export async function deleteStudy(id: string): Promise<void> {
   return apiFetch<void>(`/studies/${id}`, { method: "DELETE" })
 }
 
+export interface StudyCreateResponse {
+  study_id: string
+  status: string
+}
+
+export async function retryStudy(id: string): Promise<StudyCreateResponse> {
+  return apiFetch<StudyCreateResponse>(`/studies/${id}/retry`, { method: "POST" })
+}
+
 export interface StudyChatMessage {
   role: "user" | "assistant"
   content: string

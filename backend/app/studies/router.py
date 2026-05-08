@@ -58,6 +58,14 @@ async def stream_study(study_id: uuid.UUID, request: Request):
     return EventSourceResponse(study_stream(study_id, request))
 
 
+@router.post("/{study_id}/retry", response_model=StudyCreateResponse)
+async def retry_study(
+    study_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+) -> StudyCreateResponse:
+    return await service.retry_study(db, study_id)
+
+
 @router.post(
     "/from-topic",
     response_model=StudyCreateResponse,

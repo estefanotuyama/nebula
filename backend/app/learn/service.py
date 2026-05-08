@@ -12,7 +12,36 @@ from app.learn.schemas import IntakeChatRequest
 
 logger = logging.getLogger(__name__)
 
-READY_MARKER = "[[READY_TO_GENERATE]]"
+
+# OpenAI tool the intake model calls when the topic, goal, and level are clear
+# enough to plan a study. Replaces the previous text-marker approach
+# (`[[READY_TO_GENERATE]]`) — using a structured tool call eliminates the
+# buffer-shaving needed to hide a marker mid-stream and gives us a typed
+# `scope_summary` payload to forward to the planner.
+SIGNAL_TOOL: dict = {
+    "type": "function",
+    "function": {
+        "name": "signal_ready_to_plan",
+        "description": (
+            "Call when the topic, goal, and level are clear enough to design a "
+            "study. Do NOT call in the same turn that asks the student a "
+            "clarifying question."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "scope_summary": {
+                    "type": "string",
+                    "description": (
+                        "One-sentence summary of what the student wants to learn (topic + goal + level)."
+                    ),
+                },
+            },
+            "required": ["scope_summary"],
+            "additionalProperties": False,
+        },
+    },
+}
 
 
 def _token_event(text: str) -> dict:
@@ -37,54 +66,56 @@ async def stream_intake_response(
         stream = await client.chat.completions.create(
             model=settings.CHAT_MODEL,
             messages=messages,
+            tools=[SIGNAL_TOOL],
+            tool_choice="auto",
             temperature=settings.CHAT_TEMPERATURE,
             stream=True,
         )
 
-        ready_to_generate = False
-        pending = ""
+        # Tool-call argument deltas arrive interleaved with content deltas. We
+        # accumulate the JSON arguments string and parse once at end-of-stream.
+        tool_args_buffer = ""
+        tool_called = False
 
         async for chunk in stream:
-            delta = chunk.choices[0].delta if chunk.choices else None
-            if delta and delta.content:
-                pending += delta.content
+            if not chunk.choices:
+                continue
+            delta = chunk.choices[0].delta
 
-                marker_idx = pending.find(READY_MARKER)
-                if marker_idx >= 0:
-                    before = pending[:marker_idx]
-                    after = pending[marker_idx + len(READY_MARKER) :]
-                    if before:
-                        yield _token_event(before)
-                    pending = after
-                    ready_to_generate = True
+            if delta.content:
+                yield _token_event(delta.content)
 
-                if ready_to_generate:
-                    if pending:
-                        yield _token_event(pending)
-                        pending = ""
-                    continue
+            if delta.tool_calls:
+                for tc in delta.tool_calls:
+                    fn = getattr(tc, "function", None)
+                    if fn is None:
+                        continue
+                    if fn.name == "signal_ready_to_plan":
+                        tool_called = True
+                    if fn.arguments:
+                        tool_args_buffer += fn.arguments
+                        # The presence of arg deltas implies a tool call even
+                        # if the name landed on a different chunk.
+                        tool_called = True
 
-                safe_len = max(0, len(pending) - len(READY_MARKER))
-                if safe_len:
-                    yield _token_event(pending[:safe_len])
-                    pending = pending[safe_len:]
+        scope_summary = ""
+        if tool_called and tool_args_buffer:
+            try:
+                args = json.loads(tool_args_buffer)
+                scope_summary = str(args.get("scope_summary", ""))
+            except json.JSONDecodeError:
+                logger.warning(
+                    "Could not parse signal_ready_to_plan arguments: %r",
+                    tool_args_buffer,
+                )
 
-        marker_idx = pending.find(READY_MARKER)
-        if marker_idx >= 0:
-            before = pending[:marker_idx]
-            after = pending[marker_idx + len(READY_MARKER) :]
-            if before:
-                yield _token_event(before)
-            if after:
-                yield _token_event(after)
-            ready_to_generate = True
-        elif pending:
-            yield _token_event(pending)
+        if tool_called:
+            yield {
+                "event": "ready",
+                "data": json.dumps({"scope_summary": scope_summary}),
+            }
 
-        if ready_to_generate:
-            yield {"event": "ready", "data": json.dumps({})}
-
-        yield {"event": "done", "data": json.dumps({"ready": ready_to_generate})}
+        yield {"event": "done", "data": json.dumps({"ready": tool_called})}
 
     except Exception as e:
         logger.exception("Intake chat streaming failed")
