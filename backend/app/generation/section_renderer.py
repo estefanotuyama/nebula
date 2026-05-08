@@ -142,9 +142,7 @@ async def _render_blocks(
                 span.set_attribute("llm.error", str(e))
                 span.record_exception(e)
                 last_error = GenerationError(f"Gemini {label} API error: {e}")
-                logger.warning(
-                    "Gemini API error for %s (attempt %d): %s", label, attempt + 1, e
-                )
+                logger.warning("Gemini API error for %s (attempt %d): %s", label, attempt + 1, e)
                 continue
 
             # Inspect finish_reason for diagnostic context
@@ -172,13 +170,10 @@ async def _render_blocks(
 
                 if finish_label == "safety_block":
                     raise GenerationError(
-                        f"Gemini blocked {label} due to safety filters "
-                        f"(finish_reason={finish_reason})"
+                        f"Gemini blocked {label} due to safety filters (finish_reason={finish_reason})"
                     )
                 if finish_label == "token_overflow":
-                    raise GenerationError(
-                        f"Gemini hit token limit for {label} — section may be too large"
-                    )
+                    raise GenerationError(f"Gemini hit token limit for {label} — section may be too large")
 
                 # Attempt manual JSON parse as fallback when schema validation failed
                 if raw_text:
@@ -195,24 +190,19 @@ async def _render_blocks(
                         return list(section_blocks.blocks)
                     except (ValidationError, ValueError) as parse_err:
                         span.set_attribute("llm.fallback_parse", False)
-                        logger.warning(
-                            "Fallback JSON parse failed for %s: %s", label, parse_err
-                        )
+                        logger.warning("Fallback JSON parse failed for %s: %s", label, parse_err)
                         last_error = GenerationError(
                             f"Schema validation failure for {label} "
                             f"(finish_reason={finish_label}): {parse_err}"
                         )
                 else:
                     last_error = GenerationError(
-                        f"Empty response from Gemini for {label} "
-                        f"(finish_reason={finish_label})"
+                        f"Empty response from Gemini for {label} (finish_reason={finish_label})"
                     )
                 continue
 
             if not isinstance(parsed, SectionBlocks):
-                raise GenerationError(
-                    f"Gemini returned an unexpected response shape for {label}"
-                )
+                raise GenerationError(f"Gemini returned an unexpected response shape for {label}")
 
             span.set_attribute("llm.parsed", True)
             span.set_attribute("llm.blocks_count", len(parsed.blocks))
@@ -250,8 +240,7 @@ async def generate_section_blocks(
     """Render the heading + content blocks for one outline section."""
     if section_index < 0 or section_index >= len(outline.sections):
         raise GenerationError(
-            f"section_index {section_index} out of range for outline with "
-            f"{len(outline.sections)} sections"
+            f"section_index {section_index} out of range for outline with {len(outline.sections)} sections"
         )
     return await _render_blocks(
         user_message=build_section_user_message(transcript, outline, section_index),

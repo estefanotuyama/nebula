@@ -31,9 +31,7 @@ async def test_list_chat_sessions_empty(client: AsyncClient, ready_study: Study)
     assert response.json() == []
 
 
-async def test_create_chat_session_defaults_title(
-    client: AsyncClient, ready_study: Study
-):
+async def test_create_chat_session_defaults_title(client: AsyncClient, ready_study: Study):
     response = await client.post(
         f"/studies/{ready_study.id}/chat-sessions",
         json={"block_context": {"id": "block-1", "type": "quiz"}},
@@ -47,9 +45,7 @@ async def test_create_chat_session_defaults_title(
     assert data["messages"] == []
 
 
-async def test_list_chat_sessions_orders_by_recent_update(
-    client: AsyncClient, ready_study: Study
-):
+async def test_list_chat_sessions_orders_by_recent_update(client: AsyncClient, ready_study: Study):
     first = await client.post(
         f"/studies/{ready_study.id}/chat-sessions",
         json={"title": "First"},
@@ -73,9 +69,7 @@ async def test_list_chat_sessions_orders_by_recent_update(
     ]
 
 
-async def test_update_chat_session_title_and_messages(
-    client: AsyncClient, ready_study: Study
-):
+async def test_update_chat_session_title_and_messages(client: AsyncClient, ready_study: Study):
     created = await client.post(
         f"/studies/{ready_study.id}/chat-sessions",
         json={"title": "Tutor"},
@@ -99,9 +93,7 @@ async def test_update_chat_session_title_and_messages(
     assert data["messages"][1]["content"] == "A lookup structure."
 
 
-async def test_update_chat_session_can_clear_block_context(
-    client: AsyncClient, ready_study: Study
-):
+async def test_update_chat_session_can_clear_block_context(client: AsyncClient, ready_study: Study):
     created = await client.post(
         f"/studies/{ready_study.id}/chat-sessions",
         json={"block_context": {"id": "block-1", "type": "quiz"}},
@@ -117,9 +109,7 @@ async def test_update_chat_session_can_clear_block_context(
     assert response.json()["block_context"] is None
 
 
-async def test_update_chat_session_rejects_empty_title(
-    client: AsyncClient, ready_study: Study
-):
+async def test_update_chat_session_rejects_empty_title(client: AsyncClient, ready_study: Study):
     created = await client.post(
         f"/studies/{ready_study.id}/chat-sessions",
         json={"title": "Tutor"},
@@ -140,9 +130,7 @@ async def test_delete_chat_session(client: AsyncClient, ready_study: Study):
     )
     session_id = created.json()["id"]
 
-    response = await client.delete(
-        f"/studies/{ready_study.id}/chat-sessions/{session_id}"
-    )
+    response = await client.delete(f"/studies/{ready_study.id}/chat-sessions/{session_id}")
 
     assert response.status_code == 204
     listing = await client.get(f"/studies/{ready_study.id}/chat-sessions")

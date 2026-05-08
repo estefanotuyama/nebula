@@ -20,11 +20,7 @@ async def seed_folders(session) -> dict[str, uuid.UUID]:
     async def _create_tree(tree: dict, parent_id: uuid.UUID | None) -> None:
         nonlocal created
         for name, children in tree.items():
-            parent_filter = (
-                Folder.parent_id == parent_id
-                if parent_id
-                else Folder.parent_id.is_(None)
-            )
+            parent_filter = Folder.parent_id == parent_id if parent_id else Folder.parent_id.is_(None)
             stmt = select(Folder).where(Folder.name == name, parent_filter)
             result = await session.execute(stmt)
             folder = result.scalar_one_or_none()

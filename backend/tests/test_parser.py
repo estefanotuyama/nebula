@@ -24,10 +24,7 @@ def test_parse_pptx_notes():
 
     result = parse_pptx(content)
 
-    assert (
-        result.slides[0].notes
-        == "Welcome to the test presentation. This is the first slide."
-    )
+    assert result.slides[0].notes == "Welcome to the test presentation. This is the first slide."
     assert result.slides[1].notes is None
     assert result.slides[2].notes is None
 

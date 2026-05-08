@@ -11,10 +11,7 @@ from app.core.config import settings
 def get_storage_url(study_id: uuid.UUID, filename: str) -> str:
     bucket = settings.SUPABASE_STORAGE_BUCKET
     encoded = quote(filename, safe="")
-    return (
-        f"{settings.SUPABASE_URL}/storage/v1/object/public/{bucket}"
-        f"/studies/{study_id}/{encoded}"
-    )
+    return f"{settings.SUPABASE_URL}/storage/v1/object/public/{bucket}/studies/{study_id}/{encoded}"
 
 
 def _auth_headers() -> dict[str, str]:
@@ -39,10 +36,7 @@ async def upload_file(
     """
     bucket = settings.SUPABASE_STORAGE_BUCKET
     encoded = quote(filename, safe="")
-    url = (
-        f"{settings.SUPABASE_URL}/storage/v1/object/{bucket}"
-        f"/studies/{study_id}/{encoded}"
-    )
+    url = f"{settings.SUPABASE_URL}/storage/v1/object/{bucket}/studies/{study_id}/{encoded}"
 
     headers = {**_auth_headers(), "Content-Type": "application/octet-stream"}
 
@@ -62,10 +56,7 @@ async def delete_file(study_id: uuid.UUID, filename: str) -> None:
     """
     bucket = settings.SUPABASE_STORAGE_BUCKET
     encoded = quote(filename, safe="")
-    url = (
-        f"{settings.SUPABASE_URL}/storage/v1/object/{bucket}"
-        f"/studies/{study_id}/{encoded}"
-    )
+    url = f"{settings.SUPABASE_URL}/storage/v1/object/{bucket}/studies/{study_id}/{encoded}"
 
     async with httpx.AsyncClient(timeout=30) as client:
         response = await client.delete(url, headers=_auth_headers())

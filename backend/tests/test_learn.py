@@ -91,9 +91,7 @@ async def test_learn_chat_hides_ready_marker_and_emits_ready(
     monkeypatch,
 ):
     class ReadyAsyncOpenAI(_FakeAsyncOpenAI):
-        completions = _FakeCompletions(
-            ["I have enough context. ", "[[READY", "_TO_GENERATE]]"]
-        )
+        completions = _FakeCompletions(["I have enough context. ", "[[READY", "_TO_GENERATE]]"])
 
     monkeypatch.setattr("app.learn.service.AsyncOpenAI", ReadyAsyncOpenAI)
 

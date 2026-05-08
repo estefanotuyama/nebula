@@ -59,9 +59,7 @@ async def test_list_studies_empty_folder(client: AsyncClient, folder: Folder):
 
 
 @pytest.mark.asyncio
-async def test_list_studies_returns_items(
-    client: AsyncClient, folder: Folder, ready_study: Study
-):
+async def test_list_studies_returns_items(client: AsyncClient, folder: Folder, ready_study: Study):
     response = await client.get("/studies", params={"folder_id": str(folder.id)})
     assert response.status_code == 200
     data = response.json()
@@ -103,9 +101,7 @@ async def test_get_study(client: AsyncClient, ready_study: Study):
 
 
 @pytest.mark.asyncio
-async def test_get_study_processing_hides_blocks(
-    client: AsyncClient, processing_study: Study
-):
+async def test_get_study_processing_hides_blocks(client: AsyncClient, processing_study: Study):
     response = await client.get(f"/studies/{processing_study.id}")
     assert response.status_code == 200
     data = response.json()
@@ -130,9 +126,7 @@ async def test_get_folder_path(client: AsyncClient, ready_study: Study):
 
 
 @pytest.mark.asyncio
-async def test_get_folder_path_root_study(
-    client: AsyncClient, db_session: AsyncSession
-):
+async def test_get_folder_path_root_study(client: AsyncClient, db_session: AsyncSession):
     study = Study(
         title="Root Study",
         status="ready",
@@ -192,9 +186,7 @@ async def test_create_study_pdf_success(client: AsyncClient, folder: Folder):
                 "folder_id": str(folder.id),
                 "language": "en",
             },
-            files={
-                "file": ("lecture.pdf", BytesIO(b"fake pdf content"), "application/pdf")
-            },
+            files={"file": ("lecture.pdf", BytesIO(b"fake pdf content"), "application/pdf")},
         )
 
     assert response.status_code == 201
@@ -255,9 +247,7 @@ async def test_create_study_no_file(client: AsyncClient, folder: Folder):
 
 @pytest.mark.asyncio
 async def test_update_study_title(client: AsyncClient, ready_study: Study):
-    response = await client.patch(
-        f"/studies/{ready_study.id}", json={"title": "Updated Title"}
-    )
+    response = await client.patch(f"/studies/{ready_study.id}", json={"title": "Updated Title"})
     assert response.status_code == 200
     assert response.json()["title"] == "Updated Title"
 
@@ -270,16 +260,12 @@ async def test_update_study_language(client: AsyncClient, ready_study: Study):
 
 
 @pytest.mark.asyncio
-async def test_update_study_folder(
-    client: AsyncClient, ready_study: Study, db_session: AsyncSession
-):
+async def test_update_study_folder(client: AsyncClient, ready_study: Study, db_session: AsyncSession):
     other_folder = Folder(name="Other Folder")
     db_session.add(other_folder)
     await db_session.commit()  # commit so the service's session can see it
 
-    response = await client.patch(
-        f"/studies/{ready_study.id}", json={"folder_id": str(other_folder.id)}
-    )
+    response = await client.patch(f"/studies/{ready_study.id}", json={"folder_id": str(other_folder.id)})
     assert response.status_code == 200
 
     # Should now appear in the new folder
@@ -316,13 +302,9 @@ async def test_delete_study_not_found(client: AsyncClient):
 
 
 @pytest.mark.asyncio
-async def test_delete_study_storage_failure_still_deletes_record(
-    client: AsyncClient, ready_study: Study
-):
+async def test_delete_study_storage_failure_still_deletes_record(client: AsyncClient, ready_study: Study):
     """Supabase errors should not prevent DB deletion."""
-    with mock.patch(
-        "app.core.supabase.delete_file", side_effect=Exception("network error")
-    ):
+    with mock.patch("app.core.supabase.delete_file", side_effect=Exception("network error")):
         response = await client.delete(f"/studies/{ready_study.id}")
 
     assert response.status_code == 204

@@ -91,27 +91,16 @@ The outer pipeline will renumber `id` and `order` across sections — don't worr
 
 
 def _outline_json(outline: Any) -> str:
-    if hasattr(outline, "model_dump"):
-        outline_dict = outline.model_dump(mode="json")
-    else:
-        outline_dict = outline
+    outline_dict = outline.model_dump(mode="json") if hasattr(outline, "model_dump") else outline
     return json.dumps(outline_dict, ensure_ascii=False, indent=2)
 
 
 def build_preamble_system_prompt(language: str) -> str:
-    return (
-        f"{SECTION_BASE_RULES.format(language=language)}\n\n"
-        f"{PREAMBLE_TASK}\n\n"
-        f"{BLOCK_REFERENCE}"
-    )
+    return f"{SECTION_BASE_RULES.format(language=language)}\n\n{PREAMBLE_TASK}\n\n{BLOCK_REFERENCE}"
 
 
 def build_section_system_prompt(language: str) -> str:
-    return (
-        f"{SECTION_BASE_RULES.format(language=language)}\n\n"
-        f"{SECTION_TASK}\n\n"
-        f"{BLOCK_REFERENCE}"
-    )
+    return f"{SECTION_BASE_RULES.format(language=language)}\n\n{SECTION_TASK}\n\n{BLOCK_REFERENCE}"
 
 
 def build_preamble_user_message(
@@ -120,9 +109,7 @@ def build_preamble_user_message(
 ) -> str:
     transcript_part = build_topic_user_message(transcript)
     return (
-        f"{transcript_part}\n\n"
-        f"[Planned Outline]\n{_outline_json(outline)}\n\n"
-        "Render the preamble blocks now."
+        f"{transcript_part}\n\n[Planned Outline]\n{_outline_json(outline)}\n\nRender the preamble blocks now."
     )
 
 

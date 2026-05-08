@@ -131,9 +131,7 @@ def _serialize_block(block: dict) -> str:
         for col in columns:
             parts.append(f"\n**{col.get('label', '')}**")
             for item in col.get("items", []):
-                parts.append(
-                    f"  - {item.get('dimension', '')}: {item.get('value', '')}"
-                )
+                parts.append(f"  - {item.get('dimension', '')}: {item.get('value', '')}")
         return "\n".join(parts)
 
     if block_type == "quiz":

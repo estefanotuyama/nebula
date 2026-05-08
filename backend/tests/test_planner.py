@@ -1,6 +1,7 @@
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from pydantic import ValidationError
 
 from app.core.exceptions import GenerationError
 from app.learn.planner import plan_study
@@ -121,6 +122,70 @@ async def test_plan_study_wraps_api_errors(mock_genai):
         with pytest.raises(GenerationError) as exc_info:
             await plan_study([IntakeChatMessage(role="user", content="x")], "en")
         assert "Gemini planner error" in exc_info.value.message
+
+
+def _section_kwargs(**overrides):
+    base = {
+        "heading": "Why normalize",
+        "color": "violet",
+        "learning_goal": "Explain update anomalies.",
+        "concepts": ["redundancy", "anomalies"],
+        "suggested_blocks": ["text", "comparison"],
+        "pedagogy_notes": "Motivation before formalism.",
+    }
+    base.update(overrides)
+    return base
+
+
+def _outline_kwargs(**overrides):
+    base = {
+        "title": "Database Normalization",
+        "scope_summary": "Covers 1NF, 2NF, 3NF.",
+        "core_insight": "Every fact lives in exactly one place.",
+        "prerequisites": ["SQL basics"],
+        "sections": [OutlineSection(**_section_kwargs())],
+        "estimated_block_count": 18,
+    }
+    base.update(overrides)
+    return base
+
+
+def test_study_outline_rejects_more_than_eight_sections():
+    sections = [OutlineSection(**_section_kwargs()) for _ in range(9)]
+    with pytest.raises(ValidationError):
+        StudyOutline(**_outline_kwargs(sections=sections))
+
+
+def test_study_outline_rejects_estimated_block_count_above_cap():
+    with pytest.raises(ValidationError):
+        StudyOutline(**_outline_kwargs(estimated_block_count=50))
+
+
+def test_study_outline_rejects_estimated_block_count_below_floor():
+    with pytest.raises(ValidationError):
+        StudyOutline(**_outline_kwargs(estimated_block_count=5))
+
+
+def test_outline_section_rejects_more_than_ten_concepts():
+    section_kwargs = _section_kwargs(concepts=[f"concept_{i}" for i in range(11)])
+    with pytest.raises(ValidationError):
+        OutlineSection(**section_kwargs)
+
+
+def test_outline_section_rejects_more_than_ten_suggested_blocks():
+    section_kwargs = _section_kwargs(suggested_blocks=[f"block_{i}" for i in range(11)])
+    with pytest.raises(ValidationError):
+        OutlineSection(**section_kwargs)
+
+
+def test_study_outline_rejects_too_many_prerequisites():
+    with pytest.raises(ValidationError):
+        StudyOutline(**_outline_kwargs(prerequisites=[f"pre_{i}" for i in range(11)]))
+
+
+def test_study_outline_rejects_overlong_title():
+    with pytest.raises(ValidationError):
+        StudyOutline(**_outline_kwargs(title="x" * 201))
 
 
 @pytest.mark.asyncio

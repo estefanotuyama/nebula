@@ -15,9 +15,7 @@ def setup_tracing() -> None:
         return
 
     provider = TracerProvider()
-    provider.add_span_processor(
-        BatchSpanProcessor(OTLPSpanExporter(endpoint=settings.PHOENIX_ENDPOINT))
-    )
+    provider.add_span_processor(BatchSpanProcessor(OTLPSpanExporter(endpoint=settings.PHOENIX_ENDPOINT)))
     trace.set_tracer_provider(provider)
 
     try:

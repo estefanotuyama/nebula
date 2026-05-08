@@ -36,10 +36,7 @@ def validate_file(file: UploadFile) -> bytes:
 
     :raises UnsupportedFileTypeError: If extension not allowed.
     """
-    if hasattr(file, "filename"):
-        filename = file.filename or ""
-    else:
-        filename = getattr(file, "filename", "")
+    filename = file.filename or "" if hasattr(file, "filename") else getattr(file, "filename", "")
 
     ext = "." + filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
     if ext not in ALLOWED_EXTENSIONS:
@@ -125,11 +122,7 @@ async def create_study(
     if len(content) > MAX_FILE_SIZE_BYTES:
         raise FileTooLargeError(MAX_FILE_SIZE_MB)
 
-    ext = (
-        "." + (file.filename or "").rsplit(".", 1)[-1].lower()
-        if "." in (file.filename or "")
-        else ""
-    )
+    ext = "." + (file.filename or "").rsplit(".", 1)[-1].lower() if "." in (file.filename or "") else ""
     if ext not in ALLOWED_EXTENSIONS:
         raise UnsupportedFileTypeError()
 

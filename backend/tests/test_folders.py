@@ -34,9 +34,7 @@ async def test_create_subfolder(client: AsyncClient):
     parent = await client.post("/folders", json={"name": "Root"})
     parent_id = parent.json()["id"]
 
-    response = await client.post(
-        "/folders", json={"name": "26.1", "parent_id": parent_id}
-    )
+    response = await client.post("/folders", json={"name": "26.1", "parent_id": parent_id})
     assert response.status_code == 201
     assert response.json()["parent_id"] == parent_id
 
@@ -44,9 +42,7 @@ async def test_create_subfolder(client: AsyncClient):
 @pytest.mark.asyncio
 async def test_create_folder_invalid_parent(client: AsyncClient):
     fake_id = str(uuid.uuid4())
-    response = await client.post(
-        "/folders", json={"name": "Orphan", "parent_id": fake_id}
-    )
+    response = await client.post("/folders", json={"name": "Orphan", "parent_id": fake_id})
     assert response.status_code == 400
 
 
@@ -169,9 +165,7 @@ async def test_create_folder_duplicate_name_in_subfolder(client: AsyncClient):
     parent_id = parent.json()["id"]
 
     await client.post("/folders", json={"name": "Child", "parent_id": parent_id})
-    response = await client.post(
-        "/folders", json={"name": "Child", "parent_id": parent_id}
-    )
+    response = await client.post("/folders", json={"name": "Child", "parent_id": parent_id})
     assert response.status_code == 400
     assert "already exists" in response.json()["detail"]
 
