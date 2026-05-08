@@ -6,11 +6,13 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.chat.router import router as chat_router
 from app.core.exceptions import (
     BadRequestError,
+    ConflictError,
     FileTooLargeError,
     GenerationError,
     NotFoundError,
     UnsupportedFileTypeError,
     bad_request_handler,
+    conflict_handler,
     file_too_large_handler,
     generation_error_handler,
     not_found_handler,
@@ -41,6 +43,7 @@ app.add_middleware(
 
 app.add_exception_handler(NotFoundError, not_found_handler)
 app.add_exception_handler(BadRequestError, bad_request_handler)
+app.add_exception_handler(ConflictError, conflict_handler)
 app.add_exception_handler(FileTooLargeError, file_too_large_handler)
 app.add_exception_handler(UnsupportedFileTypeError, unsupported_file_type_handler)
 app.add_exception_handler(GenerationError, generation_error_handler)

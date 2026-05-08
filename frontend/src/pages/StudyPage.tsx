@@ -3,7 +3,7 @@ import { useParams, useNavigate, useLocation } from "react-router"
 import { Ellipsis, MessageCircle, Pencil, Trash2 } from "lucide-react"
 
 import { Eyebrow, LumDivider, NebCard } from "@/components/atmosphere"
-import { apiFetch, type StudyDetail, type FolderPathItem } from "@/lib/api"
+import { apiFetch, retryStudy, type StudyDetail, type FolderPathItem } from "@/lib/api"
 import type { BreadcrumbSegment } from "@/features/library/LibraryBreadcrumb"
 import { DeleteStudyDialog } from "@/features/library/DeleteStudyDialog"
 import { RenameStudyDialog } from "@/features/library/RenameStudyDialog"
@@ -79,7 +79,17 @@ function ErrorState({
   )
 }
 
-function InlineError({ message }: { message: string }) {
+function InlineError({
+  message,
+  onRetry,
+  onStartOver,
+  isRetrying,
+}: {
+  message: string
+  onRetry?: () => void
+  onStartOver?: () => void
+  isRetrying?: boolean
+}) {
   return (
     <div className="my-5">
       <NebCard
@@ -96,6 +106,34 @@ function InlineError({ message }: { message: string }) {
         >
           {message}
         </p>
+        {(onRetry || onStartOver) && (
+          <div className="mt-4 flex gap-2">
+            {onRetry && (
+              <button
+                type="button"
+                onClick={onRetry}
+                disabled={isRetrying}
+                className="rounded-full px-4 py-1.5 text-fg transition-colors hover:bg-fg/10 disabled:opacity-50"
+                style={{
+                  fontSize: 13,
+                  boxShadow: "inset 0 0 0 1px rgba(255, 255, 255, 0.18)",
+                }}
+              >
+                {isRetrying ? "Retrying…" : "Retry generation"}
+              </button>
+            )}
+            {onStartOver && (
+              <button
+                type="button"
+                onClick={onStartOver}
+                className="rounded-full px-4 py-1.5 text-fg-muted transition-colors hover:text-fg"
+                style={{ fontSize: 13 }}
+              >
+                Start over
+              </button>
+            )}
+          </div>
+        )}
       </NebCard>
     </div>
   )
@@ -239,6 +277,7 @@ export default function StudyPage() {
   const [folderPath, setFolderPath] = useState<FolderPathItem[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [isRetrying, setIsRetrying] = useState(false)
   const [isChatOpen, setIsChatOpen] = useState(false)
   const [isTutorCollapsed, setIsTutorCollapsed] = useState(false)
   const [chatBlockContext, setChatBlockContext] = useState<
@@ -266,11 +305,30 @@ export default function StudyPage() {
     navigate("/library", { state: { folderPath: targetPath } })
   }
 
+  async function handleRetry() {
+    if (!id || isRetrying) return
+    setIsRetrying(true)
+    try {
+      await retryStudy(id)
+      // Clear stream state so the prior failed run's error doesn't leak into
+      // the new SSE subscription that fires once status becomes "processing".
+      resetStream()
+      const studyData = await apiFetch<StudyDetail>(`/studies/${id}`)
+      setStudy(studyData)
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Retry failed"
+      setError(message)
+    } finally {
+      setIsRetrying(false)
+    }
+  }
+
   const isProcessing = study?.status === "processing"
   const {
     progress,
     isComplete: streamComplete,
     error: streamError,
+    reset: resetStream,
   } = useStudyStream(id ?? "", isProcessing)
 
   useEffect(() => {
@@ -474,10 +532,22 @@ export default function StudyPage() {
                 <GenerationProgress progress={progress} />
               )}
 
-              {streamError && <InlineError message={streamError} />}
+              {streamError && (
+                <InlineError
+                  message={streamError}
+                  onRetry={handleRetry}
+                  onStartOver={() => goToLibrary()}
+                  isRetrying={isRetrying}
+                />
+              )}
 
               {study.status === "failed" && !streamError && (
-                <InlineError message="Study generation failed" />
+                <InlineError
+                  message="Study generation failed"
+                  onRetry={handleRetry}
+                  onStartOver={() => goToLibrary()}
+                  isRetrying={isRetrying}
+                />
               )}
 
               {study.status === "ready" &&

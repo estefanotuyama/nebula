@@ -311,3 +311,64 @@ async def test_delete_study_storage_failure_still_deletes_record(client: AsyncCl
 
     get_response = await client.get(f"/studies/{ready_study.id}")
     assert get_response.status_code == 404
+
+
+@pytest.fixture
+async def failed_study(db_session: AsyncSession, folder: Folder) -> Study:
+    study = Study(
+        folder_id=folder.id,
+        title="Lecture failed",
+        status="failed",
+        language="en",
+        source_filename="lec.pptx",
+        source_file_url="/files/lec.pptx",
+    )
+    db_session.add(study)
+    await db_session.flush()
+    return study
+
+
+@pytest.mark.asyncio
+async def test_retry_study_resets_failed_to_processing(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    failed_study: Study,
+):
+    response = await client.post(f"/studies/{failed_study.id}/retry")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["study_id"] == str(failed_study.id)
+    assert body["status"] == "processing"
+
+    await db_session.refresh(failed_study)
+    assert failed_study.status == "processing"
+    assert failed_study.generated_at is None
+
+
+@pytest.mark.asyncio
+async def test_retry_study_returns_409_for_ready_study(
+    client: AsyncClient,
+    ready_study: Study,
+):
+    response = await client.post(f"/studies/{ready_study.id}/retry")
+
+    assert response.status_code == 409
+    assert "ready" in response.json()["detail"]
+
+
+@pytest.mark.asyncio
+async def test_retry_study_returns_409_for_processing_study(
+    client: AsyncClient,
+    processing_study: Study,
+):
+    response = await client.post(f"/studies/{processing_study.id}/retry")
+
+    assert response.status_code == 409
+
+
+@pytest.mark.asyncio
+async def test_retry_study_returns_404_for_missing_study(client: AsyncClient):
+    response = await client.post(f"/studies/{uuid.uuid4()}/retry")
+
+    assert response.status_code == 404

@@ -114,14 +114,70 @@ async def test_plan_study_passes_feedback(mock_genai):
 
 @pytest.mark.asyncio
 async def test_plan_study_wraps_api_errors(mock_genai):
+    """Permanent API errors retry up to the helper's max, then surface."""
     with patch("app.learn.planner.settings") as mock_settings:
         _configure_settings(mock_settings)
         mock_generate = AsyncMock(side_effect=RuntimeError("boom"))
         mock_genai.Client.return_value.aio.models.generate_content = mock_generate
 
-        with pytest.raises(GenerationError) as exc_info:
+        with (
+            patch("app.core.llm_retry.asyncio.sleep", new=AsyncMock()),
+            pytest.raises(GenerationError) as exc_info,
+        ):
             await plan_study([IntakeChatMessage(role="user", content="x")], "en")
-        assert "Gemini planner error" in exc_info.value.message
+        assert "planner API error" in exc_info.value.message
+        # 1 initial + 2 retries
+        assert mock_generate.call_count == 3
+
+
+@pytest.mark.asyncio
+async def test_plan_study_retries_transient_errors(mock_genai):
+    """Transient API error followed by a successful response should still return."""
+    with patch("app.learn.planner.settings") as mock_settings:
+        _configure_settings(mock_settings)
+
+        outline = _sample_outline()
+        ok_response = MagicMock()
+        ok_response.parsed = outline
+
+        mock_generate = AsyncMock(side_effect=[RuntimeError("flap"), ok_response])
+        mock_genai.Client.return_value.aio.models.generate_content = mock_generate
+
+        with patch("app.core.llm_retry.asyncio.sleep", new=AsyncMock()):
+            result = await plan_study(
+                [IntakeChatMessage(role="user", content="Teach me normalization")],
+                "en",
+            )
+
+        assert result.title == "Database Normalization"
+        assert mock_generate.call_count == 2
+
+
+@pytest.mark.asyncio
+async def test_plan_study_fallback_parses_unparsed_response(mock_genai):
+    """When parsed=None but response.text is valid JSON, fallback parse rescues."""
+    with patch("app.learn.planner.settings") as mock_settings:
+        _configure_settings(mock_settings)
+
+        outline = _sample_outline()
+        unparsed = MagicMock()
+        unparsed.parsed = None
+        unparsed.text = outline.model_dump_json()
+        finish_reason = MagicMock()
+        finish_reason.value = "STOP"
+        unparsed.candidates = [MagicMock()]
+        unparsed.candidates[0].finish_reason = finish_reason
+
+        mock_generate = AsyncMock(return_value=unparsed)
+        mock_genai.Client.return_value.aio.models.generate_content = mock_generate
+
+        result = await plan_study(
+            [IntakeChatMessage(role="user", content="Teach me normalization")],
+            "en",
+        )
+
+        assert result.title == "Database Normalization"
+        assert mock_generate.call_count == 1
 
 
 def _section_kwargs(**overrides):

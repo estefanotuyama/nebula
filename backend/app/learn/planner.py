@@ -7,6 +7,7 @@ from google.genai import types
 
 from app.core.config import settings
 from app.core.exceptions import GenerationError
+from app.core.llm_retry import call_with_retry
 from app.learn.planner_prompts import (
     build_planner_system_prompt,
     build_planner_user_message,
@@ -39,11 +40,14 @@ async def plan_study(
 ) -> StudyOutline:
     """Plan a study from an intake transcript using Gemini.
 
+    Wraps the call in shared retry + fallback-parse logic so a transient API
+    error or an unparsed response gets a second chance before failing.
+
     :param transcript: Intake chat messages.
     :param language: Output language for user-facing outline text.
     :param feedback: Optional revision instruction from the student.
     :returns: Structured StudyOutline.
-    :raises GenerationError: If API key missing or planning fails.
+    :raises GenerationError: If API key missing or planning fails after retries.
     """
     if not settings.GEMINI_API_KEY:
         raise GenerationError("GEMINI_API_KEY not configured")
@@ -55,20 +59,15 @@ async def plan_study(
     user_message = build_planner_user_message(transcript, feedback)
     config = _planner_config(language)
 
-    try:
-        response = await client.aio.models.generate_content(
+    async def _request() -> object:
+        return await client.aio.models.generate_content(
             model=settings.GEMINI_MODEL,
             contents=[types.Part(text=user_message)],
             config=config,
         )
-    except Exception as e:
-        raise GenerationError(f"Gemini planner error: {e}") from e
 
-    if not response.parsed:
-        raise GenerationError("Empty response from Gemini planner")
-
-    outline = response.parsed
-    if not isinstance(outline, StudyOutline):
-        raise GenerationError("Planner returned an unexpected response shape")
-
-    return outline
+    return await call_with_retry(
+        request_fn=_request,
+        schema_cls=StudyOutline,
+        label="planner",
+    )

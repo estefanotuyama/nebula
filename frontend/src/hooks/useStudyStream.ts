@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 
 import { BASE_URL } from "@/lib/api"
 
@@ -13,6 +13,11 @@ interface UseStudyStreamReturn {
   isStreaming: boolean
   error: string | null
   isComplete: boolean
+  /**
+   * Clear progress/error/complete state. Call before triggering a retry so a
+   * previous failed run's error doesn't leak into the new connection.
+   */
+  reset: () => void
 }
 
 export function useStudyStream(
@@ -60,5 +65,11 @@ export function useStudyStream(
 
   const isStreaming = shouldConnect && !isComplete && !error
 
-  return { progress, isStreaming, error, isComplete }
+  const reset = useCallback(() => {
+    setProgress(null)
+    setError(null)
+    setIsComplete(false)
+  }, [])
+
+  return { progress, isStreaming, error, isComplete, reset }
 }

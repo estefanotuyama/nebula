@@ -5,12 +5,8 @@ import pytest
 from app.core.exceptions import GenerationError
 from app.generation.schemas import HeadingBlock, SectionBlocks, TextBlock
 from app.generation.section_renderer import (
-    SECTION_BLOCK_THRESHOLD,
-    SECTION_COUNT_THRESHOLD,
-    _classify_finish_reason,
     generate_preamble_blocks,
     generate_section_blocks,
-    should_render_by_section,
 )
 from app.learn.schemas import OutlineSection, StudyOutline
 
@@ -43,6 +39,7 @@ def _configure_settings(mock_settings):
     mock_settings.GEMINI_MAX_OUTPUT_TOKENS = 65536
     mock_settings.GEMINI_THINKING_BUDGET = 1024
     mock_settings.GEMINI_SECTION_THINKING_BUDGET = 768
+    mock_settings.GENERATION_FANOUT_CONCURRENCY = 4
 
 
 @pytest.fixture
@@ -51,25 +48,15 @@ def mock_genai():
         yield mock
 
 
-def test_threshold_small_outline_uses_single_shot():
-    outline = _outline(section_count=3, estimated_blocks=15)
-    assert should_render_by_section(outline) is False
+@pytest.fixture(autouse=True)
+def reset_fanout_semaphore():
+    """Reset module-level semaphore between tests so each one constructs a fresh
+    one against the mocked settings."""
+    import app.generation.section_renderer as sr
 
-
-def test_threshold_too_many_blocks_uses_section_pipeline():
-    outline = _outline(
-        section_count=3,
-        estimated_blocks=SECTION_BLOCK_THRESHOLD + 1,
-    )
-    assert should_render_by_section(outline) is True
-
-
-def test_threshold_too_many_sections_uses_section_pipeline():
-    outline = _outline(
-        section_count=SECTION_COUNT_THRESHOLD + 1,
-        estimated_blocks=10,
-    )
-    assert should_render_by_section(outline) is True
+    sr._fanout_semaphore = None
+    yield
+    sr._fanout_semaphore = None
 
 
 @pytest.mark.asyncio
@@ -160,6 +147,7 @@ async def test_generate_section_blocks_validates_index(mock_genai):
 
 @pytest.mark.asyncio
 async def test_section_render_wraps_api_errors(mock_genai):
+    """Transient API errors retry up to the helper's max, then surface."""
     with patch("app.generation.section_renderer.settings") as mock_settings:
         _configure_settings(mock_settings)
 
@@ -168,7 +156,7 @@ async def test_section_render_wraps_api_errors(mock_genai):
 
         sleep_mock = AsyncMock()
         with (
-            patch("app.generation.section_renderer.asyncio.sleep", sleep_mock),
+            patch("app.core.llm_retry.asyncio.sleep", sleep_mock),
             pytest.raises(GenerationError) as exc_info,
         ):
             await generate_preamble_blocks(
@@ -176,54 +164,60 @@ async def test_section_render_wraps_api_errors(mock_genai):
                 _outline(),
                 "en",
             )
-        assert "preamble API error" in exc_info.value.message
-        # All retries exhausted: 1 initial + _MAX_RETRIES retries
+        assert "API error" in exc_info.value.message
+        # 1 initial + 2 retries = 3 attempts
         assert mock_generate.call_count == 3
 
 
+@pytest.mark.asyncio
+async def test_section_render_acquires_fanout_semaphore(mock_genai):
+    """The fanout semaphore caps concurrent in-flight calls.
+
+    With concurrency=2, three concurrent renders see at most 2 in-flight at any
+    time. We track in-flight via a counter incremented before the API call and
+    decremented after.
+    """
+    with patch("app.generation.section_renderer.settings") as mock_settings:
+        _configure_settings(mock_settings)
+        mock_settings.GENERATION_FANOUT_CONCURRENCY = 2
+
+        import asyncio as _asyncio
+
+        in_flight = 0
+        max_in_flight = 0
+        lock = _asyncio.Lock()
+
+        async def fake_generate(**_kwargs):
+            nonlocal in_flight, max_in_flight
+            async with lock:
+                in_flight += 1
+                max_in_flight = max(max_in_flight, in_flight)
+            # Yield so other coroutines have a chance to start.
+            await _asyncio.sleep(0)
+            await _asyncio.sleep(0)
+            async with lock:
+                in_flight -= 1
+            response = MagicMock()
+            response.parsed = SectionBlocks(
+                blocks=[TextBlock(id="blk_01", source_slides=[1], order=1, content="x", style="default")]
+            )
+            return response
+
+        mock_genai.Client.return_value.aio.models.generate_content = AsyncMock(side_effect=fake_generate)
+
+        outline = _outline(section_count=3)
+        results = await _asyncio.gather(
+            generate_section_blocks([{"role": "user", "content": "x"}], outline, 0, "en"),
+            generate_section_blocks([{"role": "user", "content": "x"}], outline, 1, "en"),
+            generate_section_blocks([{"role": "user", "content": "x"}], outline, 2, "en"),
+        )
+
+        assert len(results) == 3
+        assert max_in_flight <= 2
+
+
 # ---------------------------------------------------------------------------
-# _classify_finish_reason unit tests
-# ---------------------------------------------------------------------------
-
-
-def test_classify_finish_reason_uses_enum_value():
-    """Must use .value, not str(), so matching is exact not substring-based."""
-    reason = MagicMock()
-    reason.value = "SAFETY"
-    assert _classify_finish_reason(reason) == "safety_block"
-
-
-def test_classify_finish_reason_prohibited_content_is_safety():
-    """PROHIBITED_CONTENT is a safety block — was missed by the old substring approach."""
-    reason = MagicMock()
-    reason.value = "PROHIBITED_CONTENT"
-    assert _classify_finish_reason(reason) == "safety_block"
-
-
-def test_classify_finish_reason_spii_is_safety():
-    reason = MagicMock()
-    reason.value = "SPII"
-    assert _classify_finish_reason(reason) == "safety_block"
-
-
-def test_classify_finish_reason_max_tokens():
-    reason = MagicMock()
-    reason.value = "MAX_TOKENS"
-    assert _classify_finish_reason(reason) == "token_overflow"
-
-
-def test_classify_finish_reason_stop():
-    reason = MagicMock()
-    reason.value = "STOP"
-    assert _classify_finish_reason(reason) == "stop"
-
-
-def test_classify_finish_reason_none():
-    assert _classify_finish_reason(None) == "unknown"
-
-
-# ---------------------------------------------------------------------------
-# parsed=None paths
+# parsed=None paths (handled by app.core.llm_retry)
 # ---------------------------------------------------------------------------
 
 
