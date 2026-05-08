@@ -92,9 +92,7 @@ async def test_render_topic_by_sections_merges_in_order():
             new=AsyncMock(side_effect=fake_section),
         ),
     ):
-        result = await _render_topic_by_sections(
-            transcript, outline, "English", publisher
-        )
+        result = await _render_topic_by_sections(transcript, outline, "English", publisher)
 
     assert result.title == "Sample Study"
     assert result.summary == "A short scope."

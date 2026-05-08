@@ -52,9 +52,7 @@ class Study(Base):
     )
     title: Mapped[str | None] = mapped_column(Text, nullable=True)
     summary: Mapped[str | None] = mapped_column(Text, nullable=True)
-    status: Mapped[str] = mapped_column(
-        String, nullable=False, server_default="processing"
-    )
+    status: Mapped[str] = mapped_column(String, nullable=False, server_default="processing")
     language: Mapped[str] = mapped_column(String, nullable=False, server_default="en")
     source_filename: Mapped[str | None] = mapped_column(String, nullable=True)
     source_file_url: Mapped[str | None] = mapped_column(String, nullable=True)
@@ -65,13 +63,9 @@ class Study(Base):
     source_outline: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
     total_slides: Mapped[int | None] = mapped_column(Integer, nullable=True)
     blocks: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
-    generated_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True
-    )
+    generated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
-    updated_at: Mapped[datetime] = mapped_column(
-        server_default=func.now(), onupdate=func.now()
-    )
+    updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=func.now())
 
     folder: Mapped[Folder | None] = relationship("Folder", back_populates="studies")
     chat_sessions: Mapped[list[ChatSession]] = relationship(

@@ -45,10 +45,7 @@ def _default_title(block_context: ChatBlockContext | None) -> str:
 
 
 def _dump_messages(messages: list) -> list[dict]:
-    return [
-        m.model_dump(mode="json") if isinstance(m, BaseModel) else dict(m)
-        for m in messages
-    ]
+    return [m.model_dump(mode="json") if isinstance(m, BaseModel) else dict(m) for m in messages]
 
 
 async def _require_study(db: AsyncSession, study_id: uuid.UUID) -> Study:
@@ -86,10 +83,7 @@ async def list_chat_sessions(
         .order_by(ChatSession.updated_at.desc(), ChatSession.created_at.desc())
     )
     result = await db.execute(stmt)
-    return [
-        ChatSessionResponse.model_validate(session)
-        for session in result.scalars().all()
-    ]
+    return [ChatSessionResponse.model_validate(session) for session in result.scalars().all()]
 
 
 async def create_chat_session(
@@ -99,11 +93,7 @@ async def create_chat_session(
 ) -> ChatSessionResponse:
     await _require_study(db, study_id)
 
-    block_context = (
-        data.block_context.model_dump(mode="json")
-        if data.block_context is not None
-        else None
-    )
+    block_context = data.block_context.model_dump(mode="json") if data.block_context is not None else None
     session = ChatSession(
         study_id=study_id,
         title=data.title.strip() if data.title else _default_title(data.block_context),
@@ -129,9 +119,7 @@ async def update_chat_session(
         updates["title"] = data.title.strip()
     if "block_context" in data.model_fields_set:
         updates["block_context"] = (
-            data.block_context.model_dump(mode="json")
-            if data.block_context is not None
-            else None
+            data.block_context.model_dump(mode="json") if data.block_context is not None else None
         )
     if data.messages is not None:
         updates["messages"] = _dump_messages(data.messages)

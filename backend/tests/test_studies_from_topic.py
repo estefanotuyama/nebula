@@ -49,7 +49,7 @@ async def test_create_study_from_topic_sets_topic_source_fields(
     assert study.source_filename is None
     assert study.source_file_url is None
     assert json.loads(study.source_text) == transcript
-    assert study.total_slides == 1
+    assert study.total_slides is None
 
 
 @pytest.mark.asyncio
@@ -72,9 +72,7 @@ async def test_create_study_from_topic_rejects_transcript_without_user_message(
     response = await client.post(
         "/studies/from-topic",
         json={
-            "transcript": [
-                {"role": "assistant", "content": "What would you like to learn?"}
-            ],
+            "transcript": [{"role": "assistant", "content": "What would you like to learn?"}],
             "language": "en",
         },
     )
@@ -122,6 +120,41 @@ async def test_create_study_from_topic_persists_outline(
     assert study.source_outline is not None
     assert study.source_outline["title"] == "Database Normalization"
     assert study.source_outline["sections"][0]["color"] == "violet"
+
+
+@pytest.mark.asyncio
+async def test_create_study_from_topic_rejects_oversized_client_outline(
+    client: AsyncClient,
+):
+    """A client-submitted outline with too many sections must be rejected at the
+    request boundary, not silently rendered."""
+    section_template = {
+        "heading": "Section",
+        "color": "violet",
+        "learning_goal": "Learn the thing.",
+        "concepts": ["a", "b"],
+        "suggested_blocks": ["text"],
+        "pedagogy_notes": "Notes.",
+    }
+    outline = {
+        "title": "Oversized",
+        "scope_summary": "x",
+        "core_insight": "y",
+        "prerequisites": [],
+        "sections": [section_template] * 9,
+        "estimated_block_count": 30,
+    }
+
+    response = await client.post(
+        "/studies/from-topic",
+        json={
+            "transcript": [{"role": "user", "content": "go"}],
+            "language": "en",
+            "outline": outline,
+        },
+    )
+
+    assert response.status_code == 422
 
 
 @pytest.mark.asyncio

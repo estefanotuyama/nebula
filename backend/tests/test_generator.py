@@ -113,8 +113,8 @@ def test_generate_study_content_api_error(mock_genai):
 
         parsed = _make_parsed_slides(text="Test")
 
-        mock_genai.Client.return_value.models.generate_content.side_effect = (
-            RuntimeError("Rate limit exceeded")
+        mock_genai.Client.return_value.models.generate_content.side_effect = RuntimeError(
+            "Rate limit exceeded"
         )
 
         with pytest.raises(GenerationError) as exc_info:
@@ -211,11 +211,7 @@ async def test_generate_study_content_stream_from_topic_uses_topic_prompt(
 
         chunk = SimpleNamespace(
             candidates=[
-                SimpleNamespace(
-                    content=SimpleNamespace(
-                        parts=[SimpleNamespace(text='{"title":"TCP/IP"}')]
-                    )
-                )
+                SimpleNamespace(content=SimpleNamespace(parts=[SimpleNamespace(text='{"title":"TCP/IP"}')]))
             ]
         )
 
@@ -223,9 +219,7 @@ async def test_generate_study_content_stream_from_topic_uses_topic_prompt(
             yield chunk
 
         mock_generate_stream = AsyncMock(return_value=stream())
-        mock_genai.Client.return_value.aio.models.generate_content_stream = (
-            mock_generate_stream
-        )
+        mock_genai.Client.return_value.aio.models.generate_content_stream = mock_generate_stream
 
         transcript = [
             {"role": "user", "content": "I want to learn TCP/IP."},
@@ -261,11 +255,7 @@ async def test_generate_study_content_stream_from_topic_with_outline(mock_genai)
 
         chunk = SimpleNamespace(
             candidates=[
-                SimpleNamespace(
-                    content=SimpleNamespace(
-                        parts=[SimpleNamespace(text='{"title":"TCP/IP"}')]
-                    )
-                )
+                SimpleNamespace(content=SimpleNamespace(parts=[SimpleNamespace(text='{"title":"TCP/IP"}')]))
             ]
         )
 
@@ -273,9 +263,7 @@ async def test_generate_study_content_stream_from_topic_with_outline(mock_genai)
             yield chunk
 
         mock_generate_stream = AsyncMock(return_value=stream())
-        mock_genai.Client.return_value.aio.models.generate_content_stream = (
-            mock_generate_stream
-        )
+        mock_genai.Client.return_value.aio.models.generate_content_stream = mock_generate_stream
 
         transcript = [{"role": "user", "content": "Teach me TCP/IP"}]
         outline = {
@@ -334,9 +322,7 @@ async def test_generate_study_content_stream_from_topic_reports_token_truncation
         async def stream():
             yield chunk
 
-        mock_genai.Client.return_value.aio.models.generate_content_stream = AsyncMock(
-            return_value=stream()
-        )
+        mock_genai.Client.return_value.aio.models.generate_content_stream = AsyncMock(return_value=stream())
 
         with pytest.raises(GenerationError) as exc_info:
             [

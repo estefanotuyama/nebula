@@ -1,7 +1,6 @@
-from app.generation.normalizer import (
-    normalize_study_content,
-    normalize_topic_source_markers,
-)
+import pytest
+
+from app.generation.normalizer import normalize_study_content
 from app.generation.schemas import (
     AnalogyBlock,
     HeadingBlock,
@@ -118,7 +117,27 @@ def test_normalize_study_content_does_not_insert_when_outline_exists():
     assert [block.id for block in normalized.blocks] == ["blk_01", "blk_02"]
 
 
-def test_validate_study_content_requires_outline_heading():
+def test_normalize_study_content_handles_topic_blocks_without_source_slides():
+    content = StudyContent(
+        title="TCP/IP",
+        summary="How packets move across networks.",
+        blocks=[
+            TextBlock(
+                id="blk_01",
+                order=1,
+                content="Packets carry destination addresses.",
+            ),
+        ],
+    )
+
+    normalized = normalize_study_content(content)
+
+    heading = normalized.blocks[0]
+    assert heading.type == "heading"
+    assert heading.source_slides is None
+
+
+def test_validate_study_content_requires_outline_heading_for_file_source():
     content = StudyContent(
         title="Details Only",
         summary="A study with only lower-level detail.",
@@ -133,12 +152,64 @@ def test_validate_study_content_requires_outline_heading():
         ],
     )
 
-    assert validate_study_content(content, total_slides=1) == [
+    assert validate_study_content(content, source_type="file", total_slides=1) == [
         "No outline headings generated"
     ]
 
 
-def test_normalized_content_passes_outline_validation():
+def test_validate_study_content_file_source_requires_total_slides():
+    content = StudyContent(
+        title="x",
+        summary="y",
+        blocks=[HeadingBlock(id="blk_01", source_slides=[1], order=1, level="1", text="x")],
+    )
+    with pytest.raises(ValueError, match="total_slides is required"):
+        validate_study_content(content, source_type="file", total_slides=None)
+
+
+def test_validate_study_content_file_source_errors_on_missing_source_slides():
+    content = StudyContent(
+        title="Sorting",
+        summary="x",
+        blocks=[
+            HeadingBlock(id="blk_01", source_slides=[1], order=1, level="1", text="Sorting"),
+            TextBlock(id="blk_02", order=2, content="Sorting orders elements."),
+        ],
+    )
+
+    errors = validate_study_content(content, source_type="file", total_slides=3)
+    assert errors == ["Block blk_02 missing source_slides"]
+
+
+def test_validate_study_content_topic_ignores_source_slides():
+    content = StudyContent(
+        title="TCP/IP",
+        summary="How packets move across networks.",
+        blocks=[
+            HeadingBlock(id="blk_01", order=1, level="1", text="Packets and Routing"),
+            AnalogyBlock(
+                id="blk_02",
+                order=2,
+                title="Packets Are Like Addressed Envelopes",
+                base_domain="Postal mail",
+                target_domain="IP packets",
+                mappings=[{"base": "Envelope address", "target": "Destination IP address"}],
+                breaks="Networks route packets automatically; postal mail does not.",
+            ),
+            PredictRevealBlock(
+                id="blk_03",
+                order=3,
+                question="What happens if a router does not know the destination?",
+                hint="Think about forwarding tables.",
+                answer="It forwards to a default route or drops the packet.",
+            ),
+        ],
+    )
+
+    assert validate_study_content(content, source_type="topic") == []
+
+
+def test_normalized_content_passes_file_source_validation():
     content = StudyContent(
         title="Queues",
         summary="How queues order work.",
@@ -154,72 +225,23 @@ def test_normalized_content_passes_outline_validation():
 
     normalized = normalize_study_content(content)
 
-    assert validate_study_content(normalized, total_slides=1) == []
+    assert validate_study_content(normalized, source_type="file", total_slides=1) == []
 
 
-def test_topic_source_slide_marker_validates_against_single_virtual_slide():
+def test_validate_study_content_file_source_flags_out_of_range_slide():
     content = StudyContent(
-        title="TCP/IP",
-        summary="How packets move across networks.",
+        title="Sorting",
+        summary="x",
         blocks=[
-            HeadingBlock(
-                id="blk_01",
-                source_slides=[1],
-                order=1,
-                level="1",
-                text="Packets and Routing",
-            ),
-            AnalogyBlock(
-                id="blk_02",
-                source_slides=[1],
-                order=2,
-                title="Packets Are Like Addressed Envelopes",
-                base_domain="Postal mail",
-                target_domain="IP packets",
-                mappings=[
-                    {
-                        "base": "Envelope address",
-                        "target": "Destination IP address",
-                    }
-                ],
-                breaks="Networks route packets automatically; postal mail does not.",
-            ),
-            PredictRevealBlock(
-                id="blk_03",
-                source_slides=[1],
-                order=3,
-                question="What happens if a router does not know the destination?",
-                hint="Think about forwarding tables.",
-                answer="It forwards to a default route or drops the packet.",
-            ),
-        ],
-    )
-
-    assert validate_study_content(content, total_slides=1) == []
-
-
-def test_normalize_topic_source_markers_replaces_pseudo_slide_numbers():
-    content = StudyContent(
-        title="TCP/IP",
-        summary="How packets move across networks.",
-        blocks=[
-            HeadingBlock(
-                id="blk_01",
-                source_slides=[2],
-                order=1,
-                level="1",
-                text="Packets and Routing",
-            ),
+            HeadingBlock(id="blk_01", source_slides=[1], order=1, level="1", text="Sorting"),
             TextBlock(
                 id="blk_02",
-                source_slides=[3, 4],
+                source_slides=[5],
                 order=2,
-                content="Routers forward packets using destination IP addresses.",
+                content="Quicksort partitions then recurses.",
             ),
         ],
     )
 
-    normalized = normalize_topic_source_markers(content)
-
-    assert [block.source_slides for block in normalized.blocks] == [[1], [1]]
-    assert validate_study_content(normalized, total_slides=1) == []
+    errors = validate_study_content(content, source_type="file", total_slides=3)
+    assert errors == ["Block blk_02 references slide 5, but total is 3"]

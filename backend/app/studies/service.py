@@ -120,9 +120,7 @@ async def delete_study(
         try:
             await supabase.delete_file(study_id, study.source_filename)
         except Exception:
-            logger.warning(
-                "Failed to delete storage file for study %s", study_id, exc_info=True
-            )
+            logger.warning("Failed to delete storage file for study %s", study_id, exc_info=True)
 
     await db.delete(study)
     await db.flush()
@@ -170,17 +168,11 @@ async def create_study_from_topic(
         if folder is None:
             raise NotFoundError("Folder", str(data.folder_id))
 
-    transcript = [
-        message.model_dump(mode="json")
-        for message in data.transcript
-        if message.content.strip()
-    ]
+    transcript = [message.model_dump(mode="json") for message in data.transcript if message.content.strip()]
     if not any(message["role"] == "user" for message in transcript):
         raise BadRequestError("Transcript must include at least one user message")
 
-    outline_payload = (
-        data.outline.model_dump(mode="json") if data.outline is not None else None
-    )
+    outline_payload = data.outline.model_dump(mode="json") if data.outline is not None else None
 
     study = Study(
         id=uuid.uuid4(),
@@ -191,7 +183,6 @@ async def create_study_from_topic(
         source_file_url=None,
         source_text=json.dumps(transcript),
         source_outline=outline_payload,
-        total_slides=1,
         status="processing",
     )
     db.add(study)

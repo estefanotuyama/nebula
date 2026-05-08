@@ -12,6 +12,10 @@ export type SectionColor =
   | "violet"
   | "slate"
 
+// Server-side caps (enforced via Pydantic on the planner output and on
+// client-submitted outlines): max 8 sections, each section max 10 concepts /
+// 10 suggested_blocks. estimated_block_count between 10 and 40.
+// Client trusts the server — no validation needed here.
 export interface OutlineSection {
   heading: string
   color: SectionColor

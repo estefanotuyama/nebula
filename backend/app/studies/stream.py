@@ -19,10 +19,7 @@ from app.generation.generator import (
     generate_study_content_stream,
     generate_study_content_stream_from_topic,
 )
-from app.generation.normalizer import (
-    normalize_study_content,
-    normalize_topic_source_markers,
-)
+from app.generation.normalizer import normalize_study_content
 from app.generation.parser import ParsedSlides, parse_pdf, parse_pptx
 from app.generation.schemas import Block, StudyContent
 from app.generation.section_renderer import (
@@ -134,9 +131,7 @@ def _renumber_blocks(blocks: list[Block]) -> list[Block]:
     """Assign sequential ``id`` and ``order`` across a merged block list."""
     renumbered: list[Block] = []
     for index, block in enumerate(blocks, start=1):
-        renumbered.append(
-            block.model_copy(update={"id": f"blk_{index:02d}", "order": index})
-        )
+        renumbered.append(block.model_copy(update={"id": f"blk_{index:02d}", "order": index}))
     return renumbered
 
 
@@ -158,9 +153,7 @@ async def _render_topic_by_sections(
         )
     )
 
-    preamble_task = asyncio.create_task(
-        generate_preamble_blocks(transcript, outline, language)
-    )
+    preamble_task = asyncio.create_task(generate_preamble_blocks(transcript, outline, language))
     section_tasks: list[asyncio.Task[list[Block]]] = [
         asyncio.create_task(generate_section_blocks(transcript, outline, idx, language))
         for idx in range(section_count)
@@ -171,9 +164,7 @@ async def _render_topic_by_sections(
     pending = set(all_tasks)
     try:
         while pending:
-            done, pending = await asyncio.wait(
-                pending, return_when=asyncio.FIRST_COMPLETED
-            )
+            done, pending = await asyncio.wait(pending, return_when=asyncio.FIRST_COMPLETED)
             for task in done:
                 if task.exception() is not None:
                     # Cancel siblings; one failure aborts the whole study so the
@@ -233,11 +224,8 @@ async def _generation_pipeline(
                 return
 
             if study.source_type == "topic":
-                await publisher.publish(
-                    _progress_event("parsing", 10, "Reading topic transcript...")
-                )
+                await publisher.publish(_progress_event("parsing", 10, "Reading topic transcript..."))
                 transcript = _load_topic_transcript(study.source_text)
-                study.total_slides = 1
                 await session.commit()
 
                 raw_outline = study.source_outline
@@ -251,23 +239,17 @@ async def _generation_pipeline(
                         if use_section_pipeline
                         else "Loaded study plan"
                     )
-                    await publisher.publish(
-                        _progress_event("planning_loaded", 35, plan_label)
-                    )
+                    await publisher.publish(_progress_event("planning_loaded", 35, plan_label))
 
                 if use_section_pipeline and outline_model is not None:
-                    content = normalize_topic_source_markers(
-                        await _render_topic_by_sections(
-                            transcript,
-                            outline_model,
-                            study.language,
-                            publisher,
-                        )
+                    content = await _render_topic_by_sections(
+                        transcript,
+                        outline_model,
+                        study.language,
+                        publisher,
                     )
                 else:
-                    await publisher.publish(
-                        _progress_event("generating", 60, "Starting generation...")
-                    )
+                    await publisher.publish(_progress_event("generating", 60, "Starting generation..."))
 
                     message_chunks: list[str] = []
                     async for text in generate_study_content_stream_from_topic(
@@ -281,31 +263,21 @@ async def _generation_pipeline(
                     if not full_message:
                         raise GenerationError("Empty response from Gemini")
 
-                    content = normalize_topic_source_markers(
-                        _parse_generated_content(full_message)
-                    )
+                    content = _parse_generated_content(full_message)
 
-                await publisher.publish(
-                    _progress_event("generating", 92, "Content generated")
-                )
+                await publisher.publish(_progress_event("generating", 92, "Content generated"))
 
-                await publisher.publish(
-                    _progress_event("validating", 94, "Validating content...")
-                )
+                await publisher.publish(_progress_event("validating", 94, "Validating content..."))
 
-                errors = validate_study_content(content, total_slides=1)
+                errors = validate_study_content(content, source_type="topic")
                 if errors:
                     raise ValueError(f"Validation failed: {'; '.join(errors)}")
 
-                await publisher.publish(
-                    _progress_event("saving", 95, "Saving study...")
-                )
+                await publisher.publish(_progress_event("saving", 95, "Saving study..."))
 
                 study.title = content.title
                 study.summary = content.summary
-                study.blocks = [
-                    block.model_dump(by_alias=True) for block in content.blocks
-                ]
+                study.blocks = [block.model_dump(by_alias=True) for block in content.blocks]
                 study.status = "ready"
                 study.generated_at = datetime.now(UTC)
                 await session.commit()
@@ -314,9 +286,7 @@ async def _generation_pipeline(
                 return
 
             # --- Step 1: Download file from storage ---
-            await publisher.publish(
-                _progress_event("parsing", 10, "Downloading file...")
-            )
+            await publisher.publish(_progress_event("parsing", 10, "Downloading file..."))
 
             if not study.source_file_url or not study.source_filename:
                 raise GenerationError("Study source file is missing")
@@ -329,9 +299,7 @@ async def _generation_pipeline(
             ext = study.source_filename.rsplit(".", 1)[-1].lower()
 
             # --- Step 2: Parse ---
-            await publisher.publish(
-                _progress_event("parsing", 30, "Extracting slides...")
-            )
+            await publisher.publish(_progress_event("parsing", 30, "Extracting slides..."))
 
             if ext == "pptx":
                 parsed = await asyncio.to_thread(parse_pptx, file_content)
@@ -344,17 +312,13 @@ async def _generation_pipeline(
             await session.commit()
 
             n = parsed.total_slides
-            await publisher.publish(
-                _progress_event("parsing", 50, f"Extracted {n} slides")
-            )
+            await publisher.publish(_progress_event("parsing", 50, f"Extracted {n} slides"))
 
             # --- Step 2b: Upload extracted images ---
             image_url_map = await _upload_study_images(parsed, study_id)
 
             # --- Step 3: Generate ---
-            await publisher.publish(
-                _progress_event("generating", 60, "Starting generation...")
-            )
+            await publisher.publish(_progress_event("generating", 60, "Starting generation..."))
 
             message_chunks: list[str] = []
             async for text in generate_study_content_stream(parsed, study.language):
@@ -366,16 +330,12 @@ async def _generation_pipeline(
 
             content = _parse_generated_content(full_message)
 
-            await publisher.publish(
-                _progress_event("generating", 85, "Content generated")
-            )
+            await publisher.publish(_progress_event("generating", 85, "Content generated"))
 
             # --- Step 4: Validate ---
-            await publisher.publish(
-                _progress_event("validating", 90, "Validating content...")
-            )
+            await publisher.publish(_progress_event("validating", 90, "Validating content..."))
 
-            errors = validate_study_content(content, parsed.total_slides)
+            errors = validate_study_content(content, source_type="file", total_slides=parsed.total_slides)
             if errors:
                 raise ValueError(f"Validation failed: {'; '.join(errors)}")
 

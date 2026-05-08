@@ -31,9 +31,7 @@ class Folder(Base):
         nullable=True,
     )
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
-    updated_at: Mapped[datetime] = mapped_column(
-        server_default=func.now(), onupdate=func.now()
-    )
+    updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=func.now())
 
     children: Mapped[list[Folder]] = relationship(
         "Folder",
@@ -45,6 +43,4 @@ class Folder(Base):
         back_populates="children",
         remote_side="Folder.id",
     )
-    studies: Mapped[list[Study]] = relationship(
-        "Study", back_populates="folder", passive_deletes=True
-    )
+    studies: Mapped[list[Study]] = relationship("Study", back_populates="folder", passive_deletes=True)

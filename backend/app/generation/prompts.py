@@ -1073,10 +1073,7 @@ def build_topic_with_outline_user_message(
     """
     transcript_part = build_topic_user_message(transcript)
 
-    if hasattr(outline, "model_dump"):
-        outline_dict = outline.model_dump(mode="json")
-    else:
-        outline_dict = outline
+    outline_dict = outline.model_dump(mode="json") if hasattr(outline, "model_dump") else outline
 
     outline_json = json.dumps(outline_dict, ensure_ascii=False, indent=2)
 
