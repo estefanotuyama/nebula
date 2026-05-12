@@ -95,11 +95,11 @@ describe("ChatDock", () => {
 
     expect(screen.queryByText("Try asking")).not.toBeInTheDocument()
     expect(
-      screen.getByRole("button", { name: /Tutor Empty chat/i }),
+      screen.getByRole("button", { name: /Tutor.*Empty chat/i }),
     ).toBeInTheDocument()
 
     await userEvent.click(
-      screen.getByRole("button", { name: /Tutor Empty chat/i }),
+      screen.getByRole("button", { name: /Tutor.*Empty chat/i }),
     )
 
     expect(screen.getByText("Try asking")).toBeInTheDocument()

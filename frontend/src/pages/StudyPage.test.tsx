@@ -141,9 +141,8 @@ describe("StudyPage", () => {
     })
 
     expect(
-      await screen.findByRole("button", { name: "← Astro" }),
+      await screen.findByRole("button", { name: "Astro" }),
     ).toBeInTheDocument()
-    expect(screen.getByText("Astro")).toBeInTheDocument()
     expect(screen.getByText("3 slides")).toBeInTheDocument()
   })
 
@@ -168,9 +167,10 @@ describe("StudyPage", () => {
 
     await userEvent.click(await screen.findByLabelText("Hide chat"))
 
-    expect(await screen.findByLabelText("Show chat")).toBeInTheDocument()
+    // When tutor is collapsed, the chrome shows a "Tutor" reopen button.
+    expect(await screen.findByLabelText("Show tutor")).toBeInTheDocument()
 
-    await userEvent.click(screen.getByLabelText("Show chat"))
+    await userEvent.click(screen.getByLabelText("Show tutor"))
 
     expect(await screen.findByLabelText("Hide chat")).toBeInTheDocument()
   })

@@ -18,13 +18,13 @@ describe("FolderTile", () => {
         render(<FolderTile {...defaultProps} />)
 
         expect(screen.getByText("2026")).toBeInTheDocument()
-        expect(screen.getByText(/08\s+items/)).toBeInTheDocument()
+        expect(screen.getByText(/08\s+studies/)).toBeInTheDocument()
     })
 
-    it("uses singular 'item' for count of 1", () => {
+    it("uses singular 'study' for count of 1", () => {
         render(<FolderTile {...defaultProps} itemCount={1} />)
 
-        expect(screen.getByText(/01\s+item$/)).toBeInTheDocument()
+        expect(screen.getByText(/01\s+study$/)).toBeInTheDocument()
     })
 
     it("calls onClick when clicked", async () => {

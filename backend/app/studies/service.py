@@ -40,6 +40,20 @@ async def list_studies(
     return [StudyListItem.model_validate(study) for study in result.scalars().all()]
 
 
+async def list_recent_studies(
+    db: AsyncSession,
+    limit: int,
+) -> list[StudyListItem]:
+    """Most-recently-updated ready studies across all folders.
+
+    Used by the Library's "Continue studying" card. Skips non-ready studies so
+    the card never points to in-progress or failed content.
+    """
+    stmt = select(Study).where(Study.status == "ready").order_by(Study.updated_at.desc()).limit(limit)
+    result = await db.execute(stmt)
+    return [StudyListItem.model_validate(study) for study in result.scalars().all()]
+
+
 async def get_study(
     db: AsyncSession,
     study_id: uuid.UUID,

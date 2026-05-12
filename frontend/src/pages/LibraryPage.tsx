@@ -1,9 +1,12 @@
 import { useState } from "react"
 import { useLocation, useNavigate } from "react-router"
+import { Folder as FolderIcon, Plus, Search } from "lucide-react"
 
-import { Eyebrow, LumDivider } from "@/components/atmosphere"
+import { Eyebrow, GlassButton, LumDivider } from "@/components/atmosphere"
+import { Sidebar } from "@/components/Sidebar"
+import { sidebarWidth, useSidebarMode } from "@/components/sidebar-mode"
 import { NewStudyDialog } from "@/components/new-study-dialog"
-import { Button } from "@/components/ui/button"
+import { ContinueCard } from "@/features/library/ContinueCard"
 import { DeleteFolderDialog } from "@/features/library/DeleteFolderDialog"
 import { DeleteStudyDialog } from "@/features/library/DeleteStudyDialog"
 import { FolderTile } from "@/features/library/FolderTile"
@@ -11,7 +14,6 @@ import {
     LibraryBreadcrumb,
     type BreadcrumbSegment,
 } from "@/features/library/LibraryBreadcrumb"
-import { LibraryNav } from "@/features/library/LibraryNav"
 import { NewFolderDialog } from "@/features/library/NewFolderDialog"
 import { RenameFolderDialog } from "@/features/library/RenameFolderDialog"
 import { RenameStudyDialog } from "@/features/library/RenameStudyDialog"
@@ -59,7 +61,7 @@ function LoadingShimmer() {
                 {Array.from({ length: 3 }).map((_, i) => (
                     <div
                         key={i}
-                        className="h-[150px] animate-pulse rounded-xl"
+                        className="h-[130px] animate-pulse rounded-xl"
                         style={{ background: "rgba(255, 255, 255, 0.03)" }}
                     />
                 ))}
@@ -96,6 +98,7 @@ function EmptyState() {
 export default function LibraryPage() {
     const navigate = useNavigate()
     const location = useLocation()
+    const [sidebarMode] = useSidebarMode()
 
     const initialPath: BreadcrumbSegment[] =
         (location.state as { folderPath?: BreadcrumbSegment[] } | null)
@@ -152,24 +155,44 @@ export default function LibraryPage() {
     }
 
     return (
-        <div className="grid h-dvh w-full grid-cols-[200px_1fr]">
-            <LibraryNav
-                activeRoute="library"
+        <div
+            className="grid h-dvh w-full"
+            style={{
+                gridTemplateColumns: `${sidebarWidth(sidebarMode)}px 1fr`,
+                transition: "grid-template-columns 280ms cubic-bezier(0.32, 0.72, 0, 1)",
+            }}
+        >
+            <Sidebar
+                active="library"
                 onLibraryClick={() => {
-                    if (path.length > 1) {
-                        navigateToPath(null)
-                    }
+                    if (path.length > 1) navigateToPath(null)
                 }}
             />
 
             <main className="overflow-y-auto px-16 pt-14 pb-20">
-                <LibraryBreadcrumb segments={path} onNavigate={navigateToPath} />
-                {!isRoot ? null : <Eyebrow>{formatToday()}</Eyebrow>}
+                <div className="flex items-center justify-between">
+                    <div>
+                        <LibraryBreadcrumb
+                            segments={path}
+                            onNavigate={navigateToPath}
+                        />
+                        {isRoot && <Eyebrow>{formatToday()}</Eyebrow>}
+                    </div>
+                    <button
+                        type="button"
+                        title="Search (coming soon)"
+                        disabled
+                        className="flex size-[30px] items-center justify-center rounded-lg text-fg-muted opacity-60"
+                        aria-label="Search"
+                    >
+                        <Search className="size-[15px]" strokeWidth={1.75} />
+                    </button>
+                </div>
 
                 {isRoot ? (
                     <>
                         <h1
-                            className="serif mt-4 text-fg"
+                            className="serif mt-3.5 text-fg"
                             style={{
                                 fontSize: 56,
                                 lineHeight: 1.04,
@@ -210,14 +233,18 @@ export default function LibraryPage() {
                     </h1>
                 )}
 
-                <div className="mt-9 flex gap-2.5">
-                    <Button onClick={() => setNewStudyOpen(true)}>
+                <div className="mt-8 flex gap-2.5">
+                    <GlassButton primary onClick={() => setNewStudyOpen(true)}>
+                        <Plus className="size-3" strokeWidth={2.5} />
                         New study
-                    </Button>
-                    <Button variant="outline" onClick={() => setNewFolderOpen(true)}>
+                    </GlassButton>
+                    <GlassButton onClick={() => setNewFolderOpen(true)}>
+                        <FolderIcon className="size-3" strokeWidth={1.75} />
                         New folder
-                    </Button>
+                    </GlassButton>
                 </div>
+
+                {isRoot && <ContinueCard />}
 
                 {isLoading && (
                     <div className="mt-12">
@@ -227,11 +254,8 @@ export default function LibraryPage() {
 
                 {!isLoading && hasStudies && (
                     <>
-                        <LumDivider
-                            strength="faint"
-                            className="mt-12 mb-7"
-                        />
-                        <div className="mb-4 flex items-baseline gap-3.5">
+                        <LumDivider strength="faint" className="mt-12 mb-7" />
+                        <div className="mb-[18px] flex items-baseline gap-3.5">
                             <h2
                                 className="serif text-fg"
                                 style={{
@@ -247,7 +271,7 @@ export default function LibraryPage() {
                                 · {String(studies.length).padStart(2, "0")}
                             </Eyebrow>
                         </div>
-                        <div className="flex flex-col">
+                        <div className="flex flex-col gap-1.5">
                             {studies.map((s) => (
                                 <StudyRow
                                     key={s.id}
@@ -276,11 +300,8 @@ export default function LibraryPage() {
 
                 {!isLoading && hasFolders && (
                     <>
-                        <LumDivider
-                            strength="faint"
-                            className="mt-14 mb-7"
-                        />
-                        <div className="mb-5 flex items-baseline gap-3.5">
+                        <LumDivider strength="faint" className="mt-12 mb-7" />
+                        <div className="mb-[22px] flex items-baseline gap-3.5">
                             <h2
                                 className="serif text-fg"
                                 style={{
@@ -303,6 +324,7 @@ export default function LibraryPage() {
                                     id={f.id}
                                     name={f.name}
                                     itemCount={f.item_count}
+                                    updatedAt={f.updated_at}
                                     onClick={() => navigateTo(f.id, f.name)}
                                     onRename={(id, name) =>
                                         setRenamingFolder({ id, name })

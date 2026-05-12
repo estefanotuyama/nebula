@@ -139,7 +139,12 @@ describe("LearnTopicPage", () => {
     )
 
     await waitFor(() => {
-      expect(screen.getByText("Learn Anything")).toBeInTheDocument()
+      expect(
+        screen.getByText("Database normalization"),
+      ).toBeInTheDocument()
+      expect(
+        screen.getByPlaceholderText("Reply to refine the topic…"),
+      ).toBeInTheDocument()
     })
   })
 

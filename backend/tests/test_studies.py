@@ -88,6 +88,82 @@ async def test_list_studies_requires_folder_id(client: AsyncClient):
 
 
 @pytest.mark.asyncio
+async def test_recent_studies_orders_by_updated_at(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    folder: Folder,
+):
+    from datetime import datetime, timedelta
+
+    base = datetime.utcnow()
+    older = Study(
+        folder_id=folder.id,
+        title="Older",
+        status="ready",
+        language="en",
+        updated_at=base - timedelta(hours=2),
+    )
+    newer = Study(
+        folder_id=folder.id,
+        title="Newer",
+        status="ready",
+        language="en",
+        updated_at=base,
+    )
+    db_session.add_all([older, newer])
+    await db_session.flush()
+
+    response = await client.get("/studies/recent", params={"limit": 5})
+    assert response.status_code == 200
+    titles = [item["title"] for item in response.json()]
+    assert titles[0] == "Newer"
+    assert "Older" in titles
+
+
+@pytest.mark.asyncio
+async def test_recent_studies_excludes_unready(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    folder: Folder,
+    processing_study: Study,
+    ready_study: Study,
+):
+    response = await client.get("/studies/recent", params={"limit": 5})
+    assert response.status_code == 200
+    ids = [item["id"] for item in response.json()]
+    assert str(ready_study.id) in ids
+    assert str(processing_study.id) not in ids
+
+
+@pytest.mark.asyncio
+async def test_recent_studies_respects_limit(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    folder: Folder,
+):
+    for i in range(3):
+        db_session.add(
+            Study(
+                folder_id=folder.id,
+                title=f"S{i}",
+                status="ready",
+                language="en",
+            )
+        )
+    await db_session.flush()
+
+    response = await client.get("/studies/recent", params={"limit": 2})
+    assert response.status_code == 200
+    assert len(response.json()) == 2
+
+
+@pytest.mark.asyncio
+async def test_recent_studies_invalid_limit(client: AsyncClient):
+    response = await client.get("/studies/recent", params={"limit": 0})
+    assert response.status_code == 400
+
+
+@pytest.mark.asyncio
 async def test_get_study(client: AsyncClient, ready_study: Study):
     response = await client.get(f"/studies/{ready_study.id}")
     assert response.status_code == 200
