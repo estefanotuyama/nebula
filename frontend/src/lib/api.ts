@@ -82,6 +82,10 @@ export async function retryStudy(id: string): Promise<StudyCreateResponse> {
   return apiFetch<StudyCreateResponse>(`/studies/${id}/retry`, { method: "POST" })
 }
 
+export async function listRecentStudies(limit = 1): Promise<StudyListItem[]> {
+  return apiFetch<StudyListItem[]>(`/studies/recent?limit=${limit}`)
+}
+
 export interface StudyChatMessage {
   role: "user" | "assistant"
   content: string

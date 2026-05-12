@@ -8,10 +8,14 @@ const DropdownMenuTrigger = Menu.Trigger
 function DropdownMenuPopup({ className, ...props }: Menu.Popup.Props) {
   return (
     <Menu.Portal>
-      <Menu.Positioner sideOffset={4}>
+      <Menu.Positioner
+        sideOffset={4}
+        positionMethod="fixed"
+        className="z-[100]"
+      >
         <Menu.Popup
           className={cn(
-            "z-50 min-w-36 rounded-lg border border-border bg-card p-1 shadow-lg transition-all data-[ending-style]:scale-95 data-[ending-style]:opacity-0 data-[starting-style]:scale-95 data-[starting-style]:opacity-0",
+            "min-w-36 rounded-lg border border-border bg-card p-1 shadow-lg transition-all data-[ending-style]:scale-95 data-[ending-style]:opacity-0 data-[starting-style]:scale-95 data-[starting-style]:opacity-0",
             className,
           )}
           {...props}
@@ -40,8 +44,11 @@ function DropdownMenuItem({
         className,
       )}
       onClick={(event) => {
+        // Stop React-tree bubbling so parent click handlers (e.g. row/tile
+        // navigation) don't fire — the menu popup is portaled, but React's
+        // synthetic events still bubble through the component tree.
         event.stopPropagation()
-        window.setTimeout(() => onClick?.(), 0)
+        onClick?.()
       }}
       {...props}
     />

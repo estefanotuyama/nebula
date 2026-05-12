@@ -1,8 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { useParams, useNavigate, useLocation } from "react-router"
-import { Ellipsis, MessageCircle, Pencil, Trash2 } from "lucide-react"
+import {
+  ArrowLeft,
+  ChevronLeft,
+  Ellipsis,
+  MessageCircle,
+  Pencil,
+  Trash2,
+} from "lucide-react"
 
 import { Eyebrow, LumDivider, NebCard } from "@/components/atmosphere"
+import { Sidebar } from "@/components/Sidebar"
+import { sidebarWidth, useSidebarMode } from "@/components/sidebar-mode"
 import { apiFetch, retryStudy, type StudyDetail, type FolderPathItem } from "@/lib/api"
 import type { BreadcrumbSegment } from "@/features/library/LibraryBreadcrumb"
 import { DeleteStudyDialog } from "@/features/library/DeleteStudyDialog"
@@ -21,7 +30,6 @@ import { ChatPanel } from "@/features/study/chat/ChatPanel"
 import { ChatDock } from "@/features/study/chat/ChatDock"
 import { useChatSessions } from "@/features/study/chat/useChatSessions"
 import { StudyOutline } from "@/features/study/StudyOutline"
-import { StudySideRail } from "@/features/study/StudySideRail"
 import { deriveToc, useActiveSection } from "@/features/study/toc"
 import { useStudyStream } from "@/hooks/useStudyStream"
 
@@ -288,6 +296,7 @@ export default function StudyPage() {
   const [readerEl, setReaderEl] = useState<HTMLElement | null>(null)
 
   const isDesktop = useIsDesktop()
+  const [sidebarMode] = useSidebarMode()
   const chatSessions = useChatSessions(id ?? "")
 
   const stateFolderPath: BreadcrumbSegment[] = (
@@ -406,28 +415,29 @@ export default function StudyPage() {
 
   const contentContainerRef = useRef<HTMLDivElement>(null)
   const chatAsideRef = useRef<HTMLElement>(null)
-  const [isChatOverStudy, setIsChatOverStudy] = useState(false)
+  const mainRef = useRef<HTMLElement>(null)
   const canChat = study !== null && study.status === "ready" && study.blocks !== null
 
+  // Mirror the chat panel's width onto main's right padding via direct DOM
+  // mutation. Going through React state would re-render the whole page on
+  // every ResizeObserver tick and make dragging feel laggy.
   useEffect(() => {
-    const container = contentContainerRef.current
+    const main = mainRef.current
     const aside = chatAsideRef.current
-    if (!container || !aside) {
-      setIsChatOverStudy(false)
+    if (!main) return
+    if (!aside) {
+      main.style.paddingRight = "0px"
       return
     }
 
-    function check() {
-      const containerWidth = container!.offsetWidth
-      const chatWidth = aside!.offsetWidth
-      // 768px = max-w-3xl. Overlap when chat intrudes past the article's right edge.
-      const threshold = Math.max(0, (containerWidth - 768) / 2)
-      setIsChatOverStudy(chatWidth > threshold)
+    function update() {
+      if (main && aside) {
+        main.style.paddingRight = `${aside.offsetWidth}px`
+      }
     }
 
-    check()
-    const ro = new ResizeObserver(check)
-    ro.observe(container)
+    update()
+    const ro = new ResizeObserver(update)
     ro.observe(aside)
     return () => ro.disconnect()
   }, [isDesktop, canChat, isTutorCollapsed])
@@ -453,13 +463,22 @@ export default function StudyPage() {
     study.blocks !== null &&
     tocSections.length > 0
 
+  const showTutorReopen = isDesktop && canChat && isTutorCollapsed
+
   return (
-    <div className="flex h-dvh w-full">
-      <StudySideRail />
+    <div
+      className="grid h-dvh w-full"
+      style={{
+        gridTemplateColumns: `${sidebarWidth(sidebarMode)}px 1fr`,
+        transition:
+          "grid-template-columns 280ms cubic-bezier(0.32, 0.72, 0, 1)",
+      }}
+    >
+      <Sidebar active="library" />
       <div ref={contentContainerRef} className="relative h-full min-w-0 flex-1 overflow-hidden">
         <main
-          className="relative flex min-h-0 flex-col overflow-hidden"
-          inert={isChatOverStudy}
+          ref={mainRef}
+          className="relative flex h-full min-h-0 flex-col overflow-hidden"
         >
           {/* Top chrome — never scrolls */}
           <div className="shrink-0 px-6 py-3 md:px-10 lg:px-14">
@@ -467,10 +486,11 @@ export default function StudyPage() {
               <button
                 type="button"
                 onClick={() => goToLibrary()}
-                className="shrink-0 text-fg-muted transition-colors hover:text-fg"
+                className="inline-flex shrink-0 items-center gap-1.5 text-fg-muted transition-colors hover:text-fg"
                 style={{ fontSize: 12.5 }}
               >
-                ← {parentLabel}
+                <ArrowLeft className="size-3" strokeWidth={2} />
+                {parentLabel}
               </button>
 
               {showOutline && (
@@ -481,24 +501,26 @@ export default function StudyPage() {
                 />
               )}
 
-              <DropdownMenu>
-                <DropdownMenuTrigger
-                  className="flex size-7 shrink-0 items-center justify-center rounded-md text-fg-muted transition-colors hover:bg-fg/10 hover:text-fg"
-                  aria-label="Study options"
-                >
-                  <Ellipsis className="size-4" />
-                </DropdownMenuTrigger>
-                <DropdownMenuPopup>
-                  <DropdownMenuItem onClick={() => setIsRenameOpen(true)}>
-                    <Pencil className="mr-2 inline size-3.5" />
-                    Rename
-                  </DropdownMenuItem>
-                  <DropdownMenuItem variant="destructive" onClick={() => setIsDeleteOpen(true)}>
-                    <Trash2 className="mr-2 inline size-3.5" />
-                    Delete
-                  </DropdownMenuItem>
-                </DropdownMenuPopup>
-              </DropdownMenu>
+              <div className="flex shrink-0 items-center gap-1">
+                <DropdownMenu>
+                  <DropdownMenuTrigger
+                    className="flex size-7 shrink-0 items-center justify-center rounded-md text-fg-muted transition-colors hover:bg-fg/10 hover:text-fg"
+                    aria-label="Study options"
+                  >
+                    <Ellipsis className="size-4" />
+                  </DropdownMenuTrigger>
+                  <DropdownMenuPopup>
+                    <DropdownMenuItem onClick={() => setIsRenameOpen(true)}>
+                      <Pencil className="mr-2 inline size-3.5" />
+                      Rename
+                    </DropdownMenuItem>
+                    <DropdownMenuItem variant="destructive" onClick={() => setIsDeleteOpen(true)}>
+                      <Trash2 className="mr-2 inline size-3.5" />
+                      Delete
+                    </DropdownMenuItem>
+                  </DropdownMenuPopup>
+                </DropdownMenu>
+              </div>
             </div>
           </div>
 
@@ -574,41 +596,39 @@ export default function StudyPage() {
         </main>
 
         {isDesktop && canChat && id && !isTutorCollapsed && (
-          <>
-            {isChatOverStudy && (
-              <div
-                aria-hidden
-                className="pointer-events-none absolute inset-0 z-10 bg-bg/20"
-              />
-            )}
-            <aside ref={chatAsideRef} className="absolute inset-y-0 right-0 z-20 flex min-h-0 flex-col overflow-hidden">
-              <ChatDock
-                activeSession={chatSessions.activeSession}
-                stackedSessions={chatSessions.stackedSessions}
-                onNewChat={chatSessions.startNewSession}
-                onMinimize={chatSessions.minimizeSession}
-                onRestore={chatSessions.restoreSession}
-                onRename={chatSessions.renameSession}
-                onDelete={chatSessions.deleteSession}
-                onClearContext={chatSessions.clearBlockContext}
-                onSend={chatSessions.sendMessage}
-                onCollapse={() => setIsTutorCollapsed(true)}
-              />
-            </aside>
-          </>
+          <aside
+            ref={chatAsideRef}
+            className="absolute inset-y-0 right-0 z-20 flex min-h-0 flex-col overflow-hidden"
+          >
+            <ChatDock
+              activeSession={chatSessions.activeSession}
+              stackedSessions={chatSessions.stackedSessions}
+              onNewChat={chatSessions.startNewSession}
+              onMinimize={chatSessions.minimizeSession}
+              onRestore={chatSessions.restoreSession}
+              onRename={chatSessions.renameSession}
+              onDelete={chatSessions.deleteSession}
+              onClearContext={chatSessions.clearBlockContext}
+              onSend={chatSessions.sendMessage}
+              onCollapse={() => setIsTutorCollapsed(true)}
+            />
+          </aside>
         )}
 
-        {isDesktop && canChat && id && isTutorCollapsed && (
-          <aside className="absolute inset-y-0 right-0 z-20 flex w-14 items-start justify-center border-l border-edge-faint bg-bg pt-6">
-            <button
-              type="button"
-              onClick={() => setIsTutorCollapsed(false)}
-              className="flex size-9 items-center justify-center rounded-md text-fg-muted transition-colors hover:bg-fg/10 hover:text-fg"
-              aria-label="Show chat"
-            >
-              <MessageCircle className="size-4" />
-            </button>
-          </aside>
+        {showTutorReopen && (
+          // Same screen position as the chat panel's collapse button (top: pt-3.5
+          // = 14px, right: px-5 = 20px), just with the chevron flipped. Stays
+          // put — only the arrow direction changes.
+          <button
+            type="button"
+            onClick={() => setIsTutorCollapsed(false)}
+            className="absolute z-20 flex size-7 items-center justify-center rounded-md text-fg-muted transition-colors hover:bg-fg/10 hover:text-fg"
+            style={{ top: 14, right: 20 }}
+            aria-label="Show tutor"
+            title="Show tutor"
+          >
+            <ChevronLeft className="size-3.5" strokeWidth={1.75} />
+          </button>
         )}
 
         {isDesktop && !canChat && (

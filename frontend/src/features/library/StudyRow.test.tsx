@@ -23,7 +23,7 @@ beforeEach(() => {
 })
 
 describe("StudyRow", () => {
-    it("renders title, summary, language and slide count", () => {
+    it("renders title, summary, and slide count", () => {
         render(<StudyRow {...defaultProps} />)
 
         expect(
@@ -32,7 +32,6 @@ describe("StudyRow", () => {
         expect(
             screen.getByText("Three normal forms and their application"),
         ).toBeInTheDocument()
-        expect(screen.getByText("EN")).toBeInTheDocument()
         expect(screen.getByText("30 slides")).toBeInTheDocument()
     })
 

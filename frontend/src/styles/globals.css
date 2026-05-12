@@ -113,12 +113,12 @@
 :root {
   /* === Surfaces (OKLCH) ===
      Neutral grey — near-zero chroma for a liquid glass feel. */
-  --bg-deep:        oklch(0.15 0.000 0);     /* page underlayer */
-  --bg:             oklch(0.18 0.000 0);     /* default surface */
-  --bg-elev:        oklch(0.21 0.000 0);     /* lifted regions (chat, modals) */
-  --surface:        oklch(0.23 0.000 0);     /* cards (used sparingly) */
-  --surface-2:      oklch(0.27 0.000 0);     /* hover */
-  --surface-3:      oklch(0.31 0.000 0);     /* pressed */
+  --bg-deep:        oklch(0.16 0.000 0);     /* page underlayer */
+  --bg:             oklch(0.20 0.000 0);     /* default surface */
+  --bg-elev:        oklch(0.24 0.000 0);     /* lifted regions (chat, modals) */
+  --surface:        oklch(0.28 0.000 0);     /* cards (used sparingly) */
+  --surface-2:      oklch(0.32 0.000 0);     /* hover */
+  --surface-3:      oklch(0.36 0.000 0);     /* pressed */
 
   /* Translucent fills — preferred over hard surfaces */
   --tint-light:     rgba(255, 255, 255, 0.03);

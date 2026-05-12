@@ -2,7 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { ArrowLeft, Loader2, Sparkles } from "lucide-react"
 import { useLocation, useNavigate, useSearchParams } from "react-router"
 
-import { Button } from "@/components/ui/button"
+import { Sidebar } from "@/components/Sidebar"
+import { sidebarWidth, useSidebarMode } from "@/components/sidebar-mode"
+import { GlassPill } from "@/components/atmosphere"
 import type { BreadcrumbSegment } from "@/features/library/LibraryBreadcrumb"
 import { ChatInput } from "@/features/study/chat/ChatInput"
 import { ChatMessageBubble } from "@/features/study/chat/ChatMessage"
@@ -49,6 +51,7 @@ export default function LearnTopicPage() {
   const folderPath = (
     location.state as { folderPath?: BreadcrumbSegment[] } | null
   )?.folderPath
+  const [sidebarMode] = useSidebarMode()
 
   const [language, setLanguage] = useState(DEFAULT_STUDY_LANGUAGE)
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -97,7 +100,6 @@ export default function LearnTopicPage() {
     [language, resetPlan, sendMessage],
   )
 
-  // When the intake chat signals READY, automatically request a plan.
   useEffect(() => {
     if (
       !readyToGenerate ||
@@ -161,86 +163,128 @@ export default function LearnTopicPage() {
     [language, requestPlan, transcript],
   )
 
-  const headerLanguagePicker = (
+  const languagePicker = (
     <div className="flex gap-1.5">
       {STUDY_LANGUAGES.map((lang) => (
-        <button
+        <GlassPill
           key={lang.value}
-          type="button"
+          active={language === lang.value}
+          as="button"
           onClick={() => setLanguage(lang.value)}
-          className={cn(
-            "rounded-lg px-3 py-1.5 text-sm transition-colors",
-            language === lang.value
-              ? "bg-primary text-primary-foreground"
-              : "bg-surface text-fg-secondary hover:bg-surface-2",
-          )}
+          style={{ padding: "6px 12px", borderRadius: 8, fontSize: 13 }}
         >
           {lang.label}
-        </button>
+        </GlassPill>
       ))}
     </div>
   )
 
+  const backButton = (
+    <button
+      type="button"
+      onClick={handleBack}
+      className="inline-flex items-center gap-1.5 text-fg-muted hover:text-fg"
+      style={{ fontSize: 12.5 }}
+    >
+      <ArrowLeft className="size-3" strokeWidth={2} />
+      Back
+    </button>
+  )
+
+  // ── HERO ──────────────────────────────────────────────────────
   if (isHero) {
     return (
-      <div className="relative mx-auto flex h-dvh w-full max-w-[52rem] flex-col px-6 py-6 md:px-8">
-        <header className="flex shrink-0 items-start justify-between gap-4">
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="-ml-2 text-fg-muted hover:text-fg"
-            onClick={handleBack}
-          >
-            <ArrowLeft className="size-4" />
-            Back
-          </Button>
-          {headerLanguagePicker}
-        </header>
+      <div
+        className="grid h-dvh w-full"
+        style={{
+          gridTemplateColumns: `${sidebarWidth(sidebarMode)}px 1fr`,
+          transition:
+            "grid-template-columns 280ms cubic-bezier(0.32, 0.72, 0, 1)",
+        }}
+      >
+        <Sidebar active="library" />
+        <div className="mx-auto flex h-full w-full max-w-[40rem] flex-col px-8 py-6">
+          <header className="flex shrink-0 items-center justify-between">
+            {backButton}
+            {languagePicker}
+          </header>
 
-        <main className="flex flex-1 flex-col items-center justify-center pb-[10vh]">
-          <div className="w-full max-w-[40rem] space-y-7">
-            <div className="flex items-center justify-center gap-3 text-fg">
-              <Sparkles className="size-5 text-fg-muted" />
-              <h1 className="serif text-3xl font-semibold tracking-tight md:text-4xl">
-                What do you want to learn?
-              </h1>
-            </div>
-
-            <div className="overflow-hidden rounded-2xl border border-edge bg-bg-elev shadow-[0_30px_80px_-40px_rgba(0,0,0,0.5)]">
-              <ChatInput
-                onSend={handleSendMessage}
-                isStreaming={isStreaming}
-                placeholder="Describe a topic, a concept, or a syllabus…"
-              />
-            </div>
-
-            <div className="flex flex-wrap justify-center gap-1.5">
-              {SUGGESTIONS.map((suggestion) => (
-                <button
-                  key={suggestion}
-                  type="button"
-                  onClick={() => handleSendMessage(suggestion)}
-                  disabled={isStreaming}
-                  className="rounded-full border border-edge-faint bg-surface/60 px-3 py-1.5 text-xs text-fg-secondary transition-colors hover:border-edge hover:text-fg disabled:opacity-50"
+          <main className="flex flex-1 flex-col items-center justify-center pb-[8vh]">
+            <div className="w-full max-w-[35rem]">
+              <div className="mb-7 flex items-center justify-center gap-3 text-fg">
+                <Sparkles
+                  className="size-5 text-fg-muted"
+                  strokeWidth={1.5}
+                />
+                <h1
+                  className="serif text-fg"
+                  style={{
+                    margin: 0,
+                    fontSize: 36,
+                    fontWeight: 400,
+                    letterSpacing: "-0.02em",
+                  }}
                 >
-                  {suggestion}
-                </button>
-              ))}
-            </div>
+                  What do you want to learn?
+                </h1>
+              </div>
 
-            {error && (
-              <p className="rounded-lg border border-warning/30 bg-warning-soft px-3 py-2 text-sm text-warning">
-                {error}
-              </p>
-            )}
-          </div>
-        </main>
+              <div
+                className="overflow-hidden"
+                style={{
+                  borderRadius: 18,
+                  background:
+                    "linear-gradient(145deg,rgba(255,255,255,0.07),rgba(255,255,255,0.02))",
+                  backdropFilter: "blur(24px) saturate(180%)",
+                  WebkitBackdropFilter: "blur(24px) saturate(180%)",
+                  boxShadow:
+                    "inset 0 1.5px 0 rgba(255,255,255,0.18), inset 0 0 0 1px rgba(255,255,255,0.08), 0 30px 80px -40px rgba(0,0,0,0.5)",
+                }}
+              >
+                <ChatInput
+                  onSend={handleSendMessage}
+                  isStreaming={isStreaming}
+                  placeholder="Describe a topic, a concept, or a syllabus…"
+                />
+              </div>
+
+              <div className="mt-5 flex flex-wrap justify-center gap-2">
+                {SUGGESTIONS.map((suggestion) => (
+                  <GlassPill
+                    key={suggestion}
+                    as="button"
+                    onClick={() => handleSendMessage(suggestion)}
+                    style={{
+                      padding: "7px 14px",
+                      fontSize: 12,
+                      opacity: isStreaming ? 0.5 : 1,
+                      pointerEvents: isStreaming ? "none" : undefined,
+                    }}
+                  >
+                    {suggestion}
+                  </GlassPill>
+                ))}
+              </div>
+
+              {error && (
+                <p
+                  className="mt-5 rounded-lg px-3 py-2 text-sm text-warning"
+                  style={{
+                    background: "var(--warning-soft)",
+                    boxShadow: "inset 0 0 0 1px var(--warning)",
+                  }}
+                >
+                  {error}
+                </p>
+              )}
+            </div>
+          </main>
+        </div>
       </div>
     )
   }
 
-  // Chat / planning / outline-confirm layout
+  // ── CONVERSATION ──────────────────────────────────────────────
   const showOutline = outline !== null
   const errorBanner = submitError ?? planError ?? error
   const inputDisabled =
@@ -252,96 +296,119 @@ export default function LearnTopicPage() {
   else if (showOutline) inputPlaceholder = "Review your plan above"
 
   return (
-    <div className="mx-auto flex h-dvh w-full max-w-[52rem] flex-col px-6 py-6 md:px-8">
-      <header className="flex shrink-0 flex-col gap-4 border-b border-edge-faint pb-4 md:flex-row md:items-center md:justify-between">
-        <div className="min-w-0">
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="-ml-2 mb-2 text-fg-muted hover:text-fg"
-            onClick={handleBack}
-          >
-            <ArrowLeft className="size-4" />
-            Back
-          </Button>
-          <h1 className="text-2xl font-semibold text-fg">Learn Anything</h1>
-        </div>
+    <div
+      className="grid h-dvh w-full"
+      style={{
+        gridTemplateColumns: `${sidebarWidth(sidebarMode)}px 1fr`,
+        transition: "grid-template-columns 280ms cubic-bezier(0.32, 0.72, 0, 1)",
+      }}
+    >
+      <Sidebar active="library" />
+      <div className="mx-auto flex h-full w-full max-w-[40rem] flex-col px-8 py-6">
+        <header className="flex shrink-0 items-center justify-between">
+          {backButton}
+          {languagePicker}
+        </header>
 
-        {headerLanguagePicker}
-      </header>
+        <main className="mt-5 flex min-h-0 flex-1 flex-col">
+          <div className="min-h-0 flex-1 overflow-y-auto pb-4">
+            <div className="space-y-4">
+              {messages.map((message, index) => (
+                <ChatMessageBubble
+                  key={`${message.role}-${index}`}
+                  role={message.role}
+                  content={message.content}
+                  isStreaming={
+                    isStreaming &&
+                    index === messages.length - 1 &&
+                    message.role === "assistant"
+                  }
+                />
+              ))}
 
-      <main className="flex min-h-0 flex-1 flex-col">
-        <div className="min-h-0 flex-1 overflow-y-auto py-6">
-          <div className="space-y-5">
-            {messages.map((message, index) => (
-              <ChatMessageBubble
-                key={`${message.role}-${index}`}
-                role={message.role}
-                content={message.content}
-                isStreaming={
-                  isStreaming &&
-                  index === messages.length - 1 &&
-                  message.role === "assistant"
-                }
-              />
-            ))}
+              {isPlanning && !showOutline && (
+                <div
+                  className="flex items-center gap-2 rounded-lg px-4 py-3 text-fg-secondary"
+                  style={{
+                    fontSize: 13,
+                    background: "rgba(255,255,255,0.03)",
+                    boxShadow:
+                      "inset 0 0 0 1px rgba(255,255,255,0.05)",
+                  }}
+                >
+                  <Loader2 className="size-4 animate-spin" />
+                  Designing your study plan…
+                </div>
+              )}
 
-            {isPlanning && !showOutline && (
-              <div className="flex items-center gap-2 rounded-lg border border-edge-faint bg-bg-elev/40 px-4 py-3 text-sm text-fg-secondary">
-                <Loader2 className="size-4 animate-spin" />
-                Designing your study plan…
-              </div>
-            )}
+              {showOutline && outline && (
+                <OutlinePreview
+                  outline={outline}
+                  isPlanning={isPlanning}
+                  isSubmitting={isSubmitting}
+                  onConfirm={() => void handleConfirmOutline(outline)}
+                  onTweak={handleTweakOutline}
+                />
+              )}
 
-            {showOutline && outline && (
-              <OutlinePreview
-                outline={outline}
-                isPlanning={isPlanning}
-                isSubmitting={isSubmitting}
-                onConfirm={() => void handleConfirmOutline(outline)}
-                onTweak={handleTweakOutline}
-              />
-            )}
-
-            <div ref={scrollRef} />
+              <div ref={scrollRef} />
+            </div>
           </div>
-        </div>
 
-        {errorBanner && (
-          <p className="mb-3 rounded-lg border border-warning/30 bg-warning-soft px-3 py-2 text-sm text-warning">
-            {errorBanner}
-          </p>
-        )}
-
-        <div className="shrink-0 overflow-hidden rounded-xl border border-edge bg-bg-elev">
-          <ChatInput
-            onSend={handleSendMessage}
-            isStreaming={inputDisabled}
-            placeholder={inputPlaceholder}
-          />
-        </div>
-
-        {!showOutline && (
-          <div className="mt-4 flex shrink-0 justify-end">
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                if (!hasUserMessage || isStreaming || isPlanning) return
-                planRequestedRef.current = true
-                void requestPlan(transcript, language)
+          {errorBanner && (
+            <p
+              className="mb-3 rounded-lg px-3 py-2 text-sm text-warning"
+              style={{
+                background: "var(--warning-soft)",
+                boxShadow: "inset 0 0 0 1px var(--warning)",
               }}
-              disabled={!hasUserMessage || isStreaming || isPlanning}
-              className="text-fg-secondary hover:text-fg"
             >
-              {isPlanning && <Loader2 className="size-3.5 animate-spin" />}
-              {isPlanning ? "Designing plan…" : "I'm ready — design plan"}
-            </Button>
+              {errorBanner}
+            </p>
+          )}
+
+          <div
+            className={cn(
+              "shrink-0 overflow-hidden",
+              inputDisabled && "opacity-70",
+            )}
+            style={{
+              borderRadius: 14,
+              background:
+                "linear-gradient(145deg,rgba(255,255,255,0.05),rgba(255,255,255,0.02))",
+              backdropFilter: "blur(16px)",
+              WebkitBackdropFilter: "blur(16px)",
+              boxShadow:
+                "inset 0 1px 0 rgba(255,255,255,0.12), inset 0 0 0 1px rgba(255,255,255,0.07)",
+            }}
+          >
+            <ChatInput
+              onSend={handleSendMessage}
+              isStreaming={inputDisabled}
+              placeholder={inputPlaceholder}
+            />
           </div>
-        )}
-      </main>
+
+          {!showOutline && (
+            <div className="mt-3 flex shrink-0 justify-end">
+              <button
+                type="button"
+                onClick={() => {
+                  if (!hasUserMessage || isStreaming || isPlanning) return
+                  planRequestedRef.current = true
+                  void requestPlan(transcript, language)
+                }}
+                disabled={!hasUserMessage || isStreaming || isPlanning}
+                className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-fg-secondary transition-colors hover:text-fg disabled:opacity-50"
+                style={{ fontSize: 12.5 }}
+              >
+                {isPlanning && <Loader2 className="size-3.5 animate-spin" />}
+                {isPlanning ? "Designing plan…" : "I'm ready — design plan"}
+              </button>
+            </div>
+          )}
+        </main>
+      </div>
     </div>
   )
 }

@@ -7,32 +7,32 @@ import {
     DropdownMenuPopup,
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import { formatRelativeTime } from "@/lib/format-time"
 
 interface FolderTileProps {
     id: string
     name: string
     itemCount: number
+    updatedAt?: string
     onClick: () => void
     onRename: (id: string, name: string) => void
     onDelete: (id: string, name: string) => void
 }
 
-const TILE_BG = `
-    radial-gradient(140% 100% at 0% 0%, rgba(255,255,255,0.04), transparent 55%),
-    radial-gradient(120% 80% at 100% 100%, rgba(180,200,255,0.04), transparent 60%),
-    rgba(255, 255, 255, 0.02)
-`.trim()
+const TILE_BG =
+    "linear-gradient(155deg, rgba(255,255,255,0.05) 0%, rgba(255,255,255,0.015) 65%, rgba(255,255,255,0.005) 100%)"
 
 const TILE_SHADOW =
-    "inset 0 0 0 1px rgba(255, 255, 255, 0.06), 0 30px 80px -40px rgba(0, 0, 0, 0.6)"
+    "inset 0 1px 0 rgba(255,255,255,0.10), inset 0 0 0 1px rgba(255,255,255,0.05)"
 
 const TILE_SHADOW_HOVER =
-    "inset 0 0 0 1px rgba(255, 255, 255, 0.10), 0 40px 120px -50px rgba(0, 0, 0, 0.7)"
+    "inset 0 1px 0 rgba(255,255,255,0.16), inset 0 0 0 1px rgba(255,255,255,0.09)"
 
 export function FolderTile({
     id,
     name,
     itemCount,
+    updatedAt,
     onClick,
     onRename,
     onDelete,
@@ -40,11 +40,13 @@ export function FolderTile({
     return (
         <div
             onClick={onClick}
-            className="group relative flex min-h-[150px] cursor-pointer flex-col overflow-hidden transition-shadow"
+            className="group relative flex min-h-[120px] cursor-pointer flex-col transition-shadow"
             style={{
-                borderRadius: 14,
-                padding: "26px 22px 22px",
+                borderRadius: 12,
+                padding: "16px 18px 14px",
                 background: TILE_BG,
+                backdropFilter: "blur(16px) saturate(160%)",
+                WebkitBackdropFilter: "blur(16px) saturate(160%)",
                 boxShadow: TILE_SHADOW,
             }}
             onMouseEnter={(e) => {
@@ -56,28 +58,46 @@ export function FolderTile({
                     TILE_SHADOW
             }}
         >
+            {/* top eyebrow */}
             <Eyebrow>
                 {String(itemCount).padStart(2, "0")}{" "}
-                {itemCount === 1 ? "item" : "items"}
+                {itemCount === 1 ? "study" : "studies"}
             </Eyebrow>
+
+            {/* folder name */}
             <div
-                className="serif mt-3.5 text-fg"
+                className="serif mt-3 text-fg"
                 style={{
-                    fontSize: 22,
-                    letterSpacing: "-0.015em",
+                    fontSize: 20,
+                    fontWeight: 400,
+                    letterSpacing: "-0.018em",
                     lineHeight: 1.2,
                 }}
             >
                 {name}
             </div>
 
+            {/* spacer */}
+            <div className="flex-1" />
+
+            {/* meta */}
+            {updatedAt && (
+                <div
+                    className="mt-3 italic text-fg-faint"
+                    style={{ fontSize: 12 }}
+                >
+                    Updated {formatRelativeTime(updatedAt)}
+                </div>
+            )}
+
+            {/* options menu */}
             <div
-                className="absolute right-2 top-2 opacity-100 transition-opacity focus-within:opacity-100 md:opacity-0 md:group-hover:opacity-100"
+                className="absolute right-2 top-2 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100"
                 onClick={(e) => e.stopPropagation()}
             >
                 <DropdownMenu>
                     <DropdownMenuTrigger
-                        className="flex size-7 items-center justify-center rounded-md text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg"
+                        className="flex size-7 items-center justify-center rounded-md text-fg-muted transition-colors hover:bg-fg/10 hover:text-fg data-[popup-open]:bg-fg/10 data-[popup-open]:text-fg"
                         aria-label="Folder options"
                     >
                         <Ellipsis className="size-4" />

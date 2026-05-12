@@ -32,7 +32,7 @@ export function NebulaShell({
             )}
             style={{
                 background:
-                    "radial-gradient(ellipse at 50% -10%, var(--bg), var(--bg-deep) 70%)",
+                    "radial-gradient(ellipse at 50% -20%, oklch(0.25 0.012 265), var(--bg-deep) 75%)",
                 fontFamily: "var(--font-ui)",
                 ...style,
             }}

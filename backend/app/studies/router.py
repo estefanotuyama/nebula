@@ -53,6 +53,16 @@ async def list_studies(
     return await service.list_studies(db, folder_id)
 
 
+@router.get("/recent", response_model=list[StudyListItem])
+async def list_recent_studies(
+    limit: int = 1,
+    db: AsyncSession = Depends(get_db),
+) -> list[StudyListItem]:
+    if limit < 1 or limit > 20:
+        raise BadRequestError("limit must be between 1 and 20")
+    return await service.list_recent_studies(db, limit)
+
+
 @router.get("/{study_id}/stream")
 async def stream_study(study_id: uuid.UUID, request: Request):
     return EventSourceResponse(study_stream(study_id, request))
