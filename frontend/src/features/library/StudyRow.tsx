@@ -152,7 +152,7 @@ export function StudyRow({
             >
                 <DropdownMenu>
                     <DropdownMenuTrigger
-                        className="flex size-7 items-center justify-center rounded-md text-fg-muted opacity-0 transition-opacity hover:bg-fg/10 hover:text-fg focus-visible:opacity-100 data-[popup-open]:opacity-100 group-hover:opacity-100"
+                        className="flex size-7 items-center justify-center rounded-md text-fg-muted opacity-100 transition-opacity hover:bg-fg/10 hover:text-fg focus-visible:opacity-100 data-[popup-open]:opacity-100 md:opacity-0 md:group-hover:opacity-100"
                         aria-label="Study options"
                     >
                         <Ellipsis className="size-4" />
