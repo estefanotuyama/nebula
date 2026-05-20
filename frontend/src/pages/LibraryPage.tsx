@@ -156,9 +156,9 @@ export default function LibraryPage() {
 
     return (
         <div
-            className="grid h-dvh w-full"
+            className="grid h-dvh w-full [grid-template-columns:1fr] md:[grid-template-columns:var(--sidebar-w)_1fr]"
             style={{
-                gridTemplateColumns: `${sidebarWidth(sidebarMode)}px 1fr`,
+                ["--sidebar-w" as string]: `${sidebarWidth(sidebarMode)}px`,
                 transition: "grid-template-columns 280ms cubic-bezier(0.32, 0.72, 0, 1)",
             }}
         >
@@ -169,7 +169,7 @@ export default function LibraryPage() {
                 }}
             />
 
-            <main className="overflow-y-auto px-16 pt-14 pb-20">
+            <main className="overflow-y-auto px-6 pt-16 pb-20 md:px-16 md:pt-14">
                 <div className="flex items-center justify-between">
                     <div>
                         <LibraryBreadcrumb

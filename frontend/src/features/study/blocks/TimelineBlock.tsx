@@ -41,7 +41,7 @@ export function TimelineBlock({ block }: TimelineBlockProps) {
         </h3>
       )}
       <motion.div
-        className={`flex ${isHorizontal ? "flex-row items-center" : "flex-col items-start"} gap-0`}
+        className={`flex ${isHorizontal ? "flex-row items-center overflow-x-auto" : "flex-col items-start"} gap-0`}
         initial="hidden"
         animate={isInView ? "visible" : "hidden"}
         variants={{

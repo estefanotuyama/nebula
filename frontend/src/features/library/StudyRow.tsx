@@ -49,9 +49,8 @@ export function StudyRow({
     return (
         <div
             onClick={onClick}
-            className="group relative grid w-full cursor-pointer items-center gap-6 px-4 py-[14px] transition-shadow"
+            className="group relative grid w-full cursor-pointer items-center gap-3 px-4 py-[14px] transition-shadow [grid-template-columns:1fr_32px] md:gap-6 md:[grid-template-columns:1fr_180px_96px_32px]"
             style={{
-                gridTemplateColumns: "1fr 180px 96px 32px",
                 borderRadius: 10,
                 background: ROW_BG,
                 backdropFilter: "blur(14px) saturate(150%)",
@@ -90,7 +89,7 @@ export function StudyRow({
             </div>
 
             {/* progress (or slide count if no progress) */}
-            <div className="flex items-center gap-2">
+            <div className="hidden items-center gap-2 md:flex">
                 {pct !== null ? (
                     <>
                         <span
@@ -140,7 +139,7 @@ export function StudyRow({
 
             {/* time */}
             <div
-                className="italic text-fg-faint"
+                className="hidden italic text-fg-faint md:block"
                 style={{ fontSize: 12 }}
             >
                 {formatRelativeTime(createdAt)}

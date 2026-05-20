@@ -1,5 +1,6 @@
+import { useState } from "react"
 import { NavLink } from "react-router"
-import { Library, PanelLeft, PanelRight, Settings } from "lucide-react"
+import { Library, Menu, PanelLeft, PanelRight, Settings, X } from "lucide-react"
 
 import { LumDivider } from "@/components/atmosphere"
 import { sidebarWidth, useSidebarMode } from "@/components/sidebar-mode"
@@ -58,14 +59,16 @@ export function Sidebar({
     onLibraryClick,
 }: SidebarProps) {
     const [mode, toggle] = useSidebarMode()
+    const [mobileOpen, setMobileOpen] = useState(false)
     const width = sidebarWidth(mode)
     const expanded = mode === "expanded"
     const initial = userName.charAt(0).toUpperCase()
 
     return (
+        <>
         <aside
             className={cn(
-                "relative flex h-full shrink-0 flex-col overflow-hidden",
+                "relative hidden h-full shrink-0 flex-col overflow-hidden md:flex",
                 expanded ? "px-[18px] pt-5 pb-6 items-stretch" : "py-3 items-center",
             )}
             style={{
@@ -197,5 +200,101 @@ export function Sidebar({
                 </div>
             </div>
         </aside>
+
+        {/* Mobile: floating hamburger + slide-in drawer (<md) */}
+        <button
+            type="button"
+            onClick={() => setMobileOpen(true)}
+            aria-label="Open menu"
+            className="fixed left-3 top-3 z-40 flex size-9 items-center justify-center rounded-lg text-fg-secondary md:hidden"
+            style={{
+                background: "rgba(244, 245, 251, 0.04)",
+                boxShadow: "inset 0 0 0 1px rgba(244, 245, 251, 0.10)",
+                backdropFilter: "blur(8px)",
+            }}
+        >
+            <Menu className="size-[17px]" strokeWidth={1.75} />
+        </button>
+
+        {mobileOpen && (
+            <div className="fixed inset-0 z-50 md:hidden">
+                <button
+                    type="button"
+                    aria-label="Close menu"
+                    onClick={() => setMobileOpen(false)}
+                    className="absolute inset-0 bg-black/55"
+                />
+                <aside
+                    className="relative flex h-full w-[260px] flex-col bg-bg px-[18px] pt-5 pb-6"
+                    style={{
+                        boxShadow: "inset -1px 0 0 rgba(244, 245, 251, 0.08)",
+                    }}
+                >
+                    <div className="mb-5 flex items-center justify-between">
+                        <span
+                            className="serif whitespace-nowrap text-fg"
+                            style={{ fontSize: 18, letterSpacing: "-0.02em" }}
+                        >
+                            Nebula
+                        </span>
+                        <button
+                            type="button"
+                            onClick={() => setMobileOpen(false)}
+                            aria-label="Close menu"
+                            className="flex size-[30px] items-center justify-center rounded-lg text-fg-muted hover:bg-fg/5 hover:text-fg"
+                        >
+                            <X className="size-[15px]" strokeWidth={1.75} />
+                        </button>
+                    </div>
+
+                    <nav className="flex w-full flex-col gap-0.5">
+                        <NavItem
+                            to="/library"
+                            label="Library"
+                            icon={<Library className="size-[15px]" strokeWidth={1.75} />}
+                            active={active === "library"}
+                            expanded
+                            onClick={() => {
+                                setMobileOpen(false)
+                                onLibraryClick?.()
+                            }}
+                        />
+                        <NavItem
+                            to="/settings"
+                            label="Settings"
+                            icon={<Settings className="size-[15px]" strokeWidth={1.75} />}
+                            active={active === "settings"}
+                            expanded
+                            onClick={() => setMobileOpen(false)}
+                        />
+                    </nav>
+
+                    <div className="mt-auto w-full">
+                        <LumDivider strength="faint" className="mb-3.5" />
+                        <div className="flex items-center gap-2.5">
+                            <span
+                                className="flex size-[26px] shrink-0 items-center justify-center rounded-full text-fg-secondary"
+                                style={{
+                                    background: "rgba(255, 255, 255, 0.08)",
+                                    fontSize: 11,
+                                }}
+                                title={userName}
+                            >
+                                {initial}
+                            </span>
+                            <div>
+                                <div className="text-fg-secondary" style={{ fontSize: 12.5 }}>
+                                    {userName}
+                                </div>
+                                <div className="text-fg-faint" style={{ fontSize: 10.5 }}>
+                                    {plan}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </aside>
+            </div>
+        )}
+        </>
     )
 }

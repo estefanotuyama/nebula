@@ -195,15 +195,15 @@ export default function LearnTopicPage() {
   if (isHero) {
     return (
       <div
-        className="grid h-dvh w-full"
+        className="grid h-dvh w-full [grid-template-columns:1fr] md:[grid-template-columns:var(--sidebar-w)_1fr]"
         style={{
-          gridTemplateColumns: `${sidebarWidth(sidebarMode)}px 1fr`,
+          ["--sidebar-w" as string]: `${sidebarWidth(sidebarMode)}px`,
           transition:
             "grid-template-columns 280ms cubic-bezier(0.32, 0.72, 0, 1)",
         }}
       >
         <Sidebar active="library" />
-        <div className="mx-auto flex h-full w-full max-w-[40rem] flex-col px-8 py-6">
+        <div className="mx-auto flex h-full w-full max-w-[40rem] flex-col px-8 pt-16 pb-6 md:py-6">
           <header className="flex shrink-0 items-center justify-between">
             {backButton}
             {languagePicker}
@@ -297,9 +297,9 @@ export default function LearnTopicPage() {
 
   return (
     <div
-      className="grid h-dvh w-full"
+      className="grid h-dvh w-full [grid-template-columns:1fr] md:[grid-template-columns:var(--sidebar-w)_1fr]"
       style={{
-        gridTemplateColumns: `${sidebarWidth(sidebarMode)}px 1fr`,
+        ["--sidebar-w" as string]: `${sidebarWidth(sidebarMode)}px`,
         transition: "grid-template-columns 280ms cubic-bezier(0.32, 0.72, 0, 1)",
       }}
     >
