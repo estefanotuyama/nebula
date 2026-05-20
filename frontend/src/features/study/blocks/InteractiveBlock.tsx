@@ -1,5 +1,7 @@
 import { useMemo, useState } from "react"
 import { Eyebrow, NebCard } from "@/components/atmosphere"
+import { safeEvaluate } from "@/lib/safe-expr"
+import { safeRegexTest } from "@/lib/safe-regex"
 import { SourceBadge } from "./SourceBadge"
 
 interface Parameter {
@@ -91,15 +93,10 @@ function evaluate(
   values: Record<string, number>,
 ): string {
   try {
-    const keys = Object.keys(values)
-    const vals = keys.map((k) => values[k])
-    const fn = new Function(...keys, `return ${expression}`)
-    const result = fn(...vals)
-    return typeof result === "number"
-      ? Math.round(result).toLocaleString()
-      : String(result)
+    const result = safeEvaluate(expression, values)
+    return Math.round(result).toLocaleString()
   } catch {
-    return "0"
+    return "—"
   }
 }
 
@@ -250,13 +247,9 @@ function InputOutput({ block }: { block: InputOutputBlock }) {
     const trimmed = value.trim()
     if (!trimmed) return
 
-    const matched = config.cases.find((c) => {
-      try {
-        return new RegExp(`^${c.input_match}$`, "i").test(trimmed)
-      } catch {
-        return c.input_match.toLowerCase() === trimmed.toLowerCase()
-      }
-    })
+    const matched = config.cases.find((c) =>
+      safeRegexTest(c.input_match, trimmed),
+    )
 
     setResult(
       matched
