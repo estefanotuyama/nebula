@@ -614,7 +614,7 @@ Student adjusts parameters and sees computed results in real-time. Best for: "wh
   "outputs": [
     {
       "label": "string",
-      "expression": "string — JS math expression using variable names",
+      "expression": "string — math expression using variable names. Allowed: + - * / ^, parens, and the bare functions log, sqrt, min, max, abs, floor, ceil, round. NEVER prefix with Math. — write log(n), not Math.log(n).",
       "chart_type": "line" | "bar" | null
     }
   ]

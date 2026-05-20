@@ -304,7 +304,11 @@ class InteractiveParameter(BaseModel):
 class InteractiveOutput(BaseModel):
     label: str = Field(description="Display label for this output.")
     expression: str = Field(
-        description="Math expression in terms of the parameter `variable` names, e.g. 'n * log(n)'."
+        description=(
+            "Math expression in terms of the parameter `variable` names, e.g. 'n * log(n)'. "
+            "Allowed: + - * / ^, parens, and the bare functions "
+            "log, sqrt, min, max, abs, floor, ceil, round. Do NOT prefix with Math."
+        )
     )
     chart_type: Literal["line", "bar"] | None = Field(
         default=None, description="Optional chart type if this output should plot."
