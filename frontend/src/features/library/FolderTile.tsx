@@ -66,7 +66,7 @@ export function FolderTile({
 
             {/* folder name */}
             <div
-                className="serif mt-3 text-fg"
+                className="serif mt-3 break-words text-fg"
                 style={{
                     fontSize: 20,
                     fontWeight: 400,

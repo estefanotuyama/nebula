@@ -317,7 +317,7 @@ export default function LibraryPage() {
                                 · {String(folders.length).padStart(2, "0")}
                             </Eyebrow>
                         </div>
-                        <div className="grid grid-cols-3 gap-4">
+                        <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
                             {folders.map((f) => (
                                 <FolderTile
                                     key={f.id}
