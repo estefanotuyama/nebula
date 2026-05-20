@@ -6,6 +6,7 @@ from datetime import UTC, datetime
 
 from sqlalchemy import select
 
+from app.chat import models as _chat_models  # noqa: F401  register SA relationships
 from app.core.database import async_session
 from app.folders.models import Folder
 from app.studies.models import Study
