@@ -209,9 +209,9 @@ export default function LibraryPage() {
                             </em>
                         </h1>
                         <p
-                            className="serif mt-5 italic text-fg-secondary"
+                            className="mt-4 text-fg-muted"
                             style={{
-                                fontSize: 18,
+                                fontSize: 14,
                                 lineHeight: 1.55,
                                 maxWidth: 540,
                             }}
@@ -221,7 +221,7 @@ export default function LibraryPage() {
                     </>
                 ) : (
                     <h1
-                        className="serif mt-3 text-fg"
+                        className="serif serif-nums mt-3 text-fg"
                         style={{
                             fontSize: 44,
                             lineHeight: 1.1,

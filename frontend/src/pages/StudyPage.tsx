@@ -494,7 +494,7 @@ export default function StudyPage() {
               </button>
 
               {showOutline && (
-                <div className="hidden md:contents">
+                <div className="contents max-md:hidden">
                   <StudyOutline
                     sections={tocSections}
                     activeId={activeSectionId}

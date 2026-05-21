@@ -66,12 +66,12 @@ export function FolderTile({
 
             {/* folder name */}
             <div
-                className="serif mt-3 break-words text-fg"
+                className="mt-3 break-words text-fg"
                 style={{
-                    fontSize: 20,
-                    fontWeight: 400,
-                    letterSpacing: "-0.018em",
-                    lineHeight: 1.2,
+                    fontSize: 18,
+                    fontWeight: 500,
+                    letterSpacing: "-0.01em",
+                    lineHeight: 1.25,
                 }}
             >
                 {name}

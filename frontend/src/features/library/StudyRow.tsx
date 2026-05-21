@@ -69,11 +69,12 @@ export function StudyRow({
             {/* title + summary */}
             <div className="min-w-0 pr-2">
                 <div
-                    className="serif truncate text-fg"
+                    className="truncate text-fg"
                     style={{
-                        fontSize: 17,
-                        letterSpacing: "-0.012em",
-                        lineHeight: 1.25,
+                        fontSize: 15,
+                        fontWeight: 500,
+                        letterSpacing: "-0.005em",
+                        lineHeight: 1.3,
                     }}
                 >
                     {title ?? "Untitled"}
