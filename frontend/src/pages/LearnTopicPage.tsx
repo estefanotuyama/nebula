@@ -203,7 +203,7 @@ export default function LearnTopicPage() {
         }}
       >
         <Sidebar active="library" />
-        <div className="mx-auto flex h-full w-full max-w-[40rem] flex-col px-8 pt-16 pb-6 md:py-6">
+        <div className="mx-auto flex h-full min-h-0 w-full max-w-[40rem] flex-col overflow-hidden px-8 pt-16 pb-6 md:py-6">
           <header className="flex shrink-0 items-center justify-between">
             {backButton}
             {languagePicker}
