@@ -23,7 +23,8 @@ async def test_create_folder_at_root(client: AsyncClient):
     data = response.json()
     assert data["name"] == "2026"
     assert data["parent_id"] is None
-    assert data["item_count"] == 0
+    assert data["study_count"] == 0
+    assert data["subfolder_count"] == 0
     assert "id" in data
     assert "created_at" in data
     assert "updated_at" in data
@@ -85,25 +86,87 @@ async def test_list_child_folders(client: AsyncClient):
 
 
 @pytest.mark.asyncio
-async def test_item_count(client: AsyncClient, db_session: AsyncSession):
-    parent = await client.post("/folders", json={"name": "Semester"})
-    parent_id = parent.json()["id"]
+async def test_counts_for_leaf_folder_with_direct_studies(client: AsyncClient, db_session: AsyncSession):
+    folder = await client.post("/folders", json={"name": "Leaf"})
+    folder_id = folder.json()["id"]
 
-    await client.post("/folders", json={"name": "Sub1", "parent_id": parent_id})
-    await client.post("/folders", json={"name": "Sub2", "parent_id": parent_id})
-
-    study = Study(
-        folder_id=uuid.UUID(parent_id),
-        source_filename="test.pdf",
-        source_file_url="https://example.com/test.pdf",
-    )
-    db_session.add(study)
+    for _ in range(2):
+        db_session.add(
+            Study(
+                folder_id=uuid.UUID(folder_id),
+                source_filename="test.pdf",
+                source_file_url="https://example.com/test.pdf",
+            )
+        )
     await db_session.flush()
 
-    response = await client.get("/folders")
-    data = response.json()
+    data = (await client.get("/folders")).json()
     assert len(data) == 1
-    assert data[0]["item_count"] == 3
+    assert data[0]["study_count"] == 2
+    assert data[0]["subfolder_count"] == 0
+
+
+@pytest.mark.asyncio
+async def test_study_count_recurses_into_subfolders(client: AsyncClient, db_session: AsyncSession):
+    """A folder whose studies live in nested subfolders should still report
+    the full recursive count, not zero. This was the bug behind
+    'AI Engineering' showing 01 STUDY when it had several nested ones."""
+    root = await client.post("/folders", json={"name": "Root"})
+    root_id = root.json()["id"]
+
+    mid = await client.post("/folders", json={"name": "Mid", "parent_id": root_id})
+    mid_id = mid.json()["id"]
+
+    leaf = await client.post("/folders", json={"name": "Leaf", "parent_id": mid_id})
+    leaf_id = leaf.json()["id"]
+
+    # 3 studies, all nested two levels deep under root
+    for _ in range(3):
+        db_session.add(
+            Study(
+                folder_id=uuid.UUID(leaf_id),
+                source_filename="test.pdf",
+                source_file_url="https://example.com/test.pdf",
+            )
+        )
+    await db_session.flush()
+
+    root_data = (await client.get("/folders")).json()
+    assert len(root_data) == 1
+    # Root: 0 direct studies, but 3 reachable via descendants. 1 direct subfolder.
+    assert root_data[0]["study_count"] == 3
+    assert root_data[0]["subfolder_count"] == 1
+
+    mid_data = (await client.get(f"/folders?parent_id={root_id}")).json()
+    assert len(mid_data) == 1
+    assert mid_data[0]["study_count"] == 3
+    assert mid_data[0]["subfolder_count"] == 1
+
+
+@pytest.mark.asyncio
+async def test_study_count_excludes_failed_studies(client: AsyncClient, db_session: AsyncSession):
+    folder = await client.post("/folders", json={"name": "Mixed"})
+    folder_id = folder.json()["id"]
+
+    db_session.add(
+        Study(
+            folder_id=uuid.UUID(folder_id),
+            source_filename="ok.pdf",
+            source_file_url="https://example.com/ok.pdf",
+        )
+    )
+    db_session.add(
+        Study(
+            folder_id=uuid.UUID(folder_id),
+            source_filename="bad.pdf",
+            source_file_url="https://example.com/bad.pdf",
+            status="failed",
+        )
+    )
+    await db_session.flush()
+
+    data = (await client.get("/folders")).json()
+    assert data[0]["study_count"] == 1
 
 
 @pytest.mark.asyncio

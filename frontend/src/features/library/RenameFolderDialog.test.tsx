@@ -39,7 +39,7 @@ describe("RenameFolderDialog", () => {
   })
 
   it("calls apiFetch and onRenamed on successful submit", async () => {
-    const folder = { id: "folder-1", name: "Updated", parent_id: null, item_count: 0, created_at: "", updated_at: "" }
+    const folder = { id: "folder-1", name: "Updated", parent_id: null, study_count: 0, subfolder_count: 0, created_at: "", updated_at: "" }
     mockApiFetch.mockResolvedValueOnce(folder)
 
     render(<RenameFolderDialog {...defaultProps} />)

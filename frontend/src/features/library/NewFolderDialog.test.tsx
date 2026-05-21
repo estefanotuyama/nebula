@@ -47,7 +47,7 @@ describe("NewFolderDialog", () => {
   })
 
   it("calls apiFetch and onCreated on successful submit", async () => {
-    const folder = { id: "1", name: "Lectures", parent_id: null, item_count: 0, created_at: "", updated_at: "" }
+    const folder = { id: "1", name: "Lectures", parent_id: null, study_count: 0, subfolder_count: 0, created_at: "", updated_at: "" }
     mockApiFetch.mockResolvedValueOnce(folder)
 
     render(<NewFolderDialog {...defaultProps} parentId="folder-42" />)

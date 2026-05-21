@@ -323,7 +323,8 @@ export default function LibraryPage() {
                                     key={f.id}
                                     id={f.id}
                                     name={f.name}
-                                    itemCount={f.item_count}
+                                    studyCount={f.study_count}
+                                    subfolderCount={f.subfolder_count}
                                     updatedAt={f.updated_at}
                                     onClick={() => navigateTo(f.id, f.name)}
                                     onRename={(id, name) =>

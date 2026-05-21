@@ -12,11 +12,28 @@ import { formatRelativeTime } from "@/lib/format-time"
 interface FolderTileProps {
     id: string
     name: string
-    itemCount: number
+    studyCount: number
+    subfolderCount: number
     updatedAt?: string
     onClick: () => void
     onRename: (id: string, name: string) => void
     onDelete: (id: string, name: string) => void
+}
+
+/**
+ * Pick the most relevant count to display in the tile eyebrow.
+ * Prefer studies when present (the user came here for studies); fall back to
+ * subfolder count when the folder only contains nested folders; show "Empty"
+ * only when the folder really has nothing inside it.
+ */
+function eyebrowLabel(studyCount: number, subfolderCount: number): string {
+    if (studyCount > 0) {
+        return `${String(studyCount).padStart(2, "0")} ${studyCount === 1 ? "study" : "studies"}`
+    }
+    if (subfolderCount > 0) {
+        return `${String(subfolderCount).padStart(2, "0")} ${subfolderCount === 1 ? "subfolder" : "subfolders"}`
+    }
+    return "Empty"
 }
 
 const TILE_BG =
@@ -31,7 +48,8 @@ const TILE_SHADOW_HOVER =
 export function FolderTile({
     id,
     name,
-    itemCount,
+    studyCount,
+    subfolderCount,
     updatedAt,
     onClick,
     onRename,
@@ -59,10 +77,7 @@ export function FolderTile({
             }}
         >
             {/* top eyebrow */}
-            <Eyebrow>
-                {String(itemCount).padStart(2, "0")}{" "}
-                {itemCount === 1 ? "study" : "studies"}
-            </Eyebrow>
+            <Eyebrow>{eyebrowLabel(studyCount, subfolderCount)}</Eyebrow>
 
             {/* folder name */}
             <div

@@ -7,24 +7,44 @@ import { FolderTile } from "./FolderTile"
 const defaultProps = {
     id: "folder-1",
     name: "2026",
-    itemCount: 8,
+    studyCount: 8,
+    subfolderCount: 0,
     onClick: vi.fn(),
     onRename: vi.fn(),
     onDelete: vi.fn(),
 }
 
 describe("FolderTile", () => {
-    it("renders folder name and zero-padded item count", () => {
+    it("renders folder name and zero-padded study count", () => {
         render(<FolderTile {...defaultProps} />)
 
         expect(screen.getByText("2026")).toBeInTheDocument()
         expect(screen.getByText(/08\s+studies/)).toBeInTheDocument()
     })
 
-    it("uses singular 'study' for count of 1", () => {
-        render(<FolderTile {...defaultProps} itemCount={1} />)
+    it("uses singular 'study' for a study count of 1", () => {
+        render(<FolderTile {...defaultProps} studyCount={1} />)
 
         expect(screen.getByText(/01\s+study$/)).toBeInTheDocument()
+    })
+
+    it("shows subfolder count when there are no studies but there are subfolders", () => {
+        render(<FolderTile {...defaultProps} studyCount={0} subfolderCount={3} />)
+
+        expect(screen.getByText(/03\s+subfolders/)).toBeInTheDocument()
+    })
+
+    it("prefers study count when both studies and subfolders are present", () => {
+        render(<FolderTile {...defaultProps} studyCount={5} subfolderCount={2} />)
+
+        expect(screen.getByText(/05\s+studies/)).toBeInTheDocument()
+        expect(screen.queryByText(/subfolder/i)).not.toBeInTheDocument()
+    })
+
+    it("shows 'Empty' when the folder has no studies and no subfolders", () => {
+        render(<FolderTile {...defaultProps} studyCount={0} subfolderCount={0} />)
+
+        expect(screen.getByText(/empty/i)).toBeInTheDocument()
     })
 
     it("calls onClick when clicked", async () => {
