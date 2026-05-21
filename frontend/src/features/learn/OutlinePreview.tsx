@@ -42,12 +42,12 @@ export function OutlinePreview({
       <div style={{ marginBottom: 18 }}>
         <Eyebrow style={{ marginBottom: 10 }}>Your study plan</Eyebrow>
         <h2
-          className="serif text-fg"
+          className="text-fg"
           style={{
             margin: 0,
-            fontSize: 26,
-            fontWeight: 400,
-            letterSpacing: "-0.018em",
+            fontSize: 22,
+            fontWeight: 500,
+            letterSpacing: "-0.01em",
           }}
         >
           {outline.title}

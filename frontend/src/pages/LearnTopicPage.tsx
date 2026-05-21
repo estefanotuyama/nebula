@@ -217,12 +217,12 @@ export default function LearnTopicPage() {
                   strokeWidth={1.5}
                 />
                 <h1
-                  className="serif text-fg"
+                  className="text-fg"
                   style={{
                     margin: 0,
-                    fontSize: 36,
-                    fontWeight: 400,
-                    letterSpacing: "-0.02em",
+                    fontSize: 28,
+                    fontWeight: 500,
+                    letterSpacing: "-0.015em",
                   }}
                 >
                   What do you want to learn?
