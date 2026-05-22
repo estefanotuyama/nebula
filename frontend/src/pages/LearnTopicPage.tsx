@@ -304,7 +304,7 @@ export default function LearnTopicPage() {
       }}
     >
       <Sidebar active="library" />
-      <div className="mx-auto flex h-full w-full max-w-[40rem] flex-col px-8 py-6">
+      <div className="mx-auto flex h-full min-h-0 w-full max-w-[40rem] flex-col overflow-hidden px-8 py-6">
         <header className="flex shrink-0 items-center justify-between">
           {backButton}
           {languagePicker}
@@ -389,21 +389,20 @@ export default function LearnTopicPage() {
             />
           </div>
 
-          {!showOutline && (
+          {!showOutline && !isPlanning && (
             <div className="mt-3 flex shrink-0 justify-end">
               <button
                 type="button"
                 onClick={() => {
-                  if (!hasUserMessage || isStreaming || isPlanning) return
+                  if (!hasUserMessage || isStreaming) return
                   planRequestedRef.current = true
                   void requestPlan(transcript, language)
                 }}
-                disabled={!hasUserMessage || isStreaming || isPlanning}
+                disabled={!hasUserMessage || isStreaming}
                 className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-fg-secondary transition-colors hover:text-fg disabled:opacity-50"
                 style={{ fontSize: 12.5 }}
               >
-                {isPlanning && <Loader2 className="size-3.5 animate-spin" />}
-                {isPlanning ? "Designing plan…" : "I'm ready — design plan"}
+                I'm ready — design plan
               </button>
             </div>
           )}
