@@ -2,16 +2,11 @@
 
 Nebula turns lecture slides (PDF / PPTX) — or a free-form topic prompt — into an interactive study experience: structured text, callouts, diagrams, code walks, quizzes, predict-and-reveal exercises, and runnable sliders, all grounded in the source material and streamed to the browser as they're generated. A second model powers an in-study tutor that you can ask questions, scoped to the block you're reading.
 
-> [!NOTE]
-> Nebula is built as an applied-AI portfolio artifact, not a SaaS. See [PLAN.md](PLAN.md) for the milestones and explicit stop condition.
-
 ## Screenshots
 
-| Library | Study view | Learn Anything intake |
-| --- | --- | --- |
+| Library                                  | Study view                                | Learn Anything intake                              |
+| ---------------------------------------- | ----------------------------------------- | -------------------------------------------------- |
 | ![Library](docs/screenshots/library.png) | ![Study view](docs/screenshots/study.png) | ![Learn intake](docs/screenshots/learn-intake.png) |
-
-> _Screenshots are placeholders for now — the PNG paths above are expected under `docs/screenshots/`._
 
 ## Architecture
 
