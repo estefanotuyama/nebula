@@ -53,7 +53,10 @@ def _section_config(language: str, system_prompt: str) -> types.GenerateContentC
         )
     return types.GenerateContentConfig(
         temperature=settings.GEMINI_TEMPERATURE,
-        max_output_tokens=settings.GEMINI_MAX_OUTPUT_TOKENS,
+        # Tighter than the global default — sections are schema-capped at 8
+        # blocks, so 12k tokens is generous. Lowering the ceiling turns
+        # runaway emissions into fast-fail signals instead of full-budget burns.
+        max_output_tokens=settings.GEMINI_SECTION_MAX_OUTPUT_TOKENS,
         thinking_config=thinking_config,
         response_mime_type="application/json",
         response_schema=SectionBlocks,
