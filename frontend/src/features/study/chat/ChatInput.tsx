@@ -52,8 +52,8 @@ export function ChatInput({
         ref={textareaRef}
         rows={1}
         placeholder={placeholder}
-        className="serif flex-1 resize-none bg-transparent text-fg italic placeholder:text-fg-muted outline-none"
-        style={{ fontSize: 14, fontStyle: "italic" }}
+        className="flex-1 resize-none bg-transparent text-fg placeholder:text-fg-muted outline-none"
+        style={{ fontSize: 14 }}
         onKeyDown={handleKeyDown}
         onInput={handleInput}
         disabled={isStreaming}
