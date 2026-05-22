@@ -1,4 +1,4 @@
-from typing import Annotated, Literal
+from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -389,18 +389,15 @@ class InteractiveBlock(BaseModel):
             "this fails validation and the whole study fails. Match them."
         )
     )
-    config: Annotated[
-        SliderChartConfig | ToggleComparisonConfig | InputOutputConfig | StepSimulatorConfig,
-        Field(
-            discriminator="widget_type",
-            description=(
-                "The widget configuration. Its shape is determined by `widget_type`. "
-                "Use SliderChartConfig for 'slider_chart', ToggleComparisonConfig for "
-                "'toggle_comparison', InputOutputConfig for 'input_output', "
-                "StepSimulatorConfig for 'step_simulator'."
-            ),
-        ),
-    ]
+    config: SliderChartConfig | ToggleComparisonConfig | InputOutputConfig | StepSimulatorConfig = Field(
+        description=(
+            "The widget configuration. Its shape is determined by `widget_type`. "
+            "Use SliderChartConfig for 'slider_chart', ToggleComparisonConfig for "
+            "'toggle_comparison', InputOutputConfig for 'input_output', "
+            "StepSimulatorConfig for 'step_simulator'. "
+            "CRITICAL: config.widget_type must equal the parent widget_type exactly."
+        )
+    )
 
     @model_validator(mode="after")
     def _check_widget_type_consistency(self) -> "InteractiveBlock":
