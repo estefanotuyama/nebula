@@ -106,6 +106,30 @@ async def call_with_retry[T: BaseModel](
             finish_label = _classify_finish_reason(finish_reason)
             span.set_attribute("llm.finish_reason", finish_label)
 
+            # Usage telemetry — without these counters, MAX_TOKENS failures are
+            # opaque: we can't tell if the model emitted huge blocks or huge
+            # thinking. Log per attempt; attach to span for traces.
+            usage = getattr(response, "usage_metadata", None)
+            prompt_tok = getattr(usage, "prompt_token_count", None)
+            cand_tok = getattr(usage, "candidates_token_count", None)
+            thought_tok = getattr(usage, "thoughts_token_count", None)
+            total_tok = getattr(usage, "total_token_count", None)
+            if usage is not None:
+                span.set_attribute("llm.usage.prompt_tokens", prompt_tok or 0)
+                span.set_attribute("llm.usage.candidate_tokens", cand_tok or 0)
+                span.set_attribute("llm.usage.thought_tokens", thought_tok or 0)
+                span.set_attribute("llm.usage.total_tokens", total_tok or 0)
+                logger.info(
+                    "Gemini usage for %s (attempt %d, finish=%s): prompt=%s candidate=%s thought=%s total=%s",
+                    label,
+                    attempt + 1,
+                    finish_label,
+                    prompt_tok,
+                    cand_tok,
+                    thought_tok,
+                    total_tok,
+                )
+
             parsed = getattr(response, "parsed", None)
 
             if parsed:
