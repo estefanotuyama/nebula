@@ -23,9 +23,11 @@ SIGNAL_TOOL: dict = {
     "function": {
         "name": "signal_ready_to_plan",
         "description": (
-            "Call when the topic, goal, and level are clear enough to design a "
-            "study. Do NOT call in the same turn that asks the student a "
-            "clarifying question."
+            "Call as soon as the transcript contains the topic and the "
+            "student's level. Goal defaults to conceptual understanding — do "
+            "not wait for an explicit goal unless it would change the plan. "
+            "First viable signals are enough. Do NOT call in the same turn "
+            "that asks a clarifying question."
         ),
         "parameters": {
             "type": "object",
