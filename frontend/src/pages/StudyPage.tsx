@@ -467,9 +467,9 @@ export default function StudyPage() {
 
   return (
     <div
-      className="grid h-dvh w-full"
+      className="grid h-dvh w-full [grid-template-columns:1fr] md:[grid-template-columns:var(--sidebar-w)_1fr]"
       style={{
-        gridTemplateColumns: `${sidebarWidth(sidebarMode)}px 1fr`,
+        ["--sidebar-w" as string]: `${sidebarWidth(sidebarMode)}px`,
         transition:
           "grid-template-columns 280ms cubic-bezier(0.32, 0.72, 0, 1)",
       }}
@@ -481,7 +481,7 @@ export default function StudyPage() {
           className="relative flex h-full min-h-0 flex-col overflow-hidden"
         >
           {/* Top chrome — never scrolls */}
-          <div className="shrink-0 px-6 py-3 md:px-10 lg:px-14">
+          <div className="shrink-0 px-6 pt-14 pb-3 md:px-10 md:py-3 lg:px-14">
             <div className="mx-auto flex w-full max-w-3xl items-center justify-between gap-4">
               <button
                 type="button"
@@ -494,11 +494,13 @@ export default function StudyPage() {
               </button>
 
               {showOutline && (
-                <StudyOutline
-                  sections={tocSections}
-                  activeId={activeSectionId}
-                  onJump={jumpToSection}
-                />
+                <div className="contents max-md:hidden">
+                  <StudyOutline
+                    sections={tocSections}
+                    activeId={activeSectionId}
+                    onJump={jumpToSection}
+                  />
+                </div>
               )}
 
               <div className="flex shrink-0 items-center gap-1">
@@ -526,7 +528,7 @@ export default function StudyPage() {
 
           <article
             ref={setReaderEl}
-            className="min-h-0 flex-1 overflow-y-auto px-6 pb-14 md:px-10 lg:px-14"
+            className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-6 pb-14 md:px-10 lg:px-14"
           >
             <div className="relative mx-auto w-full max-w-3xl">
               <StudyMetaEyebrow

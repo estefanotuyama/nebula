@@ -28,7 +28,8 @@ export interface FolderResponse {
   id: string
   name: string
   parent_id: string | null
-  item_count: number
+  study_count: number
+  subfolder_count: number
   created_at: string
   updated_at: string
 }

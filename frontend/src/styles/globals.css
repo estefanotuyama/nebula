@@ -307,5 +307,9 @@ html, body { background: var(--bg-deep); }
 }
 
 /* === Typography opt-in classes — used in v3 content surfaces === */
-.serif { font-family: var(--font-editorial); }
-.mono  { font-family: var(--font-mono); }
+.serif      { font-family: var(--font-editorial); }
+.mono       { font-family: var(--font-mono); }
+/* Lining tabular figures — for digits inside .serif elements
+   (Newsreader defaults to old-style proportional figures, which look
+   wrong as standalone labels like "2026" or "26.1"). */
+.serif-nums { font-variant-numeric: lining-nums tabular-nums; }

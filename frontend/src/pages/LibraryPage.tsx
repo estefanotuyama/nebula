@@ -156,9 +156,9 @@ export default function LibraryPage() {
 
     return (
         <div
-            className="grid h-dvh w-full"
+            className="grid h-dvh w-full [grid-template-columns:1fr] md:[grid-template-columns:var(--sidebar-w)_1fr]"
             style={{
-                gridTemplateColumns: `${sidebarWidth(sidebarMode)}px 1fr`,
+                ["--sidebar-w" as string]: `${sidebarWidth(sidebarMode)}px`,
                 transition: "grid-template-columns 280ms cubic-bezier(0.32, 0.72, 0, 1)",
             }}
         >
@@ -169,7 +169,7 @@ export default function LibraryPage() {
                 }}
             />
 
-            <main className="overflow-y-auto px-16 pt-14 pb-20">
+            <main className="overflow-y-auto px-6 pt-16 pb-20 md:px-16 md:pt-14">
                 <div className="flex items-center justify-between">
                     <div>
                         <LibraryBreadcrumb
@@ -209,9 +209,9 @@ export default function LibraryPage() {
                             </em>
                         </h1>
                         <p
-                            className="serif mt-5 italic text-fg-secondary"
+                            className="mt-4 text-fg-muted"
                             style={{
-                                fontSize: 18,
+                                fontSize: 14,
                                 lineHeight: 1.55,
                                 maxWidth: 540,
                             }}
@@ -221,7 +221,7 @@ export default function LibraryPage() {
                     </>
                 ) : (
                     <h1
-                        className="serif mt-3 text-fg"
+                        className="serif serif-nums mt-3 text-fg"
                         style={{
                             fontSize: 44,
                             lineHeight: 1.1,
@@ -317,13 +317,14 @@ export default function LibraryPage() {
                                 · {String(folders.length).padStart(2, "0")}
                             </Eyebrow>
                         </div>
-                        <div className="grid grid-cols-3 gap-4">
+                        <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
                             {folders.map((f) => (
                                 <FolderTile
                                     key={f.id}
                                     id={f.id}
                                     name={f.name}
-                                    itemCount={f.item_count}
+                                    studyCount={f.study_count}
+                                    subfolderCount={f.subfolder_count}
                                     updatedAt={f.updated_at}
                                     onClick={() => navigateTo(f.id, f.name)}
                                     onRename={(id, name) =>

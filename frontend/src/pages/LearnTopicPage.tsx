@@ -195,15 +195,15 @@ export default function LearnTopicPage() {
   if (isHero) {
     return (
       <div
-        className="grid h-dvh w-full"
+        className="grid h-dvh w-full [grid-template-columns:1fr] md:[grid-template-columns:var(--sidebar-w)_1fr]"
         style={{
-          gridTemplateColumns: `${sidebarWidth(sidebarMode)}px 1fr`,
+          ["--sidebar-w" as string]: `${sidebarWidth(sidebarMode)}px`,
           transition:
             "grid-template-columns 280ms cubic-bezier(0.32, 0.72, 0, 1)",
         }}
       >
         <Sidebar active="library" />
-        <div className="mx-auto flex h-full w-full max-w-[40rem] flex-col px-8 py-6">
+        <div className="mx-auto flex h-full min-h-0 w-full max-w-[40rem] flex-col overflow-hidden px-8 pt-16 pb-6 md:py-6">
           <header className="flex shrink-0 items-center justify-between">
             {backButton}
             {languagePicker}
@@ -217,12 +217,12 @@ export default function LearnTopicPage() {
                   strokeWidth={1.5}
                 />
                 <h1
-                  className="serif text-fg"
+                  className="text-fg"
                   style={{
                     margin: 0,
-                    fontSize: 36,
-                    fontWeight: 400,
-                    letterSpacing: "-0.02em",
+                    fontSize: 28,
+                    fontWeight: 500,
+                    letterSpacing: "-0.015em",
                   }}
                 >
                   What do you want to learn?
@@ -297,14 +297,14 @@ export default function LearnTopicPage() {
 
   return (
     <div
-      className="grid h-dvh w-full"
+      className="grid h-dvh w-full [grid-template-columns:1fr] md:[grid-template-columns:var(--sidebar-w)_1fr]"
       style={{
-        gridTemplateColumns: `${sidebarWidth(sidebarMode)}px 1fr`,
+        ["--sidebar-w" as string]: `${sidebarWidth(sidebarMode)}px`,
         transition: "grid-template-columns 280ms cubic-bezier(0.32, 0.72, 0, 1)",
       }}
     >
       <Sidebar active="library" />
-      <div className="mx-auto flex h-full w-full max-w-[40rem] flex-col px-8 py-6">
+      <div className="mx-auto flex h-full min-h-0 w-full max-w-[40rem] flex-col overflow-hidden px-8 py-6">
         <header className="flex shrink-0 items-center justify-between">
           {backButton}
           {languagePicker}
@@ -389,21 +389,20 @@ export default function LearnTopicPage() {
             />
           </div>
 
-          {!showOutline && (
+          {!showOutline && !isPlanning && (
             <div className="mt-3 flex shrink-0 justify-end">
               <button
                 type="button"
                 onClick={() => {
-                  if (!hasUserMessage || isStreaming || isPlanning) return
+                  if (!hasUserMessage || isStreaming) return
                   planRequestedRef.current = true
                   void requestPlan(transcript, language)
                 }}
-                disabled={!hasUserMessage || isStreaming || isPlanning}
+                disabled={!hasUserMessage || isStreaming}
                 className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-fg-secondary transition-colors hover:text-fg disabled:opacity-50"
                 style={{ fontSize: 12.5 }}
               >
-                {isPlanning && <Loader2 className="size-3.5 animate-spin" />}
-                {isPlanning ? "Designing plan…" : "I'm ready — design plan"}
+                I'm ready — design plan
               </button>
             </div>
           )}

@@ -118,7 +118,11 @@ def _parse_generated_content(full_message: str) -> StudyContent:
         if any(error.get("type") == "json_invalid" for error in e.errors()):
             raise GenerationError(
                 "Gemini returned incomplete JSON. The requested scope may be too "
-                "large for one generation; try narrowing the study topic."
+                "large for one generation; try narrowing the study topic.",
+                user_message=(
+                    "The model couldn't fit a full study in one response. "
+                    "Try a narrower topic and generate again."
+                ),
             ) from e
         raise
 
@@ -338,8 +342,12 @@ async def _generation_pipeline(
             await publisher.publish(_complete_event(str(study_id)))
 
         except Exception as e:
-            error_msg = str(e) if not isinstance(e, GenerationError) else e.message
+            # Internal detail goes to logs only — never to the SSE channel.
             logger.exception("Pipeline failed for study %s", study_id)
+            if isinstance(e, GenerationError):
+                public_msg = e.public_message()
+            else:
+                public_msg = GenerationError.GENERIC_USER_MESSAGE
 
             try:
                 await session.rollback()
@@ -350,7 +358,7 @@ async def _generation_pipeline(
             except Exception:
                 logger.exception("Failed to update status after error")
 
-            await publisher.publish(_error_event(error_msg))
+            await publisher.publish(_error_event(public_msg))
 
         finally:
             publisher.close()

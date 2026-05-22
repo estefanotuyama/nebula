@@ -50,6 +50,18 @@ Generate ALL student-facing text in: {language}
 - Omit `source_slides` from every block — there is no slide source for topic studies.
 - Every block must have a unique `id` (e.g. `blk_01`, `blk_02`) and a sequential `order` integer starting at 1 within YOUR slice. The outer pipeline will renumber across slices.
 
+## Per-block size budgets (HARD LIMITS — exceeding wastes tokens and breaks the layout)
+- `text.content`: ≤ 80 words. If you need more, you are explaining too much in one block — split into multiple blocks or move detail to a `callout`.
+- `callout.content`: ≤ 2 sentences.
+- `worked_example.subgoals`: ≤ 2 subgoals, ≤ 3 steps each. The example is a worked one, not a textbook chapter.
+- `step_simulator.steps`: ≤ 6 steps. If the algorithm needs more, abstract two adjacent steps together.
+- `diagram.nodes`: ≤ 6 nodes; `edges`: ≤ 10 edges. Diagrams are signposts, not full architectures.
+- `comparison.columns[].items`: ≤ 5 dimensions per column.
+- `quiz.options`: ≤ 4 options.
+- `predict_reveal.answer`: ≤ 60 words.
+- `key_points.items`: ≤ 5 items.
+- `timeline.events`: ≤ 6 events.
+
 ## Block reference (allowed types)
 heading, text, callout (variants: info, warning, tip, example, definition), key_points, comparison (layout: table | cards), timeline (orientation: horizontal | vertical), diagram (diagram_type: flowchart | tree | graph | er | cycle), formula, code, interactive (widget_type: slider_chart | toggle_comparison | input_output | step_simulator), quiz (quiz_type: multiple_choice | true_false | fill_blank), analogy, worked_example, misconception, predict_reveal.
 

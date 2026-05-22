@@ -13,6 +13,10 @@ class Settings(BaseSettings):
     GEMINI_MODEL: str = "gemini-2.5-flash"
     GEMINI_TEMPERATURE: float = 0.0
     GEMINI_MAX_OUTPUT_TOKENS: int = 65536
+    # Per-section calls are bounded to ~8 blocks (see SectionBlocks). At a
+    # generous ~1k tokens/block + thinking + schema overhead, ~12k is plenty;
+    # capping smaller turns a runaway from a $0.50 / 30s burn into a fast fail.
+    GEMINI_SECTION_MAX_OUTPUT_TOKENS: int = 12288
     GEMINI_THINKING_BUDGET: int = 1024
     GEMINI_PLANNER_THINKING_BUDGET: int = 1024
     GEMINI_SECTION_THINKING_BUDGET: int = 512

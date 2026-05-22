@@ -12,11 +12,28 @@ import { formatRelativeTime } from "@/lib/format-time"
 interface FolderTileProps {
     id: string
     name: string
-    itemCount: number
+    studyCount: number
+    subfolderCount: number
     updatedAt?: string
     onClick: () => void
     onRename: (id: string, name: string) => void
     onDelete: (id: string, name: string) => void
+}
+
+/**
+ * Pick the most relevant count to display in the tile eyebrow.
+ * Prefer studies when present (the user came here for studies); fall back to
+ * subfolder count when the folder only contains nested folders; show "Empty"
+ * only when the folder really has nothing inside it.
+ */
+function eyebrowLabel(studyCount: number, subfolderCount: number): string {
+    if (studyCount > 0) {
+        return `${String(studyCount).padStart(2, "0")} ${studyCount === 1 ? "study" : "studies"}`
+    }
+    if (subfolderCount > 0) {
+        return `${String(subfolderCount).padStart(2, "0")} ${subfolderCount === 1 ? "subfolder" : "subfolders"}`
+    }
+    return "Empty"
 }
 
 const TILE_BG =
@@ -31,7 +48,8 @@ const TILE_SHADOW_HOVER =
 export function FolderTile({
     id,
     name,
-    itemCount,
+    studyCount,
+    subfolderCount,
     updatedAt,
     onClick,
     onRename,
@@ -59,19 +77,16 @@ export function FolderTile({
             }}
         >
             {/* top eyebrow */}
-            <Eyebrow>
-                {String(itemCount).padStart(2, "0")}{" "}
-                {itemCount === 1 ? "study" : "studies"}
-            </Eyebrow>
+            <Eyebrow>{eyebrowLabel(studyCount, subfolderCount)}</Eyebrow>
 
             {/* folder name */}
             <div
-                className="serif mt-3 text-fg"
+                className="mt-3 break-words text-fg"
                 style={{
-                    fontSize: 20,
-                    fontWeight: 400,
-                    letterSpacing: "-0.018em",
-                    lineHeight: 1.2,
+                    fontSize: 18,
+                    fontWeight: 500,
+                    letterSpacing: "-0.01em",
+                    lineHeight: 1.25,
                 }}
             >
                 {name}
@@ -92,7 +107,7 @@ export function FolderTile({
 
             {/* options menu */}
             <div
-                className="absolute right-2 top-2 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100"
+                className="absolute right-2 top-2 opacity-100 transition-opacity focus-within:opacity-100 md:opacity-0 md:group-hover:opacity-100"
                 onClick={(e) => e.stopPropagation()}
             >
                 <DropdownMenu>

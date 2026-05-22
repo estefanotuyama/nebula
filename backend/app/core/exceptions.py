@@ -45,8 +45,29 @@ class UnsupportedFileTypeError(Exception):
 
 
 class GenerationError(Exception):
-    def __init__(self, message: str = "Failed to generate study content"):
+    """Raised when study generation fails.
+
+    `message` is the engineering-facing detail (logged, never surfaced to
+    end-users). `user_message`, when set, is a short safe string we are
+    willing to send back to the browser. When unset, callers must fall back
+    to a generic "couldn't generate" string — never leak `message` to the UI,
+    since it routinely embeds Pydantic validation noise, Gemini schema dumps,
+    prompt labels, etc.
+    """
+
+    GENERIC_USER_MESSAGE = "We couldn't generate this study. Please try again in a moment."
+
+    def __init__(
+        self,
+        message: str = "Failed to generate study content",
+        *,
+        user_message: str | None = None,
+    ):
         self.message = message
+        self.user_message = user_message
+
+    def public_message(self) -> str:
+        return self.user_message or self.GENERIC_USER_MESSAGE
 
 
 async def generation_error_handler(request: Request, exc: GenerationError) -> JSONResponse:

@@ -1,5 +1,7 @@
 import { useMemo, useState } from "react"
 import { Eyebrow, NebCard } from "@/components/atmosphere"
+import { safeEvaluate } from "@/lib/safe-expr"
+import { safeRegexTest } from "@/lib/safe-regex"
 import { SourceBadge } from "./SourceBadge"
 
 interface Parameter {
@@ -91,15 +93,10 @@ function evaluate(
   values: Record<string, number>,
 ): string {
   try {
-    const keys = Object.keys(values)
-    const vals = keys.map((k) => values[k])
-    const fn = new Function(...keys, `return ${expression}`)
-    const result = fn(...vals)
-    return typeof result === "number"
-      ? Math.round(result).toLocaleString()
-      : String(result)
+    const result = safeEvaluate(expression, values)
+    return Math.round(result).toLocaleString()
   } catch {
-    return "0"
+    return "—"
   }
 }
 
@@ -157,7 +154,7 @@ function SliderChart({ block }: { block: SliderChartBlock }) {
                     [p.variable]: Number(e.target.value),
                   }))
                 }
-                className="h-px w-full cursor-pointer appearance-none rounded-sm bg-[image:linear-gradient(to_right,rgba(244,245,251,0.4)_0%,rgba(244,245,251,0.4)_var(--fill),rgba(244,245,251,0.08)_var(--fill),rgba(244,245,251,0.08)_100%)] outline-none [&::-moz-range-thumb]:h-3 [&::-moz-range-thumb]:w-3 [&::-moz-range-thumb]:appearance-none [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-none [&::-moz-range-thumb]:bg-fg [&::-moz-range-track]:bg-transparent [&::-webkit-slider-thumb]:h-3 [&::-webkit-slider-thumb]:w-3 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-fg"
+                className="h-1.5 w-full cursor-pointer touch-none appearance-none rounded-sm bg-[image:linear-gradient(to_right,rgba(244,245,251,0.4)_0%,rgba(244,245,251,0.4)_var(--fill),rgba(244,245,251,0.08)_var(--fill),rgba(244,245,251,0.08)_100%)] outline-none md:h-px [&::-moz-range-thumb]:size-5 [&::-moz-range-thumb]:appearance-none [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-none [&::-moz-range-thumb]:bg-fg md:[&::-moz-range-thumb]:size-3 [&::-moz-range-track]:bg-transparent [&::-webkit-slider-thumb]:size-5 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-fg md:[&::-webkit-slider-thumb]:size-3"
                 style={{ "--fill": `${percentage}%` } as React.CSSProperties}
               />
             </div>
@@ -250,13 +247,9 @@ function InputOutput({ block }: { block: InputOutputBlock }) {
     const trimmed = value.trim()
     if (!trimmed) return
 
-    const matched = config.cases.find((c) => {
-      try {
-        return new RegExp(`^${c.input_match}$`, "i").test(trimmed)
-      } catch {
-        return c.input_match.toLowerCase() === trimmed.toLowerCase()
-      }
-    })
+    const matched = config.cases.find((c) =>
+      safeRegexTest(c.input_match, trimmed),
+    )
 
     setResult(
       matched

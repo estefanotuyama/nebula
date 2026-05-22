@@ -1,4 +1,4 @@
-from typing import Annotated, Literal
+from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -304,7 +304,11 @@ class InteractiveParameter(BaseModel):
 class InteractiveOutput(BaseModel):
     label: str = Field(description="Display label for this output.")
     expression: str = Field(
-        description="Math expression in terms of the parameter `variable` names, e.g. 'n * log(n)'."
+        description=(
+            "Math expression in terms of the parameter `variable` names, e.g. 'n * log(n)'. "
+            "Allowed: + - * / ^, parens, and the bare functions "
+            "log, sqrt, min, max, abs, floor, ceil, round. Do NOT prefix with Math."
+        )
     )
     chart_type: Literal["line", "bar"] | None = Field(
         default=None, description="Optional chart type if this output should plot."
@@ -385,18 +389,15 @@ class InteractiveBlock(BaseModel):
             "this fails validation and the whole study fails. Match them."
         )
     )
-    config: Annotated[
-        SliderChartConfig | ToggleComparisonConfig | InputOutputConfig | StepSimulatorConfig,
-        Field(
-            discriminator="widget_type",
-            description=(
-                "The widget configuration. Its shape is determined by `widget_type`. "
-                "Use SliderChartConfig for 'slider_chart', ToggleComparisonConfig for "
-                "'toggle_comparison', InputOutputConfig for 'input_output', "
-                "StepSimulatorConfig for 'step_simulator'."
-            ),
-        ),
-    ]
+    config: SliderChartConfig | ToggleComparisonConfig | InputOutputConfig | StepSimulatorConfig = Field(
+        description=(
+            "The widget configuration. Its shape is determined by `widget_type`. "
+            "Use SliderChartConfig for 'slider_chart', ToggleComparisonConfig for "
+            "'toggle_comparison', InputOutputConfig for 'input_output', "
+            "StepSimulatorConfig for 'step_simulator'. "
+            "CRITICAL: config.widget_type must equal the parent widget_type exactly."
+        )
+    )
 
     @model_validator(mode="after")
     def _check_widget_type_consistency(self) -> "InteractiveBlock":

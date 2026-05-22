@@ -37,6 +37,7 @@ class FolderResponse(BaseModel):
     id: uuid.UUID
     name: str
     parent_id: uuid.UUID | None
-    item_count: int
+    study_count: int
+    subfolder_count: int
     created_at: datetime
     updated_at: datetime

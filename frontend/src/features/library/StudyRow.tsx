@@ -49,9 +49,8 @@ export function StudyRow({
     return (
         <div
             onClick={onClick}
-            className="group relative grid w-full cursor-pointer items-center gap-6 px-4 py-[14px] transition-shadow"
+            className="group relative grid w-full cursor-pointer items-center gap-3 px-4 py-[14px] transition-shadow [grid-template-columns:1fr_32px] md:gap-6 md:[grid-template-columns:1fr_180px_96px_32px]"
             style={{
-                gridTemplateColumns: "1fr 180px 96px 32px",
                 borderRadius: 10,
                 background: ROW_BG,
                 backdropFilter: "blur(14px) saturate(150%)",
@@ -70,11 +69,12 @@ export function StudyRow({
             {/* title + summary */}
             <div className="min-w-0 pr-2">
                 <div
-                    className="serif truncate text-fg"
+                    className="truncate text-fg"
                     style={{
-                        fontSize: 17,
-                        letterSpacing: "-0.012em",
-                        lineHeight: 1.25,
+                        fontSize: 15,
+                        fontWeight: 500,
+                        letterSpacing: "-0.005em",
+                        lineHeight: 1.3,
                     }}
                 >
                     {title ?? "Untitled"}
@@ -90,7 +90,7 @@ export function StudyRow({
             </div>
 
             {/* progress (or slide count if no progress) */}
-            <div className="flex items-center gap-2">
+            <div className="hidden items-center gap-2 md:flex">
                 {pct !== null ? (
                     <>
                         <span
@@ -140,7 +140,7 @@ export function StudyRow({
 
             {/* time */}
             <div
-                className="italic text-fg-faint"
+                className="hidden italic text-fg-faint md:block"
                 style={{ fontSize: 12 }}
             >
                 {formatRelativeTime(createdAt)}
@@ -153,7 +153,7 @@ export function StudyRow({
             >
                 <DropdownMenu>
                     <DropdownMenuTrigger
-                        className="flex size-7 items-center justify-center rounded-md text-fg-muted opacity-0 transition-opacity hover:bg-fg/10 hover:text-fg focus-visible:opacity-100 data-[popup-open]:opacity-100 group-hover:opacity-100"
+                        className="flex size-7 items-center justify-center rounded-md text-fg-muted opacity-100 transition-opacity hover:bg-fg/10 hover:text-fg focus-visible:opacity-100 data-[popup-open]:opacity-100 md:opacity-0 md:group-hover:opacity-100"
                         aria-label="Study options"
                     >
                         <Ellipsis className="size-4" />
