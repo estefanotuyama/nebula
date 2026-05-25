@@ -3,7 +3,7 @@ from unittest.mock import AsyncMock, patch
 import pytest
 
 from app.generation.schemas import HeadingBlock, TextBlock
-from app.learn.schemas import OutlineSection, StudyOutline
+from app.learn.schemas import OutlineSection, PlannedBlock, StudyOutline
 from app.studies.stream import _render_topic_by_sections, _renumber_blocks
 
 
@@ -13,13 +13,14 @@ def _outline(section_count: int) -> StudyOutline:
         scope_summary="A short scope.",
         core_insight="One insight.",
         prerequisites=[],
+        preamble_blocks=[PlannedBlock(type="text", brief="Lead: frame the topic.")],
         sections=[
             OutlineSection(
                 heading=f"Section {i + 1}",
                 color="cyan",
                 learning_goal="Learn.",
                 concepts=["c"],
-                suggested_blocks=["text"],
+                blocks=[PlannedBlock(type="text", brief="Cover the load-bearing idea.")],
                 pedagogy_notes="notes",
             )
             for i in range(section_count)

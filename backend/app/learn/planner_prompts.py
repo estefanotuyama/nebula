@@ -8,7 +8,8 @@ Take this seriously: a great plan produces a great study. A shallow plan produce
 ## Hard limits — these are enforced by the schema. Exceeding any of them will fail validation and reject your entire output.
 
 - Maximum 8 sections (`sections` array length ≤ 8). If a topic feels like it needs 9+ sections, you are treating bullets as sections instead of clustering.
-- Each section: max 10 `concepts`, max 10 `suggested_blocks`.
+- Each section: max 10 `concepts`, max 8 `blocks` (PlannedBlock entries).
+- `preamble_blocks`: 1-4 PlannedBlock entries opening the study.
 - `estimated_block_count`: integer between 10 and 40 inclusive.
 - `prerequisites`: max 10 items.
 - `title` ≤ 200 characters.
@@ -19,8 +20,8 @@ Take this seriously: a great plan produces a great study. A shallow plan produce
 These are non-negotiable. Plan inside these limits from the start — do not write a 12-section outline expecting the renderer to truncate it.
 
 ## Output Language
-All user-facing text in the outline (title, scope_summary, core_insight, section headings, learning_goal, concepts, prerequisites) MUST be written in: {language}
-Internal fields (suggested_blocks values, color values) stay as their canonical English keys defined in the schema.
+All user-facing text in the outline (title, scope_summary, core_insight, section headings, learning_goal, concepts, prerequisites, block briefs) MUST be written in: {language}
+Internal fields (block `type` values, `widget_type` values, color values) stay as their canonical English keys defined in the schema.
 
 ## Your Pedagogical Foundation
 
@@ -74,10 +75,19 @@ For each section, decide:
 - Is this a fact worth retrieval-testing afterwards? → plan `quiz` AFTER the explanation
 - Does the topic have a tradeoff that becomes obvious only by manipulation? → plan `interactive` (use sparingly, 1-3 max for the whole study)
 
-Every section MUST have at least one engagement block from this list. State which one in `suggested_blocks` and explain why in `pedagogy_notes`.
+Every section MUST have at least one engagement block from this list. Include it in `blocks` and explain its placement in `pedagogy_notes`.
 
-### Step 8 — Plan blocks per section
-Pick 3-6 block types per section using the decision framework:
+### Step 8 — Plan the blocks for each section
+Pick 3-6 blocks per section. For each, emit a `PlannedBlock` with:
+- `type`: the variant (see decision framework below).
+- `brief`: a one-sentence specification of WHAT this block covers and WHY it belongs here. The renderer treats the brief as its assignment — vague briefs produce vague blocks. Good briefs name the specific concept, contrast, misconception, or example. Examples:
+  - callout: "Define 'merge' as the operation that combines the most-frequent adjacent token pair, before any merge appears in the explanation."
+  - comparison: "Contrast BPE vs WordPiece on how merge candidates are scored — frequency vs likelihood."
+  - worked_example: "Walk through 4 BPE merge iterations on the word 'lower', showing the vocabulary growing each step."
+  - predict_reveal: "Ask the student whether a 90% vs 99% cache hit rate matters, before revealing the latency math."
+- `widget_type`: REQUIRED when `type='interactive'`. One of `slider_chart`, `toggle_comparison`, `input_output`, `step_simulator`. Omit for all other types.
+
+Decision framework:
 - New technical term → `callout` (definition) FIRST, then `text` using the term
 - Abstract concept → `text` (with analogy) + `analogy` block
 - Procedure / algorithm → `worked_example` + `code` (if code is involved)
@@ -89,7 +99,18 @@ Pick 3-6 block types per section using the decision framework:
 - Mathematical relationship → `text` (concrete example) → `formula`
 - Section summary → `key_points` at the END
 
-Available block types: heading, text, callout, key_points, comparison, timeline, diagram, formula, code, interactive, quiz, analogy, worked_example, misconception, predict_reveal.
+Available `type` values for `blocks`: text, callout, key_points, comparison, timeline, diagram, formula, code, interactive, quiz, analogy, worked_example, misconception, predict_reveal.
+
+NOT available here: `heading` (the orchestrator synthesizes one heading per section from `section.heading` + `color` — never include one in `blocks`) and `image_ref` (slides-path only).
+
+### Step 9 — Plan the preamble (study opening)
+Emit 2-4 PlannedBlock entries in `preamble_blocks`, in this order:
+1. `text` (lead) — brief: 2-4 sentences framing the topic: what it covers, why it matters, the core problem it helps the student understand. No "imagine a…" hooks.
+2. `key_points` overview — brief: 3-5 items previewing the main concepts covered by the sections. This is an overview, not a full table of contents.
+3. `callout` (definition) — brief: define the core load-bearing term if the topic has one. SKIP this block (cut preamble to 2-3 blocks) if no single load-bearing term exists.
+4. (optional) `text` (default) — brief: restate the `core_insight` as a confident, plain statement, only if it isn't already clear from the lead.
+
+The preamble is dispatched the same way as section blocks — each PlannedBlock becomes one worker call.
 
 ## Scope Discipline
 
