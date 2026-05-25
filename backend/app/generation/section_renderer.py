@@ -1,95 +1,61 @@
-"""Per-section study rendering for confirmed outlines.
+"""Orchestrator for topic-study rendering: dispatches per-block workers.
 
-The pipeline in ``app/studies/stream.py`` always renders topic studies as
-preamble + N section calls in parallel. This module owns the per-call
-functions; orchestration lives in the studies layer.
+The planner outputs an outline where each section (and the preamble) is a
+list of ``PlannedBlock`` entries — ``(type, brief)`` pairs. This module
+builds the per-group ``WorkerContext`` and fans out one worker call per
+planned block via ``app.generation.workers``.
+
+The section heading is synthesized here (no LLM call needed) from
+``section.heading`` + ``section.color``, then prepended to the rendered
+content blocks. This is the one place where the orchestrator emits a block
+without going through a worker.
+
+Entry points are stable from the previous (single-call-per-section) design,
+so ``app/studies/stream.py`` is unchanged.
 """
 
 from __future__ import annotations
 
-import asyncio
-import logging
 from collections.abc import Sequence
 from typing import Any
 
-from google import genai
-from google.genai import types
-
-from app.core.config import settings
 from app.core.exceptions import GenerationError
-from app.core.llm_retry import call_with_retry
-from app.generation.schemas import Block, SectionBlocks
-from app.generation.section_prompts import (
-    build_preamble_system_prompt,
-    build_preamble_user_message,
-    build_section_system_prompt,
-    build_section_user_message,
-)
+from app.generation.schemas import Block, HeadingBlock
+from app.generation.workers import WorkerContext, render_block_group
 from app.learn.schemas import StudyOutline
 
-logger = logging.getLogger(__name__)
 
-
-# Bounds the number of concurrent Gemini calls during outline fanout. Without a
-# cap, a 8-section outline would fire 9 calls at once (preamble + 8) and risk
-# rate-limit errors. The semaphore is module-level so it spans every concurrent
-# study generation in the process.
-_fanout_semaphore: asyncio.Semaphore | None = None
-
-
-def _get_fanout_semaphore() -> asyncio.Semaphore:
-    global _fanout_semaphore
-    if _fanout_semaphore is None:
-        _fanout_semaphore = asyncio.Semaphore(settings.GENERATION_FANOUT_CONCURRENCY)
-    return _fanout_semaphore
-
-
-def _section_config(language: str, system_prompt: str) -> types.GenerateContentConfig:
-    thinking_config = None
-    if settings.GEMINI_SECTION_THINKING_BUDGET >= 0:
-        thinking_config = types.ThinkingConfig(
-            thinking_budget=settings.GEMINI_SECTION_THINKING_BUDGET,
-            include_thoughts=False,
-        )
-    return types.GenerateContentConfig(
-        temperature=settings.GEMINI_TEMPERATURE,
-        # Tighter than the global default — sections are schema-capped at 8
-        # blocks, so 12k tokens is generous. Lowering the ceiling turns
-        # runaway emissions into fast-fail signals instead of full-budget burns.
-        max_output_tokens=settings.GEMINI_SECTION_MAX_OUTPUT_TOKENS,
-        thinking_config=thinking_config,
-        response_mime_type="application/json",
-        response_schema=SectionBlocks,
-        system_instruction=system_prompt,
-    )
-
-
-async def _render_blocks(
-    user_message: str,
-    system_prompt: str,
+def _build_base_context(
+    outline: StudyOutline,
+    transcript: Sequence[Any],
     language: str,
-    label: str,
-) -> list[Block]:
-    if not settings.GEMINI_API_KEY:
-        raise GenerationError("GEMINI_API_KEY not configured")
+    *,
+    section_index: int | None,
+) -> WorkerContext:
+    """Build the ``WorkerContext`` shared by every worker in one group.
 
-    client = genai.Client(api_key=settings.GEMINI_API_KEY)
-    config = _section_config(language, system_prompt)
-
-    async def _request() -> object:
-        return await client.aio.models.generate_content(
-            model=settings.GEMINI_MODEL,
-            contents=[types.Part(text=user_message)],
-            config=config,
+    Per-worker sibling briefs are filled in by ``render_block_group``.
+    """
+    if section_index is None:
+        return WorkerContext(
+            language=language,
+            transcript=transcript,
+            study_title=outline.title,
+            scope_summary=outline.scope_summary,
+            core_insight=outline.core_insight,
         )
 
-    async with _get_fanout_semaphore():
-        section_blocks = await call_with_retry(
-            request_fn=_request,
-            schema_cls=SectionBlocks,
-            label=f"section_render.{label}",
-        )
-    return list(section_blocks.blocks)
+    section = outline.sections[section_index]
+    return WorkerContext(
+        language=language,
+        transcript=transcript,
+        study_title=outline.title,
+        scope_summary=outline.scope_summary,
+        core_insight=outline.core_insight,
+        section_heading=section.heading,
+        learning_goal=section.learning_goal,
+        concepts=list(section.concepts),
+    )
 
 
 async def generate_preamble_blocks(
@@ -97,16 +63,12 @@ async def generate_preamble_blocks(
     outline: StudyOutline,
     language: str,
 ) -> list[Block]:
-    """Render the opening blocks of the study.
+    """Render the study's opening blocks (preamble).
 
-    Lead text + overview key_points + core-concept definition callout.
+    One worker call per ``PlannedBlock`` in ``outline.preamble_blocks``.
     """
-    return await _render_blocks(
-        user_message=build_preamble_user_message(transcript, outline),
-        system_prompt=build_preamble_system_prompt(language),
-        language=language,
-        label="preamble",
-    )
+    ctx = _build_base_context(outline, transcript, language, section_index=None)
+    return await render_block_group(list(outline.preamble_blocks), ctx)
 
 
 async def generate_section_blocks(
@@ -115,14 +77,21 @@ async def generate_section_blocks(
     section_index: int,
     language: str,
 ) -> list[Block]:
-    """Render the heading + content blocks for one outline section."""
+    """Render one outline section: synthesized heading + N worker calls."""
     if section_index < 0 or section_index >= len(outline.sections):
         raise GenerationError(
             f"section_index {section_index} out of range for outline with {len(outline.sections)} sections"
         )
-    return await _render_blocks(
-        user_message=build_section_user_message(transcript, outline, section_index),
-        system_prompt=build_section_system_prompt(language),
-        language=language,
-        label=f"section_{section_index}",
+
+    section = outline.sections[section_index]
+    heading = HeadingBlock(
+        id="blk_tmp",
+        order=1,
+        level="1",
+        text=section.heading,
+        color=section.color,
     )
+
+    ctx = _build_base_context(outline, transcript, language, section_index=section_index)
+    content_blocks = await render_block_group(list(section.blocks), ctx)
+    return [heading, *content_blocks]
