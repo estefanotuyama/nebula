@@ -21,7 +21,6 @@ def _outline(section_count: int) -> StudyOutline:
                 learning_goal="Learn.",
                 concepts=["c"],
                 blocks=[PlannedBlock(type="text", brief="Cover the load-bearing idea.")],
-                pedagogy_notes="notes",
             )
             for i in range(section_count)
         ],

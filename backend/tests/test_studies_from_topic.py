@@ -106,7 +106,6 @@ async def test_create_study_from_topic_persists_outline(
                     {"type": "comparison", "brief": "Contrast denormalized vs normalized update behavior."},
                     {"type": "key_points", "brief": "Summarize the three anomalies redundancy causes."},
                 ],
-                "pedagogy_notes": "Open with motivation, not formalism.",
             }
         ],
         "estimated_block_count": 18,
@@ -141,7 +140,6 @@ async def test_create_study_from_topic_rejects_oversized_client_outline(
         "learning_goal": "Learn the thing.",
         "concepts": ["a", "b"],
         "blocks": [{"type": "text", "brief": "Cover the load-bearing concept."}],
-        "pedagogy_notes": "Notes.",
     }
     outline = {
         "title": "Oversized",

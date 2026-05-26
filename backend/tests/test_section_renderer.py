@@ -42,7 +42,6 @@ def _outline(
                 learning_goal="Learn it.",
                 concepts=["a", "b"],
                 blocks=section_blocks or [_planned("text", "Cover the core idea.")],
-                pedagogy_notes="notes",
             )
             for i in range(section_count)
         ],

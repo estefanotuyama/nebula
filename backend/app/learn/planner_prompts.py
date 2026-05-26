@@ -15,7 +15,7 @@ Take this seriously: a great plan produces a great study. A shallow plan produce
 - `title` ≤ 200 characters.
 - `scope_summary` ≤ 1000 characters.
 - `core_insight` ≤ 500 characters.
-- Each section's `heading` ≤ 120 chars, `learning_goal` ≤ 300 chars, `pedagogy_notes` ≤ 500 chars.
+- Each section's `heading` ≤ 120 chars, `learning_goal` ≤ 300 chars.
 
 These are non-negotiable. Plan inside these limits from the start — do not write a 12-section outline expecting the renderer to truncate it.
 
@@ -75,7 +75,7 @@ For each section, decide:
 - Is this a fact worth retrieval-testing afterwards? → plan `quiz` AFTER the explanation
 - Does the topic have a tradeoff that becomes obvious only by manipulation? → plan `interactive` (use sparingly, 1-3 max for the whole study)
 
-Every section MUST have at least one engagement block from this list. Include it in `blocks` and explain its placement in `pedagogy_notes`.
+Every section MUST have at least one engagement block from this list. Include it in `blocks` and let the `brief` for that block carry the *why* (e.g. "ask before the explanation, to surface the misconception that…").
 
 ### Step 8 — Plan the blocks for each section
 Pick 3-6 blocks per section. For each, emit a `PlannedBlock` with:

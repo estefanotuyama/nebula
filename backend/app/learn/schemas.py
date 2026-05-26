@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 SectionColor = Literal["emerald", "amber", "rose", "cyan", "violet", "slate"]
 
@@ -67,6 +67,21 @@ class PlannedBlock(BaseModel):
         ),
     )
 
+    @model_validator(mode="after")
+    def _check_widget_type_matches_block_type(self) -> PlannedBlock:
+        """Enforce decision #8.3: widget_type is required iff type='interactive'.
+
+        Without this check, a planner could emit ``type='interactive',
+        widget_type=None`` and the worker would have to guess which widget
+        shape to build — burning tokens and risking a config mismatch caught
+        only at the rendered-block validator. We fail at planner-output time.
+        """
+        if self.type == "interactive" and self.widget_type is None:
+            raise ValueError("widget_type is required when type='interactive'")
+        if self.type != "interactive" and self.widget_type is not None:
+            raise ValueError(f"widget_type must be omitted when type={self.type!r}")
+        return self
+
 
 class IntakeChatMessage(BaseModel):
     role: Literal["user", "assistant"]
@@ -115,15 +130,6 @@ class OutlineSection(BaseModel):
             "is a (type, brief) pair that the renderer treats as authoritative. "
             "The heading block is synthesized automatically from "
             "section.heading + color — do NOT include it here."
-        ),
-    )
-    pedagogy_notes: str = Field(
-        min_length=1,
-        max_length=500,
-        description=(
-            "Internal notes for the renderer: which engagement block this "
-            "section uses and why, misconceptions to surface, etc. "
-            "Not shown to the student."
         ),
     )
 

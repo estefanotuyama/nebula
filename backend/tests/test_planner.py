@@ -57,7 +57,6 @@ def _sample_outline() -> StudyOutline:
                         brief="Summarize the three anomalies redundancy causes.",
                     ),
                 ],
-                pedagogy_notes="Motivation before formalism.",
             )
         ],
         estimated_block_count=18,
@@ -222,7 +221,6 @@ def _section_kwargs(**overrides):
         "learning_goal": "Explain update anomalies.",
         "concepts": ["redundancy", "anomalies"],
         "blocks": [_planned_block("text"), _planned_block("comparison")],
-        "pedagogy_notes": "Motivation before formalism.",
     }
     base.update(overrides)
     return base
@@ -275,12 +273,32 @@ def test_study_outline_rejects_more_than_four_preamble_blocks():
         StudyOutline(**_outline_kwargs(preamble_blocks=[_planned_block("text") for _ in range(5)]))
 
 
-def test_planned_block_requires_widget_type_or_none():
-    """widget_type is optional in general, kept as None unless the planner sets it."""
-    pb = PlannedBlock(type="text", brief="Cover the basics.")
+def test_planned_block_accepts_non_interactive_without_widget_type():
+    pb = PlannedBlock(type="text", brief="Cover the basics clearly.")
     assert pb.widget_type is None
-    pb2 = PlannedBlock(type="interactive", brief="A slider over n.", widget_type="slider_chart")
-    assert pb2.widget_type == "slider_chart"
+
+
+def test_planned_block_accepts_interactive_with_widget_type():
+    pb = PlannedBlock(
+        type="interactive",
+        brief="A slider over sample size n.",
+        widget_type="slider_chart",
+    )
+    assert pb.widget_type == "slider_chart"
+
+
+def test_planned_block_rejects_interactive_without_widget_type():
+    with pytest.raises(ValidationError, match="widget_type is required"):
+        PlannedBlock(type="interactive", brief="A slider over sample size n.")
+
+
+def test_planned_block_rejects_widget_type_on_non_interactive():
+    with pytest.raises(ValidationError, match="must be omitted"):
+        PlannedBlock(
+            type="text",
+            brief="Cover the basics clearly.",
+            widget_type="slider_chart",
+        )
 
 
 def test_study_outline_rejects_too_many_prerequisites():
