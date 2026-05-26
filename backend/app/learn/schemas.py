@@ -1,48 +1,10 @@
 from __future__ import annotations
 
-from typing import Literal
+from typing import Any, Literal, get_args
 
 from pydantic import BaseModel, Field, model_validator
 
 SectionColor = Literal["emerald", "amber", "rose", "cyan", "violet", "slate"]
-
-# Block types the planner is allowed to plan. Excludes:
-# - "heading" — synthesized by the orchestrator from section.heading + color
-#   (no LLM call needed; planning it would waste a call).
-# - "image_ref" — slides-path only; topic studies have no slide source.
-#
-# Kept as a ``frozenset`` (not a Pydantic ``Literal``) so this is the single
-# source of truth for what counts as a valid block type — one place to add a
-# new type, one place that rejects unknowns. The companion ``SCHEMA_BY_TYPE``
-# dispatch table in ``app/generation/workers`` reads from this set so the two
-# can't drift (see ``test_schema_by_type_covers_every_planned_block_type``).
-# Historically the Literal-in-array shape also overflowed Gemini's constraint
-# compiler on the planner schema; that's no longer the path (planner uses
-# OpenAI Structured Outputs) but the frozenset+validator pattern stands on
-# its own merits.
-PLANNED_BLOCK_TYPES: frozenset[str] = frozenset(
-    {
-        "text",
-        "callout",
-        "key_points",
-        "comparison",
-        "timeline",
-        "diagram",
-        "formula",
-        "code",
-        "interactive",
-        "quiz",
-        "analogy",
-        "worked_example",
-        "misconception",
-        "predict_reveal",
-    }
-)
-
-# Public alias — kept as ``str`` so type hints downstream stay readable; the
-# actual valid-set constraint lives in ``PLANNED_BLOCK_TYPES`` and is enforced
-# by the ``model_validator`` below.
-PlannedBlockType = str
 
 InteractiveWidgetType = Literal[
     "slider_chart",
@@ -50,6 +12,40 @@ InteractiveWidgetType = Literal[
     "input_output",
     "step_simulator",
 ]
+
+# Block types the planner is allowed to plan. Excludes:
+# - "heading" — synthesized by the orchestrator from section.heading + color
+#   (no LLM call needed; planning it would waste a call).
+# - "image_ref" — slides-path only; topic studies have no slide source.
+#
+# Encoded as a ``Literal`` so OpenAI Structured Outputs treats it as a strict
+# enum at decode time — bad values can't be emitted, ``ValidationError``
+# during ``.parse()`` becomes unreachable on this field. The companion
+# ``SCHEMA_BY_TYPE`` dispatch table in ``app/generation/workers`` is
+# cross-checked against ``PLANNED_BLOCK_TYPES`` so they can't drift (see
+# ``test_schema_by_type_covers_every_planned_block_type``).
+PlannedBlockType = Literal[
+    "text",
+    "callout",
+    "key_points",
+    "comparison",
+    "timeline",
+    "diagram",
+    "formula",
+    "code",
+    "interactive",
+    "quiz",
+    "analogy",
+    "worked_example",
+    "misconception",
+    "predict_reveal",
+]
+
+# Single source of truth: derived from the Literal so adding a type means
+# editing one place. Used by tests + the legacy-widget-fold below.
+PLANNED_BLOCK_TYPES: frozenset[str] = frozenset(get_args(PlannedBlockType))
+
+_INTERACTIVE_WIDGET_NAMES: frozenset[str] = frozenset(get_args(InteractiveWidgetType))
 
 
 class PlannedBlock(BaseModel):
@@ -61,19 +57,16 @@ class PlannedBlock(BaseModel):
 
     For ``type='interactive'`` blocks the brief must start with the widget
     name (e.g. ``"slider_chart: walk through the cost-vs-cache tradeoff"``).
-    The interactive worker parses the prefix to pick the widget shape — we
+    The interactive worker reads the prefix to pick the widget shape — we
     don't carry a separate ``widget_type`` field because the brief already
-    has to convey what the widget should do, and a dedicated nullable enum
-    adds schema surface for zero information gain.
+    has to convey what the widget should do, and a dedicated enum adds
+    schema surface for zero information gain.
     """
 
-    type: str = Field(
+    type: PlannedBlockType = Field(
         description=(
             "The block variant to render. Choose deliberately — this is "
-            "pedagogical structure, not a styling hint. Must be one of: "
-            "text, callout, key_points, comparison, timeline, diagram, "
-            "formula, code, interactive, quiz, analogy, worked_example, "
-            "misconception, predict_reveal."
+            "pedagogical structure, not a styling hint."
         )
     )
     brief: str = Field(
@@ -90,22 +83,30 @@ class PlannedBlock(BaseModel):
         ),
     )
 
-    @model_validator(mode="after")
-    def _check_type_in_valid_set(self) -> PlannedBlock:
-        """Reject planner output whose ``type`` is not in the known set.
+    @model_validator(mode="before")
+    @classmethod
+    def _fold_legacy_widget_type(cls, data: Any) -> Any:
+        """Backcompat: outlines stored before the widget_type field was removed
+        carry ``widget_type`` as a sibling of ``type``/``brief``. Pydantic's
+        default ``extra="ignore"`` silently drops it, which loses the user's
+        original widget choice on retry — the interactive worker then defaults
+        to ``toggle_comparison`` instead. Fold the legacy field into the brief
+        prefix (the new contract) before the rest of validation runs.
 
-        Since ``type`` is typed as ``str`` (not a ``Literal``) the JSON Schema
-        carries no enum constraint, so this validator is the only line of
-        defence — without it a hallucinated type would propagate to
-        ``SCHEMA_BY_TYPE`` and raise ``KeyError`` at worker dispatch time.
-        Failing here is cheaper and more legible.
+        Only fires for legacy data (dict input with stray ``widget_type``).
+        New planner output never has this key.
         """
-        if self.type not in PLANNED_BLOCK_TYPES:
-            raise ValueError(
-                f"PlannedBlock.type={self.type!r} is not a valid block type. "
-                f"Valid types: {sorted(PLANNED_BLOCK_TYPES)}"
-            )
-        return self
+        if not isinstance(data, dict):
+            return data
+        widget_type = data.pop("widget_type", None)
+        if widget_type and data.get("type") == "interactive" and widget_type in _INTERACTIVE_WIDGET_NAMES:
+            brief = str(data.get("brief", "")).strip()
+            # Only prepend if the brief doesn't already start with any
+            # recognized widget prefix — don't double-stack.
+            already_prefixed = any(brief.lower().startswith(f"{w}:") for w in _INTERACTIVE_WIDGET_NAMES)
+            if not already_prefixed:
+                data["brief"] = f"{widget_type}: {brief}" if brief else f"{widget_type}:"
+        return data
 
 
 class IntakeChatMessage(BaseModel):

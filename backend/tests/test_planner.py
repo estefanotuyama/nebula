@@ -326,11 +326,51 @@ def test_planned_block_accepts_interactive_with_widget_in_brief():
 
 
 def test_planned_block_rejects_unknown_type():
-    """Type is a plain ``str`` on the JSON Schema; the model_validator on
-    PlannedBlock is the only thing rejecting hallucinated types. Without it
-    a bad type would reach SCHEMA_BY_TYPE and raise KeyError at dispatch."""
-    with pytest.raises(ValidationError, match="not a valid block type"):
+    """``type`` is a Literal enum, so Pydantic rejects unknown values at field
+    validation. This is also what OpenAI's grammar-decoder enforces at emit
+    time — bad values can't be emitted, but the Pydantic check covers any
+    code path that bypasses the LLM (test fixtures, persisted legacy data)."""
+    with pytest.raises(ValidationError):
         PlannedBlock(type="not_a_real_type", brief="something or other")
+
+
+def test_planned_block_folds_legacy_widget_type_into_brief():
+    """Backcompat: outlines stored before widget_type was removed have it as
+    a sibling field. The before-validator must fold it into the brief prefix
+    so the worker still picks the right widget on retry."""
+    pb = PlannedBlock.model_validate(
+        {
+            "type": "interactive",
+            "brief": "Walk through cost vs cache-hit-rate at p99.",
+            "widget_type": "slider_chart",
+        }
+    )
+    assert pb.brief == "slider_chart: Walk through cost vs cache-hit-rate at p99."
+
+
+def test_planned_block_legacy_fold_skips_when_brief_already_prefixed():
+    """Don't double-prefix if the saved brief already starts with a widget."""
+    pb = PlannedBlock.model_validate(
+        {
+            "type": "interactive",
+            "brief": "slider_chart: walk through the tradeoff.",
+            "widget_type": "slider_chart",
+        }
+    )
+    assert pb.brief == "slider_chart: walk through the tradeoff."
+
+
+def test_planned_block_legacy_fold_ignores_unknown_widget():
+    """A garbage widget_type from corrupted legacy data shouldn't pollute the
+    brief — drop it silently. The brief stays as-is."""
+    pb = PlannedBlock.model_validate(
+        {
+            "type": "interactive",
+            "brief": "Walk through the tradeoff.",
+            "widget_type": "not_a_widget",
+        }
+    )
+    assert pb.brief == "Walk through the tradeoff."
 
 
 def test_study_outline_rejects_too_many_prerequisites():

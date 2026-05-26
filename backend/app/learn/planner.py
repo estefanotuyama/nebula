@@ -11,6 +11,7 @@ from openai import (
     OpenAIError,
 )
 from opentelemetry import trace
+from pydantic import ValidationError
 
 from app.core.config import settings
 from app.core.exceptions import GenerationError
@@ -99,11 +100,18 @@ async def plan_study(
                 # Safety refusal — retrying won't change the outcome.
                 span.record_exception(e)
                 raise GenerationError("OpenAI planner output was blocked by content filters") from e
-            except OpenAIError as e:
+            except (OpenAIError, ValidationError) as e:
                 # Narrowed from `except Exception` so programming bugs
                 # (AttributeError, KeyError) surface immediately instead of
                 # being retried three times. OpenAIError is the SDK's base for
                 # APIError, APIConnectionError, RateLimitError, etc.
+                #
+                # ValidationError covers the case where OpenAI returns a
+                # response that's JSON-schema-valid but fails our Pydantic
+                # post-decode checks (e.g. a model_validator). With the type
+                # field re-promoted to Literal, this path is unlikely — but
+                # cheap to keep as defense-in-depth, and matches the same
+                # retry shape as transient API errors.
                 span.record_exception(e)
                 last_error = GenerationError(f"OpenAI planner API error: {e}")
                 logger.warning("OpenAI API error for planner (attempt %d): %s", attempt + 1, e)
