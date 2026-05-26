@@ -50,14 +50,20 @@ const SAMPLE_OUTLINE = {
   scope_summary: "Covers the layered model and packet flow.",
   core_insight: "Reliability is built on top of unreliable delivery.",
   prerequisites: ["basic networking vocabulary"],
+  preamble_blocks: [
+    { type: "text", brief: "Lead: frame why a layered model matters." },
+  ],
   sections: [
     {
       heading: "Why a layered model",
       color: "violet",
       learning_goal: "Explain why TCP/IP is split into layers.",
       concepts: ["abstraction", "modularity"],
-      suggested_blocks: ["text", "callout", "key_points"],
-      pedagogy_notes: "Establish motivation before mechanics.",
+      blocks: [
+        { type: "text", brief: "Motivate the layering with a concrete handoff scenario." },
+        { type: "callout", brief: "Define 'abstraction layer' as it's used here." },
+        { type: "key_points", brief: "Recap three reasons layering wins over a monolith." },
+      ],
     },
   ],
   estimated_block_count: 18,

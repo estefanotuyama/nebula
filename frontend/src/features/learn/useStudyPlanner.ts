@@ -14,15 +14,43 @@ export type SectionColor =
 
 // Server-side caps (enforced via Pydantic on the planner output and on
 // client-submitted outlines): max 8 sections, each section max 10 concepts /
-// 10 suggested_blocks. estimated_block_count between 10 and 40.
+// 8 planned blocks. estimated_block_count between 10 and 40.
 // Client trusts the server — no validation needed here.
+
+export type PlannedBlockType =
+  | "text"
+  | "callout"
+  | "key_points"
+  | "comparison"
+  | "timeline"
+  | "diagram"
+  | "formula"
+  | "code"
+  | "interactive"
+  | "quiz"
+  | "analogy"
+  | "worked_example"
+  | "misconception"
+  | "predict_reveal"
+
+export type InteractiveWidgetType =
+  | "slider_chart"
+  | "toggle_comparison"
+  | "input_output"
+  | "step_simulator"
+
+export interface PlannedBlock {
+  type: PlannedBlockType
+  brief: string
+  widget_type?: InteractiveWidgetType | null
+}
+
 export interface OutlineSection {
   heading: string
   color: SectionColor
   learning_goal: string
   concepts: string[]
-  suggested_blocks: string[]
-  pedagogy_notes: string
+  blocks: PlannedBlock[]
 }
 
 export interface StudyOutline {
@@ -30,6 +58,7 @@ export interface StudyOutline {
   scope_summary: string
   core_insight: string
   prerequisites: string[]
+  preamble_blocks: PlannedBlock[]
   sections: OutlineSection[]
   estimated_block_count: number
 }
