@@ -5,7 +5,12 @@ from pydantic import ValidationError
 
 from app.core.exceptions import GenerationError
 from app.learn.planner import plan_study
-from app.learn.schemas import IntakeChatMessage, OutlineSection, StudyOutline
+from app.learn.schemas import (
+    IntakeChatMessage,
+    OutlineSection,
+    PlannedBlock,
+    StudyOutline,
+)
 
 
 def _configure_settings(mock_settings):
@@ -22,14 +27,36 @@ def _sample_outline() -> StudyOutline:
         scope_summary="Covers 1NF, 2NF, 3NF.",
         core_insight="Every fact lives in exactly one place.",
         prerequisites=["SQL basics"],
+        preamble_blocks=[
+            PlannedBlock(
+                type="text",
+                brief="Lead: define normalization and motivate why it matters before any formalism.",
+            ),
+            PlannedBlock(
+                type="key_points",
+                brief="Overview the three normal forms covered by this study.",
+            ),
+        ],
         sections=[
             OutlineSection(
                 heading="Why normalize",
                 color="violet",
                 learning_goal="Explain update anomalies.",
                 concepts=["redundancy", "anomalies"],
-                suggested_blocks=["text", "comparison", "key_points"],
-                pedagogy_notes="Motivation before formalism.",
+                blocks=[
+                    PlannedBlock(
+                        type="text",
+                        brief="Explain redundancy with a concrete duplicated-row example.",
+                    ),
+                    PlannedBlock(
+                        type="comparison",
+                        brief="Contrast denormalized vs normalized schemas on update behavior.",
+                    ),
+                    PlannedBlock(
+                        type="key_points",
+                        brief="Summarize the three anomalies redundancy causes.",
+                    ),
+                ],
             )
         ],
         estimated_block_count=18,
@@ -180,14 +207,20 @@ async def test_plan_study_fallback_parses_unparsed_response(mock_genai):
         assert mock_generate.call_count == 1
 
 
+def _planned_block(
+    block_type: str = "text",
+    brief: str = "Cover the load-bearing concept clearly.",
+) -> PlannedBlock:
+    return PlannedBlock(type=block_type, brief=brief)
+
+
 def _section_kwargs(**overrides):
     base = {
         "heading": "Why normalize",
         "color": "violet",
         "learning_goal": "Explain update anomalies.",
         "concepts": ["redundancy", "anomalies"],
-        "suggested_blocks": ["text", "comparison"],
-        "pedagogy_notes": "Motivation before formalism.",
+        "blocks": [_planned_block("text"), _planned_block("comparison")],
     }
     base.update(overrides)
     return base
@@ -199,6 +232,7 @@ def _outline_kwargs(**overrides):
         "scope_summary": "Covers 1NF, 2NF, 3NF.",
         "core_insight": "Every fact lives in exactly one place.",
         "prerequisites": ["SQL basics"],
+        "preamble_blocks": [_planned_block("text", "Lead: introduce normalization.")],
         "sections": [OutlineSection(**_section_kwargs())],
         "estimated_block_count": 18,
     }
@@ -228,10 +262,43 @@ def test_outline_section_rejects_more_than_ten_concepts():
         OutlineSection(**section_kwargs)
 
 
-def test_outline_section_rejects_more_than_ten_suggested_blocks():
-    section_kwargs = _section_kwargs(suggested_blocks=[f"block_{i}" for i in range(11)])
+def test_outline_section_rejects_more_than_eight_planned_blocks():
+    section_kwargs = _section_kwargs(blocks=[_planned_block("text") for _ in range(9)])
     with pytest.raises(ValidationError):
         OutlineSection(**section_kwargs)
+
+
+def test_study_outline_rejects_more_than_four_preamble_blocks():
+    with pytest.raises(ValidationError):
+        StudyOutline(**_outline_kwargs(preamble_blocks=[_planned_block("text") for _ in range(5)]))
+
+
+def test_planned_block_accepts_non_interactive_without_widget_type():
+    pb = PlannedBlock(type="text", brief="Cover the basics clearly.")
+    assert pb.widget_type is None
+
+
+def test_planned_block_accepts_interactive_with_widget_type():
+    pb = PlannedBlock(
+        type="interactive",
+        brief="A slider over sample size n.",
+        widget_type="slider_chart",
+    )
+    assert pb.widget_type == "slider_chart"
+
+
+def test_planned_block_rejects_interactive_without_widget_type():
+    with pytest.raises(ValidationError, match="widget_type is required"):
+        PlannedBlock(type="interactive", brief="A slider over sample size n.")
+
+
+def test_planned_block_rejects_widget_type_on_non_interactive():
+    with pytest.raises(ValidationError, match="must be omitted"):
+        PlannedBlock(
+            type="text",
+            brief="Cover the basics clearly.",
+            widget_type="slider_chart",
+        )
 
 
 def test_study_outline_rejects_too_many_prerequisites():

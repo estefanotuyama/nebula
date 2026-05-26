@@ -2,9 +2,85 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 SectionColor = Literal["emerald", "amber", "rose", "cyan", "violet", "slate"]
+
+# Block types the planner is allowed to plan. Excludes:
+# - "heading" — synthesized by the orchestrator from section.heading + color
+#   (no LLM call needed; planning it would waste a call).
+# - "image_ref" — slides-path only; topic studies have no slide source.
+PlannedBlockType = Literal[
+    "text",
+    "callout",
+    "key_points",
+    "comparison",
+    "timeline",
+    "diagram",
+    "formula",
+    "code",
+    "interactive",
+    "quiz",
+    "analogy",
+    "worked_example",
+    "misconception",
+    "predict_reveal",
+]
+
+InteractiveWidgetType = Literal[
+    "slider_chart",
+    "toggle_comparison",
+    "input_output",
+    "step_simulator",
+]
+
+
+class PlannedBlock(BaseModel):
+    """One block the planner has committed to producing.
+
+    The (type, brief) pair is the load-bearing planner decision. The orchestrator
+    dispatches one worker call per planned block; the worker fills the brief
+    using a narrow Pydantic schema specific to ``type``.
+    """
+
+    type: PlannedBlockType = Field(
+        description=(
+            "The block variant to render. Choose deliberately — this is "
+            "pedagogical structure, not a styling hint."
+        )
+    )
+    brief: str = Field(
+        min_length=10,
+        max_length=240,
+        description=(
+            "One-sentence specification of what this block should cover and "
+            "why it belongs here. Concrete and specific (name the concept, "
+            "the contrast, the misconception). The renderer treats this as "
+            "its assignment, so vague briefs produce vague blocks."
+        ),
+    )
+    widget_type: InteractiveWidgetType | None = Field(
+        default=None,
+        description=(
+            "Required when type='interactive'. Picks which widget the "
+            "renderer builds. Omit for all other block types."
+        ),
+    )
+
+    @model_validator(mode="after")
+    def _check_widget_type_matches_block_type(self) -> PlannedBlock:
+        """Enforce decision #8.3: widget_type is required iff type='interactive'.
+
+        Without this check, a planner could emit ``type='interactive',
+        widget_type=None`` and the worker would have to guess which widget
+        shape to build — burning tokens and risking a config mismatch caught
+        only at the rendered-block validator. We fail at planner-output time.
+        """
+        if self.type == "interactive" and self.widget_type is None:
+            raise ValueError("widget_type is required when type='interactive'")
+        if self.type != "interactive" and self.widget_type is not None:
+            raise ValueError(f"widget_type must be omitted when type={self.type!r}")
+        return self
 
 
 class IntakeChatMessage(BaseModel):
@@ -46,21 +122,14 @@ class OutlineSection(BaseModel):
             "if you need more, split the section."
         ),
     )
-    suggested_blocks: list[str] = Field(
+    blocks: list[PlannedBlock] = Field(
         min_length=1,
-        max_length=10,
+        max_length=8,
         description=(
-            "Block types to render for this section, e.g. 'callout', "
-            "'worked_example', 'quiz'. Strong recommendation for the renderer."
-        ),
-    )
-    pedagogy_notes: str = Field(
-        min_length=1,
-        max_length=500,
-        description=(
-            "Internal notes for the renderer: which engagement block this "
-            "section uses and why, misconceptions to surface, etc. "
-            "Not shown to the student."
+            "Ordered list of blocks to render for this section. Each entry "
+            "is a (type, brief) pair that the renderer treats as authoritative. "
+            "The heading block is synthesized automatically from "
+            "section.heading + color — do NOT include it here."
         ),
     )
 
@@ -92,6 +161,15 @@ class StudyOutline(BaseModel):
         description=(
             "Concepts the student is assumed to already know. The renderer may "
             "reference but will not teach these."
+        ),
+    )
+    preamble_blocks: list[PlannedBlock] = Field(
+        min_length=1,
+        max_length=4,
+        description=(
+            "Ordered opening blocks of the study (before the first section). "
+            "Typically: lead text → key_points overview → definition callout "
+            "(if the topic has a load-bearing term). At most 4."
         ),
     )
     sections: list[OutlineSection] = Field(

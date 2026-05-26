@@ -10,22 +10,29 @@ const OUTLINE: StudyOutline = {
   scope_summary: "Covers 1NF, 2NF, 3NF.",
   core_insight: "Every fact lives in exactly one place.",
   prerequisites: ["SQL basics"],
+  preamble_blocks: [
+    { type: "text", brief: "Lead: motivate why normalization matters." },
+  ],
   sections: [
     {
       heading: "Why normalize",
       color: "violet",
       learning_goal: "Explain update anomalies.",
       concepts: ["redundancy", "anomalies"],
-      suggested_blocks: ["text", "callout"],
-      pedagogy_notes: "Motivation first.",
+      blocks: [
+        { type: "text", brief: "Walk through a duplicated-row anomaly." },
+        { type: "callout", brief: "Define 'update anomaly'." },
+      ],
     },
     {
       heading: "First normal form",
       color: "cyan",
       learning_goal: "Recognize atomic columns.",
       concepts: ["atomicity"],
-      suggested_blocks: ["text", "comparison"],
-      pedagogy_notes: "Show before/after table.",
+      blocks: [
+        { type: "text", brief: "Define atomicity with a concrete example." },
+        { type: "comparison", brief: "Contrast atomic vs non-atomic columns." },
+      ],
     },
   ],
   estimated_block_count: 18,

@@ -13,13 +13,14 @@ class Settings(BaseSettings):
     GEMINI_MODEL: str = "gemini-2.5-flash"
     GEMINI_TEMPERATURE: float = 0.0
     GEMINI_MAX_OUTPUT_TOKENS: int = 65536
-    # Per-section calls are bounded to ~8 blocks (see SectionBlocks). At a
-    # generous ~1k tokens/block + thinking + schema overhead, ~12k is plenty;
-    # capping smaller turns a runaway from a $0.50 / 30s burn into a fast fail.
-    GEMINI_SECTION_MAX_OUTPUT_TOKENS: int = 12288
+    # Per-block worker calls (orchestrator-worker pipeline). Each worker emits
+    # exactly one block, schema-bounded to a handful of fields, so 1500 is
+    # comfortable headroom even for the largest block (worked_example with
+    # 2 subgoals x 3 steps). Tighter caps turn runaway emissions into
+    # fast-fail signals rather than full-budget burns.
+    GEMINI_WORKER_MAX_OUTPUT_TOKENS: int = 1500
     GEMINI_THINKING_BUDGET: int = 1024
     GEMINI_PLANNER_THINKING_BUDGET: int = 1024
-    GEMINI_SECTION_THINKING_BUDGET: int = 512
     GENERATION_FANOUT_CONCURRENCY: int = 4
     SUPABASE_URL: str = ""
     SUPABASE_SECRET_KEY: str = ""

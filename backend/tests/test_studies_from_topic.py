@@ -92,14 +92,20 @@ async def test_create_study_from_topic_persists_outline(
         "scope_summary": "Covers 1NF, 2NF, 3NF with examples.",
         "core_insight": "Every fact lives in exactly one place.",
         "prerequisites": ["SQL basics"],
+        "preamble_blocks": [
+            {"type": "text", "brief": "Lead: introduce normalization and why it matters."},
+        ],
         "sections": [
             {
                 "heading": "Why normalize",
                 "color": "violet",
                 "learning_goal": "Explain update anomalies.",
                 "concepts": ["redundancy", "anomalies"],
-                "suggested_blocks": ["text", "comparison", "key_points"],
-                "pedagogy_notes": "Open with motivation, not formalism.",
+                "blocks": [
+                    {"type": "text", "brief": "Explain redundancy with a concrete example."},
+                    {"type": "comparison", "brief": "Contrast denormalized vs normalized update behavior."},
+                    {"type": "key_points", "brief": "Summarize the three anomalies redundancy causes."},
+                ],
             }
         ],
         "estimated_block_count": 18,
@@ -133,14 +139,14 @@ async def test_create_study_from_topic_rejects_oversized_client_outline(
         "color": "violet",
         "learning_goal": "Learn the thing.",
         "concepts": ["a", "b"],
-        "suggested_blocks": ["text"],
-        "pedagogy_notes": "Notes.",
+        "blocks": [{"type": "text", "brief": "Cover the load-bearing concept."}],
     }
     outline = {
         "title": "Oversized",
         "scope_summary": "x",
         "core_insight": "y",
         "prerequisites": [],
+        "preamble_blocks": [{"type": "text", "brief": "Lead text."}],
         "sections": [section_template] * 9,
         "estimated_block_count": 30,
     }
