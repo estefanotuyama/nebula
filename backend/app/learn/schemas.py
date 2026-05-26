@@ -11,12 +11,15 @@ SectionColor = Literal["emerald", "amber", "rose", "cyan", "violet", "slate"]
 #   (no LLM call needed; planning it would waste a call).
 # - "image_ref" — slides-path only; topic studies have no slide source.
 #
-# Kept as a plain ``frozenset`` (not a Pydantic ``Literal``) because emitting
-# this as a 14-value enum *inside* a nested array of objects pushes Gemini's
-# constraint compiler past its "too many states for serving" budget. The
-# prompt lists the valid types and a ``model_validator`` rejects anything
-# outside the set at parse time — schema-level enforcement at the cost of a
-# broken planner is the wrong trade.
+# Kept as a ``frozenset`` (not a Pydantic ``Literal``) so this is the single
+# source of truth for what counts as a valid block type — one place to add a
+# new type, one place that rejects unknowns. The companion ``SCHEMA_BY_TYPE``
+# dispatch table in ``app/generation/workers`` reads from this set so the two
+# can't drift (see ``test_schema_by_type_covers_every_planned_block_type``).
+# Historically the Literal-in-array shape also overflowed Gemini's constraint
+# compiler on the planner schema; that's no longer the path (planner uses
+# OpenAI Structured Outputs) but the frozenset+validator pattern stands on
+# its own merits.
 PLANNED_BLOCK_TYPES: frozenset[str] = frozenset(
     {
         "text",
@@ -36,8 +39,9 @@ PLANNED_BLOCK_TYPES: frozenset[str] = frozenset(
     }
 )
 
-# Public alias — kept as ``str`` so type hints downstream stay readable, but
-# the *actual* schema constraint is enforced by the validator below.
+# Public alias — kept as ``str`` so type hints downstream stay readable; the
+# actual valid-set constraint lives in ``PLANNED_BLOCK_TYPES`` and is enforced
+# by the ``model_validator`` below.
 PlannedBlockType = str
 
 InteractiveWidgetType = Literal[
@@ -58,8 +62,9 @@ class PlannedBlock(BaseModel):
     For ``type='interactive'`` blocks the brief must start with the widget
     name (e.g. ``"slider_chart: walk through the cost-vs-cache tradeoff"``).
     The interactive worker parses the prefix to pick the widget shape — we
-    don't carry a separate ``widget_type`` field because a nullable enum
-    inside a deeply nested array overflows Gemini's constraint compiler.
+    don't carry a separate ``widget_type`` field because the brief already
+    has to convey what the widget should do, and a dedicated nullable enum
+    adds schema surface for zero information gain.
     """
 
     type: str = Field(
@@ -89,10 +94,11 @@ class PlannedBlock(BaseModel):
     def _check_type_in_valid_set(self) -> PlannedBlock:
         """Reject planner output whose ``type`` is not in the known set.
 
-        We took ``type`` off the JSON Schema (see ``PLANNED_BLOCK_TYPES`` note)
-        so this is the only line of defence — without it a hallucinated type
-        would propagate to ``SCHEMA_BY_TYPE`` and raise ``KeyError`` at
-        worker dispatch time. Failing here is cheaper and more legible.
+        Since ``type`` is typed as ``str`` (not a ``Literal``) the JSON Schema
+        carries no enum constraint, so this validator is the only line of
+        defence — without it a hallucinated type would propagate to
+        ``SCHEMA_BY_TYPE`` and raise ``KeyError`` at worker dispatch time.
+        Failing here is cheaper and more legible.
         """
         if self.type not in PLANNED_BLOCK_TYPES:
             raise ValueError(

@@ -32,9 +32,11 @@ class Settings(BaseSettings):
     # ("too many states for serving"). Workers stay on Gemini — their schemas
     # are flat and small. gpt-4.1-mini is the cost/capability sweet spot for
     # the planner's deliberation; bump to gpt-4.1 if outline quality slips.
-    OPENAI_PLANNER_MODEL: str = "gpt-4.1-mini"
-    OPENAI_PLANNER_TEMPERATURE: float = 0.0
-    OPENAI_PLANNER_MAX_TOKENS: int = 8192
+    # Naming mirrors CHAT_* (domain-prefixed, no provider) — both happen to
+    # live on OpenAI today but the setting names shouldn't presume that.
+    PLANNER_MODEL: str = "gpt-4.1-mini"
+    PLANNER_TEMPERATURE: float = 0.0
+    PLANNER_MAX_TOKENS: int = 8192
     PHOENIX_ENABLED: bool = False
     PHOENIX_ENDPOINT: str = "http://localhost:6006/v1/traces"
 

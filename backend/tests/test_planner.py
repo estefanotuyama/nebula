@@ -1,6 +1,7 @@
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from openai import ContentFilterFinishReasonError, LengthFinishReasonError, OpenAIError
 from pydantic import ValidationError
 
 from app.core.exceptions import GenerationError
@@ -15,9 +16,9 @@ from app.learn.schemas import (
 
 def _configure_settings(mock_settings):
     mock_settings.OPENAI_API_KEY = "test-key"
-    mock_settings.OPENAI_PLANNER_MODEL = "gpt-4.1-mini"
-    mock_settings.OPENAI_PLANNER_TEMPERATURE = 0.0
-    mock_settings.OPENAI_PLANNER_MAX_TOKENS = 8192
+    mock_settings.PLANNER_MODEL = "gpt-4.1-mini"
+    mock_settings.PLANNER_TEMPERATURE = 0.0
+    mock_settings.PLANNER_MAX_TOKENS = 8192
 
 
 def _sample_outline() -> StudyOutline:
@@ -158,7 +159,7 @@ async def test_plan_study_wraps_api_errors(mock_openai):
     """Permanent API errors retry up to the helper's max, then surface."""
     with patch("app.learn.planner.settings") as mock_settings:
         _configure_settings(mock_settings)
-        mock_openai.chat.completions.parse.side_effect = RuntimeError("boom")
+        mock_openai.chat.completions.parse.side_effect = OpenAIError("boom")
 
         with (
             patch("app.learn.planner.asyncio.sleep", new=AsyncMock()),
@@ -179,7 +180,7 @@ async def test_plan_study_retries_transient_errors(mock_openai):
         outline = _sample_outline()
         ok = _make_completion(parsed=outline)
 
-        mock_openai.chat.completions.parse.side_effect = [RuntimeError("flap"), ok]
+        mock_openai.chat.completions.parse.side_effect = [OpenAIError("flap"), ok]
 
         with patch("app.learn.planner.asyncio.sleep", new=AsyncMock()):
             result = await plan_study(
@@ -189,6 +190,21 @@ async def test_plan_study_retries_transient_errors(mock_openai):
 
         assert result.title == "Database Normalization"
         assert mock_openai.chat.completions.parse.call_count == 2
+
+
+@pytest.mark.asyncio
+async def test_plan_study_propagates_non_openai_exceptions(mock_openai):
+    """Programming bugs (AttributeError, etc.) must propagate immediately,
+    not get retried three times. The narrowed ``except OpenAIError`` makes
+    this guarantee explicit; pin it with a test."""
+    with patch("app.learn.planner.settings") as mock_settings:
+        _configure_settings(mock_settings)
+        mock_openai.chat.completions.parse.side_effect = AttributeError("typo somewhere")
+
+        with pytest.raises(AttributeError):
+            await plan_study([IntakeChatMessage(role="user", content="x")], "en")
+
+        assert mock_openai.chat.completions.parse.call_count == 1
 
 
 @pytest.mark.asyncio
@@ -205,6 +221,37 @@ async def test_plan_study_surfaces_refusal(mock_openai):
 
         assert "refused" in exc_info.value.message
         # One call, no retries — refusals are sticky.
+        assert mock_openai.chat.completions.parse.call_count == 1
+
+
+@pytest.mark.asyncio
+async def test_plan_study_fails_loud_on_max_tokens(mock_openai):
+    """LengthFinishReasonError = output exceeded max_tokens. Retrying with
+    the same cap won't change anything — fail immediately so the operator
+    knows to raise the limit."""
+    with patch("app.learn.planner.settings") as mock_settings:
+        _configure_settings(mock_settings)
+        mock_openai.chat.completions.parse.side_effect = LengthFinishReasonError(completion=MagicMock())
+
+        with pytest.raises(GenerationError) as exc_info:
+            await plan_study([IntakeChatMessage(role="user", content="x")], "en")
+
+        assert "max_tokens" in exc_info.value.message
+        assert mock_openai.chat.completions.parse.call_count == 1
+
+
+@pytest.mark.asyncio
+async def test_plan_study_fails_loud_on_content_filter(mock_openai):
+    """ContentFilterFinishReasonError = safety system blocked the output.
+    Retrying won't change the verdict — fail immediately."""
+    with patch("app.learn.planner.settings") as mock_settings:
+        _configure_settings(mock_settings)
+        mock_openai.chat.completions.parse.side_effect = ContentFilterFinishReasonError()
+
+        with pytest.raises(GenerationError) as exc_info:
+            await plan_study([IntakeChatMessage(role="user", content="x")], "en")
+
+        assert "content filters" in exc_info.value.message
         assert mock_openai.chat.completions.parse.call_count == 1
 
 
@@ -279,8 +326,9 @@ def test_planned_block_accepts_interactive_with_widget_in_brief():
 
 
 def test_planned_block_rejects_unknown_type():
-    """Type is enforced by model_validator now (not Literal) because the
-    Literal made the planner schema overflow Gemini's constraint compiler."""
+    """Type is a plain ``str`` on the JSON Schema; the model_validator on
+    PlannedBlock is the only thing rejecting hallucinated types. Without it
+    a bad type would reach SCHEMA_BY_TYPE and raise KeyError at dispatch."""
     with pytest.raises(ValidationError, match="not a valid block type"):
         PlannedBlock(type="not_a_real_type", brief="something or other")
 

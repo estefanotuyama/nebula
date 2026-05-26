@@ -8,6 +8,7 @@ from openai import (
     AsyncOpenAI,
     ContentFilterFinishReasonError,
     LengthFinishReasonError,
+    OpenAIError,
 )
 from opentelemetry import trace
 
@@ -76,19 +77,19 @@ async def plan_study(
         with tracer.start_as_current_span("openai.planner") as span:
             span.set_attribute("llm.label", "planner")
             span.set_attribute("llm.provider", "openai")
-            span.set_attribute("llm.model", settings.OPENAI_PLANNER_MODEL)
+            span.set_attribute("llm.model", settings.PLANNER_MODEL)
             span.set_attribute("llm.attempt", attempt + 1)
 
             try:
                 completion = await client.chat.completions.parse(
-                    model=settings.OPENAI_PLANNER_MODEL,
+                    model=settings.PLANNER_MODEL,
                     messages=[
                         {"role": "system", "content": system_prompt},
                         {"role": "user", "content": user_message},
                     ],
                     response_format=StudyOutline,
-                    temperature=settings.OPENAI_PLANNER_TEMPERATURE,
-                    max_tokens=settings.OPENAI_PLANNER_MAX_TOKENS,
+                    temperature=settings.PLANNER_TEMPERATURE,
+                    max_tokens=settings.PLANNER_MAX_TOKENS,
                 )
             except LengthFinishReasonError as e:
                 # Token cap hit — retrying with the same cap won't help.
@@ -98,10 +99,11 @@ async def plan_study(
                 # Safety refusal — retrying won't change the outcome.
                 span.record_exception(e)
                 raise GenerationError("OpenAI planner output was blocked by content filters") from e
-            except Exception as e:
-                # Network / 5xx / rate-limit / transient anything — retry.
-                # LengthFinishReasonError and ContentFilterFinishReasonError
-                # are caught above and fail fast.
+            except OpenAIError as e:
+                # Narrowed from `except Exception` so programming bugs
+                # (AttributeError, KeyError) surface immediately instead of
+                # being retried three times. OpenAIError is the SDK's base for
+                # APIError, APIConnectionError, RateLimitError, etc.
                 span.record_exception(e)
                 last_error = GenerationError(f"OpenAI planner API error: {e}")
                 logger.warning("OpenAI API error for planner (attempt %d): %s", attempt + 1, e)
