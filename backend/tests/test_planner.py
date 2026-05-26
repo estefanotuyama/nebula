@@ -263,32 +263,25 @@ def test_study_outline_rejects_more_than_four_preamble_blocks():
         StudyOutline(**_outline_kwargs(preamble_blocks=[_planned_block("text") for _ in range(5)]))
 
 
-def test_planned_block_accepts_non_interactive_without_widget_type():
+def test_planned_block_accepts_known_type():
     pb = PlannedBlock(type="text", brief="Cover the basics clearly.")
-    assert pb.widget_type is None
+    assert pb.type == "text"
 
 
-def test_planned_block_accepts_interactive_with_widget_type():
+def test_planned_block_accepts_interactive_with_widget_in_brief():
+    """Interactive blocks encode widget_type in the brief prefix, not a field."""
     pb = PlannedBlock(
         type="interactive",
-        brief="A slider over sample size n.",
-        widget_type="slider_chart",
+        brief="slider_chart: walk through cost vs cache-hit-rate at p99.",
     )
-    assert pb.widget_type == "slider_chart"
+    assert pb.type == "interactive"
 
 
-def test_planned_block_rejects_interactive_without_widget_type():
-    with pytest.raises(ValidationError, match="widget_type is required"):
-        PlannedBlock(type="interactive", brief="A slider over sample size n.")
-
-
-def test_planned_block_rejects_widget_type_on_non_interactive():
-    with pytest.raises(ValidationError, match="must be omitted"):
-        PlannedBlock(
-            type="text",
-            brief="Cover the basics clearly.",
-            widget_type="slider_chart",
-        )
+def test_planned_block_rejects_unknown_type():
+    """Type is enforced by model_validator now (not Literal) because the
+    Literal made the planner schema overflow Gemini's constraint compiler."""
+    with pytest.raises(ValidationError, match="not a valid block type"):
+        PlannedBlock(type="not_a_real_type", brief="something or other")
 
 
 def test_study_outline_rejects_too_many_prerequisites():

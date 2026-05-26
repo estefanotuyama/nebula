@@ -10,22 +10,35 @@ SectionColor = Literal["emerald", "amber", "rose", "cyan", "violet", "slate"]
 # - "heading" — synthesized by the orchestrator from section.heading + color
 #   (no LLM call needed; planning it would waste a call).
 # - "image_ref" — slides-path only; topic studies have no slide source.
-PlannedBlockType = Literal[
-    "text",
-    "callout",
-    "key_points",
-    "comparison",
-    "timeline",
-    "diagram",
-    "formula",
-    "code",
-    "interactive",
-    "quiz",
-    "analogy",
-    "worked_example",
-    "misconception",
-    "predict_reveal",
-]
+#
+# Kept as a plain ``frozenset`` (not a Pydantic ``Literal``) because emitting
+# this as a 14-value enum *inside* a nested array of objects pushes Gemini's
+# constraint compiler past its "too many states for serving" budget. The
+# prompt lists the valid types and a ``model_validator`` rejects anything
+# outside the set at parse time — schema-level enforcement at the cost of a
+# broken planner is the wrong trade.
+PLANNED_BLOCK_TYPES: frozenset[str] = frozenset(
+    {
+        "text",
+        "callout",
+        "key_points",
+        "comparison",
+        "timeline",
+        "diagram",
+        "formula",
+        "code",
+        "interactive",
+        "quiz",
+        "analogy",
+        "worked_example",
+        "misconception",
+        "predict_reveal",
+    }
+)
+
+# Public alias — kept as ``str`` so type hints downstream stay readable, but
+# the *actual* schema constraint is enforced by the validator below.
+PlannedBlockType = str
 
 InteractiveWidgetType = Literal[
     "slider_chart",
@@ -41,12 +54,21 @@ class PlannedBlock(BaseModel):
     The (type, brief) pair is the load-bearing planner decision. The orchestrator
     dispatches one worker call per planned block; the worker fills the brief
     using a narrow Pydantic schema specific to ``type``.
+
+    For ``type='interactive'`` blocks the brief must start with the widget
+    name (e.g. ``"slider_chart: walk through the cost-vs-cache tradeoff"``).
+    The interactive worker parses the prefix to pick the widget shape — we
+    don't carry a separate ``widget_type`` field because a nullable enum
+    inside a deeply nested array overflows Gemini's constraint compiler.
     """
 
-    type: PlannedBlockType = Field(
+    type: str = Field(
         description=(
             "The block variant to render. Choose deliberately — this is "
-            "pedagogical structure, not a styling hint."
+            "pedagogical structure, not a styling hint. Must be one of: "
+            "text, callout, key_points, comparison, timeline, diagram, "
+            "formula, code, interactive, quiz, analogy, worked_example, "
+            "misconception, predict_reveal."
         )
     )
     brief: str = Field(
@@ -55,30 +77,28 @@ class PlannedBlock(BaseModel):
             "why it belongs here. Concrete and specific (name the concept, "
             "the contrast, the misconception). The renderer treats this as "
             "its assignment, so vague briefs produce vague blocks. Aim for "
-            "10-240 characters; the prompt enforces this softly."
-        ),
-    )
-    widget_type: InteractiveWidgetType | None = Field(
-        default=None,
-        description=(
-            "Required when type='interactive'. Picks which widget the "
-            "renderer builds. Omit for all other block types."
+            "10-240 characters; the prompt enforces this softly.\n"
+            "For type='interactive' blocks, START the brief with the widget "
+            "name followed by ': ' — one of slider_chart, toggle_comparison, "
+            "input_output, step_simulator. Example: "
+            '"slider_chart: walk through cost vs cache-hit-rate."'
         ),
     )
 
     @model_validator(mode="after")
-    def _check_widget_type_matches_block_type(self) -> PlannedBlock:
-        """Enforce decision #8.3: widget_type is required iff type='interactive'.
+    def _check_type_in_valid_set(self) -> PlannedBlock:
+        """Reject planner output whose ``type`` is not in the known set.
 
-        Without this check, a planner could emit ``type='interactive',
-        widget_type=None`` and the worker would have to guess which widget
-        shape to build — burning tokens and risking a config mismatch caught
-        only at the rendered-block validator. We fail at planner-output time.
+        We took ``type`` off the JSON Schema (see ``PLANNED_BLOCK_TYPES`` note)
+        so this is the only line of defence — without it a hallucinated type
+        would propagate to ``SCHEMA_BY_TYPE`` and raise ``KeyError`` at
+        worker dispatch time. Failing here is cheaper and more legible.
         """
-        if self.type == "interactive" and self.widget_type is None:
-            raise ValueError("widget_type is required when type='interactive'")
-        if self.type != "interactive" and self.widget_type is not None:
-            raise ValueError(f"widget_type must be omitted when type={self.type!r}")
+        if self.type not in PLANNED_BLOCK_TYPES:
+            raise ValueError(
+                f"PlannedBlock.type={self.type!r} is not a valid block type. "
+                f"Valid types: {sorted(PLANNED_BLOCK_TYPES)}"
+            )
         return self
 
 

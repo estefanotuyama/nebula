@@ -62,16 +62,19 @@ def _ctx() -> WorkerContext:
 
 
 def test_schema_by_type_covers_every_planned_block_type():
-    """Every ``PlannedBlockType`` literal must map to a Pydantic class."""
-    from typing import get_args
+    """Every value in ``PLANNED_BLOCK_TYPES`` must map to a Pydantic class.
 
-    from app.learn.schemas import PlannedBlockType
+    The validator-enforced ``frozenset`` is the canonical source after the
+    Literal demotion (see schemas.py). Adding a new block type requires both
+    a ``PLANNED_BLOCK_TYPES`` entry AND a ``SCHEMA_BY_TYPE`` entry.
+    """
+    from app.learn.schemas import PLANNED_BLOCK_TYPES
 
-    declared_types = set(get_args(PlannedBlockType))
     dispatch_types = set(SCHEMA_BY_TYPE.keys())
-    assert declared_types == dispatch_types, (
-        f"SCHEMA_BY_TYPE is out of sync with PlannedBlockType. "
-        f"Missing: {declared_types - dispatch_types}. Extra: {dispatch_types - declared_types}."
+    assert dispatch_types == PLANNED_BLOCK_TYPES, (
+        f"SCHEMA_BY_TYPE is out of sync with PLANNED_BLOCK_TYPES. "
+        f"Missing: {PLANNED_BLOCK_TYPES - dispatch_types}. "
+        f"Extra: {dispatch_types - PLANNED_BLOCK_TYPES}."
     )
 
 
