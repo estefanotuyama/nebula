@@ -57,17 +57,12 @@ def test_study_content_schema_has_no_discriminator():
     assert '"oneOf"' not in s
 
 
-def test_study_outline_schema_accepted_by_genai_config():
-    """The planner uses StudyOutline as its response_schema. This catches
-    the class of bug that surfaced after PR #84: a planner schema that
-    constructs locally but produces "too many states for serving" at the
-    Gemini compiler. Client-side construction is still a useful first gate
-    (rejects oneOf/discriminator immediately) — but is NOT a guarantee
-    against state explosion server-side; that needs a live smoke."""
+def test_study_outline_schema_has_no_disallowed_keys():
+    """The planner uses StudyOutline as its OpenAI Structured Outputs
+    response_format. OpenAI strict mode also rejects ``oneOf`` (it allows
+    only ``anyOf``); keep the structural guarantee even though the planner
+    no longer goes through google-genai (Gemini's grammar compiler couldn't
+    handle the nested-array + literal-enum shape — see app/learn/planner.py)."""
     s = _schema_json(StudyOutline)
     assert "discriminator" not in s
     assert '"oneOf"' not in s
-    types.GenerateContentConfig(
-        response_mime_type="application/json",
-        response_schema=StudyOutline,
-    )

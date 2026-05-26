@@ -20,7 +20,6 @@ class Settings(BaseSettings):
     # fast-fail signals rather than full-budget burns.
     GEMINI_WORKER_MAX_OUTPUT_TOKENS: int = 1500
     GEMINI_THINKING_BUDGET: int = 1024
-    GEMINI_PLANNER_THINKING_BUDGET: int = 1024
     GENERATION_FANOUT_CONCURRENCY: int = 4
     SUPABASE_URL: str = ""
     SUPABASE_SECRET_KEY: str = ""
@@ -28,6 +27,14 @@ class Settings(BaseSettings):
     OPENAI_API_KEY: str = ""
     CHAT_MODEL: str = "gpt-4o-mini"
     CHAT_TEMPERATURE: float = 0.7
+    # OpenAI runs the planner via Structured Outputs because Gemini's grammar
+    # compiler can't handle StudyOutline's nested-array + literal-enum shape
+    # ("too many states for serving"). Workers stay on Gemini — their schemas
+    # are flat and small. gpt-4.1-mini is the cost/capability sweet spot for
+    # the planner's deliberation; bump to gpt-4.1 if outline quality slips.
+    OPENAI_PLANNER_MODEL: str = "gpt-4.1-mini"
+    OPENAI_PLANNER_TEMPERATURE: float = 0.0
+    OPENAI_PLANNER_MAX_TOKENS: int = 8192
     PHOENIX_ENABLED: bool = False
     PHOENIX_ENDPOINT: str = "http://localhost:6006/v1/traces"
 

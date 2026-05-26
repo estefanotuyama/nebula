@@ -14,11 +14,10 @@ from app.learn.schemas import (
 
 
 def _configure_settings(mock_settings):
-    mock_settings.GEMINI_API_KEY = "test-key"
-    mock_settings.GEMINI_MODEL = "gemini-2.5-flash"
-    mock_settings.GEMINI_TEMPERATURE = 0.0
-    mock_settings.GEMINI_MAX_OUTPUT_TOKENS = 65536
-    mock_settings.GEMINI_PLANNER_THINKING_BUDGET = 4096
+    mock_settings.OPENAI_API_KEY = "test-key"
+    mock_settings.OPENAI_PLANNER_MODEL = "gpt-4.1-mini"
+    mock_settings.OPENAI_PLANNER_TEMPERATURE = 0.0
+    mock_settings.OPENAI_PLANNER_MAX_TOKENS = 8192
 
 
 def _sample_outline() -> StudyOutline:
@@ -63,23 +62,41 @@ def _sample_outline() -> StudyOutline:
     )
 
 
+def _make_completion(*, parsed: StudyOutline | None, refusal: str | None = None) -> MagicMock:
+    """Build a minimal mock of an OpenAI ChatCompletion shaped like what
+    ``client.chat.completions.parse`` returns."""
+    completion = MagicMock()
+    completion.choices = [MagicMock()]
+    completion.choices[0].message.parsed = parsed
+    completion.choices[0].message.refusal = refusal
+    completion.usage.prompt_tokens = 100
+    completion.usage.completion_tokens = 500
+    completion.usage.total_tokens = 600
+    return completion
+
+
 @pytest.fixture
-def mock_genai():
-    with patch("app.learn.planner.genai") as mock:
-        yield mock
+def mock_openai():
+    """Patch the AsyncOpenAI class so ``AsyncOpenAI(...)`` returns a mock client
+    with an AsyncMock ``chat.completions.parse``."""
+    with patch("app.learn.planner.AsyncOpenAI") as mock_cls:
+        client = MagicMock()
+        client.chat.completions.parse = AsyncMock()
+        mock_cls.return_value = client
+        yield client
 
 
 @pytest.mark.asyncio
 async def test_plan_study_missing_api_key():
     with patch("app.learn.planner.settings") as mock_settings:
-        mock_settings.GEMINI_API_KEY = ""
+        mock_settings.OPENAI_API_KEY = ""
         with pytest.raises(GenerationError) as exc_info:
             await plan_study([IntakeChatMessage(role="user", content="hi")], "en")
     assert "not configured" in exc_info.value.message
 
 
 @pytest.mark.asyncio
-async def test_plan_study_empty_transcript(mock_genai):
+async def test_plan_study_empty_transcript(mock_openai):
     with patch("app.learn.planner.settings") as mock_settings:
         _configure_settings(mock_settings)
         with pytest.raises(GenerationError) as exc_info:
@@ -88,16 +105,12 @@ async def test_plan_study_empty_transcript(mock_genai):
 
 
 @pytest.mark.asyncio
-async def test_plan_study_returns_outline(mock_genai):
+async def test_plan_study_returns_outline(mock_openai):
     with patch("app.learn.planner.settings") as mock_settings:
         _configure_settings(mock_settings)
 
         outline = _sample_outline()
-        mock_response = MagicMock()
-        mock_response.parsed = outline
-
-        mock_generate = AsyncMock(return_value=mock_response)
-        mock_genai.Client.return_value.aio.models.generate_content = mock_generate
+        mock_openai.chat.completions.parse.return_value = _make_completion(parsed=outline)
 
         result = await plan_study(
             [IntakeChatMessage(role="user", content="Teach me normalization")],
@@ -108,26 +121,27 @@ async def test_plan_study_returns_outline(mock_genai):
         assert result.title == "Database Normalization"
         assert result.sections[0].color == "violet"
 
-        call_kwargs = mock_generate.call_args.kwargs
-        assert call_kwargs["model"] == "gemini-2.5-flash"
-        assert call_kwargs["config"].response_schema is StudyOutline
-        assert call_kwargs["config"].thinking_config.thinking_budget == 4096
-        assert "curriculum designer" in call_kwargs["config"].system_instruction
-        assert "English" in call_kwargs["config"].system_instruction
-        contents_text = call_kwargs["contents"][0].text
-        assert "[Student] Teach me normalization" in contents_text
+        call_kwargs = mock_openai.chat.completions.parse.call_args.kwargs
+        assert call_kwargs["model"] == "gpt-4.1-mini"
+        assert call_kwargs["response_format"] is StudyOutline
+        assert call_kwargs["temperature"] == 0.0
+        assert call_kwargs["max_tokens"] == 8192
+
+        messages = call_kwargs["messages"]
+        assert messages[0]["role"] == "system"
+        assert "curriculum designer" in messages[0]["content"]
+        assert "English" in messages[0]["content"]
+        assert messages[1]["role"] == "user"
+        assert "[Student] Teach me normalization" in messages[1]["content"]
 
 
 @pytest.mark.asyncio
-async def test_plan_study_passes_feedback(mock_genai):
+async def test_plan_study_passes_feedback(mock_openai):
     with patch("app.learn.planner.settings") as mock_settings:
         _configure_settings(mock_settings)
 
         outline = _sample_outline()
-        mock_response = MagicMock()
-        mock_response.parsed = outline
-        mock_generate = AsyncMock(return_value=mock_response)
-        mock_genai.Client.return_value.aio.models.generate_content = mock_generate
+        mock_openai.chat.completions.parse.return_value = _make_completion(parsed=outline)
 
         await plan_study(
             [IntakeChatMessage(role="user", content="Teach me normalization")],
@@ -135,76 +149,63 @@ async def test_plan_study_passes_feedback(mock_genai):
             feedback="Make it shorter and skip BCNF",
         )
 
-        contents_text = mock_generate.call_args.kwargs["contents"][0].text
-        assert "Make it shorter and skip BCNF" in contents_text
+        messages = mock_openai.chat.completions.parse.call_args.kwargs["messages"]
+        assert "Make it shorter and skip BCNF" in messages[1]["content"]
 
 
 @pytest.mark.asyncio
-async def test_plan_study_wraps_api_errors(mock_genai):
+async def test_plan_study_wraps_api_errors(mock_openai):
     """Permanent API errors retry up to the helper's max, then surface."""
     with patch("app.learn.planner.settings") as mock_settings:
         _configure_settings(mock_settings)
-        mock_generate = AsyncMock(side_effect=RuntimeError("boom"))
-        mock_genai.Client.return_value.aio.models.generate_content = mock_generate
+        mock_openai.chat.completions.parse.side_effect = RuntimeError("boom")
 
         with (
-            patch("app.core.llm_retry.asyncio.sleep", new=AsyncMock()),
+            patch("app.learn.planner.asyncio.sleep", new=AsyncMock()),
             pytest.raises(GenerationError) as exc_info,
         ):
             await plan_study([IntakeChatMessage(role="user", content="x")], "en")
         assert "planner API error" in exc_info.value.message
         # 1 initial + 2 retries
-        assert mock_generate.call_count == 3
+        assert mock_openai.chat.completions.parse.call_count == 3
 
 
 @pytest.mark.asyncio
-async def test_plan_study_retries_transient_errors(mock_genai):
+async def test_plan_study_retries_transient_errors(mock_openai):
     """Transient API error followed by a successful response should still return."""
     with patch("app.learn.planner.settings") as mock_settings:
         _configure_settings(mock_settings)
 
         outline = _sample_outline()
-        ok_response = MagicMock()
-        ok_response.parsed = outline
+        ok = _make_completion(parsed=outline)
 
-        mock_generate = AsyncMock(side_effect=[RuntimeError("flap"), ok_response])
-        mock_genai.Client.return_value.aio.models.generate_content = mock_generate
+        mock_openai.chat.completions.parse.side_effect = [RuntimeError("flap"), ok]
 
-        with patch("app.core.llm_retry.asyncio.sleep", new=AsyncMock()):
+        with patch("app.learn.planner.asyncio.sleep", new=AsyncMock()):
             result = await plan_study(
                 [IntakeChatMessage(role="user", content="Teach me normalization")],
                 "en",
             )
 
         assert result.title == "Database Normalization"
-        assert mock_generate.call_count == 2
+        assert mock_openai.chat.completions.parse.call_count == 2
 
 
 @pytest.mark.asyncio
-async def test_plan_study_fallback_parses_unparsed_response(mock_genai):
-    """When parsed=None but response.text is valid JSON, fallback parse rescues."""
+async def test_plan_study_surfaces_refusal(mock_openai):
+    """If the model refuses (message.refusal set), fail loud — no retry."""
     with patch("app.learn.planner.settings") as mock_settings:
         _configure_settings(mock_settings)
-
-        outline = _sample_outline()
-        unparsed = MagicMock()
-        unparsed.parsed = None
-        unparsed.text = outline.model_dump_json()
-        finish_reason = MagicMock()
-        finish_reason.value = "STOP"
-        unparsed.candidates = [MagicMock()]
-        unparsed.candidates[0].finish_reason = finish_reason
-
-        mock_generate = AsyncMock(return_value=unparsed)
-        mock_genai.Client.return_value.aio.models.generate_content = mock_generate
-
-        result = await plan_study(
-            [IntakeChatMessage(role="user", content="Teach me normalization")],
-            "en",
+        mock_openai.chat.completions.parse.return_value = _make_completion(
+            parsed=None, refusal="I cannot help with that."
         )
 
-        assert result.title == "Database Normalization"
-        assert mock_generate.call_count == 1
+        with pytest.raises(GenerationError) as exc_info:
+            await plan_study([IntakeChatMessage(role="user", content="x")], "en")
+
+        assert "refused" in exc_info.value.message
+        # One call, no retries — refusals are sticky.
+        assert mock_openai.chat.completions.parse.call_count == 1
 
 
 def _planned_block(
