@@ -246,16 +246,6 @@ def test_study_outline_rejects_more_than_eight_sections():
         StudyOutline(**_outline_kwargs(sections=sections))
 
 
-def test_study_outline_rejects_estimated_block_count_above_cap():
-    with pytest.raises(ValidationError):
-        StudyOutline(**_outline_kwargs(estimated_block_count=50))
-
-
-def test_study_outline_rejects_estimated_block_count_below_floor():
-    with pytest.raises(ValidationError):
-        StudyOutline(**_outline_kwargs(estimated_block_count=5))
-
-
 def test_outline_section_rejects_more_than_ten_concepts():
     section_kwargs = _section_kwargs(concepts=[f"concept_{i}" for i in range(11)])
     with pytest.raises(ValidationError):
@@ -304,11 +294,6 @@ def test_planned_block_rejects_widget_type_on_non_interactive():
 def test_study_outline_rejects_too_many_prerequisites():
     with pytest.raises(ValidationError):
         StudyOutline(**_outline_kwargs(prerequisites=[f"pre_{i}" for i in range(11)]))
-
-
-def test_study_outline_rejects_overlong_title():
-    with pytest.raises(ValidationError):
-        StudyOutline(**_outline_kwargs(title="x" * 201))
 
 
 @pytest.mark.asyncio

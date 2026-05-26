@@ -19,6 +19,7 @@ from google.genai import types
 
 from app.generation.schemas import StudyContent
 from app.generation.workers import SCHEMA_BY_TYPE
+from app.learn.schemas import StudyOutline
 
 
 def _schema_json(model_cls) -> str:
@@ -54,3 +55,19 @@ def test_study_content_schema_has_no_discriminator():
     s = _schema_json(StudyContent)
     assert "discriminator" not in s
     assert '"oneOf"' not in s
+
+
+def test_study_outline_schema_accepted_by_genai_config():
+    """The planner uses StudyOutline as its response_schema. This catches
+    the class of bug that surfaced after PR #84: a planner schema that
+    constructs locally but produces "too many states for serving" at the
+    Gemini compiler. Client-side construction is still a useful first gate
+    (rejects oneOf/discriminator immediately) — but is NOT a guarantee
+    against state explosion server-side; that needs a live smoke."""
+    s = _schema_json(StudyOutline)
+    assert "discriminator" not in s
+    assert '"oneOf"' not in s
+    types.GenerateContentConfig(
+        response_mime_type="application/json",
+        response_schema=StudyOutline,
+    )
