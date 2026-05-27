@@ -211,7 +211,9 @@ async def test_render_block_degrades_on_content_filter(mock_openai):
 @pytest.mark.asyncio
 async def test_render_block_uses_worker_base_url_when_set(mock_openai):
     """Setting WORKER_BASE_URL routes the openai SDK to a compatible provider
-    (DeepSeek, vLLM, LiteLLM) without changing call-site code."""
+    (DeepSeek, vLLM, LiteLLM) without changing call-site code. For DeepSeek
+    we also disable thinking — without that, forced tool_choice returns 400
+    ('Thinking mode does not support this tool_choice')."""
     with patch("app.generation.workers.settings") as mock_settings:
         _configure_settings(mock_settings)
         mock_settings.WORKER_BASE_URL = "https://api.deepseek.com/beta"
@@ -232,6 +234,24 @@ async def test_render_block_uses_worker_base_url_when_set(mock_openai):
 
     call_kwargs = mock_openai.chat.completions.parse.call_args.kwargs
     assert call_kwargs["model"] == "deepseek-v4-pro"
+    # DeepSeek-specific: thinking disabled via extra_body. Without this,
+    # the API rejects our forced tool_choice with 400.
+    assert call_kwargs["extra_body"] == {"thinking": {"type": "disabled"}}
+
+
+@pytest.mark.asyncio
+async def test_render_block_default_openai_does_not_send_deepseek_extras(mock_openai):
+    """Default OpenAI base_url must NOT receive DeepSeek-specific kwargs —
+    OpenAI's API rejects unknown top-level fields."""
+    with patch("app.generation.workers.settings") as mock_settings:
+        _configure_settings(mock_settings)  # WORKER_BASE_URL is None
+        block = TextBlock(id="blk_tmp", order=1, content="hello", style="default")
+        mock_openai.chat.completions.parse.return_value = _make_completion(block)
+
+        await render_block(PlannedBlock(type="text", brief="say hi"), _ctx())
+
+    call_kwargs = mock_openai.chat.completions.parse.call_args.kwargs
+    assert "extra_body" not in call_kwargs
 
 
 @pytest.mark.asyncio

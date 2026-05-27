@@ -130,6 +130,25 @@ def _degraded_text_block(plan: PlannedBlock) -> TextBlock:
     return TextBlock(id="blk_tmp", order=1, content=plan.brief, style="default")
 
 
+def _provider_request_extras() -> dict[str, object]:
+    """Provider-specific kwargs merged into the worker request.
+
+    DeepSeek V4 models default to thinking mode, which the API refuses to
+    combine with a forced ``tool_choice`` — the call returns
+    ``400: Thinking mode does not support this tool_choice``. Disabling
+    thinking via the documented ``thinking`` request object fixes it.
+
+    OpenAI's API doesn't recognize the ``thinking`` field, so we only send
+    it when the base URL points at DeepSeek. Other OpenAI-compatible
+    providers (vLLM, LiteLLM, etc.) typically ignore unknown fields, but
+    we stay conservative and only send what each provider needs.
+    """
+    base_url = (settings.WORKER_BASE_URL or "").lower()
+    if "deepseek" in base_url:
+        return {"extra_body": {"thinking": {"type": "disabled"}}}
+    return {}
+
+
 async def _call_worker_once(
     client: AsyncOpenAI,
     *,
@@ -157,6 +176,7 @@ async def _call_worker_once(
         },
         temperature=settings.WORKER_TEMPERATURE,
         max_tokens=settings.WORKER_MAX_TOKENS,
+        **_provider_request_extras(),
     )
 
     message = completion.choices[0].message
