@@ -1,17 +1,20 @@
 """Worker-level tests: schema dispatch, degradation, and fanout cap.
 
-These tests exercise the per-block worker via mocked ``genai``. Anything
-that goes through ``call_with_retry`` (transient retry / fallback parse) is
-already covered by ``test_planner.py``; here we focus on what's unique to
-the worker layer: each block type gets the right schema, permanent failures
-degrade to a TextBlock instead of killing the section, and the fanout
-semaphore caps concurrent in-flight calls.
+These tests mock the ``AsyncOpenAI`` client so they cover what's unique to
+the worker layer: each block type gets the right tool/schema, permanent
+failures degrade to a TextBlock instead of killing the section, and the
+fanout semaphore caps concurrent in-flight calls.
+
+The same code path runs against OpenAI today (default) and DeepSeek when
+``WORKER_BASE_URL`` is set — both are OpenAI-API-compatible, so a single
+mock shape covers both providers.
 """
 
 import asyncio
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from openai import ContentFilterFinishReasonError, LengthFinishReasonError, OpenAIError
 
 from app.generation.schemas import (
     CalloutBlock,
@@ -24,17 +27,38 @@ from app.learn.schemas import PlannedBlock
 
 
 def _configure_settings(mock_settings):
-    mock_settings.GEMINI_API_KEY = "test-key"
-    mock_settings.GEMINI_MODEL = "gemini-2.5-flash"
-    mock_settings.GEMINI_TEMPERATURE = 0.0
-    mock_settings.GEMINI_WORKER_MAX_OUTPUT_TOKENS = 1500
+    mock_settings.OPENAI_API_KEY = "test-openai-key"
+    mock_settings.WORKER_API_KEY = ""  # falls back to OPENAI_API_KEY
+    mock_settings.WORKER_BASE_URL = None
+    mock_settings.WORKER_MODEL = "gpt-4o-mini"
+    mock_settings.WORKER_TEMPERATURE = 0.0
+    mock_settings.WORKER_MAX_TOKENS = 1500
     mock_settings.GENERATION_FANOUT_CONCURRENCY = 4
 
 
+def _make_completion(block):
+    """Shape an OpenAI ChatCompletion mock with one tool_call carrying ``block``
+    as the parsed arguments — what ``client.chat.completions.parse`` returns
+    when given a forced tool_choice."""
+    completion = MagicMock()
+    completion.choices = [MagicMock()]
+    message = MagicMock()
+    tool_call = MagicMock()
+    tool_call.function.parsed_arguments = block
+    message.tool_calls = [tool_call]
+    completion.choices[0].message = message
+    return completion
+
+
 @pytest.fixture
-def mock_genai():
-    with patch("app.generation.workers.genai") as mock:
-        yield mock
+def mock_openai():
+    """Patch the AsyncOpenAI class so ``AsyncOpenAI(...)`` returns a mock client
+    with an AsyncMock ``chat.completions.parse``."""
+    with patch("app.generation.workers.AsyncOpenAI") as mock_cls:
+        client = MagicMock()
+        client.chat.completions.parse = AsyncMock()
+        mock_cls.return_value = client
+        yield client
 
 
 @pytest.fixture(autouse=True)
@@ -64,9 +88,9 @@ def _ctx() -> WorkerContext:
 def test_schema_by_type_covers_every_planned_block_type():
     """Every value in ``PLANNED_BLOCK_TYPES`` must map to a Pydantic class.
 
-    The validator-enforced ``frozenset`` is the canonical source after the
-    Literal demotion (see schemas.py). Adding a new block type requires both
-    a ``PLANNED_BLOCK_TYPES`` entry AND a ``SCHEMA_BY_TYPE`` entry.
+    PLANNED_BLOCK_TYPES is derived from ``PlannedBlockType`` (a Literal) via
+    get_args(), so adding a new block type means editing one place — and
+    this test catches the dispatcher drifting from it.
     """
     from app.learn.schemas import PLANNED_BLOCK_TYPES
 
@@ -79,18 +103,15 @@ def test_schema_by_type_covers_every_planned_block_type():
 
 
 @pytest.mark.asyncio
-async def test_render_block_dispatches_callout_schema(mock_genai):
-    """For a callout brief, the worker config must use CalloutBlock as the schema."""
+async def test_render_block_dispatches_callout_schema(mock_openai):
+    """For a callout brief, the worker must force a CalloutBlock tool call."""
     with patch("app.generation.workers.settings") as mock_settings:
         _configure_settings(mock_settings)
 
         callout = CalloutBlock(
             id="blk_tmp", order=1, variant="definition", content="A merge combines two adjacent tokens."
         )
-        mock_response = MagicMock()
-        mock_response.parsed = callout
-        mock_generate = AsyncMock(return_value=mock_response)
-        mock_genai.Client.return_value.aio.models.generate_content = mock_generate
+        mock_openai.chat.completions.parse.return_value = _make_completion(callout)
 
         result = await render_block(
             PlannedBlock(type="callout", brief="Define 'merge'."),
@@ -98,22 +119,25 @@ async def test_render_block_dispatches_callout_schema(mock_genai):
         )
 
     assert isinstance(result, CalloutBlock)
-    config = mock_generate.call_args.kwargs["config"]
-    assert config.response_schema is CalloutBlock
-    # Workers run with thinking disabled — planner did the deliberation.
-    assert config.thinking_config.thinking_budget == 0
-    assert config.max_output_tokens == 1500
+    call_kwargs = mock_openai.chat.completions.parse.call_args.kwargs
+    assert call_kwargs["model"] == "gpt-4o-mini"
+    assert call_kwargs["max_tokens"] == 1500
+    assert call_kwargs["temperature"] == 0.0
+    # Forced tool_choice points at the correct schema name.
+    assert call_kwargs["tool_choice"]["function"]["name"] == "CalloutBlock"
+    # Tools list has exactly one entry — the narrow per-block schema.
+    assert len(call_kwargs["tools"]) == 1
+    assert call_kwargs["tools"][0]["function"]["name"] == "CalloutBlock"
+    assert call_kwargs["tools"][0]["function"]["strict"] is True
 
 
 @pytest.mark.asyncio
-async def test_render_block_dispatches_key_points_schema(mock_genai):
+async def test_render_block_dispatches_key_points_schema(mock_openai):
     with patch("app.generation.workers.settings") as mock_settings:
         _configure_settings(mock_settings)
 
         block = KeyPointsBlock(id="blk_tmp", order=1, items=[KeyPointsItem(text="one")])
-        mock_response = MagicMock()
-        mock_response.parsed = block
-        mock_genai.Client.return_value.aio.models.generate_content = AsyncMock(return_value=mock_response)
+        mock_openai.chat.completions.parse.return_value = _make_completion(block)
 
         result = await render_block(
             PlannedBlock(type="key_points", brief="Summarize three rules."),
@@ -121,21 +145,20 @@ async def test_render_block_dispatches_key_points_schema(mock_genai):
         )
 
     assert isinstance(result, KeyPointsBlock)
+    call_kwargs = mock_openai.chat.completions.parse.call_args.kwargs
+    assert call_kwargs["tool_choice"]["function"]["name"] == "KeyPointsBlock"
 
 
 @pytest.mark.asyncio
-async def test_render_block_degrades_to_text_on_permanent_failure(mock_genai):
-    """When call_with_retry exhausts its retries, the worker returns a TextBlock
-    containing the brief — the section still renders."""
+async def test_render_block_degrades_to_text_on_permanent_failure(mock_openai):
+    """When retries are exhausted on a transient error, the worker returns a
+    TextBlock containing the brief — the section still renders."""
     with patch("app.generation.workers.settings") as mock_settings:
         _configure_settings(mock_settings)
 
-        # Persistent API error → all retries fail.
-        mock_genai.Client.return_value.aio.models.generate_content = AsyncMock(
-            side_effect=RuntimeError("boom")
-        )
+        mock_openai.chat.completions.parse.side_effect = OpenAIError("boom")
 
-        with patch("app.core.llm_retry.asyncio.sleep", new=AsyncMock()):
+        with patch("app.generation.workers.asyncio.sleep", new=AsyncMock()):
             result = await render_block(
                 PlannedBlock(type="callout", brief="Define 'merge'."),
                 _ctx(),
@@ -143,24 +166,18 @@ async def test_render_block_degrades_to_text_on_permanent_failure(mock_genai):
 
     assert isinstance(result, TextBlock)
     assert result.content == "Define 'merge'."
+    # 1 initial + 2 retries
+    assert mock_openai.chat.completions.parse.call_count == 3
 
 
 @pytest.mark.asyncio
-async def test_render_block_degrades_on_safety_block(mock_genai):
-    """Safety blocks come back as parsed=None with finish_reason=SAFETY. Per
-    design, the worker still degrades — one bad block doesn't kill the study."""
+async def test_render_block_degrades_on_length_cap(mock_openai):
+    """LengthFinishReasonError fails fast — retrying with the same cap won't
+    help — and degrades to TextBlock."""
     with patch("app.generation.workers.settings") as mock_settings:
         _configure_settings(mock_settings)
 
-        response = MagicMock()
-        response.parsed = None
-        response.text = None
-        finish_reason = MagicMock()
-        finish_reason.value = "SAFETY"
-        response.candidates = [MagicMock()]
-        response.candidates[0].finish_reason = finish_reason
-
-        mock_genai.Client.return_value.aio.models.generate_content = AsyncMock(return_value=response)
+        mock_openai.chat.completions.parse.side_effect = LengthFinishReasonError(completion=MagicMock())
 
         result = await render_block(
             PlannedBlock(type="text", brief="Cover the basics."),
@@ -169,10 +186,56 @@ async def test_render_block_degrades_on_safety_block(mock_genai):
 
     assert isinstance(result, TextBlock)
     assert result.content == "Cover the basics."
+    # No retry on length cap.
+    assert mock_openai.chat.completions.parse.call_count == 1
 
 
 @pytest.mark.asyncio
-async def test_render_block_group_propagates_sibling_briefs(mock_genai):
+async def test_render_block_degrades_on_content_filter(mock_openai):
+    """Safety blocks (ContentFilterFinishReasonError) fail fast and degrade."""
+    with patch("app.generation.workers.settings") as mock_settings:
+        _configure_settings(mock_settings)
+
+        mock_openai.chat.completions.parse.side_effect = ContentFilterFinishReasonError()
+
+        result = await render_block(
+            PlannedBlock(type="text", brief="Cover the basics."),
+            _ctx(),
+        )
+
+    assert isinstance(result, TextBlock)
+    assert result.content == "Cover the basics."
+    assert mock_openai.chat.completions.parse.call_count == 1
+
+
+@pytest.mark.asyncio
+async def test_render_block_uses_worker_base_url_when_set(mock_openai):
+    """Setting WORKER_BASE_URL routes the openai SDK to a compatible provider
+    (DeepSeek, vLLM, LiteLLM) without changing call-site code."""
+    with patch("app.generation.workers.settings") as mock_settings:
+        _configure_settings(mock_settings)
+        mock_settings.WORKER_BASE_URL = "https://api.deepseek.com/beta"
+        mock_settings.WORKER_API_KEY = "test-deepseek-key"
+        mock_settings.WORKER_MODEL = "deepseek-v4-pro"
+
+        block = TextBlock(id="blk_tmp", order=1, content="hello", style="default")
+        mock_openai.chat.completions.parse.return_value = _make_completion(block)
+
+        # Re-patch AsyncOpenAI to capture init kwargs.
+        with patch("app.generation.workers.AsyncOpenAI") as openai_cls:
+            openai_cls.return_value = mock_openai
+            await render_block(PlannedBlock(type="text", brief="say hi"), _ctx())
+
+            init_kwargs = openai_cls.call_args.kwargs
+            assert init_kwargs["api_key"] == "test-deepseek-key"
+            assert init_kwargs["base_url"] == "https://api.deepseek.com/beta"
+
+    call_kwargs = mock_openai.chat.completions.parse.call_args.kwargs
+    assert call_kwargs["model"] == "deepseek-v4-pro"
+
+
+@pytest.mark.asyncio
+async def test_render_block_group_propagates_sibling_briefs(mock_openai):
     """Each worker in a group sees its peers' briefs (but not its own)."""
     with patch("app.generation.workers.settings") as mock_settings:
         _configure_settings(mock_settings)
@@ -207,7 +270,7 @@ async def test_render_block_group_propagates_sibling_briefs(mock_genai):
 
 
 @pytest.mark.asyncio
-async def test_fanout_semaphore_caps_concurrent_workers(mock_genai):
+async def test_fanout_semaphore_caps_concurrent_workers(mock_openai):
     """With concurrency=2, three concurrent worker calls see at most 2 in flight."""
     with patch("app.generation.workers.settings") as mock_settings:
         _configure_settings(mock_settings)
@@ -217,7 +280,7 @@ async def test_fanout_semaphore_caps_concurrent_workers(mock_genai):
         max_in_flight = 0
         lock = asyncio.Lock()
 
-        async def fake_generate(**_kwargs):
+        async def fake_parse(**_kwargs):
             nonlocal in_flight, max_in_flight
             async with lock:
                 in_flight += 1
@@ -226,11 +289,9 @@ async def test_fanout_semaphore_caps_concurrent_workers(mock_genai):
             await asyncio.sleep(0)
             async with lock:
                 in_flight -= 1
-            response = MagicMock()
-            response.parsed = TextBlock(id="blk_tmp", order=1, content="x", style="default")
-            return response
+            return _make_completion(TextBlock(id="blk_tmp", order=1, content="x", style="default"))
 
-        mock_genai.Client.return_value.aio.models.generate_content = AsyncMock(side_effect=fake_generate)
+        mock_openai.chat.completions.parse.side_effect = fake_parse
 
         await asyncio.gather(
             render_block(PlannedBlock(type="text", brief="brief one xx"), _ctx()),

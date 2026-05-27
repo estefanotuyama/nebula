@@ -38,14 +38,14 @@ _SOURCE_SLIDES_DESC = (
 
 class BlockBase(BaseModel):
     id: str = Field(description=_ID_DESC)
-    source_slides: list[int] | None = Field(default=None, min_length=1, description=_SOURCE_SLIDES_DESC)
+    source_slides: list[int] | None = Field(default=None, description=_SOURCE_SLIDES_DESC)
     order: int = Field(description=_ORDER_DESC)
 
 
 class HeadingBlock(BaseModel):
     type: Literal["heading"] = "heading"
     id: str = Field(description=_ID_DESC)
-    source_slides: list[int] | None = Field(default=None, min_length=1, description=_SOURCE_SLIDES_DESC)
+    source_slides: list[int] | None = Field(default=None, description=_SOURCE_SLIDES_DESC)
     order: int = Field(description=_ORDER_DESC)
     level: Literal["1", "2", "3"] = Field(
         description=(
@@ -73,7 +73,7 @@ class HeadingBlock(BaseModel):
 class TextBlock(BaseModel):
     type: Literal["text"] = "text"
     id: str = Field(description=_ID_DESC)
-    source_slides: list[int] | None = Field(default=None, min_length=1, description=_SOURCE_SLIDES_DESC)
+    source_slides: list[int] | None = Field(default=None, description=_SOURCE_SLIDES_DESC)
     order: int = Field(description=_ORDER_DESC)
     content: str = Field(
         description=(
@@ -94,7 +94,7 @@ class TextBlock(BaseModel):
 class CalloutBlock(BaseModel):
     type: Literal["callout"] = "callout"
     id: str = Field(description=_ID_DESC)
-    source_slides: list[int] | None = Field(default=None, min_length=1, description=_SOURCE_SLIDES_DESC)
+    source_slides: list[int] | None = Field(default=None, description=_SOURCE_SLIDES_DESC)
     order: int = Field(description=_ORDER_DESC)
     variant: Literal["info", "warning", "tip", "example", "definition"] = Field(
         description=(
@@ -115,18 +115,19 @@ class KeyPointsItem(BaseModel):
 class KeyPointsBlock(BaseModel):
     type: Literal["key_points"] = "key_points"
     id: str = Field(description=_ID_DESC)
-    source_slides: list[int] | None = Field(default=None, min_length=1, description=_SOURCE_SLIDES_DESC)
+    source_slides: list[int] | None = Field(default=None, description=_SOURCE_SLIDES_DESC)
     order: int = Field(description=_ORDER_DESC)
     title: str | None = Field(
         default=None,
         description="Optional title above the list, e.g. 'What you'll learn'.",
     )
     items: list[KeyPointsItem] = Field(
-        min_length=1,
-        max_length=7,
         description=(
             "1-7 key points. If you need more than 7, the section is doing too much — "
-            "split it. If you have only one item, use a callout instead."
+            "split it. If you have only one item, use a callout instead. "
+            "Bounds enforced via the prompt, not the schema — DeepSeek strict "
+            "mode (one of the supported worker providers) doesn't accept "
+            "minItems/maxItems."
         ),
     )
 
@@ -153,7 +154,7 @@ class ComparisonColumn(BaseModel):
 class ComparisonBlock(BaseModel):
     type: Literal["comparison"] = "comparison"
     id: str = Field(description=_ID_DESC)
-    source_slides: list[int] | None = Field(default=None, min_length=1, description=_SOURCE_SLIDES_DESC)
+    source_slides: list[int] | None = Field(default=None, description=_SOURCE_SLIDES_DESC)
     order: int = Field(description=_ORDER_DESC)
     title: str | None = Field(default=None, description="Optional title for the comparison.")
     layout: Literal["table", "cards"] = Field(
@@ -163,11 +164,11 @@ class ComparisonBlock(BaseModel):
         )
     )
     columns: list[ComparisonColumn] = Field(
-        min_length=2,
         description=(
             "At least 2 columns. A 1-column 'comparison' should be a "
             "key_points block instead. All columns must share the same "
-            "`dimension` values in the same order."
+            "`dimension` values in the same order. Bounds enforced via "
+            "the prompt — DeepSeek strict mode doesn't accept minItems."
         ),
     )
 
@@ -181,14 +182,13 @@ class TimelineStep(BaseModel):
 class TimelineBlock(BaseModel):
     type: Literal["timeline"] = "timeline"
     id: str = Field(description=_ID_DESC)
-    source_slides: list[int] | None = Field(default=None, min_length=1, description=_SOURCE_SLIDES_DESC)
+    source_slides: list[int] | None = Field(default=None, description=_SOURCE_SLIDES_DESC)
     order: int = Field(description=_ORDER_DESC)
     title: str | None = Field(default=None, description="Optional title for the timeline.")
     orientation: Literal["horizontal", "vertical"] = Field(
         description=("'horizontal' for short labels (3-5 steps), 'vertical' for prose-heavy steps.")
     )
     steps: list[TimelineStep] = Field(
-        min_length=2,
         description=("At least 2 ordered steps. A 1-step timeline should be a callout instead."),
     )
 
@@ -228,7 +228,7 @@ class DiagramEdge(BaseModel):
 class DiagramBlock(BaseModel):
     type: Literal["diagram"] = "diagram"
     id: str = Field(description=_ID_DESC)
-    source_slides: list[int] | None = Field(default=None, min_length=1, description=_SOURCE_SLIDES_DESC)
+    source_slides: list[int] | None = Field(default=None, description=_SOURCE_SLIDES_DESC)
     order: int = Field(description=_ORDER_DESC)
     title: str | None = Field(default=None, description="Optional title for the diagram.")
     diagram_type: Literal["flowchart", "tree", "graph", "er", "cycle"] = Field(
@@ -253,7 +253,7 @@ class FormulaVariable(BaseModel):
 class FormulaBlock(BaseModel):
     type: Literal["formula"] = "formula"
     id: str = Field(description=_ID_DESC)
-    source_slides: list[int] | None = Field(default=None, min_length=1, description=_SOURCE_SLIDES_DESC)
+    source_slides: list[int] | None = Field(default=None, description=_SOURCE_SLIDES_DESC)
     order: int = Field(description=_ORDER_DESC)
     latex: str = Field(description="The formula in LaTeX (without surrounding $ delimiters).")
     description: str | None = Field(default=None, description="Optional one-sentence prose explanation.")
@@ -265,7 +265,7 @@ class FormulaBlock(BaseModel):
 class CodeBlock(BaseModel):
     type: Literal["code"] = "code"
     id: str = Field(description=_ID_DESC)
-    source_slides: list[int] | None = Field(default=None, min_length=1, description=_SOURCE_SLIDES_DESC)
+    source_slides: list[int] | None = Field(default=None, description=_SOURCE_SLIDES_DESC)
     order: int = Field(description=_ORDER_DESC)
     language: str = Field(description=("Language id for syntax highlighting, e.g. 'python', 'sql'."))
     code: str = Field(description="The code body. No surrounding triple-backticks.")
@@ -282,7 +282,6 @@ class ImageRefBlock(BaseModel):
     type: Literal["image_ref"] = "image_ref"
     id: str = Field(description=_ID_DESC)
     source_slides: list[int] = Field(
-        min_length=1,
         description=("Required for image_ref. The slide number(s) the image came from."),
     )
     order: int = Field(description=_ORDER_DESC)
@@ -375,7 +374,7 @@ class StepSimulatorConfig(BaseModel):
 class InteractiveBlock(BaseModel):
     type: Literal["interactive"] = "interactive"
     id: str = Field(description=_ID_DESC)
-    source_slides: list[int] | None = Field(default=None, min_length=1, description=_SOURCE_SLIDES_DESC)
+    source_slides: list[int] | None = Field(default=None, description=_SOURCE_SLIDES_DESC)
     order: int = Field(description=_ORDER_DESC)
     title: str = Field(description="Title shown above the widget.")
     description: str = Field(
@@ -412,7 +411,7 @@ class InteractiveBlock(BaseModel):
 class QuizBlock(BaseModel):
     type: Literal["quiz"] = "quiz"
     id: str = Field(description=_ID_DESC)
-    source_slides: list[int] | None = Field(default=None, min_length=1, description=_SOURCE_SLIDES_DESC)
+    source_slides: list[int] | None = Field(default=None, description=_SOURCE_SLIDES_DESC)
     order: int = Field(description=_ORDER_DESC)
     question: str = Field(description="The quiz question.")
     quiz_type: Literal["multiple_choice", "true_false", "fill_blank"] = Field(
@@ -445,7 +444,6 @@ class AnalogyBlock(BlockBase):
     base_domain: str = Field(description="The familiar domain, e.g. 'postal service'.")
     target_domain: str = Field(description="The unfamiliar domain being explained.")
     mappings: list[AnalogyMapping] = Field(
-        min_length=1,
         description="Concept-by-concept mappings between base and target.",
     )
     breaks: str = Field(
@@ -463,7 +461,7 @@ class WorkedExampleStep(BaseModel):
 
 class WorkedExampleSubgoal(BaseModel):
     label: str = Field(description="Subgoal name, e.g. 'Set up the recurrence'.")
-    steps: list[WorkedExampleStep] = Field(min_length=1, description="Ordered steps to achieve this subgoal.")
+    steps: list[WorkedExampleStep] = Field(description="Ordered steps to achieve this subgoal.")
 
 
 class WorkedExampleBlock(BlockBase):
@@ -471,7 +469,6 @@ class WorkedExampleBlock(BlockBase):
     title: str = Field(description="Title of the worked example.")
     problem: str = Field(description="Problem statement in the output language.")
     subgoals: list[WorkedExampleSubgoal] = Field(
-        min_length=1,
         description=(
             "Decompose the solution into subgoals, each with its own ordered steps. "
             "This structure makes the reasoning observable, not just the answer."
