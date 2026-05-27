@@ -24,9 +24,9 @@ from app.learn.schemas import IntakeChatMessage, StudyOutline
 logger = logging.getLogger(__name__)
 tracer = trace.get_tracer(__name__)
 
-# Same shape as the Gemini retry helper: one immediate try + two retries with
-# exponential backoff. Planner is a one-shot call (no fanout), so a tight
-# loop here is simpler than generalizing call_with_retry to two providers.
+# One immediate try + two retries with exponential backoff. Matches the
+# worker retry shape. Planner is a one-shot call (no fanout), so an inline
+# loop is simpler than a shared helper.
 _MAX_RETRIES = 2
 _BASE_DELAY = 2.0
 
@@ -38,13 +38,13 @@ async def plan_study(
 ) -> StudyOutline:
     """Plan a study from an intake transcript via OpenAI Structured Outputs.
 
-    Why OpenAI here and not Gemini: the planner schema is hierarchical
-    (``sections x blocks`` with array bounds and a ``SectionColor`` enum) and
-    overflows Gemini's grammar compiler — ``400 INVALID_ARGUMENT: too many
-    states for serving``. OpenAI Structured Outputs handles schemas of this
-    shape with published headroom (5000 properties, 5 levels nesting, 1000
-    enum values). Workers (one block per call) stay on Gemini because their
-    schemas are flat and small — Gemini is fast and cheap there.
+    Why OpenAI here: the planner schema is hierarchical (``sections x blocks``
+    with array bounds and a ``SectionColor`` enum) and overflows Gemini's
+    grammar compiler — ``400 INVALID_ARGUMENT: too many states for serving``.
+    OpenAI Structured Outputs handles schemas of this shape with published
+    headroom (5000 properties, 5 levels nesting, 1000 enum values). Workers
+    (one block per call) run on OpenAI-compatible tool-calling — see
+    ``app/generation/workers/__init__.py``.
 
     :param transcript: Intake chat messages.
     :param language: Output language for user-facing outline text.

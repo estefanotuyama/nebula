@@ -33,16 +33,6 @@ export type PlannedBlockType =
   | "misconception"
   | "predict_reveal"
 
-// Interactive widget kinds — server-side, the choice is encoded in the brief
-// prefix (e.g. "slider_chart: ...") rather than a separate field. Kept here
-// for downstream consumers that need the typed union; the planner payload
-// itself does not carry it.
-export type InteractiveWidgetType =
-  | "slider_chart"
-  | "toggle_comparison"
-  | "input_output"
-  | "step_simulator"
-
 export interface PlannedBlock {
   type: PlannedBlockType
   brief: string

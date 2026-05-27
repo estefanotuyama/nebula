@@ -41,9 +41,9 @@ class Settings(BaseSettings):
     CHAT_TEMPERATURE: float = 0.7
     # OpenAI runs the planner via Structured Outputs because Gemini's grammar
     # compiler can't handle StudyOutline's nested-array + literal-enum shape
-    # ("too many states for serving"). Workers stay on Gemini — their schemas
-    # are flat and small. gpt-4.1-mini is the cost/capability sweet spot for
-    # the planner's deliberation; bump to gpt-4.1 if outline quality slips.
+    # ("too many states for serving"). gpt-4.1-mini is the cost/capability
+    # sweet spot for the planner's deliberation; bump to gpt-4.1 if outline
+    # quality slips.
     # Naming mirrors CHAT_* (domain-prefixed, no provider) — both happen to
     # live on OpenAI today but the setting names shouldn't presume that.
     PLANNER_MODEL: str = "gpt-4.1-mini"
