@@ -1,9 +1,13 @@
 interface SourceBadgeProps {
-  sourceSlides: number[]
+  // Nullable because topic-mode studies have no slides — workers emit
+  // `source_slides: null`, which serializes through to here. The per-block
+  // type annotations claim `number[]` for legacy reasons; the runtime truth
+  // is wider, so guard here rather than trust the type.
+  sourceSlides: number[] | null | undefined
 }
 
 export function SourceBadge({ sourceSlides }: SourceBadgeProps) {
-  if (sourceSlides.length === 0) return null
+  if (!sourceSlides || sourceSlides.length === 0) return null
 
   return (
     <div className="mt-2.5 flex gap-1 translate-x-2 opacity-0 transition-all duration-200 group-hover:translate-x-0 group-hover:opacity-100">

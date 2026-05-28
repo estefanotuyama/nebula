@@ -1,15 +1,29 @@
 from __future__ import annotations
 
-from typing import Literal
+from typing import Any, Literal, get_args
 
 from pydantic import BaseModel, Field, model_validator
 
 SectionColor = Literal["emerald", "amber", "rose", "cyan", "violet", "slate"]
 
+InteractiveWidgetType = Literal[
+    "slider_chart",
+    "toggle_comparison",
+    "input_output",
+    "step_simulator",
+]
+
 # Block types the planner is allowed to plan. Excludes:
 # - "heading" — synthesized by the orchestrator from section.heading + color
 #   (no LLM call needed; planning it would waste a call).
 # - "image_ref" — slides-path only; topic studies have no slide source.
+#
+# Encoded as a ``Literal`` so OpenAI Structured Outputs treats it as a strict
+# enum at decode time — bad values can't be emitted, ``ValidationError``
+# during ``.parse()`` becomes unreachable on this field. The companion
+# ``SCHEMA_BY_TYPE`` dispatch table in ``app/generation/workers`` is
+# cross-checked against ``PLANNED_BLOCK_TYPES`` so they can't drift (see
+# ``test_schema_by_type_covers_every_planned_block_type``).
 PlannedBlockType = Literal[
     "text",
     "callout",
@@ -27,12 +41,11 @@ PlannedBlockType = Literal[
     "predict_reveal",
 ]
 
-InteractiveWidgetType = Literal[
-    "slider_chart",
-    "toggle_comparison",
-    "input_output",
-    "step_simulator",
-]
+# Single source of truth: derived from the Literal so adding a type means
+# editing one place. Used by tests + the legacy-widget-fold below.
+PLANNED_BLOCK_TYPES: frozenset[str] = frozenset(get_args(PlannedBlockType))
+
+_INTERACTIVE_WIDGET_NAMES: frozenset[str] = frozenset(get_args(InteractiveWidgetType))
 
 
 class PlannedBlock(BaseModel):
@@ -41,6 +54,13 @@ class PlannedBlock(BaseModel):
     The (type, brief) pair is the load-bearing planner decision. The orchestrator
     dispatches one worker call per planned block; the worker fills the brief
     using a narrow Pydantic schema specific to ``type``.
+
+    For ``type='interactive'`` blocks the brief must start with the widget
+    name (e.g. ``"slider_chart: walk through the cost-vs-cache tradeoff"``).
+    The interactive worker reads the prefix to pick the widget shape — we
+    don't carry a separate ``widget_type`` field because the brief already
+    has to convey what the widget should do, and a dedicated enum adds
+    schema surface for zero information gain.
     """
 
     type: PlannedBlockType = Field(
@@ -50,37 +70,43 @@ class PlannedBlock(BaseModel):
         )
     )
     brief: str = Field(
-        min_length=10,
-        max_length=240,
         description=(
             "One-sentence specification of what this block should cover and "
             "why it belongs here. Concrete and specific (name the concept, "
             "the contrast, the misconception). The renderer treats this as "
-            "its assignment, so vague briefs produce vague blocks."
-        ),
-    )
-    widget_type: InteractiveWidgetType | None = Field(
-        default=None,
-        description=(
-            "Required when type='interactive'. Picks which widget the "
-            "renderer builds. Omit for all other block types."
+            "its assignment, so vague briefs produce vague blocks. Aim for "
+            "10-240 characters; the prompt enforces this softly.\n"
+            "For type='interactive' blocks, START the brief with the widget "
+            "name followed by ': ' — one of slider_chart, toggle_comparison, "
+            "input_output, step_simulator. Example: "
+            '"slider_chart: walk through cost vs cache-hit-rate."'
         ),
     )
 
-    @model_validator(mode="after")
-    def _check_widget_type_matches_block_type(self) -> PlannedBlock:
-        """Enforce decision #8.3: widget_type is required iff type='interactive'.
+    @model_validator(mode="before")
+    @classmethod
+    def _fold_legacy_widget_type(cls, data: Any) -> Any:
+        """Backcompat: outlines stored before the widget_type field was removed
+        carry ``widget_type`` as a sibling of ``type``/``brief``. Pydantic's
+        default ``extra="ignore"`` silently drops it, which loses the user's
+        original widget choice on retry — the interactive worker then defaults
+        to ``toggle_comparison`` instead. Fold the legacy field into the brief
+        prefix (the new contract) before the rest of validation runs.
 
-        Without this check, a planner could emit ``type='interactive',
-        widget_type=None`` and the worker would have to guess which widget
-        shape to build — burning tokens and risking a config mismatch caught
-        only at the rendered-block validator. We fail at planner-output time.
+        Only fires for legacy data (dict input with stray ``widget_type``).
+        New planner output never has this key.
         """
-        if self.type == "interactive" and self.widget_type is None:
-            raise ValueError("widget_type is required when type='interactive'")
-        if self.type != "interactive" and self.widget_type is not None:
-            raise ValueError(f"widget_type must be omitted when type={self.type!r}")
-        return self
+        if not isinstance(data, dict):
+            return data
+        widget_type = data.pop("widget_type", None)
+        if widget_type and data.get("type") == "interactive" and widget_type in _INTERACTIVE_WIDGET_NAMES:
+            brief = str(data.get("brief", "")).strip()
+            # Only prepend if the brief doesn't already start with any
+            # recognized widget prefix — don't double-stack.
+            already_prefixed = any(brief.lower().startswith(f"{w}:") for w in _INTERACTIVE_WIDGET_NAMES)
+            if not already_prefixed:
+                data["brief"] = f"{widget_type}: {brief}" if brief else f"{widget_type}:"
+        return data
 
 
 class IntakeChatMessage(BaseModel):
@@ -96,9 +122,7 @@ class IntakeChatRequest(BaseModel):
 
 class OutlineSection(BaseModel):
     heading: str = Field(
-        min_length=1,
-        max_length=120,
-        description="Short, scannable section title in the study's output language.",
+        description="Short, scannable section title in the study's output language. Aim for ≤ 120 chars.",
     )
     color: SectionColor = Field(
         description=(
@@ -109,9 +133,9 @@ class OutlineSection(BaseModel):
         ),
     )
     learning_goal: str = Field(
-        min_length=1,
-        max_length=300,
-        description="What the student should be able to do after this section. One sentence.",
+        description=(
+            "What the student should be able to do after this section. One sentence, aim for ≤ 300 chars."
+        ),
     )
     concepts: list[str] = Field(
         min_length=1,
@@ -135,25 +159,18 @@ class OutlineSection(BaseModel):
 
 
 class StudyOutline(BaseModel):
-    title: str = Field(
-        min_length=1,
-        max_length=200,
-        description="Study title in the output language.",
-    )
+    title: str = Field(description="Study title in the output language. Aim for ≤ 200 chars.")
     scope_summary: str = Field(
-        min_length=1,
-        max_length=1000,
         description=(
             "What this study covers and, for broad requests, what is OUT of "
-            "scope. Honest about coverage tradeoffs."
+            "scope. Honest about coverage tradeoffs. Aim for ≤ 1000 chars."
         ),
     )
     core_insight: str = Field(
-        min_length=1,
-        max_length=500,
         description=(
             "The ONE load-bearing idea that makes everything else click. Not a "
-            "summary — the insight that, once internalized, unlocks the rest."
+            "summary — the insight that, once internalized, unlocks the rest. "
+            "Aim for ≤ 500 chars."
         ),
     )
     prerequisites: list[str] = Field(
@@ -181,11 +198,9 @@ class StudyOutline(BaseModel):
         ),
     )
     estimated_block_count: int = Field(
-        ge=10,
-        le=40,
         description=(
-            "Total expected blocks across the whole study. 15-25 for a focused "
-            "single topic, up to 35-40 for a multi-topic exam review."
+            "Total expected blocks across the whole study. Aim for 15-25 for a "
+            "focused single topic, up to 35-40 for a multi-topic exam review."
         ),
     )
 

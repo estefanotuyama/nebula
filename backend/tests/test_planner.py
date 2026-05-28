@@ -1,6 +1,7 @@
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from openai import ContentFilterFinishReasonError, LengthFinishReasonError, OpenAIError
 from pydantic import ValidationError
 
 from app.core.exceptions import GenerationError
@@ -14,11 +15,10 @@ from app.learn.schemas import (
 
 
 def _configure_settings(mock_settings):
-    mock_settings.GEMINI_API_KEY = "test-key"
-    mock_settings.GEMINI_MODEL = "gemini-2.5-flash"
-    mock_settings.GEMINI_TEMPERATURE = 0.0
-    mock_settings.GEMINI_MAX_OUTPUT_TOKENS = 65536
-    mock_settings.GEMINI_PLANNER_THINKING_BUDGET = 4096
+    mock_settings.OPENAI_API_KEY = "test-key"
+    mock_settings.PLANNER_MODEL = "gpt-4.1-mini"
+    mock_settings.PLANNER_TEMPERATURE = 0.0
+    mock_settings.PLANNER_MAX_TOKENS = 8192
 
 
 def _sample_outline() -> StudyOutline:
@@ -63,23 +63,41 @@ def _sample_outline() -> StudyOutline:
     )
 
 
+def _make_completion(*, parsed: StudyOutline | None, refusal: str | None = None) -> MagicMock:
+    """Build a minimal mock of an OpenAI ChatCompletion shaped like what
+    ``client.chat.completions.parse`` returns."""
+    completion = MagicMock()
+    completion.choices = [MagicMock()]
+    completion.choices[0].message.parsed = parsed
+    completion.choices[0].message.refusal = refusal
+    completion.usage.prompt_tokens = 100
+    completion.usage.completion_tokens = 500
+    completion.usage.total_tokens = 600
+    return completion
+
+
 @pytest.fixture
-def mock_genai():
-    with patch("app.learn.planner.genai") as mock:
-        yield mock
+def mock_openai():
+    """Patch the AsyncOpenAI class so ``AsyncOpenAI(...)`` returns a mock client
+    with an AsyncMock ``chat.completions.parse``."""
+    with patch("app.learn.planner.AsyncOpenAI") as mock_cls:
+        client = MagicMock()
+        client.chat.completions.parse = AsyncMock()
+        mock_cls.return_value = client
+        yield client
 
 
 @pytest.mark.asyncio
 async def test_plan_study_missing_api_key():
     with patch("app.learn.planner.settings") as mock_settings:
-        mock_settings.GEMINI_API_KEY = ""
+        mock_settings.OPENAI_API_KEY = ""
         with pytest.raises(GenerationError) as exc_info:
             await plan_study([IntakeChatMessage(role="user", content="hi")], "en")
     assert "not configured" in exc_info.value.message
 
 
 @pytest.mark.asyncio
-async def test_plan_study_empty_transcript(mock_genai):
+async def test_plan_study_empty_transcript(mock_openai):
     with patch("app.learn.planner.settings") as mock_settings:
         _configure_settings(mock_settings)
         with pytest.raises(GenerationError) as exc_info:
@@ -88,16 +106,12 @@ async def test_plan_study_empty_transcript(mock_genai):
 
 
 @pytest.mark.asyncio
-async def test_plan_study_returns_outline(mock_genai):
+async def test_plan_study_returns_outline(mock_openai):
     with patch("app.learn.planner.settings") as mock_settings:
         _configure_settings(mock_settings)
 
         outline = _sample_outline()
-        mock_response = MagicMock()
-        mock_response.parsed = outline
-
-        mock_generate = AsyncMock(return_value=mock_response)
-        mock_genai.Client.return_value.aio.models.generate_content = mock_generate
+        mock_openai.chat.completions.parse.return_value = _make_completion(parsed=outline)
 
         result = await plan_study(
             [IntakeChatMessage(role="user", content="Teach me normalization")],
@@ -108,26 +122,27 @@ async def test_plan_study_returns_outline(mock_genai):
         assert result.title == "Database Normalization"
         assert result.sections[0].color == "violet"
 
-        call_kwargs = mock_generate.call_args.kwargs
-        assert call_kwargs["model"] == "gemini-2.5-flash"
-        assert call_kwargs["config"].response_schema is StudyOutline
-        assert call_kwargs["config"].thinking_config.thinking_budget == 4096
-        assert "curriculum designer" in call_kwargs["config"].system_instruction
-        assert "English" in call_kwargs["config"].system_instruction
-        contents_text = call_kwargs["contents"][0].text
-        assert "[Student] Teach me normalization" in contents_text
+        call_kwargs = mock_openai.chat.completions.parse.call_args.kwargs
+        assert call_kwargs["model"] == "gpt-4.1-mini"
+        assert call_kwargs["response_format"] is StudyOutline
+        assert call_kwargs["temperature"] == 0.0
+        assert call_kwargs["max_tokens"] == 8192
+
+        messages = call_kwargs["messages"]
+        assert messages[0]["role"] == "system"
+        assert "curriculum designer" in messages[0]["content"]
+        assert "English" in messages[0]["content"]
+        assert messages[1]["role"] == "user"
+        assert "[Student] Teach me normalization" in messages[1]["content"]
 
 
 @pytest.mark.asyncio
-async def test_plan_study_passes_feedback(mock_genai):
+async def test_plan_study_passes_feedback(mock_openai):
     with patch("app.learn.planner.settings") as mock_settings:
         _configure_settings(mock_settings)
 
         outline = _sample_outline()
-        mock_response = MagicMock()
-        mock_response.parsed = outline
-        mock_generate = AsyncMock(return_value=mock_response)
-        mock_genai.Client.return_value.aio.models.generate_content = mock_generate
+        mock_openai.chat.completions.parse.return_value = _make_completion(parsed=outline)
 
         await plan_study(
             [IntakeChatMessage(role="user", content="Teach me normalization")],
@@ -135,76 +150,109 @@ async def test_plan_study_passes_feedback(mock_genai):
             feedback="Make it shorter and skip BCNF",
         )
 
-        contents_text = mock_generate.call_args.kwargs["contents"][0].text
-        assert "Make it shorter and skip BCNF" in contents_text
+        messages = mock_openai.chat.completions.parse.call_args.kwargs["messages"]
+        assert "Make it shorter and skip BCNF" in messages[1]["content"]
 
 
 @pytest.mark.asyncio
-async def test_plan_study_wraps_api_errors(mock_genai):
+async def test_plan_study_wraps_api_errors(mock_openai):
     """Permanent API errors retry up to the helper's max, then surface."""
     with patch("app.learn.planner.settings") as mock_settings:
         _configure_settings(mock_settings)
-        mock_generate = AsyncMock(side_effect=RuntimeError("boom"))
-        mock_genai.Client.return_value.aio.models.generate_content = mock_generate
+        mock_openai.chat.completions.parse.side_effect = OpenAIError("boom")
 
         with (
-            patch("app.core.llm_retry.asyncio.sleep", new=AsyncMock()),
+            patch("app.learn.planner.asyncio.sleep", new=AsyncMock()),
             pytest.raises(GenerationError) as exc_info,
         ):
             await plan_study([IntakeChatMessage(role="user", content="x")], "en")
         assert "planner API error" in exc_info.value.message
         # 1 initial + 2 retries
-        assert mock_generate.call_count == 3
+        assert mock_openai.chat.completions.parse.call_count == 3
 
 
 @pytest.mark.asyncio
-async def test_plan_study_retries_transient_errors(mock_genai):
+async def test_plan_study_retries_transient_errors(mock_openai):
     """Transient API error followed by a successful response should still return."""
     with patch("app.learn.planner.settings") as mock_settings:
         _configure_settings(mock_settings)
 
         outline = _sample_outline()
-        ok_response = MagicMock()
-        ok_response.parsed = outline
+        ok = _make_completion(parsed=outline)
 
-        mock_generate = AsyncMock(side_effect=[RuntimeError("flap"), ok_response])
-        mock_genai.Client.return_value.aio.models.generate_content = mock_generate
+        mock_openai.chat.completions.parse.side_effect = [OpenAIError("flap"), ok]
 
-        with patch("app.core.llm_retry.asyncio.sleep", new=AsyncMock()):
+        with patch("app.learn.planner.asyncio.sleep", new=AsyncMock()):
             result = await plan_study(
                 [IntakeChatMessage(role="user", content="Teach me normalization")],
                 "en",
             )
 
         assert result.title == "Database Normalization"
-        assert mock_generate.call_count == 2
+        assert mock_openai.chat.completions.parse.call_count == 2
 
 
 @pytest.mark.asyncio
-async def test_plan_study_fallback_parses_unparsed_response(mock_genai):
-    """When parsed=None but response.text is valid JSON, fallback parse rescues."""
+async def test_plan_study_propagates_non_openai_exceptions(mock_openai):
+    """Programming bugs (AttributeError, etc.) must propagate immediately,
+    not get retried three times. The narrowed ``except OpenAIError`` makes
+    this guarantee explicit; pin it with a test."""
     with patch("app.learn.planner.settings") as mock_settings:
         _configure_settings(mock_settings)
+        mock_openai.chat.completions.parse.side_effect = AttributeError("typo somewhere")
 
-        outline = _sample_outline()
-        unparsed = MagicMock()
-        unparsed.parsed = None
-        unparsed.text = outline.model_dump_json()
-        finish_reason = MagicMock()
-        finish_reason.value = "STOP"
-        unparsed.candidates = [MagicMock()]
-        unparsed.candidates[0].finish_reason = finish_reason
+        with pytest.raises(AttributeError):
+            await plan_study([IntakeChatMessage(role="user", content="x")], "en")
 
-        mock_generate = AsyncMock(return_value=unparsed)
-        mock_genai.Client.return_value.aio.models.generate_content = mock_generate
+        assert mock_openai.chat.completions.parse.call_count == 1
 
-        result = await plan_study(
-            [IntakeChatMessage(role="user", content="Teach me normalization")],
-            "en",
+
+@pytest.mark.asyncio
+async def test_plan_study_surfaces_refusal(mock_openai):
+    """If the model refuses (message.refusal set), fail loud — no retry."""
+    with patch("app.learn.planner.settings") as mock_settings:
+        _configure_settings(mock_settings)
+        mock_openai.chat.completions.parse.return_value = _make_completion(
+            parsed=None, refusal="I cannot help with that."
         )
 
-        assert result.title == "Database Normalization"
-        assert mock_generate.call_count == 1
+        with pytest.raises(GenerationError) as exc_info:
+            await plan_study([IntakeChatMessage(role="user", content="x")], "en")
+
+        assert "refused" in exc_info.value.message
+        # One call, no retries — refusals are sticky.
+        assert mock_openai.chat.completions.parse.call_count == 1
+
+
+@pytest.mark.asyncio
+async def test_plan_study_fails_loud_on_max_tokens(mock_openai):
+    """LengthFinishReasonError = output exceeded max_tokens. Retrying with
+    the same cap won't change anything — fail immediately so the operator
+    knows to raise the limit."""
+    with patch("app.learn.planner.settings") as mock_settings:
+        _configure_settings(mock_settings)
+        mock_openai.chat.completions.parse.side_effect = LengthFinishReasonError(completion=MagicMock())
+
+        with pytest.raises(GenerationError) as exc_info:
+            await plan_study([IntakeChatMessage(role="user", content="x")], "en")
+
+        assert "max_tokens" in exc_info.value.message
+        assert mock_openai.chat.completions.parse.call_count == 1
+
+
+@pytest.mark.asyncio
+async def test_plan_study_fails_loud_on_content_filter(mock_openai):
+    """ContentFilterFinishReasonError = safety system blocked the output.
+    Retrying won't change the verdict — fail immediately."""
+    with patch("app.learn.planner.settings") as mock_settings:
+        _configure_settings(mock_settings)
+        mock_openai.chat.completions.parse.side_effect = ContentFilterFinishReasonError()
+
+        with pytest.raises(GenerationError) as exc_info:
+            await plan_study([IntakeChatMessage(role="user", content="x")], "en")
+
+        assert "content filters" in exc_info.value.message
+        assert mock_openai.chat.completions.parse.call_count == 1
 
 
 def _planned_block(
@@ -246,16 +294,6 @@ def test_study_outline_rejects_more_than_eight_sections():
         StudyOutline(**_outline_kwargs(sections=sections))
 
 
-def test_study_outline_rejects_estimated_block_count_above_cap():
-    with pytest.raises(ValidationError):
-        StudyOutline(**_outline_kwargs(estimated_block_count=50))
-
-
-def test_study_outline_rejects_estimated_block_count_below_floor():
-    with pytest.raises(ValidationError):
-        StudyOutline(**_outline_kwargs(estimated_block_count=5))
-
-
 def test_outline_section_rejects_more_than_ten_concepts():
     section_kwargs = _section_kwargs(concepts=[f"concept_{i}" for i in range(11)])
     with pytest.raises(ValidationError):
@@ -273,42 +311,71 @@ def test_study_outline_rejects_more_than_four_preamble_blocks():
         StudyOutline(**_outline_kwargs(preamble_blocks=[_planned_block("text") for _ in range(5)]))
 
 
-def test_planned_block_accepts_non_interactive_without_widget_type():
+def test_planned_block_accepts_known_type():
     pb = PlannedBlock(type="text", brief="Cover the basics clearly.")
-    assert pb.widget_type is None
+    assert pb.type == "text"
 
 
-def test_planned_block_accepts_interactive_with_widget_type():
+def test_planned_block_accepts_interactive_with_widget_in_brief():
+    """Interactive blocks encode widget_type in the brief prefix, not a field."""
     pb = PlannedBlock(
         type="interactive",
-        brief="A slider over sample size n.",
-        widget_type="slider_chart",
+        brief="slider_chart: walk through cost vs cache-hit-rate at p99.",
     )
-    assert pb.widget_type == "slider_chart"
+    assert pb.type == "interactive"
 
 
-def test_planned_block_rejects_interactive_without_widget_type():
-    with pytest.raises(ValidationError, match="widget_type is required"):
-        PlannedBlock(type="interactive", brief="A slider over sample size n.")
+def test_planned_block_rejects_unknown_type():
+    """``type`` is a Literal enum, so Pydantic rejects unknown values at field
+    validation. This is also what OpenAI's grammar-decoder enforces at emit
+    time — bad values can't be emitted, but the Pydantic check covers any
+    code path that bypasses the LLM (test fixtures, persisted legacy data)."""
+    with pytest.raises(ValidationError):
+        PlannedBlock(type="not_a_real_type", brief="something or other")
 
 
-def test_planned_block_rejects_widget_type_on_non_interactive():
-    with pytest.raises(ValidationError, match="must be omitted"):
-        PlannedBlock(
-            type="text",
-            brief="Cover the basics clearly.",
-            widget_type="slider_chart",
-        )
+def test_planned_block_folds_legacy_widget_type_into_brief():
+    """Backcompat: outlines stored before widget_type was removed have it as
+    a sibling field. The before-validator must fold it into the brief prefix
+    so the worker still picks the right widget on retry."""
+    pb = PlannedBlock.model_validate(
+        {
+            "type": "interactive",
+            "brief": "Walk through cost vs cache-hit-rate at p99.",
+            "widget_type": "slider_chart",
+        }
+    )
+    assert pb.brief == "slider_chart: Walk through cost vs cache-hit-rate at p99."
+
+
+def test_planned_block_legacy_fold_skips_when_brief_already_prefixed():
+    """Don't double-prefix if the saved brief already starts with a widget."""
+    pb = PlannedBlock.model_validate(
+        {
+            "type": "interactive",
+            "brief": "slider_chart: walk through the tradeoff.",
+            "widget_type": "slider_chart",
+        }
+    )
+    assert pb.brief == "slider_chart: walk through the tradeoff."
+
+
+def test_planned_block_legacy_fold_ignores_unknown_widget():
+    """A garbage widget_type from corrupted legacy data shouldn't pollute the
+    brief — drop it silently. The brief stays as-is."""
+    pb = PlannedBlock.model_validate(
+        {
+            "type": "interactive",
+            "brief": "Walk through the tradeoff.",
+            "widget_type": "not_a_widget",
+        }
+    )
+    assert pb.brief == "Walk through the tradeoff."
 
 
 def test_study_outline_rejects_too_many_prerequisites():
     with pytest.raises(ValidationError):
         StudyOutline(**_outline_kwargs(prerequisites=[f"pre_{i}" for i in range(11)]))
-
-
-def test_study_outline_rejects_overlong_title():
-    with pytest.raises(ValidationError):
-        StudyOutline(**_outline_kwargs(title="x" * 201))
 
 
 @pytest.mark.asyncio

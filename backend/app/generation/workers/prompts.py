@@ -78,7 +78,7 @@ Diagrams are signposts, not full architectures.
 """,
     "interactive": """You are writing an INTERACTIVE block.
 
-The brief specifies which `widget_type` to build. CRITICAL: the top-level `widget_type` AND `config.widget_type` MUST equal the same string. A mismatch fails validation and the block is dropped.
+The brief STARTS with the widget name and a colon (e.g. `"slider_chart: walk through..."`). Use that prefix to pick `widget_type` — set the top-level `widget_type` field AND `config.widget_type` to the same value. A mismatch fails validation and the block is dropped. If the brief has no recognized prefix, default to `toggle_comparison` (lowest variance) and shape the content around the brief.
 
 - `slider_chart`: 1-3 numeric `parameters` (each: name, variable, min, max, step, default) and 1-3 `outputs` (each: label, expression in terms of the parameter variable names, optional chart_type). Expressions allow `+ - * / ^`, parens, and the bare functions `log`, `sqrt`, `min`, `max`, `abs`, `floor`, `ceil`, `round`. Do NOT use `Math.` prefix.
 - `toggle_comparison`: two tabs, `option_a` and `option_b`, each with `label` and `content`.
@@ -186,8 +186,6 @@ def build_worker_user_message(plan: PlannedBlock, ctx: WorkerContext) -> str:
     parts.append("")
     parts.append("[Your assignment]")
     parts.append(f"Type: {plan.type}")
-    if plan.widget_type is not None:
-        parts.append(f"Widget type: {plan.widget_type}")
     parts.append(f"Brief: {plan.brief}")
     parts.append("")
     parts.append(f"Render exactly ONE {plan.type} block matching the brief. Output valid JSON only.")

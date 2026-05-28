@@ -1,14 +1,21 @@
 """Per-block worker dispatch for the orchestrator-worker pipeline.
 
-Each ``PlannedBlock`` from the planner becomes exactly one Gemini call here.
-The worker uses a *narrow* response schema (just the target block model, no
-union, no array), a tight token cap, and ``thinking_budget=0`` — there's
-nothing left to deliberate about: the planner picked the type and wrote the
-brief, the schema picks the shape.
+Each ``PlannedBlock`` from the planner becomes exactly one LLM call here. The
+worker forces a *single* tool call whose argument shape is the target block
+schema — grammar-constrained on both supported providers (OpenAI strict
+function-calling, DeepSeek strict tool-calling at the beta endpoint). Same
+``openai`` SDK handles both via ``base_url`` swap.
 
-On permanent failure (after retries), a worker degrades to a ``TextBlock``
-containing the brief. The section still renders; the failure is surfaced via
-telemetry (``worker.degraded`` span attribute + structured log).
+On permanent failure (retries exhausted, length cap, safety block, or any
+post-decode validation error), a worker degrades to a ``TextBlock`` containing
+the brief. The section still renders; the failure is surfaced via telemetry
+(``worker.degraded`` span attribute + structured log).
+
+Why tool-calling and not ``response_format``: OpenAI supports both, but
+DeepSeek strict mode is tool-only. Picking the lowest common denominator
+keeps the dispatch code identical across providers and lets us swap with
+a single env var (``WORKER_BASE_URL``). The schema reaches the model the
+same way either path — as a JSON-schema constraint with ``strict: true``.
 
 See ``docs/design/orchestrator-worker/`` for the full design and decisions.
 """
@@ -20,14 +27,18 @@ import logging
 from dataclasses import replace
 from typing import TYPE_CHECKING
 
-from google import genai
-from google.genai import types
+from openai import (
+    AsyncOpenAI,
+    ContentFilterFinishReasonError,
+    LengthFinishReasonError,
+    OpenAIError,
+    pydantic_function_tool,
+)
 from opentelemetry import trace
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
 from app.core.config import settings
 from app.core.exceptions import GenerationError
-from app.core.llm_retry import call_with_retry
 from app.generation.schemas import (
     AnalogyBlock,
     Block,
@@ -60,7 +71,8 @@ tracer = trace.get_tracer(__name__)
 
 # Map planner block types to the Pydantic class the worker emits.
 # Exhaustive over ``PlannedBlockType`` — extending the literal requires a new
-# entry here (mypy / runtime KeyError surfaces the omission).
+# entry here (mypy / runtime KeyError surfaces the omission). The companion
+# test ``test_schema_by_type_covers_every_planned_block_type`` pins it.
 SCHEMA_BY_TYPE: dict[PlannedBlockType, type[BaseModel]] = {
     "text": TextBlock,
     "callout": CalloutBlock,
@@ -78,11 +90,13 @@ SCHEMA_BY_TYPE: dict[PlannedBlockType, type[BaseModel]] = {
     "predict_reveal": PredictRevealBlock,
 }
 
+# One initial attempt + this many retries. Matches the planner's shape.
+_MAX_RETRIES = 2
+_BASE_DELAY = 1.0
 
-# Bounds concurrent Gemini calls across the whole process. The orchestrator
-# fans out one call per planned block — with 5 sections x 3 blocks + preamble
-# that's ~18 calls, well past safe parallelism without a cap. Module-level so
-# it spans every concurrent study generation.
+# Bounds concurrent worker calls across the whole process. With ~30 blocks
+# per study fanned out at once, an unbounded gather hammers the provider and
+# burns the rate limit. Module-level so it spans every concurrent study.
 _fanout_semaphore: asyncio.Semaphore | None = None
 
 
@@ -93,82 +107,162 @@ def _get_fanout_semaphore() -> asyncio.Semaphore:
     return _fanout_semaphore
 
 
-def _worker_config(system_prompt: str, schema_cls: type[BaseModel]) -> types.GenerateContentConfig:
-    """Build the Gemini config used by every worker call.
+def _worker_client() -> AsyncOpenAI:
+    """Build the OpenAI-compatible client for the configured worker provider.
 
-    Fixed across worker types: zero thinking budget (the planner pre-resolved
-    pedagogy; the schema pre-resolves shape — nothing to deliberate), a tight
-    output cap (1500 tokens is comfortable headroom for the largest block),
-    and ``response_schema`` set to one block class with no union or array.
+    Defaults to OpenAI's endpoint; setting ``WORKER_BASE_URL`` points the same
+    SDK at any OpenAI-API-compatible provider (DeepSeek, vLLM, LiteLLM, etc.).
+    Falls back to ``OPENAI_API_KEY`` when ``WORKER_API_KEY`` is empty so the
+    common case (workers on OpenAI) needs no extra config.
     """
-    return types.GenerateContentConfig(
-        temperature=settings.GEMINI_TEMPERATURE,
-        max_output_tokens=settings.GEMINI_WORKER_MAX_OUTPUT_TOKENS,
-        thinking_config=types.ThinkingConfig(
-            thinking_budget=0,
-            include_thoughts=False,
-        ),
-        response_mime_type="application/json",
-        response_schema=schema_cls,
-        system_instruction=system_prompt,
+    api_key = settings.WORKER_API_KEY or settings.OPENAI_API_KEY
+    if not api_key:
+        raise GenerationError("WORKER_API_KEY / OPENAI_API_KEY not configured")
+    kwargs: dict[str, object] = {"api_key": api_key}
+    if settings.WORKER_BASE_URL:
+        kwargs["base_url"] = settings.WORKER_BASE_URL
+    return AsyncOpenAI(**kwargs)  # type: ignore[arg-type]
+
+
+def _degraded_text_block(plan: PlannedBlock) -> TextBlock:
+    """The standard degradation target — preserves the planner's brief so the
+    section still has something to render, marked as a default-style text."""
+    return TextBlock(id="blk_tmp", order=1, content=plan.brief, style="default")
+
+
+def _provider_request_extras() -> dict[str, object]:
+    """Provider-specific kwargs merged into the worker request.
+
+    DeepSeek V4 models default to thinking mode, which the API refuses to
+    combine with a forced ``tool_choice`` — the call returns
+    ``400: Thinking mode does not support this tool_choice``. Disabling
+    thinking via the documented ``thinking`` request object fixes it.
+
+    OpenAI's API doesn't recognize the ``thinking`` field, so we only send
+    it when the base URL points at DeepSeek. Other OpenAI-compatible
+    providers (vLLM, LiteLLM, etc.) typically ignore unknown fields, but
+    we stay conservative and only send what each provider needs.
+    """
+    base_url = (settings.WORKER_BASE_URL or "").lower()
+    if "deepseek" in base_url:
+        return {"extra_body": {"thinking": {"type": "disabled"}}}
+    return {}
+
+
+async def _call_worker_once(
+    client: AsyncOpenAI,
+    *,
+    schema_cls: type[BaseModel],
+    system_prompt: str,
+    user_message: str,
+) -> BaseModel:
+    """Single worker request — one tool definition, forced via ``tool_choice``.
+
+    The model is required to call the tool, so the response always carries
+    parsed arguments (or an error finish_reason). Raises on length/safety/
+    validation; caller decides whether to retry or degrade.
+    """
+    tool = pydantic_function_tool(schema_cls, name=schema_cls.__name__)
+    completion = await client.chat.completions.parse(
+        model=settings.WORKER_MODEL,
+        messages=[
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": user_message},
+        ],
+        tools=[tool],
+        tool_choice={
+            "type": "function",
+            "function": {"name": schema_cls.__name__},
+        },
+        temperature=settings.WORKER_TEMPERATURE,
+        max_tokens=settings.WORKER_MAX_TOKENS,
+        **_provider_request_extras(),
     )
+
+    message = completion.choices[0].message
+    if not message.tool_calls:
+        # Should never happen with tool_choice forcing the call, but if the
+        # provider returns plain text (e.g. a refusal phrased as content),
+        # treat it as a parse failure for the retry layer to handle.
+        raise ValidationError.from_exception_data(
+            schema_cls.__name__,
+            [{"type": "missing", "loc": ("tool_call",), "input": message}],
+        )
+
+    parsed = message.tool_calls[0].function.parsed_arguments
+    if not isinstance(parsed, schema_cls):
+        # ``parse`` should have validated this already; defensive guard.
+        raise GenerationError(
+            f"Worker for {schema_cls.__name__} returned wrong type: {type(parsed).__name__}"
+        )
+    return parsed
 
 
 async def render_block(plan: PlannedBlock, ctx: WorkerContext) -> Block:
     """Dispatch one worker call for a planned block.
 
-    Goes through ``call_with_retry`` for transient failure + fallback parse.
-    On permanent failure, degrades to a ``TextBlock`` containing the brief —
-    the study still completes; the failure is logged + traced.
+    Inline retry (1 + 2) for transient API errors and post-decode validation
+    failures. ``LengthFinishReasonError`` and ``ContentFilterFinishReasonError``
+    fail fast — retrying won't fix either. On permanent failure, degrades to
+    a ``TextBlock`` containing the brief so the section still renders.
     """
-    if not settings.GEMINI_API_KEY:
-        raise GenerationError("GEMINI_API_KEY not configured")
-
     schema_cls = SCHEMA_BY_TYPE[plan.type]
     system_prompt = build_worker_system_prompt(plan.type, ctx.language)
     user_message = build_worker_user_message(plan, ctx)
-    config = _worker_config(system_prompt, schema_cls)
-
-    client = genai.Client(api_key=settings.GEMINI_API_KEY)
-
-    async def _request() -> object:
-        return await client.aio.models.generate_content(
-            model=settings.GEMINI_MODEL,
-            contents=[types.Part(text=user_message)],
-            config=config,
-        )
-
     label = f"worker.{plan.type}"
+    client = _worker_client()
 
     with tracer.start_as_current_span(f"orchestrator.{label}") as span:
         span.set_attribute("worker.block_type", plan.type)
         span.set_attribute("worker.brief_preview", plan.brief[:200])
+        span.set_attribute("worker.model", settings.WORKER_MODEL)
 
         async with _get_fanout_semaphore():
-            try:
-                block = await call_with_retry(
-                    request_fn=_request,
-                    schema_cls=schema_cls,
-                    label=label,
-                )
-            except GenerationError as e:
-                span.set_attribute("worker.degraded", True)
-                span.set_attribute("worker.degraded_reason", e.message[:500])
-                logger.warning(
-                    "Worker %s failed after retries; degrading to text. brief=%r err=%s",
-                    plan.type,
-                    plan.brief,
-                    e.message,
-                )
-                return TextBlock(
-                    id="blk_tmp",
-                    order=1,
-                    content=plan.brief,
-                    style="default",
-                )
+            last_error_msg: str | None = None
+            for attempt in range(_MAX_RETRIES + 1):
+                if attempt > 0:
+                    delay = _BASE_DELAY * (2 ** (attempt - 1))
+                    await asyncio.sleep(delay)
 
-        span.set_attribute("worker.degraded", False)
-        return block
+                try:
+                    block = await _call_worker_once(
+                        client,
+                        schema_cls=schema_cls,
+                        system_prompt=system_prompt,
+                        user_message=user_message,
+                    )
+                except LengthFinishReasonError as e:
+                    last_error_msg = "length_cap"
+                    span.record_exception(e)
+                    break
+                except ContentFilterFinishReasonError as e:
+                    last_error_msg = "content_filter"
+                    span.record_exception(e)
+                    break
+                except (OpenAIError, ValidationError) as e:
+                    last_error_msg = str(e)[:500]
+                    span.record_exception(e)
+                    logger.warning(
+                        "Worker %s attempt %d failed: %s",
+                        label,
+                        attempt + 1,
+                        e,
+                    )
+                    continue
+                else:
+                    span.set_attribute("worker.degraded", False)
+                    span.set_attribute("worker.attempts", attempt + 1)
+                    return block  # type: ignore[return-value]
+
+            span.set_attribute("worker.degraded", True)
+            span.set_attribute("worker.degraded_reason", last_error_msg or "unknown")
+            logger.warning(
+                "Worker %s failed after retries; degrading to text. brief=%r reason=%s",
+                label,
+                plan.brief,
+                last_error_msg,
+            )
+            return _degraded_text_block(plan)
 
 
 async def render_block_group(

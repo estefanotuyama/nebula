@@ -79,13 +79,15 @@ Every section MUST have at least one engagement block from this list. Include it
 
 ### Step 8 — Plan the blocks for each section
 Pick 3-6 blocks per section. For each, emit a `PlannedBlock` with:
-- `type`: the variant (see decision framework below).
+- `type`: the variant (see decision framework below). MUST be one of the 14 valid types listed there — anything else fails validation.
 - `brief`: a one-sentence specification of WHAT this block covers and WHY it belongs here. The renderer treats the brief as its assignment — vague briefs produce vague blocks. Good briefs name the specific concept, contrast, misconception, or example. Examples:
   - callout: "Define 'merge' as the operation that combines the most-frequent adjacent token pair, before any merge appears in the explanation."
   - comparison: "Contrast BPE vs WordPiece on how merge candidates are scored — frequency vs likelihood."
   - worked_example: "Walk through 4 BPE merge iterations on the word 'lower', showing the vocabulary growing each step."
   - predict_reveal: "Ask the student whether a 90% vs 99% cache hit rate matters, before revealing the latency math."
-- `widget_type`: REQUIRED when `type='interactive'`. One of `slider_chart`, `toggle_comparison`, `input_output`, `step_simulator`. Omit for all other types.
+
+For `type='interactive'` blocks, START the brief with the widget name followed by `: `. One of `slider_chart`, `toggle_comparison`, `input_output`, `step_simulator`. Example:
+  - interactive: "slider_chart: walk through how cache hit-rate affects p99 latency at 1 / 10 / 100 ms backend cost."
 
 Decision framework:
 - New technical term → `callout` (definition) FIRST, then `text` using the term
