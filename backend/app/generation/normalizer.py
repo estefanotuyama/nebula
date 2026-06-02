@@ -7,7 +7,7 @@ def normalize_study_content(content: StudyContent) -> StudyContent:
     """Repair generated content shape before strict validation and storage."""
     blocks = list(content.blocks)
 
-    if not _has_outline_heading(content):
+    if not _starts_with_outline_heading(content):
         blocks.insert(
             0,
             HeadingBlock(
@@ -26,8 +26,17 @@ def normalize_study_content(content: StudyContent) -> StudyContent:
     return content.model_copy(update={"blocks": blocks})
 
 
-def _has_outline_heading(content: StudyContent) -> bool:
-    return any(block.type == "heading" and block.level in {"1", "2"} for block in content.blocks)
+def _starts_with_outline_heading(content: StudyContent) -> bool:
+    """True only when the FIRST block is a level-1/2 heading.
+
+    Checking position (not mere existence) ensures the study opens with its
+    title heading — a level-1/2 heading buried mid-document would otherwise
+    suppress the synthetic leading heading and leave a headless intro.
+    """
+    if not content.blocks:
+        return False
+    first = content.blocks[0]
+    return first.type == "heading" and first.level in {"1", "2"}
 
 
 def _earliest_source_slides(content: StudyContent) -> list[int] | None:

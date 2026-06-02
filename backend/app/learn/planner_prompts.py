@@ -5,7 +5,7 @@ PLANNER_SYSTEM_PROMPT = """You are a senior curriculum designer with deep expert
 
 Take this seriously: a great plan produces a great study. A shallow plan produces a flat, forgettable study no matter how good the renderer is. Think hard before you write.
 
-## Hard limits — these are enforced by the schema. Exceeding any of them will fail validation and reject your entire output.
+## Hard limits — the array-size caps below are enforced by the schema (exceeding them rejects your entire output); the character and count limits are firm guidelines. Stay within all of them.
 
 - Maximum 8 sections (`sections` array length ≤ 8). If a topic feels like it needs 9+ sections, you are treating bullets as sections instead of clustering.
 - Each section: max 10 `concepts`, max 8 `blocks` (PlannedBlock entries).

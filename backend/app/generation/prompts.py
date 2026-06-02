@@ -1,8 +1,3 @@
-from collections.abc import Sequence
-from typing import Any
-
-from app.generation.parser import ParsedSlides
-
 BASE_PROMPT = """You are an expert educator who makes complex topics accessible. You transform source material into clear, well-structured study material. Direct, concrete, no fluff. You don't just reorganize information — you make it make sense.
 
 ## Your Pedagogical Foundation
@@ -998,43 +993,12 @@ Focus exclusively on the educational content — the concepts, theories, procedu
 SLIDE_INPUT_SECTION = """## Input
 You will receive:
 1. Extracted text from each slide, prefixed with [Slide N]
-2. Images from slides, labeled as [Slide N - Image M]"""
+2. Images from slides, each preceded by an [Image slide_number=N image_index=M]
+   label. When you emit an image_ref block, copy its slide_number and
+   image_index verbatim from that label — never infer or renumber them."""
 
 SLIDE_GROUNDING_GUIDELINE = '''## 1. GROUNDING (Non-negotiable)
 Every block must be traceable to specific slide(s) via `source_slides`. Do NOT add information that isn't in the slides. If a slide is too sparse, say so honestly: "This topic was briefly introduced in the slides; the explanation here stays close to what was covered."'''
-
-
-def build_user_message(parsed: ParsedSlides) -> str:
-    parts: list[str] = []
-    for slide in parsed.slides:
-        slide_part = f"[Slide {slide.number}]\n{slide.text}"
-        if slide.notes:
-            slide_part += f"\n[Notes]\n{slide.notes}"
-        parts.append(slide_part)
-
-        for img in slide.images:
-            parts.append(f"[Slide {slide.number} - Image {img.image_index}]")
-
-    return "\n\n".join(parts)
-
-
-def _message_field(message: Any, field: str) -> str:
-    if isinstance(message, dict):
-        return str(message.get(field, ""))
-    return str(getattr(message, field, ""))
-
-
-def build_topic_user_message(transcript: Sequence[Any]) -> str:
-    """Format an intake transcript into the `[Speaker] content` form used by the
-    section prompts. Lives here (not in section_prompts.py) so the helper stays
-    available alongside the other prompt builders."""
-    parts: list[str] = []
-    for message in transcript:
-        role = _message_field(message, "role")
-        content = _message_field(message, "content").strip()
-        speaker = "Student" if role == "user" else "Assistant"
-        parts.append(f"[{speaker}] {content}")
-    return "\n".join(parts)
 
 
 def format_system_prompt(language: str) -> str:

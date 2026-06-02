@@ -8,15 +8,14 @@ from collections.abc import AsyncGenerator
 from datetime import UTC, datetime
 
 import httpx
-from pydantic import ValidationError
 from starlette.requests import Request
 
+from app.core.config import settings
 from app.core.database import async_session
 from app.core.events import StudyEventPublisher, study_event_bus
 from app.core.exceptions import GenerationError
 from app.core.supabase import upload_file
-from app.generation.generator import generate_study_content_stream
-from app.generation.normalizer import normalize_study_content
+from app.generation.generator import generate_study_content
 from app.generation.parser import ParsedSlides, parse_pdf, parse_pptx
 from app.generation.schemas import Block, StudyContent
 from app.generation.section_renderer import (
@@ -24,6 +23,7 @@ from app.generation.section_renderer import (
     generate_section_blocks,
 )
 from app.generation.validator import validate_study_content
+from app.generation.workers import DEGRADED_BLOCK_ID
 from app.learn.schemas import StudyOutline
 from app.studies.models import Study
 
@@ -55,14 +55,28 @@ async def _upload_study_images(
     if not images:
         return {}
 
+    sem = asyncio.Semaphore(settings.IMAGE_UPLOAD_CONCURRENCY)
+
     async def _upload_one(img):
-        ext = _MIME_TO_EXT.get(img.mime_type, "png")
-        filename = f"images/slide{img.slide_number}_img{img.image_index}.{ext}"
-        url = await upload_file(img.data, filename, study_id)
-        return (img.slide_number, img.image_index), url
+        async with sem:
+            ext = _MIME_TO_EXT.get(img.mime_type, "png")
+            filename = f"images/slide{img.slide_number}_img{img.image_index}.{ext}"
+            try:
+                url = await upload_file(img.data, filename, study_id)
+            except Exception:
+                # One image failing must not abort the whole study. The
+                # corresponding image_ref block is dropped later at save time.
+                logger.warning(
+                    "Failed to upload image (slide=%s index=%s)",
+                    img.slide_number,
+                    img.image_index,
+                    exc_info=True,
+                )
+                return None
+            return (img.slide_number, img.image_index), url
 
     results = await asyncio.gather(*[_upload_one(img) for img in images])
-    return dict(results)
+    return dict(r for r in results if r is not None)
 
 
 def _progress_event(step: str, progress: int, message: str) -> dict:
@@ -108,23 +122,10 @@ def _load_topic_transcript(source_text: str | None) -> TopicTranscript:
             raise GenerationError("Topic transcript messages are invalid")
         transcript.append({"role": role, "content": content})
 
+    if not transcript:
+        raise GenerationError("Topic transcript is empty")
+
     return transcript
-
-
-def _parse_generated_content(full_message: str) -> StudyContent:
-    try:
-        return normalize_study_content(StudyContent.model_validate_json(full_message))
-    except ValidationError as e:
-        if any(error.get("type") == "json_invalid" for error in e.errors()):
-            raise GenerationError(
-                "Gemini returned incomplete JSON. The requested scope may be too "
-                "large for one generation; try narrowing the study topic.",
-                user_message=(
-                    "The model couldn't fit a full study in one response. "
-                    "Try a narrower topic and generate again."
-                ),
-            ) from e
-        raise
 
 
 def _renumber_blocks(blocks: list[Block]) -> list[Block]:
@@ -193,6 +194,13 @@ async def _render_topic_by_sections(
     merged: list[Block] = list(preamble_blocks)
     for blocks in section_blocks_lists:
         merged.extend(blocks)
+
+    # Fail loud if every worker block degraded (e.g. provider fully down).
+    # Headings are synthesized, not rendered by workers, so exclude them.
+    worker_blocks = [b for b in merged if b.type != "heading"]
+    if worker_blocks and all(b.id == DEGRADED_BLOCK_ID for b in worker_blocks):
+        raise GenerationError("Every block failed to generate — the study is empty")
+
     merged = _renumber_blocks(merged)
 
     return StudyContent(
@@ -305,15 +313,7 @@ async def _generation_pipeline(
             # --- Step 3: Generate ---
             await publisher.publish(_progress_event("generating", 60, "Starting generation..."))
 
-            message_chunks: list[str] = []
-            async for text in generate_study_content_stream(parsed, study.language):
-                message_chunks.append(text)
-
-            full_message = "".join(message_chunks)
-            if not full_message:
-                raise GenerationError("Empty response from Gemini")
-
-            content = _parse_generated_content(full_message)
+            content = await generate_study_content(parsed, study.language)
 
             await publisher.publish(_progress_event("generating", 85, "Content generated"))
 
@@ -329,11 +329,27 @@ async def _generation_pipeline(
 
             study.title = content.title
             study.summary = content.summary
-            blocks = [block.model_dump(by_alias=True) for block in content.blocks]
-            for b in blocks:
+            blocks: list[dict] = []
+            for block in content.blocks:
+                b = block.model_dump(by_alias=True)
                 if b["type"] == "image_ref":
-                    key = (b["slide_number"], b["image_index"])
-                    b["image_url"] = image_url_map.get(key, "")
+                    url = image_url_map.get((b["slide_number"], b["image_index"]))
+                    if url is None:
+                        # The model referenced an image that was never uploaded
+                        # (mis-copied index, or skipped at parse for an
+                        # unsupported mime type). Drop it rather than persist a
+                        # broken image with an empty URL.
+                        logger.warning(
+                            "Dropping image_ref with no uploaded image (slide=%s index=%s)",
+                            b["slide_number"],
+                            b["image_index"],
+                        )
+                        continue
+                    b["image_url"] = url
+                blocks.append(b)
+            # Renumber to close any gap left by a dropped image_ref.
+            for order, b in enumerate(blocks, start=1):
+                b["order"] = order
             study.blocks = blocks
             study.status = "ready"
             study.generated_at = datetime.now(UTC)
