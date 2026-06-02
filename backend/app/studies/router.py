@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import uuid
 
-from fastapi import APIRouter, Depends, UploadFile
+from fastapi import APIRouter, Depends, Query, UploadFile
 from sqlalchemy.ext.asyncio import AsyncSession
 from sse_starlette.sse import EventSourceResponse
 from starlette.requests import Request
@@ -29,20 +29,6 @@ router = APIRouter()
 ALLOWED_EXTENSIONS = {".pptx", ".pdf"}
 MAX_FILE_SIZE_MB = 50
 MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024
-
-
-def validate_file(file: UploadFile) -> bytes:
-    """Validate file extension is PPTX or PDF.
-
-    :raises UnsupportedFileTypeError: If extension not allowed.
-    """
-    filename = file.filename or "" if hasattr(file, "filename") else getattr(file, "filename", "")
-
-    ext = "." + filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
-    if ext not in ALLOWED_EXTENSIONS:
-        raise UnsupportedFileTypeError()
-
-    return file
 
 
 @router.get("", response_model=list[StudyListItem])
@@ -128,7 +114,7 @@ async def get_study_folder_path(
 )
 async def create_study(
     folder_id: uuid.UUID | None = None,
-    language: str = "en",
+    language: str = Query("en", max_length=20),
     file: UploadFile | None = None,
     db: AsyncSession = Depends(get_db),
 ) -> StudyCreateResponse:

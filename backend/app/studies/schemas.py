@@ -64,3 +64,10 @@ class StudyUpdate(BaseModel):
         if v is not None and not v.strip():
             raise ValueError("Study title cannot be empty")
         return v
+
+    @field_validator("language")
+    @classmethod
+    def language_not_empty(cls, v: str | None) -> str | None:
+        if v is not None and not v.strip():
+            raise ValueError("Study language cannot be empty")
+        return v

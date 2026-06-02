@@ -4,6 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.chat.router import router as chat_router
+from app.core.database import async_session
 from app.core.exceptions import (
     BadRequestError,
     ConflictError,
@@ -18,16 +19,22 @@ from app.core.exceptions import (
     not_found_handler,
     unsupported_file_type_handler,
 )
-from app.core.tracing import setup_tracing
+from app.core.tracing import setup_logfire
 from app.folders.router import router as folders_router
 from app.generation.router import router as generation_router
 from app.learn.router import router as learn_router
 from app.studies.router import router as studies_router
+from app.studies.service import fail_stale_processing_studies
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    setup_tracing()
+    setup_logfire(app)
+    # Reap studies orphaned in 'processing' by a previous crash/restart — the
+    # generation event bus is in-memory, so no pipeline survives a restart.
+    async with async_session() as session:
+        await fail_stale_processing_studies(session)
+        await session.commit()
     yield
 
 
