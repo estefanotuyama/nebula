@@ -1002,7 +1002,8 @@ Every block must be traceable to specific slide(s) via `source_slides`. Do NOT a
 
 
 def format_system_prompt(language: str) -> str:
-    """Render the slides-path system prompt. Topic studies use section_prompts.py."""
+    """Render the slides-path system prompt. Topic studies build prompts in
+    app/generation/workers/prompts.py."""
     return (
         BASE_PROMPT.replace("{language}", language)
         .replace("{input_section}", SLIDE_INPUT_SECTION)

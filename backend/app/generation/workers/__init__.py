@@ -13,8 +13,6 @@ via Logfire spans + structured logs.
 Provider portability: set ``WORKER_BASE_URL`` to point at any
 OpenAI-API-compatible provider (DeepSeek, vLLM, LiteLLM, …). Falls back
 to OpenAI's endpoint when unset.
-
-See ``docs/design/orchestrator-worker/`` for the full design and decisions.
 """
 
 from __future__ import annotations
@@ -260,7 +258,7 @@ async def render_block_group(
 
     Each worker sees the *briefs* of its siblings (not their rendered output)
     so it can shape its content to fit the group's arc without serializing
-    rendering. See decision #7 in DECISIONS.md.
+    rendering.
     """
     tasks: list[asyncio.Task[Block]] = []
     for i, plan in enumerate(planned):

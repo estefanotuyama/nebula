@@ -37,11 +37,12 @@ def test_worker_schema_has_no_disallowed_keys(block_type):
 
 @pytest.mark.parametrize("block_type", sorted(SCHEMA_BY_TYPE.keys()))
 def test_worker_schema_buildable_as_pydantic_function_tool(block_type):
-    """``pydantic_function_tool`` is what the worker dispatcher uses to wrap
-    each block class as a strict OpenAI/DeepSeek tool. It tightens the schema
+    """Each block class must remain wrappable as a strict OpenAI/DeepSeek tool
+    — the shape Pydantic AI's structured output relies on under the hood.
+    ``pydantic_function_tool`` is used here as a proxy: it tightens the schema
     (adds ``strict: true``, marks every property required, sets
-    ``additionalProperties: false``) and raises if the Pydantic model can't
-    be made strict-compatible. Catches drift before we burn a real API call."""
+    ``additionalProperties: false``) and raises if the model can't be made
+    strict-compatible. Catches drift before we burn a real API call."""
     schema_cls = SCHEMA_BY_TYPE[block_type]
     tool = pydantic_function_tool(schema_cls, name=schema_cls.__name__)
     assert tool["type"] == "function"
