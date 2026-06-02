@@ -28,6 +28,13 @@ class ChatRequest(BaseModel):
     history: list[ChatMessage] = Field(default_factory=list)
     block_id: str | None = None
 
+    @field_validator("message")
+    @classmethod
+    def message_not_empty(cls, v: str) -> str:
+        if not v.strip():
+            raise ValueError("Message cannot be empty")
+        return v
+
 
 class ChatSessionCreate(BaseModel):
     title: str | None = None

@@ -4,9 +4,12 @@ import json
 import logging
 import uuid
 from collections.abc import AsyncGenerator
+from dataclasses import dataclass
 
-from openai import AsyncOpenAI
 from pydantic import BaseModel
+from pydantic_ai import Agent, RunContext
+from pydantic_ai.models.openai import OpenAIChatModel
+from pydantic_ai.providers.openai import OpenAIProvider
 from sqlalchemy import func, select
 from sqlalchemy import update as sa_update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -21,7 +24,8 @@ from app.chat.schemas import (
     ChatSessionUpdate,
 )
 from app.core.config import settings
-from app.core.exceptions import NotFoundError
+from app.core.exceptions import GenerationError, NotFoundError
+from app.core.llm_history import history_to_messages
 from app.studies.models import Study
 
 logger = logging.getLogger(__name__)
@@ -143,6 +147,58 @@ async def delete_chat_session(
     await db.delete(session)
 
 
+@dataclass
+class _ChatDeps:
+    """Per-request inputs the cached agent's instructions decorator reads."""
+
+    title: str
+    summary: str
+    language: str
+    blocks: list[dict]
+    focus_block: dict | None
+
+
+def _build_chat_agent() -> Agent[_ChatDeps, str]:
+    if not settings.OPENAI_API_KEY:
+        raise GenerationError("OPENAI_API_KEY not configured")
+
+    model = OpenAIChatModel(
+        settings.CHAT_MODEL,
+        provider=OpenAIProvider(api_key=settings.OPENAI_API_KEY),
+    )
+    agent: Agent[_ChatDeps, str] = Agent(
+        model,
+        deps_type=_ChatDeps,
+        name="chat",
+        model_settings={"temperature": settings.CHAT_TEMPERATURE},
+    )
+
+    @agent.instructions
+    def _system_prompt(ctx: RunContext[_ChatDeps]) -> str:
+        return build_system_prompt(
+            title=ctx.deps.title,
+            summary=ctx.deps.summary,
+            language=ctx.deps.language,
+            blocks=ctx.deps.blocks,
+            focus_block=ctx.deps.focus_block,
+        )
+
+    return agent
+
+
+# Module-level singleton — one httpx pool, one Agent. Per-request bits flow
+# through ``deps`` into the ``@agent.instructions`` decorator above. Lazily
+# built so import succeeds without the API key.
+_agent: Agent[_ChatDeps, str] | None = None
+
+
+def _get_agent() -> Agent[_ChatDeps, str]:
+    global _agent
+    if _agent is None:
+        _agent = _build_chat_agent()
+    return _agent
+
+
 async def stream_chat_response(
     study_id: uuid.UUID,
     request: ChatRequest,
@@ -167,42 +223,29 @@ async def stream_chat_response(
     if request.block_id:
         focus_block = _find_block(study.blocks, request.block_id)
 
-    system_prompt = build_system_prompt(
+    deps = _ChatDeps(
         title=study.title or "Untitled Study",
         summary=study.summary or "",
         language=study.language,
         blocks=study.blocks,
         focus_block=focus_block,
     )
-
-    messages = [
-        {"role": "system", "content": system_prompt},
-        *[{"role": m.role, "content": m.content} for m in request.history],
-        {"role": "user", "content": request.message},
-    ]
+    history = history_to_messages(request.history)
 
     try:
-        client = AsyncOpenAI(api_key=settings.OPENAI_API_KEY)
-        stream = await client.chat.completions.create(
-            model=settings.CHAT_MODEL,
-            messages=messages,
-            temperature=settings.CHAT_TEMPERATURE,
-            stream=True,
-        )
-
-        async for chunk in stream:
-            delta = chunk.choices[0].delta if chunk.choices else None
-            if delta and delta.content:
+        agent = _get_agent()
+        async with agent.run_stream(request.message, deps=deps, message_history=history) as run:
+            async for delta in run.stream_text(delta=True):
                 yield {
                     "event": "token",
-                    "data": json.dumps({"text": delta.content}),
+                    "data": json.dumps({"text": delta}),
                 }
-
         yield {"event": "done", "data": json.dumps({})}
 
-    except Exception as e:
+    except Exception:
+        # Internal detail goes to logs only — never to the SSE channel.
         logger.exception("Chat streaming failed for study %s", study_id)
         yield {
             "event": "error",
-            "data": json.dumps({"message": str(e)}),
+            "data": json.dumps({"message": GenerationError.GENERIC_USER_MESSAGE}),
         }

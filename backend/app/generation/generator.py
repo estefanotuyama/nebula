@@ -1,8 +1,25 @@
-from collections.abc import AsyncGenerator
-from typing import Any
+"""Generate study content from parsed slides via a multimodal Gemini call.
 
-from google import genai
-from google.genai import types
+The slides path is one large structured-output call: text + images per
+slide, output_type=StudyContent. The orchestrator-worker pipeline lives in
+``app/generation/workers`` and ``app/studies/stream.py``; this module only
+covers the slides-upload flow.
+"""
+
+from __future__ import annotations
+
+import logging
+
+import httpx
+from pydantic_ai import Agent, BinaryContent
+from pydantic_ai.exceptions import (
+    ContentFilterError,
+    IncompleteToolCall,
+    ModelAPIError,
+    UnexpectedModelBehavior,
+)
+from pydantic_ai.models.google import GoogleModel, GoogleModelSettings
+from pydantic_ai.providers.google import GoogleProvider
 
 from app.core.config import settings
 from app.core.exceptions import GenerationError
@@ -11,139 +28,90 @@ from app.generation.parser import ParsedSlide, ParsedSlides
 from app.generation.prompts import format_system_prompt
 from app.generation.schemas import StudyContent
 
+logger = logging.getLogger(__name__)
 
-def _build_content_parts(slide: ParsedSlide) -> list[types.Part]:
-    parts: list[types.Part] = [types.Part(text=slide.text)]
+# UserContent items Pydantic AI accepts in the prompt list.
+type _ContentPart = str | BinaryContent
 
+
+def _slide_parts(slide: ParsedSlide) -> list[_ContentPart]:
+    parts: list[_ContentPart] = [f"[Slide {slide.number}]", slide.text]
     if slide.notes:
-        parts.append(types.Part(text=f"[Notes]\n{slide.notes}"))
-
+        parts.append(f"[Notes]\n{slide.notes}")
     for img in slide.images:
-        parts.append(
-            types.Part.from_bytes(
-                data=img.data,
-                mime_type=img.mime_type,
-            )
-        )
-
+        # Anchor each image with its exact (slide_number, image_index) so an
+        # image_ref block can copy them verbatim. The pipeline joins on this
+        # pair to attach the hosted URL — guessed indices would never match.
+        parts.append(f"[Image slide_number={img.slide_number} image_index={img.image_index}]")
+        parts.append(BinaryContent(data=img.data, media_type=img.mime_type))
     return parts
 
 
-def _build_contents(parsed: ParsedSlides) -> list[types.Part]:
-    contents: list[types.Part] = []
+def _build_prompt(parsed: ParsedSlides) -> list[_ContentPart]:
+    parts: list[_ContentPart] = []
     for slide in parsed.slides:
-        slide_parts: list[types.Part] = [types.Part(text=f"[Slide {slide.number}]")]
-        slide_parts.extend(_build_content_parts(slide))
-        contents.extend(slide_parts)
-    return contents
+        parts.extend(_slide_parts(slide))
+    return parts
 
 
-def _generation_config(language: str) -> types.GenerateContentConfig:
-    thinking_config = None
-    if settings.GEMINI_THINKING_BUDGET >= 0:
-        thinking_config = types.ThinkingConfig(
-            thinking_budget=settings.GEMINI_THINKING_BUDGET,
-            include_thoughts=False,
-        )
+def _build_agent(language: str) -> Agent[None, StudyContent]:
+    if not settings.GEMINI_API_KEY:
+        raise GenerationError("GEMINI_API_KEY not configured")
 
-    return types.GenerateContentConfig(
-        temperature=settings.GEMINI_TEMPERATURE,
-        max_output_tokens=settings.GEMINI_MAX_OUTPUT_TOKENS,
-        thinking_config=thinking_config,
-        response_mime_type="application/json",
-        response_schema=StudyContent,
-        system_instruction=format_system_prompt(language),
+    model = GoogleModel(
+        settings.GEMINI_MODEL,
+        provider=GoogleProvider(api_key=settings.GEMINI_API_KEY),
+    )
+    return Agent(
+        model,
+        output_type=StudyContent,
+        instructions=format_system_prompt(language),
+        name="slides",
+        model_settings=GoogleModelSettings(
+            temperature=settings.GEMINI_TEMPERATURE,
+            max_tokens=settings.GEMINI_MAX_OUTPUT_TOKENS,
+            timeout=settings.GEMINI_REQUEST_TIMEOUT,
+            google_thinking_config={"thinking_budget": settings.GEMINI_THINKING_BUDGET},
+        ),
+        output_retries=2,
     )
 
 
-def _finish_reason_name(reason: Any) -> str:
-    if reason is None:
-        return ""
-    return str(getattr(reason, "name", reason))
-
-
-def _raise_for_finish_reason(chunk: Any) -> None:
-    if not chunk.candidates:
-        return
-
-    reason = _finish_reason_name(getattr(chunk.candidates[0], "finish_reason", None))
-    if reason in {"", "STOP", "FINISH_REASON_UNSPECIFIED"}:
-        return
-
-    if reason == "MAX_TOKENS":
-        raise GenerationError(
-            "Gemini stopped before finishing the study JSON because the output "
-            "hit the token limit. Try generating a narrower study."
-        )
-
-    raise GenerationError(f"Gemini stopped generation early: {reason}")
-
-
-def generate_study_content(
+async def generate_study_content(
     parsed: ParsedSlides,
     language: str,
 ) -> StudyContent:
-    """Generate study content from parsed slides using Gemini API.
+    """Generate study content from parsed slides using Gemini.
 
     :param parsed: Extracted slide content (text, notes, images).
     :param language: Output language code (e.g., "en", "pt").
-    :returns: Structured StudyContent with title, summary, and blocks.
-    :raises GenerationError: If API key missing or API call fails.
+    :returns: Validated ``StudyContent`` (already passed through the normalizer).
+    :raises GenerationError: If API key missing or generation fails.
     """
-    if not settings.GEMINI_API_KEY:
-        raise GenerationError("GEMINI_API_KEY not configured")
-
-    client = genai.Client(api_key=settings.GEMINI_API_KEY)
-    contents = _build_contents(parsed)
-    generation_config = _generation_config(language)
+    agent = _build_agent(language)
+    prompt = _build_prompt(parsed)
 
     try:
-        response = client.models.generate_content(
-            model=settings.GEMINI_MODEL,
-            contents=contents,
-            config=generation_config,
-        )
-    except Exception as e:
+        result = await agent.run(prompt)
+    except ContentFilterError as e:
+        raise GenerationError("Slides generation was blocked by content filters") from e
+    except IncompleteToolCall as e:
+        raise GenerationError(
+            "Gemini stopped before finishing the study JSON because the output "
+            "hit the token limit. Try generating a narrower study.",
+            user_message=(
+                "The model couldn't fit a full study in one response. "
+                "Try a narrower topic and generate again."
+            ),
+        ) from e
+    except httpx.TimeoutException as e:
+        # The call exceeded GEMINI_REQUEST_TIMEOUT. Without this the detached
+        # pipeline would hang forever with no error and the UI would spin.
+        raise GenerationError(
+            "Gemini did not respond within the request timeout.",
+            user_message=("Generation took too long and timed out. Try again, or upload a smaller deck."),
+        ) from e
+    except (ModelAPIError, UnexpectedModelBehavior) as e:
         raise GenerationError(f"Gemini API error: {e}") from e
 
-    if not response.parsed:
-        raise GenerationError("Empty response from Gemini")
-
-    return normalize_study_content(response.parsed)
-
-
-async def generate_study_content_stream(
-    parsed: ParsedSlides,
-    language: str,
-) -> AsyncGenerator[str, None]:
-    """Stream study content generation from parsed slides using Gemini API.
-
-    :param parsed: Extracted slide content (text, notes, images).
-    :param language: Output language code (e.g., "en", "pt").
-    :yields: JSON text chunks of the generated content.
-    :raises GenerationError: If API key missing or API call fails.
-    """
-    if not settings.GEMINI_API_KEY:
-        raise GenerationError("GEMINI_API_KEY not configured")
-
-    client = genai.Client(api_key=settings.GEMINI_API_KEY)
-    contents = _build_contents(parsed)
-    generation_config = _generation_config(language)
-
-    try:
-        async for chunk in await client.aio.models.generate_content_stream(
-            model=settings.GEMINI_MODEL,
-            contents=contents,
-            config=generation_config,
-        ):
-            if not chunk.candidates or not chunk.candidates[0].content:
-                _raise_for_finish_reason(chunk)
-                continue
-            for part in chunk.candidates[0].content.parts:
-                if part.text:
-                    yield part.text
-            _raise_for_finish_reason(chunk)
-    except Exception as e:
-        if isinstance(e, GenerationError):
-            raise
-        raise GenerationError(f"Gemini API error: {e}") from e
+    return normalize_study_content(result.output)

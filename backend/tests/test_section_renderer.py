@@ -4,7 +4,8 @@ These tests mock ``render_block`` (the worker dispatcher) to focus on
 orchestration: how the orchestrator builds context, dispatches one worker per
 planned block, auto-emits headings, and propagates sibling briefs.
 
-End-to-end worker tests (mocking ``genai``) live in ``test_workers.py``.
+End-to-end worker tests (driving the agent via Pydantic AI ``TestModel`` /
+``FunctionModel``) live in ``test_workers.py``.
 """
 
 from unittest.mock import AsyncMock, patch

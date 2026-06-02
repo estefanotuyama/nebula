@@ -244,6 +244,19 @@ class DiagramBlock(BaseModel):
         description="Every edge's `from` and `to` must reference an id from `nodes`."
     )
 
+    @model_validator(mode="after")
+    def _check_edges_reference_nodes(self) -> "DiagramBlock":
+        ids = [n.id for n in self.nodes]
+        node_ids = set(ids)
+        if len(ids) != len(node_ids):
+            raise ValueError("diagram node ids must be unique")
+        for edge in self.edges:
+            if edge.from_ not in node_ids:
+                raise ValueError(f"edge 'from' references undefined node id '{edge.from_}'")
+            if edge.to not in node_ids:
+                raise ValueError(f"edge 'to' references undefined node id '{edge.to}'")
+        return self
+
 
 class FormulaVariable(BaseModel):
     symbol: str = Field(description="Variable symbol, e.g. 'n' or 'sigma'.")
@@ -285,8 +298,18 @@ class ImageRefBlock(BaseModel):
         description=("Required for image_ref. The slide number(s) the image came from."),
     )
     order: int = Field(description=_ORDER_DESC)
-    slide_number: int = Field(description="The slide number the image was extracted from.")
-    image_index: int = Field(description="The 0-based image index within that slide.")
+    slide_number: int = Field(
+        description=(
+            "Copy verbatim from the [Image slide_number=N image_index=M] label "
+            "that precedes the image — do not infer or renumber."
+        ),
+    )
+    image_index: int = Field(
+        description=(
+            "Copy verbatim the image_index from the [Image slide_number=N "
+            "image_index=M] label that precedes the image."
+        ),
+    )
     alt_text: str = Field(description="Accessible text description of the image.")
     explanation: str = Field(description="What the image shows and why it matters in this section.")
 

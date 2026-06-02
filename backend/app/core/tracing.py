@@ -1,29 +1,36 @@
+"""Pydantic Logfire setup.
+
+Single entry point called from ``main.py`` lifespan. Instruments FastAPI,
+httpx, asyncpg, and Pydantic AI. Without ``LOGFIRE_TOKEN`` set, Logfire is
+a no-op (`send_to_logfire="if-token-present"`), so local dev without a
+token still runs cleanly — no traces, no errors.
+
+Auth: set ``LOGFIRE_TOKEN`` (write token from the Logfire project) in
+``.env`` or the process env. Cloud and self-host both work via the same
+token mechanism.
+"""
+
+from __future__ import annotations
+
 import logging
 
-from opentelemetry import trace
-from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
-from opentelemetry.sdk.trace import TracerProvider
-from opentelemetry.sdk.trace.export import BatchSpanProcessor
-
-from app.core.config import settings
+import logfire
+from fastapi import FastAPI
 
 logger = logging.getLogger(__name__)
 
 
-def setup_tracing() -> None:
-    if not settings.PHOENIX_ENABLED:
-        return
-
-    provider = TracerProvider()
-    provider.add_span_processor(BatchSpanProcessor(OTLPSpanExporter(endpoint=settings.PHOENIX_ENDPOINT)))
-    trace.set_tracer_provider(provider)
-
-    try:
-        from openinference.instrumentation.openai import OpenAIInstrumentor
-
-        OpenAIInstrumentor().instrument()
-        logger.info("OpenAI auto-instrumentation enabled")
-    except ImportError:
-        logger.warning("openinference-instrumentation-openai not installed; skipping")
-
-    logger.info("Phoenix tracing enabled → %s", settings.PHOENIX_ENDPOINT)
+def setup_logfire(app: FastAPI) -> None:
+    logfire.configure(
+        service_name="nebula-backend",
+        send_to_logfire="if-token-present",
+        # Per-SQL/HTTP spans are valuable in the Logfire UI but spam the local
+        # dev console (every BEGIN/COMMIT/ROLLBACK + pool pre-ping). Keep them
+        # off stdout; they still flow to the cloud when LOGFIRE_TOKEN is set.
+        console=False,
+    )
+    logfire.instrument_pydantic_ai()
+    logfire.instrument_fastapi(app)
+    logfire.instrument_httpx(capture_all=True)
+    logfire.instrument_asyncpg()
+    logger.info("Logfire instrumentation enabled")

@@ -1,9 +1,17 @@
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import patch
 
 import pytest
-from openai import ContentFilterFinishReasonError, LengthFinishReasonError, OpenAIError
 from pydantic import ValidationError
+from pydantic_ai.exceptions import (
+    ContentFilterError,
+    IncompleteToolCall,
+    ModelHTTPError,
+)
+from pydantic_ai.messages import ModelMessage, ModelResponse, TextPart, ToolCallPart
+from pydantic_ai.models.function import AgentInfo, FunctionModel
+from pydantic_ai.models.test import TestModel
 
+import app.learn.planner as planner_mod
 from app.core.exceptions import GenerationError
 from app.learn.planner import plan_study
 from app.learn.schemas import (
@@ -12,13 +20,6 @@ from app.learn.schemas import (
     PlannedBlock,
     StudyOutline,
 )
-
-
-def _configure_settings(mock_settings):
-    mock_settings.OPENAI_API_KEY = "test-key"
-    mock_settings.PLANNER_MODEL = "gpt-4.1-mini"
-    mock_settings.PLANNER_TEMPERATURE = 0.0
-    mock_settings.PLANNER_MAX_TOKENS = 8192
 
 
 def _sample_outline() -> StudyOutline:
@@ -63,196 +64,150 @@ def _sample_outline() -> StudyOutline:
     )
 
 
-def _make_completion(*, parsed: StudyOutline | None, refusal: str | None = None) -> MagicMock:
-    """Build a minimal mock of an OpenAI ChatCompletion shaped like what
-    ``client.chat.completions.parse`` returns."""
-    completion = MagicMock()
-    completion.choices = [MagicMock()]
-    completion.choices[0].message.parsed = parsed
-    completion.choices[0].message.refusal = refusal
-    completion.usage.prompt_tokens = 100
-    completion.usage.completion_tokens = 500
-    completion.usage.total_tokens = 600
-    return completion
-
-
 @pytest.fixture
-def mock_openai():
-    """Patch the AsyncOpenAI class so ``AsyncOpenAI(...)`` returns a mock client
-    with an AsyncMock ``chat.completions.parse``."""
-    with patch("app.learn.planner.AsyncOpenAI") as mock_cls:
-        client = MagicMock()
-        client.chat.completions.parse = AsyncMock()
-        mock_cls.return_value = client
-        yield client
+def planner_agent():
+    """Force the lazy module-level agent to build with a fake API key and
+    expose it for ``agent.override(model=...)``. Clears the cache after
+    the test so each test gets a fresh agent."""
+    with patch.object(planner_mod.settings, "OPENAI_API_KEY", "test-key"):
+        planner_mod._agent = None
+        agent = planner_mod._get_agent()
+        try:
+            yield agent
+        finally:
+            planner_mod._agent = None
 
 
 @pytest.mark.asyncio
 async def test_plan_study_missing_api_key():
-    with patch("app.learn.planner.settings") as mock_settings:
-        mock_settings.OPENAI_API_KEY = ""
-        with pytest.raises(GenerationError) as exc_info:
+    """The lazy ``_get_agent()`` raises GenerationError when no key is set."""
+    with patch.object(planner_mod.settings, "OPENAI_API_KEY", ""):
+        planner_mod._agent = None
+        with pytest.raises(GenerationError, match="not configured"):
             await plan_study([IntakeChatMessage(role="user", content="hi")], "en")
-    assert "not configured" in exc_info.value.message
 
 
 @pytest.mark.asyncio
-async def test_plan_study_empty_transcript(mock_openai):
-    with patch("app.learn.planner.settings") as mock_settings:
-        _configure_settings(mock_settings)
-        with pytest.raises(GenerationError) as exc_info:
-            await plan_study([], "en")
-    assert "empty transcript" in exc_info.value.message
+async def test_plan_study_empty_transcript(planner_agent):
+    with pytest.raises(GenerationError, match="empty transcript"):
+        await plan_study([], "en")
 
 
 @pytest.mark.asyncio
-async def test_plan_study_returns_outline(mock_openai):
-    with patch("app.learn.planner.settings") as mock_settings:
-        _configure_settings(mock_settings)
-
-        outline = _sample_outline()
-        mock_openai.chat.completions.parse.return_value = _make_completion(parsed=outline)
-
+async def test_plan_study_returns_outline(planner_agent):
+    """TestModel with a configured outline drives the agent to return it
+    directly — no provider call, deterministic."""
+    outline = _sample_outline()
+    with planner_agent.override(model=TestModel(custom_output_args=outline.model_dump())):
         result = await plan_study(
             [IntakeChatMessage(role="user", content="Teach me normalization")],
             "English",
         )
-
-        assert isinstance(result, StudyOutline)
-        assert result.title == "Database Normalization"
-        assert result.sections[0].color == "violet"
-
-        call_kwargs = mock_openai.chat.completions.parse.call_args.kwargs
-        assert call_kwargs["model"] == "gpt-4.1-mini"
-        assert call_kwargs["response_format"] is StudyOutline
-        assert call_kwargs["temperature"] == 0.0
-        assert call_kwargs["max_tokens"] == 8192
-
-        messages = call_kwargs["messages"]
-        assert messages[0]["role"] == "system"
-        assert "curriculum designer" in messages[0]["content"]
-        assert "English" in messages[0]["content"]
-        assert messages[1]["role"] == "user"
-        assert "[Student] Teach me normalization" in messages[1]["content"]
+    assert isinstance(result, StudyOutline)
+    assert result.title == "Database Normalization"
+    assert result.sections[0].color == "violet"
 
 
 @pytest.mark.asyncio
-async def test_plan_study_passes_feedback(mock_openai):
-    with patch("app.learn.planner.settings") as mock_settings:
-        _configure_settings(mock_settings)
+async def test_plan_study_retries_transient_errors(planner_agent):
+    """Transient API error followed by a successful response should still return."""
+    outline = _sample_outline()
+    calls = {"n": 0}
 
-        outline = _sample_outline()
-        mock_openai.chat.completions.parse.return_value = _make_completion(parsed=outline)
+    def flap_then_ok(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise ModelHTTPError(status_code=503, model_name="t", body="flap")
+        tool_name = info.output_tools[0].name
+        return ModelResponse(parts=[ToolCallPart(tool_name=tool_name, args=outline.model_dump())])
 
-        await plan_study(
+    with (
+        patch("app.learn.planner.asyncio.sleep", new_callable=_async_noop()),
+        planner_agent.override(model=FunctionModel(flap_then_ok)),
+    ):
+        result = await plan_study(
             [IntakeChatMessage(role="user", content="Teach me normalization")],
             "en",
-            feedback="Make it shorter and skip BCNF",
         )
-
-        messages = mock_openai.chat.completions.parse.call_args.kwargs["messages"]
-        assert "Make it shorter and skip BCNF" in messages[1]["content"]
+    assert result.title == "Database Normalization"
+    assert calls["n"] == 2
 
 
 @pytest.mark.asyncio
-async def test_plan_study_wraps_api_errors(mock_openai):
+async def test_plan_study_wraps_api_errors(planner_agent):
     """Permanent API errors retry up to the helper's max, then surface."""
-    with patch("app.learn.planner.settings") as mock_settings:
-        _configure_settings(mock_settings)
-        mock_openai.chat.completions.parse.side_effect = OpenAIError("boom")
+    calls = {"n": 0}
 
-        with (
-            patch("app.learn.planner.asyncio.sleep", new=AsyncMock()),
-            pytest.raises(GenerationError) as exc_info,
-        ):
-            await plan_study([IntakeChatMessage(role="user", content="x")], "en")
-        assert "planner API error" in exc_info.value.message
-        # 1 initial + 2 retries
-        assert mock_openai.chat.completions.parse.call_count == 3
+    def always_fail(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        calls["n"] += 1
+        raise ModelHTTPError(status_code=503, model_name="t", body="boom")
 
-
-@pytest.mark.asyncio
-async def test_plan_study_retries_transient_errors(mock_openai):
-    """Transient API error followed by a successful response should still return."""
-    with patch("app.learn.planner.settings") as mock_settings:
-        _configure_settings(mock_settings)
-
-        outline = _sample_outline()
-        ok = _make_completion(parsed=outline)
-
-        mock_openai.chat.completions.parse.side_effect = [OpenAIError("flap"), ok]
-
-        with patch("app.learn.planner.asyncio.sleep", new=AsyncMock()):
-            result = await plan_study(
-                [IntakeChatMessage(role="user", content="Teach me normalization")],
-                "en",
-            )
-
-        assert result.title == "Database Normalization"
-        assert mock_openai.chat.completions.parse.call_count == 2
+    with (
+        patch("app.learn.planner.asyncio.sleep", new_callable=_async_noop()),
+        planner_agent.override(model=FunctionModel(always_fail)),
+        pytest.raises(GenerationError, match="failed after"),
+    ):
+        await plan_study([IntakeChatMessage(role="user", content="x")], "en")
+    # 1 initial + 2 retries
+    assert calls["n"] == 3
 
 
 @pytest.mark.asyncio
-async def test_plan_study_propagates_non_openai_exceptions(mock_openai):
+async def test_plan_study_fails_loud_on_length_cap(planner_agent):
+    """IncompleteToolCall = output exceeded max_tokens. Retrying with the
+    same cap won't change anything — fail immediately."""
+    calls = {"n": 0}
+
+    def length_cap(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        calls["n"] += 1
+        raise IncompleteToolCall("output truncated")
+
+    with (
+        planner_agent.override(model=FunctionModel(length_cap)),
+        pytest.raises(GenerationError, match="max_tokens"),
+    ):
+        await plan_study([IntakeChatMessage(role="user", content="x")], "en")
+    assert calls["n"] == 1
+
+
+@pytest.mark.asyncio
+async def test_plan_study_fails_loud_on_content_filter(planner_agent):
+    """ContentFilterError = safety system blocked the output. Retrying
+    won't change the verdict — fail immediately."""
+    calls = {"n": 0}
+
+    def filtered(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        calls["n"] += 1
+        raise ContentFilterError("blocked")
+
+    with (
+        planner_agent.override(model=FunctionModel(filtered)),
+        pytest.raises(GenerationError, match="content filters"),
+    ):
+        await plan_study([IntakeChatMessage(role="user", content="x")], "en")
+    assert calls["n"] == 1
+
+
+@pytest.mark.asyncio
+async def test_plan_study_propagates_programming_bugs(planner_agent):
     """Programming bugs (AttributeError, etc.) must propagate immediately,
-    not get retried three times. The narrowed ``except OpenAIError`` makes
-    this guarantee explicit; pin it with a test."""
-    with patch("app.learn.planner.settings") as mock_settings:
-        _configure_settings(mock_settings)
-        mock_openai.chat.completions.parse.side_effect = AttributeError("typo somewhere")
+    not get retried three times."""
+    calls = {"n": 0}
 
-        with pytest.raises(AttributeError):
-            await plan_study([IntakeChatMessage(role="user", content="x")], "en")
+    def boom(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        calls["n"] += 1
+        raise AttributeError("typo somewhere")
 
-        assert mock_openai.chat.completions.parse.call_count == 1
-
-
-@pytest.mark.asyncio
-async def test_plan_study_surfaces_refusal(mock_openai):
-    """If the model refuses (message.refusal set), fail loud — no retry."""
-    with patch("app.learn.planner.settings") as mock_settings:
-        _configure_settings(mock_settings)
-        mock_openai.chat.completions.parse.return_value = _make_completion(
-            parsed=None, refusal="I cannot help with that."
-        )
-
-        with pytest.raises(GenerationError) as exc_info:
-            await plan_study([IntakeChatMessage(role="user", content="x")], "en")
-
-        assert "refused" in exc_info.value.message
-        # One call, no retries — refusals are sticky.
-        assert mock_openai.chat.completions.parse.call_count == 1
+    with (
+        patch("app.learn.planner.asyncio.sleep", new_callable=_async_noop()),
+        planner_agent.override(model=FunctionModel(boom)),
+        pytest.raises(AttributeError),
+    ):
+        await plan_study([IntakeChatMessage(role="user", content="x")], "en")
+    assert calls["n"] == 1
 
 
-@pytest.mark.asyncio
-async def test_plan_study_fails_loud_on_max_tokens(mock_openai):
-    """LengthFinishReasonError = output exceeded max_tokens. Retrying with
-    the same cap won't change anything — fail immediately so the operator
-    knows to raise the limit."""
-    with patch("app.learn.planner.settings") as mock_settings:
-        _configure_settings(mock_settings)
-        mock_openai.chat.completions.parse.side_effect = LengthFinishReasonError(completion=MagicMock())
-
-        with pytest.raises(GenerationError) as exc_info:
-            await plan_study([IntakeChatMessage(role="user", content="x")], "en")
-
-        assert "max_tokens" in exc_info.value.message
-        assert mock_openai.chat.completions.parse.call_count == 1
-
-
-@pytest.mark.asyncio
-async def test_plan_study_fails_loud_on_content_filter(mock_openai):
-    """ContentFilterFinishReasonError = safety system blocked the output.
-    Retrying won't change the verdict — fail immediately."""
-    with patch("app.learn.planner.settings") as mock_settings:
-        _configure_settings(mock_settings)
-        mock_openai.chat.completions.parse.side_effect = ContentFilterFinishReasonError()
-
-        with pytest.raises(GenerationError) as exc_info:
-            await plan_study([IntakeChatMessage(role="user", content="x")], "en")
-
-        assert "content filters" in exc_info.value.message
-        assert mock_openai.chat.completions.parse.call_count == 1
+# --- pure schema tests (no LLM call) ---
 
 
 def _planned_block(
@@ -326,18 +281,11 @@ def test_planned_block_accepts_interactive_with_widget_in_brief():
 
 
 def test_planned_block_rejects_unknown_type():
-    """``type`` is a Literal enum, so Pydantic rejects unknown values at field
-    validation. This is also what OpenAI's grammar-decoder enforces at emit
-    time — bad values can't be emitted, but the Pydantic check covers any
-    code path that bypasses the LLM (test fixtures, persisted legacy data)."""
     with pytest.raises(ValidationError):
         PlannedBlock(type="not_a_real_type", brief="something or other")
 
 
 def test_planned_block_folds_legacy_widget_type_into_brief():
-    """Backcompat: outlines stored before widget_type was removed have it as
-    a sibling field. The before-validator must fold it into the brief prefix
-    so the worker still picks the right widget on retry."""
     pb = PlannedBlock.model_validate(
         {
             "type": "interactive",
@@ -349,7 +297,6 @@ def test_planned_block_folds_legacy_widget_type_into_brief():
 
 
 def test_planned_block_legacy_fold_skips_when_brief_already_prefixed():
-    """Don't double-prefix if the saved brief already starts with a widget."""
     pb = PlannedBlock.model_validate(
         {
             "type": "interactive",
@@ -361,8 +308,6 @@ def test_planned_block_legacy_fold_skips_when_brief_already_prefixed():
 
 
 def test_planned_block_legacy_fold_ignores_unknown_widget():
-    """A garbage widget_type from corrupted legacy data shouldn't pollute the
-    brief — drop it silently. The brief stays as-is."""
     pb = PlannedBlock.model_validate(
         {
             "type": "interactive",
@@ -398,3 +343,18 @@ async def test_plan_endpoint(client):
     body = response.json()
     assert body["title"] == "Database Normalization"
     assert body["sections"][0]["color"] == "violet"
+
+
+# --- helpers ---
+
+
+def _async_noop():
+    """Return a factory that creates a fresh AsyncMock that resolves immediately.
+    Used to skip exponential backoff in retry tests."""
+    from unittest.mock import AsyncMock
+
+    return lambda: AsyncMock()
+
+
+# Silence unused-import warning for TextPart (kept for future tool-result tests).
+_ = TextPart

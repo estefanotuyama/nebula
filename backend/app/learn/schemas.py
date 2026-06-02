@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Any, Literal, get_args
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 SectionColor = Literal["emerald", "amber", "rose", "cyan", "violet", "slate"]
 
@@ -118,6 +118,13 @@ class IntakeChatRequest(BaseModel):
     message: str
     history: list[IntakeChatMessage] = Field(default_factory=list)
     language: str = "en"
+
+    @field_validator("message")
+    @classmethod
+    def message_not_empty(cls, v: str) -> str:
+        if not v.strip():
+            raise ValueError("Message cannot be empty")
+        return v
 
 
 class OutlineSection(BaseModel):

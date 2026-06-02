@@ -4,7 +4,7 @@ import json
 import logging
 import uuid
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import BadRequestError, ConflictError, NotFoundError
@@ -20,6 +20,18 @@ from app.studies.schemas import (
 )
 
 logger = logging.getLogger(__name__)
+
+
+async def fail_stale_processing_studies(db: AsyncSession) -> int:
+    """Mark any study stuck in 'processing' as 'failed'. Returns the count.
+
+    Called once at startup. The generation event bus lives in process memory,
+    so a study still 'processing' after a restart/crash has no pipeline behind
+    it — it would otherwise spin forever. Flipping it to 'failed' lets the user
+    retry instead of staring at a dead loader.
+    """
+    result = await db.execute(update(Study).where(Study.status == "processing").values(status="failed"))
+    return result.rowcount
 
 
 async def list_studies(
@@ -136,6 +148,13 @@ async def delete_study(
         except Exception:
             logger.warning("Failed to delete storage file for study %s", study_id, exc_info=True)
 
+    # Extracted slide images live under studies/{id}/images/ — best-effort so a
+    # storage hiccup never blocks the DB delete.
+    try:
+        await supabase.delete_study_images(study_id)
+    except Exception:
+        logger.warning("Failed to delete storage images for study %s", study_id, exc_info=True)
+
     await db.delete(study)
     await db.flush()
 
@@ -147,6 +166,11 @@ async def create_study(
     file_content: bytes,
     filename: str,
 ) -> StudyCreateResponse:
+    if folder_id is not None:
+        folder = await db.get(Folder, folder_id)
+        if folder is None:
+            raise NotFoundError("Folder", str(folder_id))
+
     study = Study(
         id=uuid.uuid4(),
         folder_id=folder_id,
@@ -157,6 +181,8 @@ async def create_study(
         status="processing",
     )
     db.add(study)
+    # Flush before uploading so DB errors (integrity, constraints) surface
+    # *before* we write the file — a failed flush rolls back with no orphan.
     await db.flush()
 
     from app.core import supabase

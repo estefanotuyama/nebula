@@ -226,16 +226,14 @@ async def test_get_folder_path_not_found(client: AsyncClient):
 
 
 @pytest.mark.asyncio
-async def test_create_study_pptx_success(client: AsyncClient, folder: Folder):
+async def test_create_study_pptx_success(client: AsyncClient, db_session: AsyncSession, folder: Folder):
     with mock.patch("app.core.supabase.upload_file") as mock_upload:
         mock_upload.return_value = "https://example.com/file.pptx"
 
+        # folder_id and language are query params (matches the frontend, which
+        # sends only the file as multipart and the rest in the query string).
         response = await client.post(
-            "/studies",
-            data={
-                "folder_id": str(folder.id),
-                "language": "en",
-            },
+            f"/studies?folder_id={folder.id}&language=en",
             files={
                 "file": (
                     "lecture.pptx",
@@ -249,6 +247,9 @@ async def test_create_study_pptx_success(client: AsyncClient, folder: Folder):
     data = response.json()
     assert "study_id" in data
     assert data["status"] == "processing"
+    study = await db_session.get(Study, uuid.UUID(data["study_id"]))
+    assert study is not None
+    assert study.folder_id == folder.id
 
 
 @pytest.mark.asyncio
@@ -257,11 +258,7 @@ async def test_create_study_pdf_success(client: AsyncClient, folder: Folder):
         mock_upload.return_value = "https://example.com/file.pdf"
 
         response = await client.post(
-            "/studies",
-            data={
-                "folder_id": str(folder.id),
-                "language": "en",
-            },
+            f"/studies?folder_id={folder.id}&language=en",
             files={"file": ("lecture.pdf", BytesIO(b"fake pdf content"), "application/pdf")},
         )
 
@@ -269,6 +266,24 @@ async def test_create_study_pdf_success(client: AsyncClient, folder: Folder):
     data = response.json()
     assert "study_id" in data
     assert data["status"] == "processing"
+
+
+@pytest.mark.asyncio
+async def test_create_study_unknown_folder_returns_404(client: AsyncClient):
+    """A non-existent folder_id must 404 (validated before any upload), not
+    escape as a raw 500 from a DB IntegrityError. folder_id is a query param,
+    so it must be sent in the query string (not form data)."""
+    response = await client.post(
+        f"/studies?folder_id={uuid.uuid4()}&language=en",
+        files={"file": ("lecture.pdf", BytesIO(b"fake pdf content"), "application/pdf")},
+    )
+    assert response.status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_update_study_blank_language_rejected(client: AsyncClient, ready_study: Study):
+    response = await client.patch(f"/studies/{ready_study.id}", json={"language": "  "})
+    assert response.status_code == 422
 
 
 @pytest.mark.asyncio
@@ -358,13 +373,16 @@ async def test_update_study_not_found(client: AsyncClient):
 
 @pytest.mark.asyncio
 async def test_delete_study(client: AsyncClient, ready_study: Study, folder: Folder):
-    with mock.patch("app.core.supabase.delete_file") as mock_delete:
-        mock_delete.return_value = None
-
+    with (
+        mock.patch("app.core.supabase.delete_file", new=mock.AsyncMock()) as mock_delete,
+        mock.patch("app.core.supabase.delete_study_images", new=mock.AsyncMock()) as mock_images,
+    ):
         response = await client.delete(f"/studies/{ready_study.id}")
 
     assert response.status_code == 204
-    mock_delete.assert_called_once()
+    mock_delete.assert_awaited_once()
+    # Extracted images are cleaned up too, not just the source file.
+    mock_images.assert_awaited_once()
 
     get_response = await client.get(f"/studies/{ready_study.id}")
     assert get_response.status_code == 404
@@ -380,7 +398,10 @@ async def test_delete_study_not_found(client: AsyncClient):
 @pytest.mark.asyncio
 async def test_delete_study_storage_failure_still_deletes_record(client: AsyncClient, ready_study: Study):
     """Supabase errors should not prevent DB deletion."""
-    with mock.patch("app.core.supabase.delete_file", side_effect=Exception("network error")):
+    with (
+        mock.patch("app.core.supabase.delete_file", side_effect=Exception("network error")),
+        mock.patch("app.core.supabase.delete_study_images", side_effect=Exception("network error")),
+    ):
         response = await client.delete(f"/studies/{ready_study.id}")
 
     assert response.status_code == 204
@@ -448,3 +469,22 @@ async def test_retry_study_returns_404_for_missing_study(client: AsyncClient):
     response = await client.post(f"/studies/{uuid.uuid4()}/retry")
 
     assert response.status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_fail_stale_processing_studies(
+    db_session: AsyncSession,
+    processing_study: Study,
+    ready_study: Study,
+):
+    """Startup sweep flips orphaned 'processing' studies to 'failed' and leaves
+    others untouched."""
+    from app.studies.service import fail_stale_processing_studies
+
+    count = await fail_stale_processing_studies(db_session)
+
+    await db_session.refresh(processing_study)
+    await db_session.refresh(ready_study)
+    assert processing_study.status == "failed"
+    assert ready_study.status == "ready"
+    assert count >= 1

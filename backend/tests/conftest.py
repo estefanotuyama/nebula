@@ -1,4 +1,9 @@
+import os
 from collections.abc import AsyncGenerator
+
+# Silence Logfire's "no token configured" warning during tests. We don't
+# emit telemetry from the test suite.
+os.environ.setdefault("LOGFIRE_IGNORE_NO_CONFIG", "1")
 
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient

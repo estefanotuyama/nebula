@@ -9,48 +9,61 @@ class Settings(BaseSettings):
     )
 
     DATABASE_URL: str = "postgresql+asyncpg://postgres:postgres@localhost:5432/nebula"
+    GENERATION_FANOUT_CONCURRENCY: int = 4
+    # Bounds concurrent image uploads to Supabase. A dense deck can hold
+    # hundreds of images; an unbounded gather would exhaust sockets and trip
+    # storage rate limits.
+    IMAGE_UPLOAD_CONCURRENCY: int = 8
+    SUPABASE_URL: str = ""
+    SUPABASE_SECRET_KEY: str = ""
+    SUPABASE_STORAGE_BUCKET: str = "studydocs"
+
+    # --- Slides-upload generation (multimodal Gemini call) ---
     GEMINI_API_KEY: str = ""
     GEMINI_MODEL: str = "gemini-2.5-flash"
     GEMINI_TEMPERATURE: float = 0.0
     GEMINI_MAX_OUTPUT_TOKENS: int = 65536
-    GEMINI_THINKING_BUDGET: int = 1024
-    GENERATION_FANOUT_CONCURRENCY: int = 4
-    # Per-block worker calls (orchestrator-worker pipeline). Defaults to
-    # OpenAI gpt-4o-mini via strict tool-calling — cheapest tier with
-    # grammar-constrained schema enforcement. Swap to DeepSeek V4 Pro by
-    # setting:
-    #   WORKER_BASE_URL=https://api.deepseek.com/beta
-    #   WORKER_MODEL=deepseek-v4-pro
-    #   WORKER_API_KEY=<deepseek-key>
-    # DeepSeek is OpenAI-API-compatible, so the same openai SDK handles both.
-    # Workers use tool-calling (not response_format) because DeepSeek's strict
-    # mode is tool-only — letting both providers run the same code path.
-    WORKER_MODEL: str = "gpt-4o-mini"
-    WORKER_BASE_URL: str | None = None  # None = OpenAI default endpoint
-    WORKER_API_KEY: str = ""  # empty falls back to OPENAI_API_KEY
-    WORKER_TEMPERATURE: float = 0.0
-    # 1500 is comfortable headroom for the largest block (worked_example with
-    # 2 subgoals x 3 steps). Tighter caps turn runaway emissions into
-    # fast-fail signals rather than full-budget burns.
-    WORKER_MAX_TOKENS: int = 1500
-    SUPABASE_URL: str = ""
-    SUPABASE_SECRET_KEY: str = ""
-    SUPABASE_STORAGE_BUCKET: str = "studydocs"
+    # Transforming slides into pedagogically-structured content IS reasoning
+    # work (block-type selection, elaboration, active-engagement design — see
+    # prompts.py). -1 enables dynamic thinking: the model spends what each deck
+    # needs. Setting this to 0 disables thinking and collapses output to flat
+    # slide transcription.
+    GEMINI_THINKING_BUDGET: int = -1
+    # Hard cap on the single multimodal call. Without it, a stalled connection
+    # hangs the detached pipeline forever (no error, perma-loading) because the
+    # google-genai client has no default request timeout. Fail loud instead.
+    GEMINI_REQUEST_TIMEOUT: float = 180.0
+
+    # --- Planner (orchestrator-worker pipeline) ---
+    # Runs on OpenAI Structured Outputs because Gemini's grammar compiler
+    # can't handle StudyOutline's nested-array + literal-enum shape ("too
+    # many states for serving"). gpt-4.1-mini is the cost/capability sweet
+    # spot; bump to gpt-4.1 if outline quality slips.
     OPENAI_API_KEY: str = ""
-    CHAT_MODEL: str = "gpt-4o-mini"
-    CHAT_TEMPERATURE: float = 0.7
-    # OpenAI runs the planner via Structured Outputs because Gemini's grammar
-    # compiler can't handle StudyOutline's nested-array + literal-enum shape
-    # ("too many states for serving"). Workers stay on Gemini — their schemas
-    # are flat and small. gpt-4.1-mini is the cost/capability sweet spot for
-    # the planner's deliberation; bump to gpt-4.1 if outline quality slips.
-    # Naming mirrors CHAT_* (domain-prefixed, no provider) — both happen to
-    # live on OpenAI today but the setting names shouldn't presume that.
     PLANNER_MODEL: str = "gpt-4.1-mini"
     PLANNER_TEMPERATURE: float = 0.0
     PLANNER_MAX_TOKENS: int = 8192
-    PHOENIX_ENABLED: bool = False
-    PHOENIX_ENDPOINT: str = "http://localhost:6006/v1/traces"
+    # Per-request cap so a stalled provider can't hang the planner call.
+    PLANNER_REQUEST_TIMEOUT: float = 120.0
+
+    # --- Per-block workers (orchestrator-worker pipeline) ---
+    # Defaults to OpenAI gpt-4o-mini. Set WORKER_BASE_URL to point at any
+    # OpenAI-API-compatible provider (DeepSeek, vLLM, LiteLLM, …) and
+    # WORKER_API_KEY to its key; ``WORKER_API_KEY`` empty falls back to
+    # ``OPENAI_API_KEY``. 1500 tokens is comfortable headroom for the
+    # largest block (worked_example with 2 subgoals x 3 steps); tighter
+    # caps turn runaway emissions into fast-fail signals.
+    WORKER_MODEL: str = "gpt-4o-mini"
+    WORKER_BASE_URL: str | None = None
+    WORKER_API_KEY: str = ""
+    WORKER_TEMPERATURE: float = 0.0
+    WORKER_MAX_TOKENS: int = 1500
+    # Per-request cap so one stalled worker can't hang the whole fanout.
+    WORKER_REQUEST_TIMEOUT: float = 60.0
+
+    # --- Chat (per-study tutor) ---
+    CHAT_MODEL: str = "gpt-4o-mini"
+    CHAT_TEMPERATURE: float = 0.7
 
 
 settings = Settings()

@@ -1,41 +1,39 @@
 """Per-block worker dispatch for the orchestrator-worker pipeline.
 
-Each ``PlannedBlock`` from the planner becomes exactly one LLM call here. The
-worker forces a *single* tool call whose argument shape is the target block
-schema — grammar-constrained on both supported providers (OpenAI strict
-function-calling, DeepSeek strict tool-calling at the beta endpoint). Same
-``openai`` SDK handles both via ``base_url`` swap.
+Each ``PlannedBlock`` from the planner becomes exactly one LLM call here.
+The worker forces a single grammar-constrained output whose shape is the
+target block's Pydantic class — Pydantic AI handles this via OpenAI
+Structured Outputs / strict tool-calling under the hood.
 
 On permanent failure (retries exhausted, length cap, safety block, or any
-post-decode validation error), a worker degrades to a ``TextBlock`` containing
-the brief. The section still renders; the failure is surfaced via telemetry
-(``worker.degraded`` span attribute + structured log).
+post-decode validation error), a worker degrades to a ``TextBlock``
+containing the brief. The section still renders; the failure is surfaced
+via Logfire spans + structured logs.
 
-Why tool-calling and not ``response_format``: OpenAI supports both, but
-DeepSeek strict mode is tool-only. Picking the lowest common denominator
-keeps the dispatch code identical across providers and lets us swap with
-a single env var (``WORKER_BASE_URL``). The schema reaches the model the
-same way either path — as a JSON-schema constraint with ``strict: true``.
-
-See ``docs/design/orchestrator-worker/`` for the full design and decisions.
+Provider portability: set ``WORKER_BASE_URL`` to point at any
+OpenAI-API-compatible provider (DeepSeek, vLLM, LiteLLM, …). Falls back
+to OpenAI's endpoint when unset.
 """
 
 from __future__ import annotations
 
 import asyncio
 import logging
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
 
-from openai import (
-    AsyncOpenAI,
-    ContentFilterFinishReasonError,
-    LengthFinishReasonError,
-    OpenAIError,
-    pydantic_function_tool,
+import httpx
+import logfire
+from pydantic import BaseModel
+from pydantic_ai import Agent, RunContext
+from pydantic_ai.exceptions import (
+    ContentFilterError,
+    IncompleteToolCall,
+    ModelAPIError,
+    UnexpectedModelBehavior,
 )
-from opentelemetry import trace
-from pydantic import BaseModel, ValidationError
+from pydantic_ai.models.openai import OpenAIChatModel
+from pydantic_ai.providers.openai import OpenAIProvider
 
 from app.core.config import settings
 from app.core.exceptions import GenerationError
@@ -67,12 +65,11 @@ if TYPE_CHECKING:
     from collections.abc import Iterable
 
 logger = logging.getLogger(__name__)
-tracer = trace.get_tracer(__name__)
 
 # Map planner block types to the Pydantic class the worker emits.
 # Exhaustive over ``PlannedBlockType`` — extending the literal requires a new
-# entry here (mypy / runtime KeyError surfaces the omission). The companion
-# test ``test_schema_by_type_covers_every_planned_block_type`` pins it.
+# entry here. The companion test
+# ``test_schema_by_type_covers_every_planned_block_type`` pins it.
 SCHEMA_BY_TYPE: dict[PlannedBlockType, type[BaseModel]] = {
     "text": TextBlock,
     "callout": CalloutBlock,
@@ -96,7 +93,7 @@ _BASE_DELAY = 1.0
 
 # Bounds concurrent worker calls across the whole process. With ~30 blocks
 # per study fanned out at once, an unbounded gather hammers the provider and
-# burns the rate limit. Module-level so it spans every concurrent study.
+# burns the rate limit.
 _fanout_semaphore: asyncio.Semaphore | None = None
 
 
@@ -107,116 +104,109 @@ def _get_fanout_semaphore() -> asyncio.Semaphore:
     return _fanout_semaphore
 
 
-def _worker_client() -> AsyncOpenAI:
-    """Build the OpenAI-compatible client for the configured worker provider.
+@dataclass
+class _WorkerDeps:
+    language: str
+    plan_type: PlannedBlockType
+
+
+def _build_worker_model() -> OpenAIChatModel:
+    """Build the OpenAI-compatible model for the configured worker provider.
 
     Defaults to OpenAI's endpoint; setting ``WORKER_BASE_URL`` points the same
-    SDK at any OpenAI-API-compatible provider (DeepSeek, vLLM, LiteLLM, etc.).
-    Falls back to ``OPENAI_API_KEY`` when ``WORKER_API_KEY`` is empty so the
-    common case (workers on OpenAI) needs no extra config.
+    SDK at any OpenAI-API-compatible provider. Falls back to
+    ``OPENAI_API_KEY`` when ``WORKER_API_KEY`` is empty so the common case
+    (workers on OpenAI) needs no extra config.
     """
     api_key = settings.WORKER_API_KEY or settings.OPENAI_API_KEY
     if not api_key:
         raise GenerationError("WORKER_API_KEY / OPENAI_API_KEY not configured")
-    kwargs: dict[str, object] = {"api_key": api_key}
+    provider_kwargs: dict[str, str] = {"api_key": api_key}
     if settings.WORKER_BASE_URL:
-        kwargs["base_url"] = settings.WORKER_BASE_URL
-    return AsyncOpenAI(**kwargs)  # type: ignore[arg-type]
+        provider_kwargs["base_url"] = settings.WORKER_BASE_URL
+    return OpenAIChatModel(
+        settings.WORKER_MODEL,
+        provider=OpenAIProvider(**provider_kwargs),
+    )
+
+
+# One shared model (one httpx pool) behind all 14 agents. The agents differ
+# only by ``output_type``; they have no reason to each own a connection pool.
+# Lazily built so import + tests stay cheap without an API key configured.
+_worker_model: OpenAIChatModel | None = None
+
+# One Agent per block type — each has a distinct ``output_type`` because the
+# block schemas are different shapes. Cached lazily for the same reason.
+_worker_agents: dict[PlannedBlockType, Agent[_WorkerDeps, BaseModel]] = {}
+
+
+def _get_worker_model() -> OpenAIChatModel:
+    global _worker_model
+    if _worker_model is None:
+        _worker_model = _build_worker_model()
+    return _worker_model
+
+
+def _get_worker_agent(block_type: PlannedBlockType) -> Agent[_WorkerDeps, BaseModel]:
+    if block_type in _worker_agents:
+        return _worker_agents[block_type]
+
+    schema_cls = SCHEMA_BY_TYPE[block_type]
+    agent = Agent(
+        _get_worker_model(),
+        output_type=schema_cls,
+        deps_type=_WorkerDeps,
+        name=f"worker.{block_type}",
+        model_settings={
+            "temperature": settings.WORKER_TEMPERATURE,
+            "max_tokens": settings.WORKER_MAX_TOKENS,
+            "timeout": settings.WORKER_REQUEST_TIMEOUT,
+        },
+        output_retries=2,
+    )
+
+    @agent.instructions
+    def _system_prompt(ctx: RunContext[_WorkerDeps]) -> str:
+        return build_worker_system_prompt(ctx.deps.plan_type, ctx.deps.language)
+
+    _worker_agents[block_type] = agent
+    return agent
+
+
+# Sentinel id stamped on degraded blocks so the orchestrator can detect
+# degradation after the fact (a degraded TextBlock is otherwise
+# indistinguishable from a real one). Cleared by the orchestrator's renumber.
+DEGRADED_BLOCK_ID = "blk_degraded"
 
 
 def _degraded_text_block(plan: PlannedBlock) -> TextBlock:
     """The standard degradation target — preserves the planner's brief so the
-    section still has something to render, marked as a default-style text."""
-    return TextBlock(id="blk_tmp", order=1, content=plan.brief, style="default")
+    section still has something to render, marked with the degraded sentinel id.
 
-
-def _provider_request_extras() -> dict[str, object]:
-    """Provider-specific kwargs merged into the worker request.
-
-    DeepSeek V4 models default to thinking mode, which the API refuses to
-    combine with a forced ``tool_choice`` — the call returns
-    ``400: Thinking mode does not support this tool_choice``. Disabling
-    thinking via the documented ``thinking`` request object fixes it.
-
-    OpenAI's API doesn't recognize the ``thinking`` field, so we only send
-    it when the base URL points at DeepSeek. Other OpenAI-compatible
-    providers (vLLM, LiteLLM, etc.) typically ignore unknown fields, but
-    we stay conservative and only send what each provider needs.
+    Strips a leading ``<type>:`` widget prefix so an internal brief like
+    ``"slider_chart: walk through cost vs hit-rate"`` doesn't leak that prefix
+    into student-facing prose.
     """
-    base_url = (settings.WORKER_BASE_URL or "").lower()
-    if "deepseek" in base_url:
-        return {"extra_body": {"thinking": {"type": "disabled"}}}
-    return {}
-
-
-async def _call_worker_once(
-    client: AsyncOpenAI,
-    *,
-    schema_cls: type[BaseModel],
-    system_prompt: str,
-    user_message: str,
-) -> BaseModel:
-    """Single worker request — one tool definition, forced via ``tool_choice``.
-
-    The model is required to call the tool, so the response always carries
-    parsed arguments (or an error finish_reason). Raises on length/safety/
-    validation; caller decides whether to retry or degrade.
-    """
-    tool = pydantic_function_tool(schema_cls, name=schema_cls.__name__)
-    completion = await client.chat.completions.parse(
-        model=settings.WORKER_MODEL,
-        messages=[
-            {"role": "system", "content": system_prompt},
-            {"role": "user", "content": user_message},
-        ],
-        tools=[tool],
-        tool_choice={
-            "type": "function",
-            "function": {"name": schema_cls.__name__},
-        },
-        temperature=settings.WORKER_TEMPERATURE,
-        max_tokens=settings.WORKER_MAX_TOKENS,
-        **_provider_request_extras(),
-    )
-
-    message = completion.choices[0].message
-    if not message.tool_calls:
-        # Should never happen with tool_choice forcing the call, but if the
-        # provider returns plain text (e.g. a refusal phrased as content),
-        # treat it as a parse failure for the retry layer to handle.
-        raise ValidationError.from_exception_data(
-            schema_cls.__name__,
-            [{"type": "missing", "loc": ("tool_call",), "input": message}],
-        )
-
-    parsed = message.tool_calls[0].function.parsed_arguments
-    if not isinstance(parsed, schema_cls):
-        # ``parse`` should have validated this already; defensive guard.
-        raise GenerationError(
-            f"Worker for {schema_cls.__name__} returned wrong type: {type(parsed).__name__}"
-        )
-    return parsed
+    content = plan.brief
+    prefix = f"{plan.type}:"
+    if content.startswith(prefix):
+        content = content[len(prefix) :].lstrip()
+    return TextBlock(id=DEGRADED_BLOCK_ID, order=1, content=content, style="default")
 
 
 async def render_block(plan: PlannedBlock, ctx: WorkerContext) -> Block:
     """Dispatch one worker call for a planned block.
 
-    Inline retry (1 + 2) for transient API errors and post-decode validation
-    failures. ``LengthFinishReasonError`` and ``ContentFilterFinishReasonError``
-    fail fast — retrying won't fix either. On permanent failure, degrades to
-    a ``TextBlock`` containing the brief so the section still renders.
+    Inline retry (1 + 2) for transient API errors. ``IncompleteToolCall`` and
+    ``ContentFilterError`` fail fast — retrying won't fix either. On permanent
+    failure, degrades to a ``TextBlock`` containing the brief so the section
+    still renders.
     """
-    schema_cls = SCHEMA_BY_TYPE[plan.type]
-    system_prompt = build_worker_system_prompt(plan.type, ctx.language)
+    agent = _get_worker_agent(plan.type)
+    deps = _WorkerDeps(language=ctx.language, plan_type=plan.type)
     user_message = build_worker_user_message(plan, ctx)
-    label = f"worker.{plan.type}"
-    client = _worker_client()
 
-    with tracer.start_as_current_span(f"orchestrator.{label}") as span:
-        span.set_attribute("worker.block_type", plan.type)
-        span.set_attribute("worker.brief_preview", plan.brief[:200])
-        span.set_attribute("worker.model", settings.WORKER_MODEL)
-
+    with logfire.span("worker.{block_type}", block_type=plan.type, brief=plan.brief[:200]):
         async with _get_fanout_semaphore():
             last_error_msg: str | None = None
             for attempt in range(_MAX_RETRIES + 1):
@@ -225,42 +215,37 @@ async def render_block(plan: PlannedBlock, ctx: WorkerContext) -> Block:
                     await asyncio.sleep(delay)
 
                 try:
-                    block = await _call_worker_once(
-                        client,
-                        schema_cls=schema_cls,
-                        system_prompt=system_prompt,
-                        user_message=user_message,
-                    )
-                except LengthFinishReasonError as e:
-                    last_error_msg = "length_cap"
-                    span.record_exception(e)
-                    break
-                except ContentFilterFinishReasonError as e:
+                    result = await agent.run(user_message, deps=deps)
+                # ContentFilterError and IncompleteToolCall are subclasses of
+                # UnexpectedModelBehavior — they MUST be caught before it.
+                # Both are permanent: retrying with the same input/cap won't
+                # change the verdict, so we break instead of looping.
+                except ContentFilterError:
                     last_error_msg = "content_filter"
-                    span.record_exception(e)
                     break
-                except (OpenAIError, ValidationError) as e:
+                except IncompleteToolCall:
+                    last_error_msg = "length_cap"
+                    break
+                except (ModelAPIError, UnexpectedModelBehavior, httpx.TimeoutException) as e:
                     last_error_msg = str(e)[:500]
-                    span.record_exception(e)
                     logger.warning(
                         "Worker %s attempt %d failed: %s",
-                        label,
+                        plan.type,
                         attempt + 1,
                         e,
                     )
                     continue
                 else:
-                    span.set_attribute("worker.degraded", False)
-                    span.set_attribute("worker.attempts", attempt + 1)
-                    return block  # type: ignore[return-value]
+                    # ``output_type`` per agent is a Block subclass, but the
+                    # shared dict widens it to BaseModel — runtime value is a
+                    # Block, so the return contract holds.
+                    return result.output  # type: ignore[return-value]
 
-            span.set_attribute("worker.degraded", True)
-            span.set_attribute("worker.degraded_reason", last_error_msg or "unknown")
-            logger.warning(
-                "Worker %s failed after retries; degrading to text. brief=%r reason=%s",
-                label,
-                plan.brief,
-                last_error_msg,
+            logfire.warn(
+                "Worker {block_type} degraded to text after retries",
+                block_type=plan.type,
+                brief=plan.brief,
+                reason=last_error_msg or "unknown",
             )
             return _degraded_text_block(plan)
 
@@ -273,7 +258,7 @@ async def render_block_group(
 
     Each worker sees the *briefs* of its siblings (not their rendered output)
     so it can shape its content to fit the group's arc without serializing
-    rendering. See decision #7 in DECISIONS.md.
+    rendering.
     """
     tasks: list[asyncio.Task[Block]] = []
     for i, plan in enumerate(planned):
@@ -291,6 +276,7 @@ def _sibling_briefs(
 
 
 __all__ = [
+    "DEGRADED_BLOCK_ID",
     "SCHEMA_BY_TYPE",
     "WorkerContext",
     "render_block",
