@@ -117,6 +117,77 @@ async def test_render_topic_by_sections_merges_in_order():
 
 
 @pytest.mark.asyncio
+async def test_render_topic_by_sections_fails_when_all_blocks_degraded():
+    """If every worker block degraded (provider down), the study must fail loud
+    instead of shipping an all-placeholder study."""
+    from app.core.exceptions import GenerationError
+    from app.generation.workers import DEGRADED_BLOCK_ID
+
+    outline = _outline(section_count=2)
+    transcript = [{"role": "user", "content": "x"}]
+
+    class FakePublisher:
+        async def publish(self, event):
+            pass
+
+    def _degraded(content: str) -> TextBlock:
+        return TextBlock(id=DEGRADED_BLOCK_ID, order=1, content=content, style="default")
+
+    async def fake_preamble(*_args, **_kwargs):
+        return [_degraded("brief")]
+
+    async def fake_section(_transcript, _outline, idx, _language):
+        return [_heading(f"Section {idx + 1}"), _degraded("brief")]
+
+    with (
+        patch(
+            "app.studies.stream.generate_preamble_blocks",
+            new=AsyncMock(side_effect=fake_preamble),
+        ),
+        patch(
+            "app.studies.stream.generate_section_blocks",
+            new=AsyncMock(side_effect=fake_section),
+        ),
+        pytest.raises(GenerationError, match="Every block failed"),
+    ):
+        await _render_topic_by_sections(transcript, outline, "en", FakePublisher())
+
+
+@pytest.mark.asyncio
+async def test_render_topic_by_sections_tolerates_partial_degradation():
+    """Some degraded blocks is fine — only total degradation fails the study."""
+    from app.generation.workers import DEGRADED_BLOCK_ID
+
+    outline = _outline(section_count=2)
+    transcript = [{"role": "user", "content": "x"}]
+
+    class FakePublisher:
+        async def publish(self, event):
+            pass
+
+    async def fake_preamble(*_args, **_kwargs):
+        return [_text("Real lead", order=1)]
+
+    async def fake_section(_transcript, _outline, idx, _language):
+        degraded = TextBlock(id=DEGRADED_BLOCK_ID, order=1, content="brief", style="default")
+        return [_heading(f"Section {idx + 1}"), degraded]
+
+    with (
+        patch(
+            "app.studies.stream.generate_preamble_blocks",
+            new=AsyncMock(side_effect=fake_preamble),
+        ),
+        patch(
+            "app.studies.stream.generate_section_blocks",
+            new=AsyncMock(side_effect=fake_section),
+        ),
+    ):
+        result = await _render_topic_by_sections(transcript, outline, "en", FakePublisher())
+
+    assert len(result.blocks) == 5  # 1 preamble + 2*(heading+block)
+
+
+@pytest.mark.asyncio
 async def test_render_topic_by_sections_aborts_on_section_failure():
     outline = _outline(section_count=3)
     transcript = [{"role": "user", "content": "x"}]
