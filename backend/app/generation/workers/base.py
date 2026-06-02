@@ -56,7 +56,3 @@ class WorkerContext:
     # (type, brief) of every other block in the same group. Lets each worker
     # know what its peers cover without serializing rendering.
     sibling_briefs: list[tuple[str, str]] = field(default_factory=list)
-
-
-def build_worker_base_prompt(language: str) -> str:
-    return WORKER_BASE_PROMPT.format(language=language)
