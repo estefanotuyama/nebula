@@ -6,20 +6,29 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* ════════════════════════════════════════════════════════════════════════
+   NEBULA v4 — "Flat Black" reskin
+   ────────────────────────────────────────────────────────────────────────
+   This is a SKIN-ONLY change. Token NAMES are unchanged from v3, so every
+   component that referenced them keeps working with no markup edits. Only the
+   VALUES changed:
+     • Surfaces  → true-black base, SOLID (no translucency) stepped greys
+     • Text      → higher contrast for legibility
+     • Edges     → near-zero; cards read by elevation, not borders
+     • Accent    → one muted periwinkle-blue (was white) for focus/active/links
+     • Radii     → tighter (more tool-like)
+     • Glass     → removed (see atmosphere/* component files in this handoff)
+   ════════════════════════════════════════════════════════════════════════ */
+
 @theme inline {
-  /* === Type ===
-     UI = system sans for chrome. Editorial = Newsreader for everything readable.
-     Mono = JetBrains Mono for eyebrows, indices, code. */
+  /* === Type — UNCHANGED === */
   --font-ui: -apple-system, "SF Pro Text", BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
   --font-editorial: "Newsreader", "Source Serif 4", Georgia, serif;
   --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
   --font-sans: var(--font-ui);
   --font-heading: var(--font-editorial);
 
-  /* === v3 color tokens — Tailwind utility names ===
-     Use these in new components: bg-bg-deep, bg-bg, bg-bg-elev, bg-surface,
-     text-fg, text-fg-secondary, text-fg-muted, text-fg-faint, text-fg-ghost,
-     border-edge-faint, border-edge, border-edge-strong, text-correct/warning/info. */
+  /* === v3/v4 color tokens — Tailwind utility names === */
   --color-bg-deep: var(--bg-deep);
   --color-bg: var(--bg);
   --color-bg-elev: var(--bg-elev);
@@ -41,10 +50,15 @@
   --color-info: var(--info);
   --color-info-soft: var(--info-soft);
 
-  /* === Back-compat shadcn / v2 utility names ===
-     Existing components still reference bg-background, text-foreground, etc.
-     These alias v3 tokens so v2 components keep rendering on the v3 surface
-     until Stages 2-4 rewrite them. */
+  /* === NEW in v4: brand accent utilities ===
+     Use these for the muted-blue accent: text-brand, bg-brand-soft,
+     border-brand-line, etc. */
+  --color-brand: var(--nebula-accent);
+  --color-brand-strong: var(--nebula-accent-strong);
+  --color-brand-soft: var(--nebula-accent-soft);
+  --color-brand-line: var(--nebula-accent-glow);
+
+  /* === Back-compat shadcn / v2 utility names === */
   --color-background: var(--bg);
   --color-foreground: var(--fg);
   --color-card: var(--surface);
@@ -64,7 +78,8 @@
   --color-border: var(--edge);
   --color-border-subtle: var(--edge-faint);
   --color-input: var(--edge);
-  --color-ring: var(--fg);
+  /* v4: focus ring is now the brand accent (was --fg / white) */
+  --color-ring: var(--nebula-accent);
   --color-text-secondary: var(--fg-secondary);
   --color-text-muted: var(--fg-muted);
   --color-surface-hover: var(--surface-2);
@@ -74,8 +89,7 @@
   --color-code-text: var(--fg);
   --color-slider-track: var(--surface-3);
 
-  /* v2 nebula palette → collapse to v3 semantics. Kept as aliases until consumers
-     are restyled in Stages 2-4. */
+  /* v2 nebula palette → collapse to v3/v4 semantics. */
   --color-nebula-primary: var(--fg);
   --color-nebula-emerald: var(--correct);
   --color-nebula-emerald-bg: var(--correct-soft);
@@ -90,7 +104,8 @@
   --color-nebula-slate: var(--fg-muted);
   --color-nebula-slate-bg: var(--edge-faint);
 
-  /* Animations */
+  /* Animations — nebStar and nebDrift tokens are now UNUSED (atmosphere removed).
+     Safe to leave; can be deleted along with their keyframes below. */
   --animate-thinking-dot-pulse: thinking-dot-pulse 1.4s ease-in-out infinite;
   --animate-thinking-glow: thinking-glow 4s ease-in-out infinite;
   --animate-correct-pulse: correct-pulse 0.6s ease-out;
@@ -100,7 +115,7 @@
   --animate-neb-drift-2: nebDrift2 110s ease-in-out infinite;
   --animate-neb-drift-3: nebDrift3 130s ease-in-out infinite;
 
-  /* Radii — v3 scale */
+  /* Radii — v4 scale (tighter) */
   --radius-sm: var(--r-1);
   --radius-md: var(--r-2);
   --radius-lg: var(--r-3);
@@ -111,48 +126,49 @@
 }
 
 :root {
-  /* === Surfaces (OKLCH) ===
-     Neutral grey — near-zero chroma for a liquid glass feel. */
-  --bg-deep:        oklch(0.16 0.000 0);     /* page underlayer */
-  --bg:             oklch(0.20 0.000 0);     /* default surface */
-  --bg-elev:        oklch(0.24 0.000 0);     /* lifted regions (chat, modals) */
-  --surface:        oklch(0.28 0.000 0);     /* cards (used sparingly) */
-  --surface-2:      oklch(0.32 0.000 0);     /* hover */
-  --surface-3:      oklch(0.36 0.000 0);     /* pressed */
+  /* === Surfaces — TRUE BLACK, SOLID (no translucency) ===
+     Cards/regions read by elevation (each step lighter), not by borders. */
+  --bg-deep:        #060608;     /* page underlayer */
+  --bg:             #0a0a0c;     /* default surface */
+  --bg-elev:        #0f0f12;     /* lifted regions (chat, tutor panel, modals) */
+  --surface:        #17171b;     /* cards */
+  --surface-2:      #202024;     /* hover */
+  --surface-3:      #28282e;     /* pressed / avatar */
 
-  /* Translucent fills — preferred over hard surfaces */
+  /* Translucent fills — v3 leftover, largely unused in flat skin. Kept so any
+     stray reference still resolves. Prefer the solid --surface* above. */
   --tint-light:     rgba(255, 255, 255, 0.03);
   --tint-lighter:   rgba(255, 255, 255, 0.05);
   --tint-lightest:  rgba(255, 255, 255, 0.08);
 
-  /* Luminous edges — neutral white, no blue cast */
-  --edge-faint:     rgba(220, 220, 220, 0.07);
-  --edge:           rgba(220, 220, 220, 0.11);
-  --edge-strong:    rgba(220, 220, 220, 0.18);
+  /* === Edges — very subtle; used for dividers/inputs, NOT card outlines === */
+  --edge-faint:     rgba(255, 255, 255, 0.05);
+  --edge:           rgba(255, 255, 255, 0.09);
+  --edge-strong:    rgba(255, 255, 255, 0.15);
 
-  /* === Text — cool-tinted white (counteracts warm serif rendering) === */
-  --fg:             #f4f5fb;
-  --fg-secondary:   rgba(244, 245, 251, 0.74);
-  --fg-muted:       rgba(244, 245, 251, 0.50);
-  --fg-faint:       rgba(244, 245, 251, 0.28);
-  --fg-ghost:       rgba(244, 245, 251, 0.14);
+  /* === Text — cool white, contrast bumped for legibility === */
+  --fg:             #f6f7f9;
+  --fg-secondary:   rgba(246, 247, 249, 0.84);   /* was 0.74 */
+  --fg-muted:       rgba(246, 247, 249, 0.62);   /* was 0.50 */
+  --fg-faint:       rgba(246, 247, 249, 0.40);   /* was 0.28 */
+  --fg-ghost:       rgba(246, 247, 249, 0.18);   /* was 0.14 */
 
-  /* === Accent (placeholder — TBD) ===
-     Currently equals --fg so any reference renders as warm white. */
-  --nebula-accent:        var(--fg);
-  --nebula-accent-strong: var(--fg);
-  --nebula-accent-soft:   rgba(244, 245, 251, 0.10);
-  --nebula-accent-glow:   rgba(244, 245, 251, 0.18);
+  /* === Accent — muted periwinkle-blue (v3 placeholder was == --fg/white) ===
+     Reserved for: focus rings, active nav, links, status dots, active steps. */
+  --nebula-accent:        #7aa5e0;
+  --nebula-accent-strong: #9cbcec;
+  --nebula-accent-soft:   rgba(122, 165, 224, 0.14);
+  --nebula-accent-glow:   rgba(122, 165, 224, 0.42);
 
-  /* === Semantic (kept small, used sparingly) === */
-  --correct:        oklch(0.78 0.13 165);
-  --correct-soft:   oklch(0.78 0.13 165 / 0.10);
-  --warning:        oklch(0.74 0.12 50);
-  --warning-soft:   oklch(0.74 0.12 50 / 0.10);
-  --info:           oklch(0.78 0.08 230);
-  --info-soft:      oklch(0.78 0.08 230 / 0.10);
+  /* === Semantic === */
+  --correct:        oklch(0.80 0.13 162);
+  --correct-soft:   oklch(0.80 0.13 162 / 0.12);
+  --warning:        oklch(0.78 0.12 55);
+  --warning-soft:   oklch(0.78 0.12 55 / 0.12);
+  --info:           var(--nebula-accent);        /* unify info with brand blue */
+  --info-soft:      var(--nebula-accent-soft);
 
-  /* === Type scale === */
+  /* === Type scale — UNCHANGED === */
   --t-display:      56px;
   --t-h1:           44px;
   --t-h2:           32px;
@@ -173,21 +189,18 @@
   --lh-comfy:       1.55;
   --lh-loose:       1.75;
 
-  /* === Radii === */
-  --r-1: 6px;
-  --r-2: 10px;
-  --r-3: 14px;
-  --r-4: 20px;
+  /* === Radii — v4 tighter scale (was 6 / 10 / 14 / 20) === */
+  --r-1: 5px;
+  --r-2: 8px;
+  --r-3: 10px;
+  --r-4: 12px;
   --radius: var(--r-2);
 
-  /* === Shadows — atmospheric, low-contrast === */
-  --shadow-card:    0 30px 80px -40px rgba(0, 0, 0, 0.6);
-  --shadow-lift:    0 40px 120px -50px rgba(0, 0, 0, 0.7);
+  /* === Shadows — softened; flat skin uses them only for popovers/modals === */
+  --shadow-card:    0 18px 50px -32px rgba(0, 0, 0, 0.7);
+  --shadow-lift:    0 30px 80px -42px rgba(0, 0, 0, 0.8);
 
-  /* === Back-compat aliases ===
-     v2 token names that the existing app still references. Each maps to a
-     v3 equivalent. As Stages 2-4 rewrite components, the corresponding
-     alias becomes orphaned and can be removed. */
+  /* === Back-compat aliases (v2 names the app still references) === */
   --background: var(--bg);
   --foreground: var(--fg);
   --card: var(--surface);
@@ -207,7 +220,7 @@
   --border: var(--edge);
   --border-subtle: var(--edge-faint);
   --input: var(--edge);
-  --ring: var(--fg);
+  --ring: var(--nebula-accent);          /* v4: focus ring = brand blue */
   --text: var(--fg);
   --text-secondary: var(--fg-secondary);
   --text-muted: var(--fg-muted);
@@ -218,7 +231,7 @@
   --code-text: var(--fg);
   --slider-track: var(--surface-3);
 
-  /* v2 nebula palette aliased to v3 semantics */
+  /* v2 nebula palette aliased to v3/v4 semantics */
   --nebula-primary: var(--fg);
   --nebula-emerald: var(--correct);
   --nebula-amber: var(--warning);
@@ -246,16 +259,7 @@ html, body { background: var(--bg-deep); }
 }
 ::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.20); }
 
-/* === Atmospheric keyframes === */
-@keyframes nebStarTwinkle {
-  0%, 100% { opacity: 0.35; }
-  50%      { opacity: 0.70; }
-}
-@keyframes nebDrift1 { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(40px, 30px); } }
-@keyframes nebDrift2 { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(-50px, -20px); } }
-@keyframes nebDrift3 { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(30px, -40px); } }
-
-/* === Existing keyframes — retained, neutralized to v3 palette === */
+/* === Existing keyframes — retained === */
 @keyframes thinking-dot-pulse {
   0%, 80%, 100% { opacity: 0.2; transform: scale(0.8); }
   40% { opacity: 1; transform: scale(1); }
@@ -273,11 +277,21 @@ html, body { background: var(--bg-deep); }
   0% { background-position: -200% 0; }
   100% { background-position: 200% 0; }
 }
-
 @keyframes neb-skeleton-pulse {
   0%, 100% { opacity: 0.5; }
   50%      { opacity: 1; }
 }
+
+/* nebStarTwinkle / nebDrift{1,2,3}: UNUSED in v4 (atmosphere removed).
+   Kept for safety; delete together with the --animate-neb-* tokens above
+   once you confirm nothing references them. */
+@keyframes nebStarTwinkle {
+  0%, 100% { opacity: 0.35; }
+  50%      { opacity: 0.70; }
+}
+@keyframes nebDrift1 { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(40px, 30px); } }
+@keyframes nebDrift2 { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(-50px, -20px); } }
+@keyframes nebDrift3 { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(30px, -40px); } }
 
 .study-skeleton-pulse {
   height: 6rem;
@@ -306,10 +320,7 @@ html, body { background: var(--bg-deep); }
   }
 }
 
-/* === Typography opt-in classes — used in v3 content surfaces === */
+/* === Typography opt-in classes === */
 .serif      { font-family: var(--font-editorial); }
 .mono       { font-family: var(--font-mono); }
-/* Lining tabular figures — for digits inside .serif elements
-   (Newsreader defaults to old-style proportional figures, which look
-   wrong as standalone labels like "2026" or "26.1"). */
 .serif-nums { font-variant-numeric: lining-nums tabular-nums; }

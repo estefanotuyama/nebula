@@ -47,19 +47,19 @@ const nodeStyleMap: Record<
   { background: string; boxShadow: string; color: string }
 > = {
   highlight: {
-    background: "rgba(244, 245, 251, 0.06)",
+    background: "var(--nebula-accent-soft)",
     boxShadow:
-      "inset 0 0 0 1px rgba(244, 245, 251, 0.18), 0 0 24px -8px rgba(244, 245, 251, 0.18)",
+      "inset 0 0 0 1px var(--nebula-accent-glow)",
     color: "var(--fg)",
   },
   muted: {
-    background: "rgba(244, 245, 251, 0.02)",
-    boxShadow: "inset 0 0 0 1px rgba(244, 245, 251, 0.05)",
+    background: "var(--bg-elev)",
+    boxShadow: "inset 0 0 0 1px var(--edge-faint)",
     color: "var(--fg-muted)",
   },
   default: {
-    background: "rgba(244, 245, 251, 0.03)",
-    boxShadow: "inset 0 0 0 1px rgba(244, 245, 251, 0.08)",
+    background: "var(--surface-2)",
+    boxShadow: "inset 0 0 0 1px var(--edge)",
     color: "var(--fg-secondary)",
   },
 }
@@ -263,9 +263,9 @@ export function DiagramBlock({ block }: DiagramBlockProps) {
         <div
           className="mt-3 rounded-md px-4 py-3"
           style={{
-            background: "rgba(244, 245, 251, 0.03)",
+            background: "var(--bg-elev)",
             boxShadow:
-              "inset 0 0 0 1px rgba(244, 245, 251, 0.06), 0 0 30px -10px var(--info-soft)",
+              "inset 0 0 0 1px var(--edge-faint), 0 0 30px -10px var(--info-soft)",
           }}
         >
           <Eyebrow as="span">{selectedData.label}</Eyebrow>

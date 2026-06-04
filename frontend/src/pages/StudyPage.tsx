@@ -59,7 +59,7 @@ function ErrorState({
         padding="22px 24px"
         style={{
           boxShadow:
-            "inset 0 0 0 1px rgba(255, 255, 255, 0.06), 0 0 40px -8px var(--warning-soft), 0 30px 80px -40px rgba(0, 0, 0, 0.6)",
+            "inset 0 0 0 1px var(--edge), 0 0 40px -8px var(--warning-soft)",
         }}
       >
         <Eyebrow>Error</Eyebrow>
@@ -76,7 +76,7 @@ function ErrorState({
             className="mt-4 rounded-full px-4 py-1.5 text-fg transition-colors hover:bg-fg/10"
             style={{
               fontSize: 13,
-              boxShadow: "inset 0 0 0 1px rgba(255, 255, 255, 0.18)",
+                boxShadow: "inset 0 0 0 1px var(--edge-strong)",
             }}
           >
             Try again
@@ -104,7 +104,7 @@ function InlineError({
         padding="18px 20px"
         style={{
           boxShadow:
-            "inset 0 0 0 1px rgba(255, 255, 255, 0.06), 0 0 40px -8px var(--warning-soft), 0 30px 80px -40px rgba(0, 0, 0, 0.6)",
+            "inset 0 0 0 1px var(--edge), 0 0 40px -8px var(--warning-soft)",
         }}
       >
         <Eyebrow>Error</Eyebrow>
@@ -124,7 +124,7 @@ function InlineError({
                 className="rounded-full px-4 py-1.5 text-fg transition-colors hover:bg-fg/10 disabled:opacity-50"
                 style={{
                   fontSize: 13,
-                  boxShadow: "inset 0 0 0 1px rgba(255, 255, 255, 0.18)",
+                  boxShadow: "inset 0 0 0 1px var(--edge-strong)",
                 }}
               >
                 {isRetrying ? "Retrying…" : "Retry generation"}
@@ -545,7 +545,7 @@ export default function StudyPage() {
                     className="mb-6 rounded-md px-4 py-3 text-fg-muted"
                     style={{
                       fontSize: 13,
-                      background: "rgba(244, 245, 251, 0.03)",
+                      background: "var(--surface)",
                     }}
                   >
                     Outline unavailable for this study.

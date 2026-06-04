@@ -62,7 +62,7 @@ export function AnalogyBlock({ block }: AnalogyBlockProps) {
               key={idx}
               className="grid grid-cols-[1fr_auto_1fr] items-center gap-x-3 py-2.5"
               style={{
-                borderTop: "1px solid rgba(244, 245, 251, 0.06)",
+                borderTop: "1px solid var(--edge-faint)",
               }}
               variants={rowVariants}
             >
@@ -86,7 +86,7 @@ export function AnalogyBlock({ block }: AnalogyBlockProps) {
         <motion.div
           className="mt-4 pt-3"
           style={{
-            borderTop: "1px solid rgba(244, 245, 251, 0.06)",
+            borderTop: "1px solid var(--edge-faint)",
           }}
           initial={{ opacity: 0, y: 6 }}
           animate={isInView ? { opacity: 1, y: 0 } : { opacity: 0, y: 6 }}

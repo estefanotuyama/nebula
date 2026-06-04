@@ -74,8 +74,8 @@ export function WorkedExampleBlock({ block }: WorkedExampleBlockProps) {
                   onClick={() => toggle(idx)}
                   className="flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-left transition-colors hover:bg-fg/5"
                   style={{
-                    background: "rgba(244, 245, 251, 0.03)",
-                    boxShadow: "inset 0 0 0 1px rgba(244, 245, 251, 0.06)",
+                    background: "var(--bg-elev)",
+                    boxShadow: "inset 0 0 0 1px var(--edge-faint)",
                   }}
                 >
                   <span
@@ -112,7 +112,7 @@ export function WorkedExampleBlock({ block }: WorkedExampleBlockProps) {
                       <div
                         className="ml-3 mt-2 flex flex-col gap-3 pl-4"
                         style={{
-                          borderLeft: "1px solid rgba(244, 245, 251, 0.08)",
+                          borderLeft: "1px solid var(--edge)",
                         }}
                       >
                         {subgoal.steps.map((step, stepIdx) => (
@@ -147,9 +147,9 @@ export function WorkedExampleBlock({ block }: WorkedExampleBlockProps) {
         <motion.div
           className="mt-5 rounded-md px-4 py-3"
           style={{
-            background: "rgba(244, 245, 251, 0.03)",
+            background: "var(--bg-elev)",
             boxShadow:
-              "inset 0 0 0 1px rgba(244, 245, 251, 0.06), 0 0 30px -10px var(--correct-soft)",
+              "inset 0 0 0 1px var(--edge-faint), 0 0 30px -10px var(--correct-soft)",
           }}
           initial={{ opacity: 0, y: 8 }}
           animate={isInView ? { opacity: 1, y: 0 } : { opacity: 0, y: 8 }}

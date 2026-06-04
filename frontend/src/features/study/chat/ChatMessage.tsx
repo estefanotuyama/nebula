@@ -18,7 +18,7 @@ export function ChatMessageBubble({
         <div
           className="max-w-[85%] text-fg"
           style={{
-            background: "rgba(244, 245, 251, 0.06)",
+            background: "var(--surface-2)",
             borderRadius: "12px 12px 2px 12px",
             padding: "9px 12px",
             fontFamily: "var(--font-ui)",
@@ -82,7 +82,7 @@ export function ChatMessageBubble({
                 <blockquote
                   className="my-2 pl-3 text-fg-muted"
                   style={{
-                    borderLeft: "1px solid rgba(244, 245, 251, 0.1)",
+                    borderLeft: "1px solid var(--edge)",
                   }}
                 >
                   {children}
@@ -92,7 +92,7 @@ export function ChatMessageBubble({
                 <pre
                   className="mono my-2 overflow-x-auto rounded-md p-3 text-fg"
                   style={{
-                    background: "rgba(244, 245, 251, 0.04)",
+                    background: "var(--bg-deep)",
                     fontSize: 12,
                   }}
                 >
@@ -108,7 +108,7 @@ export function ChatMessageBubble({
                   <code
                     className="mono text-fg"
                     style={{
-                      background: "rgba(244, 245, 251, 0.06)",
+                      background: "var(--surface-2)",
                       padding: "1px 6px",
                       borderRadius: 4,
                       fontSize: 12,
@@ -128,7 +128,7 @@ export function ChatMessageBubble({
               hr: () => (
                 <hr
                   className="my-3"
-                  style={{ borderColor: "rgba(244, 245, 251, 0.08)" }}
+                  style={{ borderColor: "var(--edge-faint)" }}
                 />
               ),
             }}

@@ -32,14 +32,14 @@ function NavItem({ to, label, icon, active, expanded, onClick }: NavItemProps) {
             className={cn(
                 "flex items-center gap-2.5 rounded-md text-[13px] transition-colors",
                 expanded ? "px-2.5 py-2 w-full" : "justify-center size-9",
-                active ? "text-fg font-medium" : "text-fg-secondary hover:text-fg",
+                active ? "text-brand font-medium" : "text-fg-secondary hover:text-fg",
             )}
             style={
                 active
                     ? {
-                          background: "rgba(244, 245, 251, 0.06)",
+                          background: "var(--nebula-accent-soft)",
                           boxShadow:
-                              "inset 0 0 0 1px rgba(244, 245, 251, 0.10)",
+                              "inset 0 0 0 1px var(--nebula-accent-glow)",
                       }
                     : undefined
             }
@@ -174,7 +174,7 @@ export function Sidebar({
                     <span
                         className="flex size-[26px] shrink-0 items-center justify-center rounded-full text-fg-secondary"
                         style={{
-                            background: "rgba(255, 255, 255, 0.08)",
+                            background: "var(--surface-3)",
                             fontSize: 11,
                         }}
                         title={userName}
@@ -208,9 +208,8 @@ export function Sidebar({
             aria-label="Open menu"
             className="fixed left-3 top-3 z-40 flex size-9 items-center justify-center rounded-lg text-fg-secondary md:hidden"
             style={{
-                background: "rgba(244, 245, 251, 0.04)",
-                boxShadow: "inset 0 0 0 1px rgba(244, 245, 251, 0.10)",
-                backdropFilter: "blur(8px)",
+                background: "var(--surface)",
+                boxShadow: "inset 0 0 0 1px var(--edge)",
             }}
         >
             <Menu className="size-[17px]" strokeWidth={1.75} />
@@ -227,7 +226,7 @@ export function Sidebar({
                 <aside
                     className="relative flex h-full w-[260px] flex-col bg-bg px-[18px] pt-5 pb-6"
                     style={{
-                        boxShadow: "inset -1px 0 0 rgba(244, 245, 251, 0.08)",
+                        boxShadow: "inset -1px 0 0 var(--edge-faint)",
                     }}
                 >
                     <div className="mb-5 flex items-center justify-between">
@@ -275,7 +274,7 @@ export function Sidebar({
                             <span
                                 className="flex size-[26px] shrink-0 items-center justify-center rounded-full text-fg-secondary"
                                 style={{
-                                    background: "rgba(255, 255, 255, 0.08)",
+                                    background: "var(--surface-3)",
                                     fontSize: 11,
                                 }}
                                 title={userName}

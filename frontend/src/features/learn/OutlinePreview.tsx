@@ -68,8 +68,8 @@ export function OutlinePreview({
         <div
           className="mb-[18px] rounded-[10px] px-3.5 py-3"
           style={{
-            background: "rgba(255,255,255,0.03)",
-            boxShadow: "inset 0 0 0 1px rgba(255,255,255,0.06)",
+            background: "var(--bg-elev)",
+            boxShadow: "inset 0 0 0 1px var(--edge-faint)",
           }}
         >
           <Eyebrow style={{ marginBottom: 6 }}>Core insight</Eyebrow>
@@ -96,8 +96,8 @@ export function OutlinePreview({
                   fontSize: 11.5,
                   padding: "4px 10px",
                   borderRadius: 999,
-                  background: "rgba(255,255,255,0.04)",
-                  boxShadow: "inset 0 0 0 1px rgba(255,255,255,0.06)",
+                  background: "var(--surface-2)",
+                  boxShadow: "inset 0 0 0 1px var(--edge-faint)",
                 }}
               >
                 {item}
@@ -116,8 +116,8 @@ export function OutlinePreview({
             key={`${idx}-${section.heading}`}
             className="flex gap-3.5 rounded-[10px] px-3.5 py-3"
             style={{
-              background: "rgba(255,255,255,0.025)",
-              boxShadow: "inset 0 0 0 1px rgba(255,255,255,0.05)",
+              background: "var(--bg-elev)",
+              boxShadow: "inset 0 0 0 1px var(--edge-faint)",
             }}
           >
             <span
@@ -172,8 +172,8 @@ export function OutlinePreview({
             className="w-full resize-none rounded-[10px] px-3 py-2 text-fg outline-none placeholder:text-fg-muted"
             style={{
               fontSize: 13,
-              background: "rgba(255,255,255,0.03)",
-              boxShadow: "inset 0 0 0 1px rgba(255,255,255,0.08)",
+              background: "var(--bg-elev)",
+              boxShadow: "inset 0 0 0 1px var(--edge)",
             }}
             disabled={busy}
           />

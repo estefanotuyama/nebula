@@ -36,14 +36,11 @@ function eyebrowLabel(studyCount: number, subfolderCount: number): string {
     return "Empty"
 }
 
-const TILE_BG =
-    "linear-gradient(155deg, rgba(255,255,255,0.05) 0%, rgba(255,255,255,0.015) 65%, rgba(255,255,255,0.005) 100%)"
+const TILE_BG = "var(--surface)"
 
-const TILE_SHADOW =
-    "inset 0 1px 0 rgba(255,255,255,0.10), inset 0 0 0 1px rgba(255,255,255,0.05)"
+const TILE_SHADOW = "none"
 
-const TILE_SHADOW_HOVER =
-    "inset 0 1px 0 rgba(255,255,255,0.16), inset 0 0 0 1px rgba(255,255,255,0.09)"
+const TILE_SHADOW_HOVER = "none"
 
 export function FolderTile({
     id,
@@ -58,20 +55,21 @@ export function FolderTile({
     return (
         <div
             onClick={onClick}
-            className="group relative flex min-h-[120px] cursor-pointer flex-col transition-shadow"
+            className="group relative flex min-h-[120px] cursor-pointer flex-col transition-colors"
             style={{
                 borderRadius: 12,
                 padding: "16px 18px 14px",
                 background: TILE_BG,
-                backdropFilter: "blur(16px) saturate(160%)",
-                WebkitBackdropFilter: "blur(16px) saturate(160%)",
                 boxShadow: TILE_SHADOW,
             }}
             onMouseEnter={(e) => {
+                ;(e.currentTarget as HTMLDivElement).style.background =
+                    "var(--surface-2)"
                 ;(e.currentTarget as HTMLDivElement).style.boxShadow =
                     TILE_SHADOW_HOVER
             }}
             onMouseLeave={(e) => {
+                ;(e.currentTarget as HTMLDivElement).style.background = TILE_BG
                 ;(e.currentTarget as HTMLDivElement).style.boxShadow =
                     TILE_SHADOW
             }}

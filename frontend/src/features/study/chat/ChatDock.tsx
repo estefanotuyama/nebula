@@ -132,8 +132,7 @@ export function ChatDock({
           <div
             className="absolute left-[3px] top-[10%] bottom-[10%] w-px opacity-0 transition-opacity duration-300 group-hover:opacity-100"
             style={{
-              background:
-                "linear-gradient(180deg, transparent, rgba(255,255,255,0.32) 50%, transparent)",
+              background: "var(--edge-strong)",
             }}
           />
         </div>
@@ -194,13 +193,7 @@ export function ChatDock({
                 return (
                   <div
                     key={session.id}
-                    className="group relative rounded-[10px] transition-shadow"
-                    style={{
-                      background:
-                        "linear-gradient(145deg, rgba(255,255,255,0.05), rgba(255,255,255,0.012))",
-                      boxShadow:
-                        "inset 0 1px 0 rgba(255,255,255,0.10), inset 0 0 0 1px rgba(255,255,255,0.05)",
-                    }}
+                    className="group relative rounded-[10px] bg-surface transition-colors hover:bg-surface-2"
                   >
                     <button
                       type="button"
@@ -378,10 +371,8 @@ export function ChatDock({
               <div
                 style={{
                   borderRadius: 12,
-                  background:
-                    "linear-gradient(145deg,rgba(255,255,255,0.06),rgba(255,255,255,0.02))",
-                  boxShadow:
-                    "inset 0 1px 0 rgba(255,255,255,0.14), inset 0 0 0 1px rgba(255,255,255,0.06)",
+                  background: "var(--surface)",
+                  boxShadow: "inset 0 0 0 1px var(--edge)",
                   overflow: "hidden",
                 }}
               >

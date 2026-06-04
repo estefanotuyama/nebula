@@ -56,16 +56,16 @@ export function TimelineBlock({ block }: TimelineBlockProps) {
           const isCompleted = activeIndex !== null && idx < activeIndex
 
           const dotShadow = isActive
-            ? "0 0 0 4px rgba(244, 245, 251, 0.10), 0 0 16px 0 rgba(244, 245, 251, 0.25)"
+            ? "0 0 0 4px var(--nebula-accent-soft), 0 0 16px 0 var(--nebula-accent-glow)"
             : isCompleted
-              ? "inset 0 0 0 1px rgba(244, 245, 251, 0.4)"
-              : "inset 0 0 0 1px rgba(244, 245, 251, 0.12)"
+              ? "inset 0 0 0 1px var(--edge-strong)"
+              : "inset 0 0 0 1px var(--edge)"
 
           const dotBg = isActive
-            ? "var(--fg)"
+            ? "var(--nebula-accent)"
             : isCompleted
-              ? "rgba(244, 245, 251, 0.18)"
-              : "rgba(244, 245, 251, 0.04)"
+              ? "var(--surface-3)"
+              : "var(--surface)"
 
           const dotColor = isActive
             ? "var(--bg)"
@@ -106,8 +106,8 @@ export function TimelineBlock({ block }: TimelineBlockProps) {
                     originX: 0,
                     originY: 0,
                     background: isCompleted
-                      ? "rgba(244, 245, 251, 0.3)"
-                      : "rgba(244, 245, 251, 0.08)",
+                      ? "var(--nebula-accent)"
+                      : "var(--edge)",
                   }}
                   variants={
                     isHorizontal

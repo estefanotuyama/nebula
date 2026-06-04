@@ -21,7 +21,7 @@ export function InlineMarkdown({ children }: InlineMarkdownProps) {
           <code
             className="mono text-fg"
             style={{
-              background: "rgba(244, 245, 251, 0.06)",
+              background: "var(--surface-2)",
               padding: "1px 6px",
               borderRadius: 4,
               fontSize: 13,

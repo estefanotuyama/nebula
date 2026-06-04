@@ -22,7 +22,7 @@ export function CodeBlock({ block }: CodeBlockProps) {
         <div
           className="flex items-center gap-3 px-4 py-2"
           style={{
-            borderBottom: "1px solid rgba(244, 245, 251, 0.06)",
+            borderBottom: "1px solid var(--edge-faint)",
           }}
         >
           {block.title && (

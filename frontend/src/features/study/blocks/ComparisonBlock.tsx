@@ -82,7 +82,7 @@ function TableLayout({
             <th
               className="p-3 text-left"
               style={{
-                borderBottom: "1px solid rgba(244, 245, 251, 0.08)",
+                borderBottom: "1px solid var(--edge)",
               }}
             />
             {columns.map((col, idx) => (
@@ -92,7 +92,7 @@ function TableLayout({
                 style={{
                   fontSize: 14,
                   fontWeight: 500,
-                  borderBottom: "1px solid rgba(244, 245, 251, 0.08)",
+                  borderBottom: "1px solid var(--edge)",
                 }}
               >
                 {col.label}
@@ -108,7 +108,7 @@ function TableLayout({
                 borderTop:
                   itemIdx === 0
                     ? undefined
-                    : "1px solid rgba(244, 245, 251, 0.05)",
+                    : "1px solid var(--edge-faint)",
               }}
             >
               <td

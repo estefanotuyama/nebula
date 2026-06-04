@@ -31,7 +31,7 @@ export function ImageRefBlock({ block }: ImageRefBlockProps) {
           <div
             className="flex h-40 items-center justify-center text-fg-faint"
             style={{
-              background: "rgba(244, 245, 251, 0.03)",
+              background: "var(--bg-elev)",
               borderTopLeftRadius: 14,
               borderTopRightRadius: 14,
             }}
@@ -55,7 +55,7 @@ export function ImageRefBlock({ block }: ImageRefBlockProps) {
         <div
           className="px-[20px] py-[18px]"
           style={{
-            borderTop: "1px solid rgba(244, 245, 251, 0.06)",
+            borderTop: "1px solid var(--edge-faint)",
           }}
         >
           <Eyebrow as="span">Figure</Eyebrow>

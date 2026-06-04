@@ -43,7 +43,7 @@ export function PredictRevealBlock({ block }: PredictRevealBlockProps) {
           className="rounded-full px-4 py-1.5 text-fg transition-colors hover:bg-fg/10"
           style={{
             fontSize: 13,
-            boxShadow: "inset 0 0 0 1px rgba(255, 255, 255, 0.18)",
+            boxShadow: "inset 0 0 0 1px var(--edge-strong)",
           }}
         >
           {revealed ? "Hide Answer" : "Reveal Answer"}
@@ -53,8 +53,8 @@ export function PredictRevealBlock({ block }: PredictRevealBlockProps) {
           <motion.div
             className="mt-4 rounded-md px-4 py-3"
             style={{
-              background: "rgba(244, 245, 251, 0.03)",
-              boxShadow: "inset 0 0 0 1px rgba(244, 245, 251, 0.06)",
+              background: "var(--bg-elev)",
+              boxShadow: "inset 0 0 0 1px var(--edge-faint)",
             }}
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}

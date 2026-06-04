@@ -37,10 +37,10 @@ function SectionDot({
   const dimension = size === "sm" ? 5 : 6
   const background =
     state === "active" || state === "done"
-      ? "rgba(244, 245, 251, 0.95)"
-      : "rgba(244, 245, 251, 0.18)"
+      ? "var(--nebula-accent)"
+      : "var(--fg-ghost)"
   const boxShadow =
-    state === "active" ? "0 0 10px rgba(244, 245, 251, 0.55)" : "none"
+    state === "active" ? "0 0 10px var(--nebula-accent-glow)" : "none"
 
   return (
     <span
@@ -186,10 +186,7 @@ export function StudyOutline({ sections, activeId, onJump }: StudyOutlineProps) 
           className="inline-flex max-w-full items-center gap-2.5 rounded-full px-3.5 py-2 text-fg transition-colors hover:bg-fg/5 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg-muted"
           style={{
             fontSize: 12.5,
-            background: "rgba(244, 245, 251, 0.05)",
-            backdropFilter: "blur(12px)",
-            WebkitBackdropFilter: "blur(12px)",
-            boxShadow: "inset 0 1px 0 rgba(255,255,255,0.10), inset 0 0 0 1px rgba(244, 245, 251, 0.08)",
+            background: "var(--surface)",
           }}
           aria-haspopup="dialog"
           aria-expanded={isOpen}
@@ -204,7 +201,7 @@ export function StudyOutline({ sections, activeId, onJump }: StudyOutlineProps) 
           </span>
           <span
             className="h-3 w-px"
-            style={{ background: "rgba(244, 245, 251, 0.10)" }}
+            style={{ background: "var(--edge)" }}
             aria-hidden
           />
           <span
@@ -221,7 +218,7 @@ export function StudyOutline({ sections, activeId, onJump }: StudyOutlineProps) 
             className="mono ml-1 rounded px-1.5 py-0.5 text-fg-faint"
             style={{
               fontSize: 10,
-              background: "rgba(244, 245, 251, 0.06)",
+              background: "var(--bg-elev)",
             }}
           >
             O
@@ -261,7 +258,7 @@ export function StudyOutline({ sections, activeId, onJump }: StudyOutlineProps) 
                   className="mono rounded px-2 py-1 text-fg-faint"
                   style={{
                     fontSize: 10,
-                    background: "rgba(244, 245, 251, 0.06)",
+                    background: "var(--bg-elev)",
                   }}
                 >
                   esc
@@ -301,7 +298,7 @@ export function StudyOutline({ sections, activeId, onJump }: StudyOutlineProps) 
                         fontSize: 13.5,
                         lineHeight: 1.4,
                         background: isActive
-                          ? "rgba(244, 245, 251, 0.06)"
+                          ? "var(--nebula-accent-soft)"
                           : "transparent",
                       }}
                     >

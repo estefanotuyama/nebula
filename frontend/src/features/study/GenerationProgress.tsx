@@ -55,7 +55,7 @@ export function GenerationProgress({
 
       <div className="mx-auto h-1.5 max-w-xs rounded-full bg-border">
         <div
-          className="h-full rounded-full bg-nebula-primary transition-all duration-500"
+          className="h-full rounded-full bg-brand transition-all duration-500"
           style={{ width: `${percent}%` }}
         />
       </div>

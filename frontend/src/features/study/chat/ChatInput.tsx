@@ -46,7 +46,7 @@ export function ChatInput({
   return (
     <div
       className="flex items-end gap-2 px-4 py-3"
-      style={{ borderTop: "1px solid rgba(244, 245, 251, 0.10)" }}
+      style={{ borderTop: "1px solid var(--edge)" }}
     >
       <textarea
         ref={textareaRef}
@@ -69,7 +69,7 @@ export function ChatInput({
         )}
         style={
           !isStreaming
-            ? { boxShadow: "inset 0 0 0 1px rgba(255, 255, 255, 0.14)" }
+            ? { boxShadow: "inset 0 0 0 1px var(--edge-strong)" }
             : undefined
         }
       >

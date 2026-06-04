@@ -74,7 +74,7 @@ export function SuggestedQuestions({
               borderTop:
                 i === 0
                   ? undefined
-                  : "1px solid rgba(244, 245, 251, 0.06)",
+                  : "1px solid var(--edge-faint)",
             }}
           >
             {q}

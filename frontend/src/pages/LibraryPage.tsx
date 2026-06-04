@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { useLocation, useNavigate } from "react-router"
-import { Folder as FolderIcon, Plus, Search } from "lucide-react"
+import { Folder as FolderIcon, Plus } from "lucide-react"
 
 import { Eyebrow, GlassButton, LumDivider } from "@/components/atmosphere"
 import { Sidebar } from "@/components/Sidebar"
@@ -55,14 +55,14 @@ function LoadingShimmer() {
         <div className="space-y-10">
             <div
                 className="h-[60px] animate-pulse rounded-lg"
-                style={{ background: "rgba(255, 255, 255, 0.03)" }}
+                style={{ background: "var(--surface)" }}
             />
             <div className="grid grid-cols-3 gap-4">
                 {Array.from({ length: 3 }).map((_, i) => (
                     <div
                         key={i}
                         className="h-[130px] animate-pulse rounded-xl"
-                        style={{ background: "rgba(255, 255, 255, 0.03)" }}
+                        style={{ background: "var(--surface)" }}
                     />
                 ))}
             </div>
@@ -75,7 +75,7 @@ function EmptyState() {
         <div
             className="rounded-xl px-6 py-20 text-center"
             style={{
-                boxShadow: "inset 0 0 0 1px var(--edge-faint)",
+                background: "var(--surface)",
             }}
         >
             <p
@@ -178,15 +178,6 @@ export default function LibraryPage() {
                         />
                         {isRoot && <Eyebrow>{formatToday()}</Eyebrow>}
                     </div>
-                    <button
-                        type="button"
-                        title="Search (coming soon)"
-                        disabled
-                        className="flex size-[30px] items-center justify-center rounded-lg text-fg-muted opacity-60"
-                        aria-label="Search"
-                    >
-                        <Search className="size-[15px]" strokeWidth={1.75} />
-                    </button>
                 </div>
 
                 {isRoot ? (

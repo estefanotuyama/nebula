@@ -233,12 +233,8 @@ export default function LearnTopicPage() {
                 className="overflow-hidden"
                 style={{
                   borderRadius: 18,
-                  background:
-                    "linear-gradient(145deg,rgba(255,255,255,0.07),rgba(255,255,255,0.02))",
-                  backdropFilter: "blur(24px) saturate(180%)",
-                  WebkitBackdropFilter: "blur(24px) saturate(180%)",
-                  boxShadow:
-                    "inset 0 1.5px 0 rgba(255,255,255,0.18), inset 0 0 0 1px rgba(255,255,255,0.08), 0 30px 80px -40px rgba(0,0,0,0.5)",
+                  background: "var(--surface)",
+                  boxShadow: "inset 0 0 0 1px var(--edge)",
                 }}
               >
                 <ChatInput
@@ -331,9 +327,8 @@ export default function LearnTopicPage() {
                   className="flex items-center gap-2 rounded-lg px-4 py-3 text-fg-secondary"
                   style={{
                     fontSize: 13,
-                    background: "rgba(255,255,255,0.03)",
-                    boxShadow:
-                      "inset 0 0 0 1px rgba(255,255,255,0.05)",
+                    background: "var(--surface)",
+                    boxShadow: "inset 0 0 0 1px var(--edge-faint)",
                   }}
                 >
                   <Loader2 className="size-4 animate-spin" />
@@ -374,12 +369,8 @@ export default function LearnTopicPage() {
             )}
             style={{
               borderRadius: 14,
-              background:
-                "linear-gradient(145deg,rgba(255,255,255,0.05),rgba(255,255,255,0.02))",
-              backdropFilter: "blur(16px)",
-              WebkitBackdropFilter: "blur(16px)",
-              boxShadow:
-                "inset 0 1px 0 rgba(255,255,255,0.12), inset 0 0 0 1px rgba(255,255,255,0.07)",
+              background: "var(--surface)",
+              boxShadow: "inset 0 0 0 1px var(--edge)",
             }}
           >
             <ChatInput

@@ -43,7 +43,7 @@ function OptionCard({
       to={to}
       state={state}
       className={cn(
-        "group flex min-h-36 flex-col justify-between rounded-xl border border-edge bg-surface px-4 py-4 text-left transition-colors hover:border-edge-strong hover:bg-surface-2",
+        "group flex min-h-36 flex-col justify-between rounded-xl border border-edge bg-surface px-4 py-4 text-left transition-colors outline-none hover:border-edge-strong hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-brand-line",
         className,
       )}
     >

@@ -1,26 +1,23 @@
 import type { CSSProperties, ReactNode } from "react"
 import { cn } from "@/lib/utils"
-import { NebulaHaze } from "./nebula-haze"
-import { StarField } from "./star-field"
+
+/* v4 reskin: same API as before, but the gradient backdrop + haze + stars are
+   gone. Page background is now a flat true-black surface. */
 
 type Stars = "full" | "sides" | "none"
 
 type NebulaShellProps = {
     children: ReactNode
-    stars?: Stars
-    starCount?: number
-    starSeed?: number
-    hazeIntensity?: number
+    stars?: Stars            // accepted but ignored (no star-field in v4)
+    starCount?: number       // ignored
+    starSeed?: number        // ignored
+    hazeIntensity?: number   // ignored
     className?: string
     style?: CSSProperties
 }
 
 export function NebulaShell({
     children,
-    stars = "sides",
-    starCount,
-    starSeed,
-    hazeIntensity = 1,
     className,
     style,
 }: NebulaShellProps) {
@@ -31,20 +28,11 @@ export function NebulaShell({
                 className,
             )}
             style={{
-                background:
-                    "radial-gradient(ellipse at 50% -20%, oklch(0.25 0.012 265), var(--bg-deep) 75%)",
+                background: "var(--bg-deep)",
                 fontFamily: "var(--font-ui)",
                 ...style,
             }}
         >
-            <NebulaHaze intensity={hazeIntensity} />
-            {stars !== "none" && (
-                <StarField
-                    count={starCount ?? (stars === "sides" ? 50 : 28)}
-                    region={stars === "sides" ? "sides" : "full"}
-                    seed={starSeed}
-                />
-            )}
             <div className="relative z-[1] flex min-h-dvh flex-col">
                 {children}
             </div>

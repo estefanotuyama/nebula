@@ -22,14 +22,11 @@ interface StudyRowProps {
     onDelete: (id: string, title: string) => void
 }
 
-const ROW_BG =
-    "linear-gradient(90deg, rgba(255,255,255,0.04) 0%, rgba(255,255,255,0.012) 60%, rgba(255,255,255,0.004) 100%)"
+const ROW_BG = "var(--surface)"
 
-const ROW_SHADOW =
-    "inset 0 1px 0 rgba(255,255,255,0.07), inset 0 0 0 1px rgba(255,255,255,0.04)"
+const ROW_SHADOW = "none"
 
-const ROW_SHADOW_HOVER =
-    "inset 0 1px 0 rgba(255,255,255,0.12), inset 0 0 0 1px rgba(255,255,255,0.08)"
+const ROW_SHADOW_HOVER = "none"
 
 export function StudyRow({
     id,
@@ -49,19 +46,20 @@ export function StudyRow({
     return (
         <div
             onClick={onClick}
-            className="group relative grid w-full cursor-pointer items-center gap-3 px-4 py-[14px] transition-shadow [grid-template-columns:1fr_32px] md:gap-6 md:[grid-template-columns:1fr_180px_96px_32px]"
+            className="group relative grid w-full cursor-pointer items-center gap-3 px-4 py-[14px] transition-colors [grid-template-columns:1fr_32px] md:gap-6 md:[grid-template-columns:1fr_180px_96px_32px]"
             style={{
                 borderRadius: 10,
                 background: ROW_BG,
-                backdropFilter: "blur(14px) saturate(150%)",
-                WebkitBackdropFilter: "blur(14px) saturate(150%)",
                 boxShadow: ROW_SHADOW,
             }}
             onMouseEnter={(e) => {
+                ;(e.currentTarget as HTMLDivElement).style.background =
+                    "var(--surface-2)"
                 ;(e.currentTarget as HTMLDivElement).style.boxShadow =
                     ROW_SHADOW_HOVER
             }}
             onMouseLeave={(e) => {
+                ;(e.currentTarget as HTMLDivElement).style.background = ROW_BG
                 ;(e.currentTarget as HTMLDivElement).style.boxShadow =
                     ROW_SHADOW
             }}
@@ -97,7 +95,7 @@ export function StudyRow({
                             className="flex-1 overflow-hidden rounded-full"
                             style={{
                                 height: 2,
-                                background: "rgba(255,255,255,0.06)",
+                                background: "var(--surface-3)",
                             }}
                         >
                             <span
@@ -106,7 +104,7 @@ export function StudyRow({
                                     width: `${pct}%`,
                                     background: done
                                         ? "var(--correct)"
-                                        : "rgba(255,255,255,0.55)",
+                                        : "var(--nebula-accent)",
                                 }}
                             />
                         </span>

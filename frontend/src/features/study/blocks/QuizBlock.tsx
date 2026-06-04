@@ -81,14 +81,14 @@ export function QuizBlock({ block }: QuizBlockProps) {
               const baseStyle: React.CSSProperties = {
                 borderRadius: 12,
                 padding: "10px 14px",
-                background: "rgba(244, 245, 251, 0.03)",
+                background: "var(--bg-elev)",
                 boxShadow: showCorrectGlow
                   ? "inset 0 0 0 1px var(--correct), 0 0 30px -8px var(--correct-soft)"
                   : showWrongGlow
                     ? "inset 0 0 0 1px var(--warning), 0 0 30px -8px var(--warning-soft)"
                     : isSelected
-                      ? "inset 0 0 0 1px rgba(244, 245, 251, 0.2)"
-                      : "inset 0 0 0 1px rgba(244, 245, 251, 0.06)",
+                      ? "inset 0 0 0 1px var(--nebula-accent-glow)"
+                      : "inset 0 0 0 1px var(--edge-faint)",
               }
 
               const chipStyle: React.CSSProperties = {
@@ -101,7 +101,7 @@ export function QuizBlock({ block }: QuizBlockProps) {
                   ? "var(--correct)"
                   : showWrongGlow
                     ? "var(--warning)"
-                    : "rgba(244, 245, 251, 0.06)",
+                    : "var(--surface-2)",
                 color: showCorrectGlow || showWrongGlow ? "var(--bg)" : undefined,
               }
 
@@ -156,8 +156,8 @@ export function QuizBlock({ block }: QuizBlockProps) {
             className="w-full rounded-md px-4 py-2.5 text-fg placeholder:text-fg-muted focus:outline-none disabled:opacity-60"
             style={{
               fontSize: 14,
-              background: "rgba(244, 245, 251, 0.04)",
-              boxShadow: "inset 0 0 0 1px rgba(244, 245, 251, 0.08)",
+              background: "var(--bg-elev)",
+              boxShadow: "inset 0 0 0 1px var(--edge)",
             }}
           />
         )}
@@ -171,7 +171,7 @@ export function QuizBlock({ block }: QuizBlockProps) {
               className="rounded-full px-4 py-1.5 text-fg transition-colors hover:bg-fg/10 disabled:opacity-40"
               style={{
                 fontSize: 13,
-                boxShadow: "inset 0 0 0 1px rgba(255, 255, 255, 0.18)",
+                boxShadow: "inset 0 0 0 1px var(--edge-strong)",
               }}
             >
               Check
@@ -183,7 +183,7 @@ export function QuizBlock({ block }: QuizBlockProps) {
               className="rounded-full px-4 py-1.5 text-fg-secondary transition-colors hover:text-fg"
               style={{
                 fontSize: 13,
-                boxShadow: "inset 0 0 0 1px rgba(255, 255, 255, 0.10)",
+                boxShadow: "inset 0 0 0 1px var(--edge)",
               }}
             >
               Try again
@@ -210,8 +210,8 @@ export function QuizBlock({ block }: QuizBlockProps) {
           <motion.div
             className="mt-4 rounded-md px-4 py-3"
             style={{
-              background: "rgba(244, 245, 251, 0.03)",
-              boxShadow: "inset 0 0 0 1px rgba(244, 245, 251, 0.06)",
+              background: "var(--bg-elev)",
+              boxShadow: "inset 0 0 0 1px var(--edge-faint)",
             }}
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}

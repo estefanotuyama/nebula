@@ -60,17 +60,14 @@ export function ContinueCard() {
                     )}
                 </div>
                 <div
-                    className="inline-flex shrink-0 items-center gap-2 text-fg-secondary"
+                    className="inline-flex shrink-0 items-center gap-2 text-brand"
                     style={{
                         fontSize: 13,
                         padding: "9px 18px",
                         borderRadius: 999,
-                        background:
-                            "linear-gradient(145deg,rgba(255,255,255,0.08),rgba(255,255,255,0.03))",
-                        backdropFilter: "blur(12px)",
-                        WebkitBackdropFilter: "blur(12px)",
+                        background: "var(--nebula-accent-soft)",
                         boxShadow:
-                            "inset 0 1px 0 rgba(255,255,255,0.16), inset 0 0 0 1px rgba(255,255,255,0.07)",
+                            "inset 0 0 0 1px var(--nebula-accent-glow)",
                     }}
                 >
                     Resume

@@ -1,6 +1,9 @@
 import type { CSSProperties } from "react"
 import { cn } from "@/lib/utils"
 
+/* v4 reskin: same API (direction, strength). Luminous gradient replaced with a
+   flat 1px hairline using the edge tokens. */
+
 type Direction = "h" | "v"
 type Strength = "faint" | "normal" | "strong"
 
@@ -17,12 +20,12 @@ export function LumDivider({
     className,
     style,
 }: LumDividerProps) {
-    const baseOp =
-        strength === "faint" ? 0.06 : strength === "strong" ? 0.22 : 0.12
-    const peakOp =
-        strength === "faint" ? 0.10 : strength === "strong" ? 0.30 : 0.18
-    const angle = direction === "h" ? "90deg" : "180deg"
-    const grad = `linear-gradient(${angle}, transparent, rgba(220,225,255,${baseOp}) 20%, rgba(220,225,255,${peakOp}) 50%, rgba(220,225,255,${baseOp}) 80%, transparent)`
+    const color =
+        strength === "faint"
+            ? "var(--edge-faint)"
+            : strength === "strong"
+              ? "var(--edge-strong)"
+              : "var(--edge)"
 
     return (
         <div
@@ -30,7 +33,7 @@ export function LumDivider({
             className={cn(direction === "h" ? "w-full" : "h-full", className)}
             style={{
                 [direction === "h" ? "height" : "width"]: 1,
-                background: grad,
+                background: color,
                 ...style,
             }}
         />

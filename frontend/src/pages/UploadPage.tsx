@@ -127,9 +127,9 @@ export default function UploadPage() {
         className={cn(
           "mb-6 flex w-full flex-col items-center gap-3 rounded-xl border-2 border-dashed px-6 py-12 transition-colors",
           isDragging
-            ? "border-nebula-primary bg-nebula-primary/5"
+            ? "border-brand-line bg-brand-soft"
             : "border-border hover:border-text-muted",
-          file && "border-solid border-nebula-primary/40 bg-nebula-primary/5",
+          file && "border-solid border-brand-line bg-brand-soft",
         )}
       >
         <FileUp className="size-8 text-text-muted" />
@@ -173,8 +173,8 @@ export default function UploadPage() {
               className={cn(
                 "rounded-lg px-3 py-1.5 text-sm transition-colors",
                 language === lang.value
-                  ? "bg-primary text-primary-foreground"
-                  : "bg-surface text-text-secondary hover:bg-muted",
+                  ? "bg-surface-2 text-fg"
+                  : "bg-surface text-fg-secondary hover:bg-surface-2",
               )}
             >
               {lang.label}

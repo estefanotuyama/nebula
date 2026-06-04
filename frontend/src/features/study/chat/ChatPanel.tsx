@@ -58,7 +58,7 @@ export function ChatPanel({ studyId, blockContext, onClose }: ChatPanelProps) {
         className="fixed right-0 top-0 z-50 flex h-dvh w-full flex-col bg-bg animate-in slide-in-from-right duration-200 md:w-auto"
         style={{
           width: window.innerWidth >= 768 ? width : undefined,
-          borderLeft: "1px solid rgba(244, 245, 251, 0.08)",
+          borderLeft: "1px solid var(--edge-faint)",
         }}
       >
         <div

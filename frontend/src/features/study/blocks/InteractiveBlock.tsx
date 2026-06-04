@@ -79,13 +79,13 @@ interface InteractiveBlockProps {
 }
 
 const subPanelStyle: React.CSSProperties = {
-  background: "rgba(244, 245, 251, 0.03)",
-  boxShadow: "inset 0 0 0 1px rgba(244, 245, 251, 0.06)",
+  background: "var(--bg-elev)",
+  boxShadow: "inset 0 0 0 1px var(--edge-faint)",
 }
 
 const pillStyle: React.CSSProperties = {
   fontSize: 13,
-  boxShadow: "inset 0 0 0 1px rgba(255, 255, 255, 0.18)",
+  boxShadow: "inset 0 0 0 1px var(--edge-strong)",
 }
 
 function evaluate(
@@ -154,8 +154,12 @@ function SliderChart({ block }: { block: SliderChartBlock }) {
                     [p.variable]: Number(e.target.value),
                   }))
                 }
-                className="h-1.5 w-full cursor-pointer touch-none appearance-none rounded-sm bg-[image:linear-gradient(to_right,rgba(244,245,251,0.4)_0%,rgba(244,245,251,0.4)_var(--fill),rgba(244,245,251,0.08)_var(--fill),rgba(244,245,251,0.08)_100%)] outline-none md:h-px [&::-moz-range-thumb]:size-5 [&::-moz-range-thumb]:appearance-none [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-none [&::-moz-range-thumb]:bg-fg md:[&::-moz-range-thumb]:size-3 [&::-moz-range-track]:bg-transparent [&::-webkit-slider-thumb]:size-5 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-fg md:[&::-webkit-slider-thumb]:size-3"
-                style={{ "--fill": `${percentage}%` } as React.CSSProperties}
+                className="h-1.5 w-full cursor-pointer touch-none appearance-none rounded-sm outline-none md:h-px [&::-moz-range-thumb]:size-5 [&::-moz-range-thumb]:appearance-none [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-none [&::-moz-range-thumb]:bg-brand md:[&::-moz-range-thumb]:size-3 [&::-moz-range-track]:bg-transparent [&::-webkit-slider-thumb]:size-5 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-brand md:[&::-webkit-slider-thumb]:size-3"
+                style={{
+                  "--fill": `${percentage}%`,
+                  background:
+                    "linear-gradient(to right, var(--nebula-accent) 0%, var(--nebula-accent) var(--fill), var(--edge) var(--fill), var(--edge) 100%)",
+                } as React.CSSProperties}
               />
             </div>
           )
@@ -209,10 +213,10 @@ function ToggleComparison({ block }: { block: ToggleComparisonBlock }) {
                 fontSize: 13,
                 color: isActive ? "var(--fg)" : "var(--fg-muted)",
                 background: isActive
-                  ? "rgba(244, 245, 251, 0.06)"
+                  ? "var(--surface-2)"
                   : "transparent",
                 boxShadow: isActive
-                  ? "inset 0 0 0 1px rgba(244, 245, 251, 0.10)"
+                  ? "inset 0 0 0 1px var(--edge)"
                   : undefined,
               }}
             >
@@ -262,8 +266,8 @@ function InputOutput({ block }: { block: InputOutputBlock }) {
     "flex-1 rounded-md px-3 py-2 text-fg placeholder:text-fg-muted focus:outline-none"
   const inputStyle: React.CSSProperties = {
     fontSize: 14,
-    background: "rgba(244, 245, 251, 0.04)",
-    boxShadow: "inset 0 0 0 1px rgba(244, 245, 251, 0.08)",
+    background: "var(--bg-elev)",
+    boxShadow: "inset 0 0 0 1px var(--edge)",
   }
 
   return (
@@ -386,8 +390,8 @@ function StepSimulator({ block }: { block: StepSimulatorBlock }) {
                 className="mono rounded-md px-2 py-0.5 text-fg"
                 style={{
                   fontSize: 11,
-                  background: "rgba(244, 245, 251, 0.06)",
-                  boxShadow: "inset 0 0 0 1px rgba(244, 245, 251, 0.10)",
+                  background: "var(--surface-2)",
+                  boxShadow: "inset 0 0 0 1px var(--edge)",
                 }}
               >
                 {item}
