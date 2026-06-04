@@ -1,6 +1,11 @@
 import { useState } from "react"
 import { AnimatePresence, motion } from "framer-motion"
-import { Eyebrow, NebCard } from "@/components/atmosphere"
+import { Eyebrow } from "@/components/atmosphere"
+import {
+  sectionColorToStudyAccent,
+  type StudyCardAccent,
+} from "@/features/study/lib/cardAccents"
+import type { NebulaColor } from "@/features/study/lib/sectionColors"
 import { useBlockInView } from "@/features/study/useBlockInView"
 import {
   timelineStepVariants,
@@ -8,6 +13,7 @@ import {
   timelineConnectorVerticalVariants,
 } from "@/features/study/lib/animationVariants"
 import { SourceBadge } from "./SourceBadge"
+import { StudyAccentCard } from "./StudyAccent"
 
 interface TimelineBlockProps {
   block: {
@@ -17,13 +23,16 @@ interface TimelineBlockProps {
     steps: { label: string; description: string; icon: string | null }[]
     source_slides: number[]
   }
+  sectionColor?: NebulaColor
 }
 
-export function TimelineBlock({ block }: TimelineBlockProps) {
+export function TimelineBlock({ block, sectionColor }: TimelineBlockProps) {
   const [activeIndex, setActiveIndex] = useState<number | null>(null)
   const { ref, isInView } = useBlockInView()
 
   const isHorizontal = block.orientation === "horizontal"
+  const detailAccent: StudyCardAccent =
+    sectionColorToStudyAccent(sectionColor) ?? "periwinkle"
 
   return (
     <div ref={ref} className="group my-5">
@@ -131,9 +140,11 @@ export function TimelineBlock({ block }: TimelineBlockProps) {
             exit={{ opacity: 0, y: -4 }}
             transition={{ duration: 0.25, ease: "easeOut" }}
           >
-            <NebCard padding="14px 18px">
+            <StudyAccentCard accent={detailAccent} padding="14px 18px">
               <div className="mb-1 flex items-baseline gap-3">
-                <Eyebrow as="span">Step {activeIndex + 1}</Eyebrow>
+                <Eyebrow as="span" className="study-accent-label">
+                  Step {activeIndex + 1}
+                </Eyebrow>
                 <span
                   className="serif text-fg"
                   style={{ fontSize: 14.5, fontWeight: 500 }}
@@ -147,7 +158,7 @@ export function TimelineBlock({ block }: TimelineBlockProps) {
               >
                 {block.steps[activeIndex].description}
               </p>
-            </NebCard>
+            </StudyAccentCard>
           </motion.div>
         )}
       </AnimatePresence>

@@ -1,6 +1,8 @@
-import { Eyebrow, NebCard } from "@/components/atmosphere"
+import { Eyebrow } from "@/components/atmosphere"
+import { getCalloutAccent } from "@/features/study/lib/cardAccents"
 import { InlineMarkdown } from "./InlineMarkdown"
 import { SourceBadge } from "./SourceBadge"
+import { StudyAccentCard } from "./StudyAccent"
 
 interface CalloutBlockProps {
   block: {
@@ -20,32 +22,17 @@ const calloutLabels: Record<CalloutBlockProps["block"]["variant"], string> = {
   info: "Note",
 }
 
-const calloutGlow: Record<
-  CalloutBlockProps["block"]["variant"],
-  string | null
-> = {
-  definition: null,
-  example: null,
-  tip: "var(--correct-soft)",
-  warning: "var(--warning-soft)",
-  info: "var(--info-soft)",
-}
-
 export function CalloutBlock({ block }: CalloutBlockProps) {
   const label = calloutLabels[block.variant]
-  const glow = calloutGlow[block.variant]
-
-  const glowStyle = glow
-    ? {
-        boxShadow: `0 0 40px -8px ${glow}`,
-      }
-    : undefined
+  const accent = getCalloutAccent(block.variant)
 
   return (
     <div className="group my-5">
-      <NebCard padding="20px 22px" style={glowStyle}>
+      <StudyAccentCard accent={accent} padding="20px 22px">
         <div className="mb-2 flex items-baseline gap-3">
-          <Eyebrow as="span">{label}</Eyebrow>
+          <Eyebrow as="span" className="study-accent-label">
+            {label}
+          </Eyebrow>
           {block.title && (
             <span
               className="serif text-fg"
@@ -61,7 +48,7 @@ export function CalloutBlock({ block }: CalloutBlockProps) {
         >
           <InlineMarkdown>{block.content}</InlineMarkdown>
         </p>
-      </NebCard>
+      </StudyAccentCard>
       <SourceBadge sourceSlides={block.source_slides} />
     </div>
   )

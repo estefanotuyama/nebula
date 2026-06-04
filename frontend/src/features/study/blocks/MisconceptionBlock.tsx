@@ -1,5 +1,6 @@
 import { motion } from "framer-motion"
-import { Eyebrow, NebCard } from "@/components/atmosphere"
+import { Eyebrow } from "@/components/atmosphere"
+import { getBlockAccent } from "@/features/study/lib/cardAccents"
 import { useBlockInView } from "@/features/study/useBlockInView"
 import {
   cascadeContainerVariants,
@@ -7,6 +8,7 @@ import {
 } from "@/features/study/lib/animationVariants"
 import { InlineMarkdown } from "./InlineMarkdown"
 import { SourceBadge } from "./SourceBadge"
+import { StudyAccentCard } from "./StudyAccent"
 
 interface MisconceptionBlockProps {
   block: {
@@ -36,8 +38,10 @@ export function MisconceptionBlock({ block }: MisconceptionBlockProps) {
 
   return (
     <div ref={ref} className="group my-5">
-      <NebCard padding="22px 24px">
-        <Eyebrow>Common misconception</Eyebrow>
+      <StudyAccentCard accent={getBlockAccent("misconception")} padding="22px 24px">
+        <Eyebrow className="study-accent-label">
+          Common misconception
+        </Eyebrow>
         <p
           className="serif mt-2 mb-4 text-fg"
           style={{ fontSize: 17, fontWeight: 500, lineHeight: 1.35 }}
@@ -63,7 +67,7 @@ export function MisconceptionBlock({ block }: MisconceptionBlockProps) {
             </motion.div>
           ))}
         </motion.div>
-      </NebCard>
+      </StudyAccentCard>
       <SourceBadge sourceSlides={block.source_slides} />
     </div>
   )

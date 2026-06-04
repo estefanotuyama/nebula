@@ -1,13 +1,15 @@
 import { useMemo } from "react"
 import { motion } from "framer-motion"
 import katex from "katex"
-import { Eyebrow, NebCard } from "@/components/atmosphere"
+import { Eyebrow } from "@/components/atmosphere"
+import { getBlockAccent } from "@/features/study/lib/cardAccents"
 import { useBlockInView } from "@/features/study/useBlockInView"
 import {
   staggerContainerVariants,
   staggerItemVariants,
 } from "@/features/study/lib/animationVariants"
 import { SourceBadge } from "./SourceBadge"
+import { StudyAccentCard } from "./StudyAccent"
 
 interface FormulaBlockProps {
   block: {
@@ -41,9 +43,11 @@ export function FormulaBlock({ block }: FormulaBlockProps) {
 
   return (
     <div ref={ref} className="group my-5">
-      <NebCard padding="22px 24px">
+      <StudyAccentCard accent={getBlockAccent("formula")} padding="22px 24px">
         <div className="text-center">
-          <Eyebrow as="span">Formula</Eyebrow>
+          <Eyebrow as="span" className="study-accent-label">
+            Formula
+          </Eyebrow>
           <motion.div
             className="mt-3 py-2 text-fg"
             dangerouslySetInnerHTML={{ __html: formulaHtml }}
@@ -94,7 +98,7 @@ export function FormulaBlock({ block }: FormulaBlockProps) {
             </motion.div>
           )}
         </div>
-      </NebCard>
+      </StudyAccentCard>
       <SourceBadge sourceSlides={block.source_slides} />
     </div>
   )

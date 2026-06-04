@@ -1,5 +1,7 @@
-import { Eyebrow, NebCard } from "@/components/atmosphere"
+import { Eyebrow } from "@/components/atmosphere"
+import { getBlockAccent } from "@/features/study/lib/cardAccents"
 import { SourceBadge } from "./SourceBadge"
+import { StudyAccentCard } from "./StudyAccent"
 import { useHighlightedCode } from "./useHighlightedCode"
 
 interface CodeBlockProps {
@@ -18,7 +20,7 @@ export function CodeBlock({ block }: CodeBlockProps) {
 
   return (
     <div className="group my-5">
-      <NebCard padding={0}>
+      <StudyAccentCard accent={getBlockAccent("code")} padding={0}>
         <div
           className="flex items-center gap-3 px-4 py-2"
           style={{
@@ -34,7 +36,9 @@ export function CodeBlock({ block }: CodeBlockProps) {
             </span>
           )}
           <span className="ml-auto">
-            <Eyebrow as="span">{block.language}</Eyebrow>
+            <Eyebrow as="span" className="study-accent-label">
+              {block.language}
+            </Eyebrow>
           </span>
         </div>
         {highlightedHtml ? (
@@ -52,7 +56,7 @@ export function CodeBlock({ block }: CodeBlockProps) {
             </code>
           </pre>
         )}
-      </NebCard>
+      </StudyAccentCard>
       {block.explanation && (
         <p
           className="serif mt-2 italic text-fg-muted"

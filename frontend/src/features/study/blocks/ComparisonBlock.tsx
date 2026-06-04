@@ -1,8 +1,10 @@
 import { motion } from "framer-motion"
 import { Eyebrow, NebCard } from "@/components/atmosphere"
+import { getComparisonAccent } from "@/features/study/lib/cardAccents"
 import { useBlockInView } from "@/features/study/useBlockInView"
 import { staggerItemVariants } from "@/features/study/lib/animationVariants"
 import { SourceBadge } from "./SourceBadge"
+import { StudyAccentCard } from "./StudyAccent"
 
 interface ComparisonBlockProps {
   block: {
@@ -40,8 +42,8 @@ function CardsLayout({
     >
       {columns.map((col, idx) => (
         <motion.div key={idx} variants={staggerItemVariants}>
-          <NebCard padding="20px 22px">
-            <Eyebrow>{col.label}</Eyebrow>
+          <StudyAccentCard accent={getComparisonAccent(idx)} padding="20px 22px">
+            <Eyebrow className="study-accent-label">{col.label}</Eyebrow>
             <div className="mt-3 flex flex-col gap-3">
               {col.items.map((item, itemIdx) => (
                 <div key={itemIdx}>
@@ -60,7 +62,7 @@ function CardsLayout({
                 </div>
               ))}
             </div>
-          </NebCard>
+          </StudyAccentCard>
         </motion.div>
       ))}
     </motion.div>

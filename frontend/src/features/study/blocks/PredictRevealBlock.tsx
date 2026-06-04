@@ -1,8 +1,10 @@
 import { useState } from "react"
 import { motion } from "framer-motion"
-import { Eyebrow, NebCard } from "@/components/atmosphere"
+import { Eyebrow } from "@/components/atmosphere"
+import { getBlockAccent } from "@/features/study/lib/cardAccents"
 import { InlineMarkdown } from "./InlineMarkdown"
 import { SourceBadge } from "./SourceBadge"
+import { StudyAccentCard } from "./StudyAccent"
 
 interface PredictRevealBlockProps {
   block: {
@@ -19,8 +21,8 @@ export function PredictRevealBlock({ block }: PredictRevealBlockProps) {
 
   return (
     <div className="group my-5">
-      <NebCard padding="22px 24px">
-        <Eyebrow>Predict & reveal</Eyebrow>
+      <StudyAccentCard accent={getBlockAccent("predict_reveal")} padding="22px 24px">
+        <Eyebrow className="study-accent-label">Predict & reveal</Eyebrow>
         <p
           className="serif mt-3 mb-4 text-fg"
           style={{ fontSize: 17, fontWeight: 500, lineHeight: 1.4 }}
@@ -68,7 +70,7 @@ export function PredictRevealBlock({ block }: PredictRevealBlockProps) {
             </p>
           </motion.div>
         )}
-      </NebCard>
+      </StudyAccentCard>
       <SourceBadge sourceSlides={block.source_slides} />
     </div>
   )

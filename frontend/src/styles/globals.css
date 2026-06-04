@@ -58,6 +58,29 @@
   --color-brand-soft: var(--nebula-accent-soft);
   --color-brand-line: var(--nebula-accent-glow);
 
+  /* Study card accent utilities */
+  --color-study-mint: var(--study-accent-mint);
+  --color-study-mint-soft: var(--study-accent-mint-soft);
+  --color-study-mint-line: var(--study-accent-mint-line);
+  --color-study-apricot: var(--study-accent-apricot);
+  --color-study-apricot-soft: var(--study-accent-apricot-soft);
+  --color-study-apricot-line: var(--study-accent-apricot-line);
+  --color-study-periwinkle: var(--study-accent-periwinkle);
+  --color-study-periwinkle-soft: var(--study-accent-periwinkle-soft);
+  --color-study-periwinkle-line: var(--study-accent-periwinkle-line);
+  --color-study-lilac: var(--study-accent-lilac);
+  --color-study-lilac-soft: var(--study-accent-lilac-soft);
+  --color-study-lilac-line: var(--study-accent-lilac-line);
+  --color-study-rose: var(--study-accent-rose);
+  --color-study-rose-soft: var(--study-accent-rose-soft);
+  --color-study-rose-line: var(--study-accent-rose-line);
+  --color-study-gold: var(--study-accent-gold);
+  --color-study-gold-soft: var(--study-accent-gold-soft);
+  --color-study-gold-line: var(--study-accent-gold-line);
+  --color-study-cyan: var(--study-accent-cyan);
+  --color-study-cyan-soft: var(--study-accent-cyan-soft);
+  --color-study-cyan-line: var(--study-accent-cyan-line);
+
   /* === Back-compat shadcn / v2 utility names === */
   --color-background: var(--bg);
   --color-foreground: var(--fg);
@@ -160,6 +183,30 @@
   --nebula-accent-soft:   rgba(122, 165, 224, 0.14);
   --nebula-accent-glow:   rgba(122, 165, 224, 0.42);
 
+  /* === Study card accents ===
+     Solid = labels/icons, soft = quiet washes/chips, line = left rails. */
+  --study-accent-mint:            #6FCEA6;
+  --study-accent-mint-soft:       rgba(111, 206, 166, 0.14);
+  --study-accent-mint-line:       rgba(111, 206, 166, 0.40);
+  --study-accent-apricot:         #E8A36A;
+  --study-accent-apricot-soft:    rgba(232, 163, 106, 0.14);
+  --study-accent-apricot-line:    rgba(232, 163, 106, 0.40);
+  --study-accent-periwinkle:      #7AA5E0;
+  --study-accent-periwinkle-soft: rgba(122, 165, 224, 0.14);
+  --study-accent-periwinkle-line: rgba(122, 165, 224, 0.40);
+  --study-accent-lilac:           #B69AE6;
+  --study-accent-lilac-soft:      rgba(182, 154, 230, 0.14);
+  --study-accent-lilac-line:      rgba(182, 154, 230, 0.40);
+  --study-accent-rose:            #E58AA0;
+  --study-accent-rose-soft:       rgba(229, 138, 160, 0.14);
+  --study-accent-rose-line:       rgba(229, 138, 160, 0.40);
+  --study-accent-gold:            #D9BD6B;
+  --study-accent-gold-soft:       rgba(217, 189, 107, 0.14);
+  --study-accent-gold-line:       rgba(217, 189, 107, 0.40);
+  --study-accent-cyan:            #6CC6D8;
+  --study-accent-cyan-soft:       rgba(108, 198, 216, 0.14);
+  --study-accent-cyan-line:       rgba(108, 198, 216, 0.40);
+
   /* === Semantic === */
   --correct:        oklch(0.80 0.13 162);
   --correct-soft:   oklch(0.80 0.13 162 / 0.12);
@@ -245,6 +292,77 @@
   --nebula-cyan-bg: var(--info-soft);
   --nebula-violet-bg: var(--fg-ghost);
   --nebula-slate-bg: var(--edge-faint);
+}
+
+.study-accent-scope,
+.study-accent-card {
+  --study-card-accent: var(--study-accent-periwinkle);
+  --study-card-accent-line: var(--study-accent-periwinkle-line);
+}
+
+.study-accent-scope[data-study-accent="mint"],
+.study-accent-card[data-study-accent="mint"] {
+  --study-card-accent: var(--study-accent-mint);
+  --study-card-accent-line: var(--study-accent-mint-line);
+}
+
+.study-accent-scope[data-study-accent="apricot"],
+.study-accent-card[data-study-accent="apricot"] {
+  --study-card-accent: var(--study-accent-apricot);
+  --study-card-accent-line: var(--study-accent-apricot-line);
+}
+
+.study-accent-scope[data-study-accent="periwinkle"],
+.study-accent-card[data-study-accent="periwinkle"] {
+  --study-card-accent: var(--study-accent-periwinkle);
+  --study-card-accent-line: var(--study-accent-periwinkle-line);
+}
+
+.study-accent-scope[data-study-accent="lilac"],
+.study-accent-card[data-study-accent="lilac"] {
+  --study-card-accent: var(--study-accent-lilac);
+  --study-card-accent-line: var(--study-accent-lilac-line);
+}
+
+.study-accent-scope[data-study-accent="rose"],
+.study-accent-card[data-study-accent="rose"] {
+  --study-card-accent: var(--study-accent-rose);
+  --study-card-accent-line: var(--study-accent-rose-line);
+}
+
+.study-accent-scope[data-study-accent="gold"],
+.study-accent-card[data-study-accent="gold"] {
+  --study-card-accent: var(--study-accent-gold);
+  --study-card-accent-line: var(--study-accent-gold-line);
+}
+
+.study-accent-scope[data-study-accent="cyan"],
+.study-accent-card[data-study-accent="cyan"] {
+  --study-card-accent: var(--study-accent-cyan);
+  --study-card-accent-line: var(--study-accent-cyan-line);
+}
+
+.study-accent-card .study-accent-label,
+.study-accent-scope .study-accent-label {
+  color: var(--study-card-accent);
+}
+
+.study-accent-card::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 2px;
+  background: var(--study-card-accent-line);
+  border-radius: var(--r-3) 0 0 var(--r-3);
+  pointer-events: none;
+}
+
+.study-accent-caption {
+  border-left: 2px solid var(--study-card-accent-line);
+}
+
+.study-accent-caption .study-accent-label {
+  color: color-mix(in srgb, var(--study-card-accent) 70%, transparent);
 }
 
 * { box-sizing: border-box; }

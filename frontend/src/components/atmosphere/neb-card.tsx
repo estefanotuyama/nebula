@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from "react"
+import type { ComponentPropsWithoutRef, CSSProperties } from "react"
 import { cn } from "@/lib/utils"
 
 /* v4 reskin: same API (glow?, padding, ...). Glass/backdrop-blur removed.
@@ -6,8 +6,7 @@ import { cn } from "@/lib/utils"
    `glow` keeps a subtle drop shadow for genuinely-floating cards (modals);
    most in-page cards should pass glow={false}. */
 
-type NebCardProps = {
-    children?: ReactNode
+type NebCardProps = ComponentPropsWithoutRef<"div"> & {
     glow?: boolean
     padding?: string | number
     className?: string
@@ -20,9 +19,11 @@ export function NebCard({
     padding = "20px 24px",
     className,
     style,
+    ...props
 }: NebCardProps) {
     return (
         <div
+            {...props}
             className={cn("relative", className)}
             style={{
                 borderRadius: "var(--r-3)",

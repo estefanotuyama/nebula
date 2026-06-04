@@ -1,9 +1,11 @@
 import { useState } from "react"
 import { motion } from "framer-motion"
-import { Eyebrow, NebCard } from "@/components/atmosphere"
+import { Eyebrow } from "@/components/atmosphere"
+import { getBlockAccent } from "@/features/study/lib/cardAccents"
 import { useBlockInView } from "@/features/study/useBlockInView"
 import { staggerItemVariants } from "@/features/study/lib/animationVariants"
 import { SourceBadge } from "./SourceBadge"
+import { StudyAccentCard } from "./StudyAccent"
 
 interface QuizBlockProps {
   block: {
@@ -44,8 +46,8 @@ export function QuizBlock({ block }: QuizBlockProps) {
 
   return (
     <div ref={ref} className="group my-6">
-      <NebCard padding="22px 24px">
-        <Eyebrow>Check yourself</Eyebrow>
+      <StudyAccentCard accent={getBlockAccent("quiz")} padding="22px 24px">
+        <Eyebrow className="study-accent-label">Check yourself</Eyebrow>
 
         <p
           className="serif mt-3 mb-5 text-fg"
@@ -234,7 +236,7 @@ export function QuizBlock({ block }: QuizBlockProps) {
             </p>
           </motion.div>
         )}
-      </NebCard>
+      </StudyAccentCard>
 
       <SourceBadge sourceSlides={block.source_slides} />
     </div>

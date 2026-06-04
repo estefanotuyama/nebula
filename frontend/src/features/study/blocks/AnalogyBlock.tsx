@@ -1,8 +1,10 @@
 import { motion } from "framer-motion"
-import { Eyebrow, NebCard } from "@/components/atmosphere"
+import { Eyebrow } from "@/components/atmosphere"
+import { getBlockAccent } from "@/features/study/lib/cardAccents"
 import { useBlockInView } from "@/features/study/useBlockInView"
 import { InlineMarkdown } from "./InlineMarkdown"
 import { SourceBadge } from "./SourceBadge"
+import { StudyAccentCard } from "./StudyAccent"
 
 interface AnalogyBlockProps {
   block: {
@@ -26,9 +28,11 @@ export function AnalogyBlock({ block }: AnalogyBlockProps) {
 
   return (
     <div ref={ref} className="group my-5">
-      <NebCard padding="22px 24px">
+      <StudyAccentCard accent={getBlockAccent("analogy")} padding="22px 24px">
         <div className="mb-4 flex items-baseline gap-3">
-          <Eyebrow as="span">Analogy</Eyebrow>
+          <Eyebrow as="span" className="study-accent-label">
+            Analogy
+          </Eyebrow>
           <span
             className="serif text-fg"
             style={{ fontSize: 15, fontWeight: 500 }}
@@ -108,7 +112,7 @@ export function AnalogyBlock({ block }: AnalogyBlockProps) {
             <InlineMarkdown>{block.breaks}</InlineMarkdown>
           </p>
         </motion.div>
-      </NebCard>
+      </StudyAccentCard>
       <SourceBadge sourceSlides={block.source_slides} />
     </div>
   )

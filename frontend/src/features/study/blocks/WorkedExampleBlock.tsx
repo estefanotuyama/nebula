@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { AnimatePresence, motion } from "framer-motion"
-import { Eyebrow, NebCard } from "@/components/atmosphere"
+import { Eyebrow } from "@/components/atmosphere"
+import { getBlockAccent } from "@/features/study/lib/cardAccents"
 import { useBlockInView } from "@/features/study/useBlockInView"
 import {
   cascadeContainerVariants,
@@ -8,6 +9,7 @@ import {
 } from "@/features/study/lib/animationVariants"
 import { InlineMarkdown } from "./InlineMarkdown"
 import { SourceBadge } from "./SourceBadge"
+import { StudyAccentCard } from "./StudyAccent"
 
 interface WorkedExampleBlockProps {
   block: {
@@ -43,8 +45,8 @@ export function WorkedExampleBlock({ block }: WorkedExampleBlockProps) {
 
   return (
     <div ref={ref} className="group my-5">
-      <NebCard padding="22px 24px">
-        <Eyebrow>Worked example</Eyebrow>
+      <StudyAccentCard accent={getBlockAccent("worked_example")} padding="22px 24px">
+        <Eyebrow className="study-accent-label">Worked example</Eyebrow>
         <p
           className="serif mt-2 text-fg"
           style={{ fontSize: 17, fontWeight: 500, lineHeight: 1.35 }}
@@ -148,8 +150,7 @@ export function WorkedExampleBlock({ block }: WorkedExampleBlockProps) {
           className="mt-5 rounded-md px-4 py-3"
           style={{
             background: "var(--bg-elev)",
-            boxShadow:
-              "inset 0 0 0 1px var(--edge-faint), 0 0 30px -10px var(--correct-soft)",
+            boxShadow: "inset 0 0 0 1px var(--edge-faint)",
           }}
           initial={{ opacity: 0, y: 8 }}
           animate={isInView ? { opacity: 1, y: 0 } : { opacity: 0, y: 8 }}
@@ -158,7 +159,7 @@ export function WorkedExampleBlock({ block }: WorkedExampleBlockProps) {
             delay: block.subgoals.length * 0.15 + 0.3,
           }}
         >
-          <Eyebrow as="span" style={{ color: "var(--correct)" }}>
+          <Eyebrow as="span" className="study-accent-label">
             Takeaway
           </Eyebrow>
           <p
@@ -168,7 +169,7 @@ export function WorkedExampleBlock({ block }: WorkedExampleBlockProps) {
             <InlineMarkdown>{block.takeaway}</InlineMarkdown>
           </p>
         </motion.div>
-      </NebCard>
+      </StudyAccentCard>
       <SourceBadge sourceSlides={block.source_slides} />
     </div>
   )

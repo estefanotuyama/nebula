@@ -10,8 +10,10 @@ import {
 } from "@xyflow/react"
 import dagre from "@dagrejs/dagre"
 import { Eyebrow, NebCard } from "@/components/atmosphere"
+import { getBlockAccent } from "@/features/study/lib/cardAccents"
 import { useBlockInView } from "@/features/study/useBlockInView"
 import { SourceBadge } from "./SourceBadge"
+import { StudyAccentScope } from "./StudyAccent"
 
 interface DiagramBlockProps {
   block: {
@@ -260,22 +262,25 @@ export function DiagramBlock({ block }: DiagramBlockProps) {
       </NebCard>
 
       {selectedData?.description && (
-        <div
+        <StudyAccentScope
+          accent={getBlockAccent("diagram_detail")}
           className="mt-3 rounded-md px-4 py-3"
           style={{
             background: "var(--bg-elev)",
-            boxShadow:
-              "inset 0 0 0 1px var(--edge-faint), 0 0 30px -10px var(--info-soft)",
+            borderLeft: "2px solid var(--study-card-accent-line)",
+            boxShadow: "inset 0 0 0 1px var(--edge-faint)",
           }}
         >
-          <Eyebrow as="span">{selectedData.label}</Eyebrow>
+          <Eyebrow as="span" className="study-accent-label">
+            {selectedData.label}
+          </Eyebrow>
           <p
             className="mt-1.5 text-fg-secondary"
             style={{ fontSize: 14, lineHeight: 1.6 }}
           >
             {selectedData.description}
           </p>
-        </div>
+        </StudyAccentScope>
       )}
 
       <SourceBadge sourceSlides={block.source_slides} />

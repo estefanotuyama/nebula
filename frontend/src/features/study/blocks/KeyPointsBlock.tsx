@@ -1,11 +1,13 @@
 import { motion } from "framer-motion"
-import { Eyebrow, NebCard } from "@/components/atmosphere"
+import { Eyebrow } from "@/components/atmosphere"
+import { getBlockAccent } from "@/features/study/lib/cardAccents"
 import { useBlockInView } from "@/features/study/useBlockInView"
 import {
   staggerContainerVariants,
   staggerItemVariants,
 } from "@/features/study/lib/animationVariants"
 import { SourceBadge } from "./SourceBadge"
+import { StudyAccentCard } from "./StudyAccent"
 
 interface KeyPointsBlockProps {
   block: {
@@ -21,8 +23,10 @@ export function KeyPointsBlock({ block }: KeyPointsBlockProps) {
 
   return (
     <div ref={ref} className="group my-5">
-      <NebCard padding="22px 24px">
-        <Eyebrow>{block.title ?? "Key points"}</Eyebrow>
+      <StudyAccentCard accent={getBlockAccent("key_points")} padding="22px 24px">
+        <Eyebrow className="study-accent-label">
+          {block.title ?? "Key points"}
+        </Eyebrow>
         <motion.ol
           className="m-0 mt-3 flex list-none flex-col gap-3 p-0"
           variants={staggerContainerVariants}
@@ -50,7 +54,7 @@ export function KeyPointsBlock({ block }: KeyPointsBlockProps) {
             </motion.li>
           ))}
         </motion.ol>
-      </NebCard>
+      </StudyAccentCard>
       <SourceBadge sourceSlides={block.source_slides} />
     </div>
   )

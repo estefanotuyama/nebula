@@ -1,5 +1,7 @@
 import { Eyebrow, NebCard } from "@/components/atmosphere"
+import { getBlockAccent } from "@/features/study/lib/cardAccents"
 import { SourceBadge } from "./SourceBadge"
+import { StudyAccentScope } from "./StudyAccent"
 
 interface ImageRefBlockProps {
   block: {
@@ -52,13 +54,16 @@ export function ImageRefBlock({ block }: ImageRefBlockProps) {
             </svg>
           </div>
         )}
-        <div
-          className="px-[20px] py-[18px]"
+        <StudyAccentScope
+          accent={getBlockAccent("image_ref")}
+          className="study-accent-caption px-[20px] py-[18px]"
           style={{
             borderTop: "1px solid var(--edge-faint)",
           }}
         >
-          <Eyebrow as="span">Figure</Eyebrow>
+          <Eyebrow as="span" className="study-accent-label">
+            Figure
+          </Eyebrow>
           <p
             className="serif mt-1.5 text-fg"
             style={{ fontSize: 15, fontWeight: 500, lineHeight: 1.4 }}
@@ -71,7 +76,7 @@ export function ImageRefBlock({ block }: ImageRefBlockProps) {
           >
             {block.explanation}
           </p>
-        </div>
+        </StudyAccentScope>
       </NebCard>
       <SourceBadge sourceSlides={block.source_slides} />
     </div>

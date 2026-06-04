@@ -1,8 +1,10 @@
 import { useMemo, useState } from "react"
-import { Eyebrow, NebCard } from "@/components/atmosphere"
+import { Eyebrow } from "@/components/atmosphere"
+import { getBlockAccent } from "@/features/study/lib/cardAccents"
 import { safeEvaluate } from "@/lib/safe-expr"
 import { safeRegexTest } from "@/lib/safe-regex"
 import { SourceBadge } from "./SourceBadge"
+import { StudyAccentCard } from "./StudyAccent"
 
 interface Parameter {
   name: string
@@ -407,8 +409,8 @@ function StepSimulator({ block }: { block: StepSimulatorBlock }) {
 export function InteractiveBlock({ block }: InteractiveBlockProps) {
   return (
     <div className="group my-5">
-      <NebCard padding="22px 24px">
-        <Eyebrow>Interactive</Eyebrow>
+      <StudyAccentCard accent={getBlockAccent("interactive")} padding="22px 24px">
+        <Eyebrow className="study-accent-label">Interactive</Eyebrow>
         <p
           className="serif mt-2 text-fg"
           style={{ fontSize: 17, fontWeight: 500, lineHeight: 1.35 }}
@@ -430,7 +432,7 @@ export function InteractiveBlock({ block }: InteractiveBlockProps) {
         {block.widget_type === "step_simulator" && (
           <StepSimulator block={block} />
         )}
-      </NebCard>
+      </StudyAccentCard>
       <SourceBadge sourceSlides={block.source_slides} />
     </div>
   )
