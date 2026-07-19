@@ -106,7 +106,7 @@ export function QuizBlock({
             value={answer}
           />
           <button
-            className="rounded-md bg-brand px-3 py-2 text-sm font-medium text-brand-fg disabled:opacity-60"
+            className="rounded-md bg-brand px-3 py-2 text-sm font-medium text-bg-deep disabled:opacity-60"
             disabled={isPending || !answer.trim() || onSubmitInteraction === undefined}
             onClick={(event) => event.stopPropagation()}
             type="submit"

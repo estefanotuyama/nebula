@@ -1,5 +1,7 @@
 @import "tailwindcss";
 @import "tw-animate-css";
+@import "@fontsource/newsreader/400.css";
+@import "@fontsource/newsreader/500.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -12,7 +14,8 @@
      • Surfaces  → true-black base, SOLID (no translucency) stepped greys
      • Text      → higher contrast for legibility
      • Edges     → near-zero; cards read by elevation, not borders
-     • Accent    → one muted periwinkle-blue (was white) for focus/active/links
+     • Accent    → v5 Monochrome: chrome accent back to white (see §1.1); hue
+                   confined to canvas content + semantic states
      • Radii     → tighter (more tool-like)
      • Glass     → removed (see atmosphere/* component files in this handoff)
    ════════════════════════════════════════════════════════════════════════ */
@@ -47,9 +50,9 @@
   --color-info: var(--info);
   --color-info-soft: var(--info-soft);
 
-  /* === NEW in v4: brand accent utilities ===
-     Use these for the muted-blue accent: text-brand, bg-brand-soft,
-     border-brand-line, etc. */
+  /* === brand accent utilities (v5 Monochrome) ===
+     text-brand, bg-brand-soft, border-brand-line, etc. — now resolve to the
+     white/grey ramp, not a hue. */
   --color-brand: var(--nebula-accent);
   --color-brand-strong: var(--nebula-accent-strong);
   --color-brand-soft: var(--nebula-accent-soft);
@@ -98,7 +101,7 @@
   --color-border: var(--edge);
   --color-border-subtle: var(--edge-faint);
   --color-input: var(--edge);
-  /* v4: focus ring is now the brand accent (was --fg / white) */
+  /* focus ring follows the chrome accent (v5: white) */
   --color-ring: var(--nebula-accent);
   --color-text-secondary: var(--fg-secondary);
   --color-text-muted: var(--fg-muted);
@@ -173,12 +176,13 @@
   --fg-faint:       rgba(246, 247, 249, 0.40);   /* was 0.28 */
   --fg-ghost:       rgba(246, 247, 249, 0.18);   /* was 0.14 */
 
-  /* === Accent — muted periwinkle-blue (v3 placeholder was == --fg/white) ===
-     Reserved for: focus rings, active nav, links, status dots, active steps. */
-  --nebula-accent:        #7aa5e0;
-  --nebula-accent-strong: #9cbcec;
-  --nebula-accent-soft:   rgba(122, 165, 224, 0.14);
-  --nebula-accent-glow:   rgba(122, 165, 224, 0.42);
+  /* === Accent — v5 Monochrome: chrome accent is the white fg ramp ===
+     Periwinkle removed from all chrome (focus rings, active nav, links, chips,
+     primary fills). Hue now lives only in canvas content + semantic states. */
+  --nebula-accent:        #f6f7f9;   /* = --fg */
+  --nebula-accent-strong: #ffffff;
+  --nebula-accent-soft:   rgba(246, 247, 249, 0.08);
+  --nebula-accent-glow:   rgba(246, 247, 249, 0.22);
 
   /* === Study card accents ===
      Solid = labels/icons, soft = quiet washes/chips, line = left rails. */
@@ -209,8 +213,8 @@
   --correct-soft:   oklch(0.80 0.13 162 / 0.12);
   --warning:        oklch(0.78 0.12 55);
   --warning-soft:   oklch(0.78 0.12 55 / 0.12);
-  --info:           var(--nebula-accent);        /* unify info with brand blue */
-  --info-soft:      var(--nebula-accent-soft);
+  --info:           #7aa5e0;        /* content-level info only; decoupled from chrome accent */
+  --info-soft:      rgba(122, 165, 224, 0.14);
 
   /* === Type scale — UNCHANGED === */
   --t-display:      56px;
@@ -264,7 +268,7 @@
   --border: var(--edge);
   --border-subtle: var(--edge-faint);
   --input: var(--edge);
-  --ring: var(--nebula-accent);          /* v4: focus ring = brand blue */
+  --ring: var(--nebula-accent);          /* v5: focus ring = white accent */
   --text: var(--fg);
   --text-secondary: var(--fg-secondary);
   --text-muted: var(--fg-muted);

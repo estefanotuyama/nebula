@@ -63,7 +63,7 @@ export function PredictRevealBlock({
         </div>
       ) : (
         <button
-          className="mt-4 rounded-md bg-brand px-3 py-2 text-sm font-medium text-brand-fg disabled:cursor-not-allowed disabled:opacity-60"
+          className="mt-4 rounded-md bg-brand px-3 py-2 text-sm font-medium text-bg-deep disabled:cursor-not-allowed disabled:opacity-60"
           disabled={isPending || onSubmitInteraction === undefined}
           onClick={reveal}
           type="button"
