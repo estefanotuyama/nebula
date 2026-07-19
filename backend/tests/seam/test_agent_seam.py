@@ -107,6 +107,111 @@ async def test_tutor_delegates_two_patches_and_persists_receipt_truth_and_nested
     assert report.canvas_version == 2
 
 
+async def test_composer_commits_and_streams_a_mixed_segment_with_a_server_sampled_chart(
+    db_session: AsyncSession,
+) -> None:
+    user_id = await seed_user(db_session)
+    factory = session_factory(db_session)
+    lifecycle = RunLifecycle(
+        session_factory=factory,
+        wake_channel=InMemoryStudyEventBus(),
+        live_chat=LiveChatHub(),
+    )
+    created = await lifecycle.create_study(user_id=user_id, message="Teach me quadratic growth")
+
+    async def tutor_stream(messages: list[ModelMessage], _: AgentInfo):
+        if _tool_return_count(messages, "compose_canvas") == 0:
+            yield {
+                0: DeltaToolCall(
+                    name="compose_canvas",
+                    json_args=json.dumps({"brief": _compose_brief(), "placement": "append"}),
+                    tool_call_id="mixed-compose",
+                )
+            }
+            return
+        yield "The segment is on the canvas."
+
+    def composer_function(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        if _tool_return_count(messages, "apply_canvas_patch") == 0:
+            return ModelResponse(
+                parts=[
+                    ToolCallPart(
+                        tool_name="apply_canvas_patch",
+                        tool_call_id="mixed-patch",
+                        args={
+                            "operations": [
+                                {
+                                    "op": "append",
+                                    "blocks": [
+                                        {"type": "heading", "level": 2, "text": "Quadratic growth"},
+                                        {
+                                            "type": "text",
+                                            "content": "Each step compounds the previous increase.",
+                                            "style": "default",
+                                        },
+                                        {
+                                            "type": "chart",
+                                            "chart_type": "function",
+                                            "series": [
+                                                {
+                                                    "label": "x squared",
+                                                    "expression": "x ** 2",
+                                                    "domain": {"start": 0, "end": 2, "samples": 3},
+                                                }
+                                            ],
+                                        },
+                                    ],
+                                }
+                            ]
+                        },
+                    )
+                ]
+            )
+        return _completion_call(info)
+
+    await lifecycle.execute_run(
+        created.run_id,
+        RunControl(),
+        PydanticRunExecutor(
+            bindings=_bindings(
+                tutor_stream=tutor_stream,
+                composer_function=composer_function,
+            )
+        ),
+    )
+
+    async with factory() as session:
+        blocks = tuple(
+            (
+                await session.scalars(
+                    select(CanvasBlock)
+                    .where(CanvasBlock.study_id == created.study_id)
+                    .order_by(CanvasBlock.position)
+                )
+            ).all()
+        )
+        patch_event = await session.scalar(
+            select(RunEvent).where(
+                RunEvent.study_id == created.study_id,
+                RunEvent.kind == "canvas.patch",
+            )
+        )
+
+    assert [block.type for block in blocks] == ["heading", "text", "chart"]
+    assert blocks[2].payload["series"] == [
+        {
+            "label": "x squared",
+            "points": [{"x": 0.0, "y": 0.0}, {"x": 1.0, "y": 1.0}, {"x": 2.0, "y": 4.0}],
+            "expression": "x ** 2",
+            "domain": {"start": 0.0, "end": 2.0, "samples": 3},
+        }
+    ]
+    assert patch_event is not None
+    operations = patch_event.payload["operations"]
+    assert isinstance(operations, list)
+    assert [block["type"] for block in operations[0]["blocks"]] == ["heading", "text", "chart"]
+
+
 async def test_third_quick_block_returns_structured_error_without_committing(
     db_session: AsyncSession,
 ) -> None:

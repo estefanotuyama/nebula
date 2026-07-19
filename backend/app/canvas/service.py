@@ -10,17 +10,12 @@ from app.canvas.models import PatchReceipt as PatchReceiptRow
 from app.canvas.schemas import (
     AppendOperation,
     Block,
-    CalloutBlock,
-    CodeBlock,
     CommittedBlock,
-    HeadingBlock,
     InsertAfterOperation,
-    KeyPointsBlock,
     PatchCommand,
     PatchResult,
     ReplaceOperation,
     SourceRef,
-    TextBlock,
 )
 from app.core.exceptions import (
     BadRequestError,
@@ -342,17 +337,24 @@ def _source_ref_payload(refs: tuple[SourceRef, ...]) -> list[dict[str, object]] 
 
 
 def _semantic_label(block: Block) -> str:
-    if isinstance(block, HeadingBlock):
-        value = block.text
-    elif isinstance(block, (CalloutBlock, KeyPointsBlock, CodeBlock)) and block.title:
-        value = block.title
-    elif isinstance(block, (TextBlock, CalloutBlock)):
-        value = block.content
-    elif isinstance(block, KeyPointsBlock):
-        value = block.items[0].text
-    else:
-        value = next(line for line in block.code.splitlines() if line.strip())
-    return " ".join(value.split())[:SEMANTIC_LABEL_LENGTH]
+    payload = block.model_dump(mode="python")
+    for field in ("title", "question", "text", "content", "latex", "description", "problem"):
+        value = payload.get(field)
+        if isinstance(value, str) and value.strip():
+            return " ".join(value.split())[:SEMANTIC_LABEL_LENGTH]
+    if block.type == "key_points":
+        items = payload.get("items")
+        if isinstance(items, tuple) and items:
+            first_item = items[0]
+            if isinstance(first_item, dict):
+                text = first_item.get("text")
+                if isinstance(text, str):
+                    return " ".join(text.split())[:SEMANTIC_LABEL_LENGTH]
+    if block.type == "code":
+        code = payload.get("code")
+        if isinstance(code, str):
+            return next(line for line in code.splitlines() if line.strip())[:SEMANTIC_LABEL_LENGTH]
+    return block.type.replace("_", " ").title()
 
 
 def _committed_block(block: CanvasBlock) -> CommittedBlock:
