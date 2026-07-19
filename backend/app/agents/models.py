@@ -36,6 +36,12 @@ def build_agent_model_bindings(settings: Settings) -> AgentModelBindings:
     )
 
 
+def build_compactor_binding(settings: Settings) -> ModelBinding:
+    # §3: the Compactor is model-assisted infrastructure, not an agent, so it lives outside
+    # AgentModelBindings but goes through the same provider-neutral settings gate.
+    return _build_binding(settings.compactor, settings)
+
+
 def _build_binding(config: RoleModelConfig, settings: Settings) -> ModelBinding:
     models = [_configured_model(model_id, settings) for model_id in (config.model, *config.fallback)]
     return ModelBinding(

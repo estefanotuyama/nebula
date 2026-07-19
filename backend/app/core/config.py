@@ -71,7 +71,8 @@ class Settings(BaseSettings):
     )
     compactor: RoleModelConfig = RoleModelConfig(
         model="deepseek:deepseek-v4-flash",
-        settings={"thinking": "off"},
+        # §6.1: thinking off, unified shape (False) so the FallbackModel chain passes it as-is.
+        settings={"thinking": False},
         fallback=("openai:gpt-5.4-nano",),
     )
     source_digest: RoleModelConfig = RoleModelConfig(
