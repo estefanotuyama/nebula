@@ -1,0 +1,257 @@
+from typing import Literal, cast
+from uuid import UUID
+
+from sqlalchemy import func, or_, select
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from app.canvas.models import CanvasBlock, IllustrationJob
+from app.core.exceptions import NotFoundError
+from app.plans.models import Plan
+from app.runs.live_chat import LiveChatHub
+from app.runs.models import Run, RunEvent
+from app.sources.models import Source
+from app.studies.models import Study, StudyMessage
+from app.studies.schemas import (
+    ActionChipView,
+    CanvasBlockView,
+    PartialChatView,
+    PendingJobView,
+    RunView,
+    SourceStatusView,
+    StudyMessageView,
+    StudyRestore,
+    TopicStripView,
+)
+from app.topics.models import Topic
+
+
+async def ensure_study_access(
+    *,
+    session_factory: async_sessionmaker[AsyncSession],
+    user_id: UUID,
+    study_id: UUID,
+) -> None:
+    async with session_factory() as session:
+        exists = await session.scalar(
+            select(Study.id).where(
+                Study.id == study_id,
+                Study.user_id == user_id,
+                Study.deleted_at.is_(None),
+            )
+        )
+    if exists is None:
+        raise NotFoundError("Study", str(study_id))
+
+
+async def get_study_restore(
+    *,
+    session_factory: async_sessionmaker[AsyncSession],
+    live_chat: LiveChatHub,
+    user_id: UUID,
+    study_id: UUID,
+) -> StudyRestore:
+    async with session_factory() as session:
+        await session.connection(execution_options={"isolation_level": "REPEATABLE READ"})
+        study = await session.scalar(
+            select(Study).where(
+                Study.id == study_id,
+                Study.user_id == user_id,
+                Study.deleted_at.is_(None),
+            )
+        )
+        if study is None:
+            raise NotFoundError("Study", str(study_id))
+
+        messages = tuple(
+            _message_view(row)
+            for row in (
+                await session.scalars(
+                    select(StudyMessage).where(StudyMessage.study_id == study_id).order_by(StudyMessage.seq)
+                )
+            ).all()
+        )
+        blocks = tuple(
+            _block_view(row)
+            for row in (
+                await session.scalars(
+                    select(CanvasBlock).where(CanvasBlock.study_id == study_id).order_by(CanvasBlock.position)
+                )
+            ).all()
+        )
+        run_rows = tuple(
+            (
+                await session.scalars(
+                    select(Run)
+                    .where(
+                        Run.study_id == study_id,
+                        Run.status.in_(("running", "cancel_requested", "queued")),
+                    )
+                    .order_by(Run.run_seq)
+                )
+            ).all()
+        )
+        active_row = next(
+            (row for row in run_rows if row.status in {"running", "cancel_requested"}),
+            None,
+        )
+        active_run = _run_view(active_row) if active_row is not None else None
+        queued_runs = tuple(_run_view(row) for row in run_rows if row.status == "queued")
+        jobs = tuple(
+            _job_view(row)
+            for row in (
+                await session.scalars(
+                    select(IllustrationJob)
+                    .where(
+                        IllustrationJob.study_id == study_id,
+                        IllustrationJob.status.in_(("queued", "running")),
+                    )
+                    .order_by(IllustrationJob.created_at, IllustrationJob.id)
+                )
+            ).all()
+        )
+        source_ownership = Source.study_id == study_id
+        if study.topic_id is not None:
+            source_ownership = or_(source_ownership, Source.topic_id == study.topic_id)
+        source_rows = (
+            await session.scalars(
+                select(Source)
+                .where(
+                    Source.user_id == user_id,
+                    Source.deleted_at.is_(None),
+                    source_ownership,
+                )
+                .order_by(Source.created_at, Source.id)
+            )
+        ).all()
+        topic = await _topic_view(session, study.topic_id)
+        action_chips = await _action_chips(session, study)
+        stream_cursor = cast(
+            int,
+            await session.scalar(
+                select(func.coalesce(func.max(RunEvent.event_seq), 0)).where(RunEvent.study_id == study_id)
+            ),
+        )
+
+        partial_chat = None
+        if active_row is not None:
+            snapshot = live_chat.snapshot(active_row.id)
+            partial_chat = PartialChatView(
+                run_id=active_row.id,
+                text=snapshot.text,
+                through_offset=snapshot.through_offset,
+            )
+
+        return StudyRestore(
+            id=study.id,
+            title=study.title,
+            language=study.language,
+            canvas_version=study.canvas_version,
+            messages=messages,
+            blocks=blocks,
+            interactions=(),
+            active_run=active_run,
+            queued_runs=queued_runs,
+            partial_chat=partial_chat,
+            pending_jobs=jobs,
+            action_chips=action_chips,
+            topic=topic,
+            sources=tuple(_source_view(row) for row in source_rows),
+            stream_cursor=stream_cursor,
+        )
+
+
+def _message_view(row: StudyMessage) -> StudyMessageView:
+    return StudyMessageView(
+        id=row.id,
+        seq=row.seq,
+        run_id=row.run_id,
+        role=cast(Literal["user", "assistant"], row.role),
+        content=row.content,
+        pinned_block_id=row.pinned_block_id,
+        created_at=row.created_at,
+    )
+
+
+def _block_view(row: CanvasBlock) -> CanvasBlockView:
+    return CanvasBlockView(
+        id=row.id,
+        position=row.position,
+        type=row.type,
+        revision=row.revision,
+        status=cast(Literal["active", "pending", "degraded", "failed"], row.status),
+        semantic_label=row.semantic_label,
+        payload=row.payload,
+        source_refs=tuple(row.source_refs or ()),
+        degraded_from=row.degraded_from,
+    )
+
+
+def _run_view(row: Run) -> RunView:
+    return RunView(
+        id=row.id,
+        run_seq=row.run_seq,
+        trigger=cast(Literal["message", "interaction", "lesson_start", "source_ready"], row.trigger),
+        status=cast(Literal["queued", "running", "cancel_requested"], row.status),
+        started_at=row.started_at,
+    )
+
+
+def _job_view(row: IllustrationJob) -> PendingJobView:
+    return PendingJobView(
+        id=row.id,
+        block_id=row.block_id,
+        expected_block_revision=row.expected_block_revision,
+        status=cast(Literal["queued", "running"], row.status),
+    )
+
+
+def _source_view(row: Source) -> SourceStatusView:
+    return SourceStatusView(
+        id=row.id,
+        filename=row.filename,
+        status=cast(Literal["uploaded", "parsing", "ready", "failed"], row.status),
+        error_code=row.error_code,
+        page_count=row.page_count,
+    )
+
+
+async def _topic_view(session: AsyncSession, topic_id: UUID | None) -> TopicStripView | None:
+    if topic_id is None:
+        return None
+    row = await session.get(Topic, topic_id)
+    if row is None or row.deleted_at is not None:
+        return None
+    return TopicStripView(id=row.id, name=row.name, goal=row.goal)
+
+
+async def _action_chips(session: AsyncSession, study: Study) -> tuple[ActionChipView, ...]:
+    topic_id = await session.scalar(
+        select(Plan.topic_id)
+        .where(
+            Plan.origin_study_id == study.id,
+            Plan.status == "accepted",
+            Plan.topic_id.is_not(None),
+        )
+        .limit(1)
+    )
+    if topic_id is None:
+        return ()
+    lesson_study_id = await session.scalar(
+        select(Study.id)
+        .where(
+            Study.topic_id == topic_id,
+            Study.id != study.id,
+            Study.plan_item_id.is_not(None),
+            Study.deleted_at.is_(None),
+        )
+        .limit(1)
+    )
+    if lesson_study_id is not None:
+        return ()
+    return (
+        ActionChipView(
+            kind="start_first_lesson",
+            label="Start first lesson",
+            target_id=topic_id,
+        ),
+    )

@@ -1,0 +1,98 @@
+from datetime import datetime
+from typing import Literal
+from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class Schema(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class StudyMessageView(Schema):
+    id: UUID
+    seq: int = Field(ge=1)
+    run_id: UUID | None
+    role: Literal["user", "assistant"]
+    content: str
+    pinned_block_id: UUID | None
+    created_at: datetime
+
+
+class CanvasBlockView(Schema):
+    id: UUID
+    position: int = Field(ge=0)
+    type: str
+    revision: int = Field(ge=1)
+    status: Literal["active", "pending", "degraded", "failed"]
+    semantic_label: str
+    payload: dict[str, object]
+    source_refs: tuple[dict[str, object], ...] = ()
+    degraded_from: str | None
+
+
+class InteractionProjection(Schema):
+    event_id: UUID
+    block_id: UUID
+    block_revision: int = Field(ge=1)
+    kind: str
+    state: dict[str, object]
+
+
+class RunView(Schema):
+    id: UUID
+    run_seq: int = Field(ge=1)
+    trigger: Literal["message", "interaction", "lesson_start", "source_ready"]
+    status: Literal["queued", "running", "cancel_requested"]
+    started_at: datetime | None
+
+
+class PartialChatView(Schema):
+    run_id: UUID
+    text: str
+    through_offset: int = Field(ge=0)
+
+
+class PendingJobView(Schema):
+    id: UUID
+    block_id: UUID
+    expected_block_revision: int = Field(ge=1)
+    status: Literal["queued", "running"]
+
+
+class ActionChipView(Schema):
+    kind: str
+    label: str
+    target_id: UUID
+
+
+class TopicStripView(Schema):
+    id: UUID
+    name: str
+    goal: str
+
+
+class SourceStatusView(Schema):
+    id: UUID
+    filename: str
+    status: Literal["uploaded", "parsing", "ready", "failed"]
+    error_code: str | None
+    page_count: int | None
+
+
+class StudyRestore(Schema):
+    id: UUID
+    title: str
+    language: str
+    canvas_version: int = Field(ge=0)
+    messages: tuple[StudyMessageView, ...]
+    blocks: tuple[CanvasBlockView, ...]
+    interactions: tuple[InteractionProjection, ...]
+    active_run: RunView | None
+    queued_runs: tuple[RunView, ...]
+    partial_chat: PartialChatView | None
+    pending_jobs: tuple[PendingJobView, ...]
+    action_chips: tuple[ActionChipView, ...]
+    topic: TopicStripView | None
+    sources: tuple[SourceStatusView, ...]
+    stream_cursor: int = Field(ge=0)
