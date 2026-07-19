@@ -1,0 +1,22 @@
+{
+  "events": [
+    {
+      "event_seq": 6,
+      "kind": "interaction.recorded",
+      "payload": {
+        "block_id": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+        "block_revision": 1,
+        "event_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+        "kind": "quiz_answer",
+        "state": {
+          "answer": "Mutex",
+          "answered": true,
+          "correct": true,
+          "revealed": true
+        }
+      },
+      "protocol_version": 2
+    }
+  ],
+  "initial_cursor": 5
+}

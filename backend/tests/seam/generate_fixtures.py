@@ -64,6 +64,27 @@ def fixtures() -> dict[str, dict[str, Any]]:
                 }
             ],
         },
+        "interaction.json": {
+            "initial_cursor": 5,
+            "events": [
+                event(
+                    6,
+                    "interaction.recorded",
+                    {
+                        "event_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+                        "block_id": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+                        "block_revision": 1,
+                        "kind": "quiz_answer",
+                        "state": {
+                            "answered": True,
+                            "answer": "Mutex",
+                            "correct": True,
+                            "revealed": True,
+                        },
+                    },
+                )
+            ],
+        },
     }
 
 
