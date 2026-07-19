@@ -19,7 +19,7 @@ Conversational learning product: an agent (the Tutor) teaches on a live canvas b
 | Type check (backend) | `make typecheck` (pyright) |
 | Frontend lint | `make lint` |
 | **Everything** | `make verify` (lint, type checks, and tests) |
-| Regenerate TS event types | `make gen-events` *(from phase 4)* |
+| Regenerate TS event types | `make gen-events` (`make check-gen-events` = drift check, in CI and verify) |
 | Seed / reset dev data | `make seed` / `make reset-db` *(from phase 13)* |
 
 After backend changes: `make ruff && make typecheck && make backend-test`. After frontend changes: `make frontend-typecheck && make lint && make frontend-test`.

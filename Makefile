@@ -1,4 +1,4 @@
-.PHONY: bdev fdev backend-up backend-migrate backend-test frontend-test frontend-typecheck lint ruff typecheck verify
+.PHONY: bdev fdev backend-up backend-migrate backend-test frontend-test frontend-typecheck lint ruff typecheck gen-events check-gen-events verify
 
 bdev:
 	cd backend && uv run uvicorn app.main:app --reload --port 8031
@@ -30,4 +30,10 @@ ruff:
 typecheck:
 	cd backend && uv run pyright
 
-verify: ruff typecheck backend-test frontend-typecheck lint frontend-test
+gen-events:
+	cd backend && uv run python scripts/generate_stream_events.py
+
+check-gen-events: gen-events
+	git diff --exit-code -- backend/app/runs/study_stream_event.schema.json frontend/src/lib/stream/events.generated.ts
+
+verify: check-gen-events ruff typecheck backend-test frontend-typecheck lint frontend-test

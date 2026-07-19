@@ -27,7 +27,7 @@ ReplayableEventKind = Literal[
 
 
 class EventSchema(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", json_schema_serialization_defaults_required=True)
 
 
 class DurableEvent(EventSchema):

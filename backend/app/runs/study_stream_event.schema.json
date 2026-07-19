@@ -1,0 +1,332 @@
+{
+  "$defs": {
+    "ChatDeltaEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "chat.delta",
+          "default": "chat.delta",
+          "title": "Kind",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/ChatDeltaPayload"
+        },
+        "protocol_version": {
+          "const": 2,
+          "default": 2,
+          "title": "Protocol Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "protocol_version",
+        "kind",
+        "payload"
+      ],
+      "title": "ChatDeltaEvent",
+      "type": "object"
+    },
+    "ChatDeltaPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "offset": {
+          "minimum": 1,
+          "title": "Offset",
+          "type": "integer"
+        },
+        "run_id": {
+          "format": "uuid",
+          "title": "Run Id",
+          "type": "string"
+        },
+        "text": {
+          "minLength": 1,
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "run_id",
+        "offset",
+        "text"
+      ],
+      "title": "ChatDeltaPayload",
+      "type": "object"
+    },
+    "ChatSyncEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "chat.sync",
+          "default": "chat.sync",
+          "title": "Kind",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/ChatSyncPayload"
+        },
+        "protocol_version": {
+          "const": 2,
+          "default": 2,
+          "title": "Protocol Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "protocol_version",
+        "kind",
+        "payload"
+      ],
+      "title": "ChatSyncEvent",
+      "type": "object"
+    },
+    "ChatSyncPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "run_id": {
+          "format": "uuid",
+          "title": "Run Id",
+          "type": "string"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "through_offset": {
+          "minimum": 0,
+          "title": "Through Offset",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "run_id",
+        "text",
+        "through_offset"
+      ],
+      "title": "ChatSyncPayload",
+      "type": "object"
+    },
+    "DurableEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "event_seq": {
+          "minimum": 1,
+          "title": "Event Seq",
+          "type": "integer"
+        },
+        "kind": {
+          "enum": [
+            "run.started",
+            "run.completed",
+            "run.failed",
+            "chat.message",
+            "canvas.patch",
+            "canvas.job",
+            "interaction.recorded",
+            "plan.updated",
+            "coverage.updated",
+            "memory.updated",
+            "study.updated",
+            "study.compacted",
+            "source.status",
+            "topic.updated"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "payload": {
+          "additionalProperties": true,
+          "title": "Payload",
+          "type": "object"
+        },
+        "protocol_version": {
+          "const": 2,
+          "default": 2,
+          "title": "Protocol Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "protocol_version",
+        "event_seq",
+        "kind",
+        "payload"
+      ],
+      "title": "DurableEvent",
+      "type": "object"
+    },
+    "HeartbeatEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "heartbeat",
+          "default": "heartbeat",
+          "title": "Kind",
+          "type": "string"
+        },
+        "payload": {
+          "additionalProperties": true,
+          "title": "Payload",
+          "type": "object"
+        },
+        "protocol_version": {
+          "const": 2,
+          "default": 2,
+          "title": "Protocol Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "protocol_version",
+        "kind",
+        "payload"
+      ],
+      "title": "HeartbeatEvent",
+      "type": "object"
+    },
+    "StreamErrorEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "error",
+          "default": "error",
+          "title": "Kind",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/StreamErrorPayload"
+        },
+        "protocol_version": {
+          "const": 2,
+          "default": 2,
+          "title": "Protocol Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "protocol_version",
+        "kind",
+        "payload"
+      ],
+      "title": "StreamErrorEvent",
+      "type": "object"
+    },
+    "StreamErrorPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "title": "Code",
+          "type": "string"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        },
+        "retryable": {
+          "title": "Retryable",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "code",
+        "message",
+        "retryable"
+      ],
+      "title": "StreamErrorPayload",
+      "type": "object"
+    },
+    "StreamResetEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "stream.reset",
+          "default": "stream.reset",
+          "title": "Kind",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/StreamResetPayload"
+        },
+        "protocol_version": {
+          "const": 2,
+          "default": 2,
+          "title": "Protocol Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "protocol_version",
+        "kind",
+        "payload"
+      ],
+      "title": "StreamResetEvent",
+      "type": "object"
+    },
+    "StreamResetPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "minimum_cursor": {
+          "minimum": 0,
+          "title": "Minimum Cursor",
+          "type": "integer"
+        },
+        "reason": {
+          "const": "cursor_below_retention",
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "reason",
+        "minimum_cursor"
+      ],
+      "title": "StreamResetPayload",
+      "type": "object"
+    }
+  },
+  "discriminator": {
+    "mapping": {
+      "canvas.job": "#/$defs/DurableEvent",
+      "canvas.patch": "#/$defs/DurableEvent",
+      "chat.delta": "#/$defs/ChatDeltaEvent",
+      "chat.message": "#/$defs/DurableEvent",
+      "chat.sync": "#/$defs/ChatSyncEvent",
+      "coverage.updated": "#/$defs/DurableEvent",
+      "error": "#/$defs/StreamErrorEvent",
+      "heartbeat": "#/$defs/HeartbeatEvent",
+      "interaction.recorded": "#/$defs/DurableEvent",
+      "memory.updated": "#/$defs/DurableEvent",
+      "plan.updated": "#/$defs/DurableEvent",
+      "run.completed": "#/$defs/DurableEvent",
+      "run.failed": "#/$defs/DurableEvent",
+      "run.started": "#/$defs/DurableEvent",
+      "source.status": "#/$defs/DurableEvent",
+      "stream.reset": "#/$defs/StreamResetEvent",
+      "study.compacted": "#/$defs/DurableEvent",
+      "study.updated": "#/$defs/DurableEvent",
+      "topic.updated": "#/$defs/DurableEvent"
+    },
+    "propertyName": "kind"
+  },
+  "oneOf": [
+    {
+      "$ref": "#/$defs/DurableEvent"
+    },
+    {
+      "$ref": "#/$defs/ChatDeltaEvent"
+    },
+    {
+      "$ref": "#/$defs/ChatSyncEvent"
+    },
+    {
+      "$ref": "#/$defs/HeartbeatEvent"
+    },
+    {
+      "$ref": "#/$defs/StreamResetEvent"
+    },
+    {
+      "$ref": "#/$defs/StreamErrorEvent"
+    }
+  ]
+}

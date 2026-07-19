@@ -14,6 +14,7 @@ from app.core.exceptions import (
     request_validation_error_handler,
 )
 from app.core.logfire import configure_logfire
+from app.library.router import router as library_router
 from app.runs.router import router as runs_router
 from app.runs.runtime import RunRuntime, assert_single_worker
 from app.studies.router import router as studies_router
@@ -36,6 +37,7 @@ app = FastAPI(title="Nebula API", version="2.0.0", lifespan=lifespan)
 app.add_exception_handler(DomainError, domain_error_handler)
 app.add_exception_handler(RequestValidationError, request_validation_error_handler)
 app.state.runtime = RunRuntime(session_factory=async_session, settings=settings)
+app.include_router(library_router)
 app.include_router(studies_router)
 app.include_router(runs_router)
 

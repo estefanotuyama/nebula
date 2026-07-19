@@ -30,6 +30,7 @@ jobs:
           python-version: "3.12"
       - run: uv sync --all-groups --locked
         working-directory: backend
+      - run: make check-gen-events
       - run: uv run ruff check . && uv run ruff format --check .
         working-directory: backend
       - run: uv run pyright
