@@ -38,6 +38,8 @@ export function StudyShell() {
     pinBlock,
     clearPinnedBlock,
     memoryUndo,
+    compactionNotice,
+    dismissCompactionNotice,
     sendMessage,
     submitInteraction,
     acceptPlan,
@@ -90,6 +92,14 @@ export function StudyShell() {
   useEffect(() => {
     window.localStorage.setItem(RAIL_STORAGE_KEY, String(railWidth));
   }, [railWidth]);
+
+  useEffect(() => {
+    if (compactionNotice === null) {
+      return;
+    }
+    const timer = window.setTimeout(dismissCompactionNotice, 6_000);
+    return () => window.clearTimeout(timer);
+  }, [compactionNotice, dismissCompactionNotice]);
 
   useEffect(
     () => () => {
@@ -147,6 +157,22 @@ export function StudyShell() {
           <span className="line-clamp-2">Memory updated: {memoryUndo.observation}</span>
           <button className="text-brand hover:text-brand-fg" onClick={() => void undoMemory()} type="button">
             Undo
+          </button>
+        </aside>
+      )}
+      {compactionNotice === null ? null : (
+        <aside
+          aria-live="polite"
+          className="absolute inset-x-0 top-0 z-20 mx-auto mt-4 flex max-w-md items-center justify-between gap-3 rounded-md border border-edge bg-surface-2 px-4 py-3 text-sm text-fg-muted shadow-lg"
+        >
+          <span>{compactionNotice}</span>
+          <button
+            aria-label="Dismiss notice"
+            className="text-fg-muted hover:text-fg"
+            onClick={dismissCompactionNotice}
+            type="button"
+          >
+            ×
           </button>
         </aside>
       )}

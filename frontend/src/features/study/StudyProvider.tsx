@@ -29,6 +29,9 @@ type StreamAction = {
   state: StudyStreamState;
 };
 
+// §5.6 compaction toast copy. The DB transcript is untouched; only the model projection shrinks.
+const COMPACTION_NOTICE = "Condensed the earlier conversation. The full transcript is untouched.";
+
 function streamReducer(_: StudyStreamState, action: StreamAction): StudyStreamState {
   return action.state;
 }
@@ -38,6 +41,7 @@ export function StudyProvider({ initial, children }: StudyProviderProps) {
   const [resyncError, setResyncError] = useState<string | null>(null);
   const [pinnedBlockId, setPinnedBlockId] = useState<string | null>(null);
   const [memoryUndo, setMemoryUndo] = useState<MemoryUndoToast | null>(null);
+  const [compactionNotice, setCompactionNotice] = useState<string | null>(null);
   const stateRef = useRef(state);
   const resyncingRef = useRef(false);
   const resyncRef = useRef<(reason: StreamResetReason) => void>(() => undefined);
@@ -63,6 +67,9 @@ export function StudyProvider({ initial, children }: StudyProviderProps) {
       const toast = memoryUndoToast(event);
       if (application.status === "applied" && toast !== null) {
         setMemoryUndo(toast);
+      }
+      if (application.status === "applied" && event.kind === "study.compacted") {
+        setCompactionNotice(COMPACTION_NOTICE);
       }
       return application.state.cursor;
     },
@@ -143,12 +150,16 @@ export function StudyProvider({ initial, children }: StudyProviderProps) {
     [pinnedBlockId, state.blocks],
   );
 
+  const dismissCompactionNotice = useCallback(() => setCompactionNotice(null), []);
+
   const value = useMemo<StudyContextValue>(
     () => ({
       state,
       resyncError,
       pinnedBlock,
       memoryUndo,
+      compactionNotice,
+      dismissCompactionNotice,
       pinBlock: setPinnedBlockId,
       clearPinnedBlock: () => setPinnedBlockId(null),
       sendMessage,
@@ -156,7 +167,18 @@ export function StudyProvider({ initial, children }: StudyProviderProps) {
       acceptPlan,
       undoMemory,
     }),
-    [acceptPlan, memoryUndo, pinnedBlock, resyncError, sendMessage, state, submitInteraction, undoMemory],
+    [
+      acceptPlan,
+      compactionNotice,
+      dismissCompactionNotice,
+      memoryUndo,
+      pinnedBlock,
+      resyncError,
+      sendMessage,
+      state,
+      submitInteraction,
+      undoMemory,
+    ],
   );
 
   return <StudyContext.Provider value={value}>{children}</StudyContext.Provider>;

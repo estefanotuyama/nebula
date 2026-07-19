@@ -1,14 +1,50 @@
-import { useRef, useState, type FormEvent } from "react";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { createStudy, getLibrary } from "@/lib/api";
+import {
+  createStudy,
+  deleteStudy,
+  deleteTopic,
+  getLibrary,
+  restoreStudy,
+  restoreTopic,
+} from "@/lib/api";
 import { navigate } from "@/lib/navigation";
+
+type RemovedItem = { kind: "study" | "topic"; id: string; label: string };
 
 export function HomePage() {
   const [message, setMessage] = useState("");
   const [file, setFile] = useState<File | null>(null);
+  const [removed, setRemoved] = useState<RemovedItem | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  const queryClient = useQueryClient();
   const library = useQuery({ queryKey: ["library"], queryFn: getLibrary });
+
+  const refreshLibrary = () => queryClient.invalidateQueries({ queryKey: ["library"] });
+
+  const removeItem = async (item: RemovedItem) => {
+    await (item.kind === "study" ? deleteStudy(item.id) : deleteTopic(item.id));
+    await refreshLibrary();
+    setRemoved(item);
+  };
+
+  const undoRemove = async () => {
+    if (removed === null) {
+      return;
+    }
+    await (removed.kind === "study" ? restoreStudy(removed.id) : restoreTopic(removed.id));
+    await refreshLibrary();
+    setRemoved(null);
+  };
+
+  useEffect(() => {
+    if (removed === null) {
+      return;
+    }
+    const timer = window.setTimeout(() => setRemoved(null), 8_000);
+    return () => window.clearTimeout(timer);
+  }, [removed]);
   const create = useMutation({
     mutationFn: ({ content, source }: { content: string; source: File | null }) =>
       createStudy(content, source),
@@ -92,14 +128,22 @@ export function HomePage() {
                 <h3 className="text-sm font-medium text-fg-muted">Topics</h3>
                 <ul className="mt-2 space-y-2">
                   {library.data.topics.map((topic) => (
-                    <li key={topic.id}>
+                    <li className="relative" key={topic.id}>
                       <button
-                        className="w-full rounded-lg bg-surface px-4 py-3 text-left transition-colors hover:bg-surface-2"
+                        className="w-full rounded-lg bg-surface px-4 py-3 pr-12 text-left transition-colors hover:bg-surface-2"
                         onClick={() => navigate(`/topics/${topic.id}`)}
                         type="button"
                       >
                         <p>{topic.name}</p>
                         <p className="mt-1 text-sm text-fg-muted">{topic.goal}</p>
+                      </button>
+                      <button
+                        aria-label={`Delete topic ${topic.name}`}
+                        className="absolute top-3 right-3 rounded-md px-2 py-1 text-fg-muted hover:text-fg"
+                        onClick={() => void removeItem({ kind: "topic", id: topic.id, label: topic.name })}
+                        type="button"
+                      >
+                        Delete
                       </button>
                     </li>
                   ))}
@@ -113,14 +157,22 @@ export function HomePage() {
               ) : (
                 <ul className="mt-2 space-y-2">
                   {library.data.studies.map((study) => (
-                    <li key={study.id}>
+                    <li className="relative" key={study.id}>
                       <button
-                        className="w-full rounded-lg bg-surface px-4 py-3 text-left transition-colors hover:bg-surface-2"
+                        className="w-full rounded-lg bg-surface px-4 py-3 pr-12 text-left transition-colors hover:bg-surface-2"
                         onClick={() => navigate(`/studies/${study.id}`)}
                         type="button"
                       >
                         <p>{study.title}</p>
                         <p className="mt-1 text-sm text-fg-muted">Last active {new Date(study.last_activity_at).toLocaleDateString()}</p>
+                      </button>
+                      <button
+                        aria-label={`Delete study ${study.title}`}
+                        className="absolute top-3 right-3 rounded-md px-2 py-1 text-fg-muted hover:text-fg"
+                        onClick={() => void removeItem({ kind: "study", id: study.id, label: study.title })}
+                        type="button"
+                      >
+                        Delete
                       </button>
                     </li>
                   ))}
@@ -130,6 +182,18 @@ export function HomePage() {
           </div>
         )}
       </section>
+
+      {removed === null ? null : (
+        <aside
+          aria-live="polite"
+          className="fixed right-4 bottom-4 z-20 flex max-w-sm items-center gap-3 rounded-md border border-edge bg-surface-2 px-4 py-3 text-sm text-fg shadow-lg"
+        >
+          <span className="line-clamp-2">Deleted {removed.label}</span>
+          <button className="text-brand hover:text-brand-fg" onClick={() => void undoRemove()} type="button">
+            Undo
+          </button>
+        </aside>
+      )}
     </main>
   );
 }

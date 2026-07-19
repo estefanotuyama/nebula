@@ -139,6 +139,11 @@ export type StudyRestore = {
   stream_cursor: number;
 };
 
+export type SoftDeleteReceipt = {
+  id: string;
+  deleted: boolean;
+};
+
 export type LibraryTopic = {
   id: string;
   name: string;

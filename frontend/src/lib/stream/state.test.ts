@@ -137,6 +137,34 @@ test("upserts sources as source.status events arrive", () => {
   });
 });
 
+test("applies study.compacted as a replayable no-op that only advances the cursor", () => {
+  const initial = restore(4);
+  initial.messages = [
+    {
+      id: "m-1",
+      seq: 1,
+      run_id: "r-1",
+      role: "user",
+      content: "First question",
+      pinned_block_id: null,
+      created_at: "2026-07-19T00:00:00Z",
+    },
+  ];
+  const state = createStudyStreamState(initial);
+
+  const application = applyEvent(state, {
+    protocol_version: 2,
+    event_seq: 5,
+    kind: "study.compacted",
+    payload: { through_run_seq: 2, stats: { compacted_runs: 2 } },
+  } as StudyStreamEvent);
+
+  expect(application.status).toBe("applied");
+  expect(application.state.cursor).toBe(5);
+  // Invariant 6 is UI-level: the visible transcript is never touched by compaction.
+  expect(application.state.messages).toEqual(state.messages);
+});
+
 test("applies the golden interaction projection only at its current block revision", () => {
   const golden = fixture("interaction.json");
   const initial = restore(golden.initial_cursor);

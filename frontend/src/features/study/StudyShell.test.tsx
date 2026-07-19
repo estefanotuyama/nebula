@@ -43,12 +43,14 @@ function streamState(blocks: CanvasBlock[]): StudyStreamState {
   };
 }
 
-function shell(state: StudyStreamState) {
+function shell(state: StudyStreamState, compactionNotice: string | null = null) {
   const value: StudyContextValue = {
     state,
     resyncError: null,
     pinnedBlock: null,
     memoryUndo: null,
+    compactionNotice,
+    dismissCompactionNotice: () => undefined,
     pinBlock: () => undefined,
     clearPinnedBlock: () => undefined,
     sendMessage: () => Promise.resolve(),
@@ -108,6 +110,13 @@ test("absent or invalid stored rail width falls back to the 35% default", async 
   } finally {
     window.localStorage.removeItem("nebula.study.rail-width");
   }
+});
+
+test("renders the compaction notice when the study has been condensed", () => {
+  render(shell(streamState([textBlock()]), "Condensed the earlier conversation. The full transcript is untouched."));
+  expect(
+    screen.getByText("Condensed the earlier conversation. The full transcript is untouched."),
+  ).toBeInTheDocument();
 });
 
 test("study opened with blocks rests at the persisted rail width", async () => {

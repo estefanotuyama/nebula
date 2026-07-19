@@ -5,6 +5,7 @@ import type {
   LibraryResponse,
   MemoryUndoReceipt,
   SendMessageCommand,
+  SoftDeleteReceipt,
   SourceUploadReceipt,
   StudyRestore,
   SubmitInteractionCommand,
@@ -130,4 +131,20 @@ export function undoMemoryEvent(eventId: number): Promise<MemoryUndoReceipt> {
   return requestJson<MemoryUndoReceipt>(`/memory/events/${eventId}/undo`, {
     method: "POST",
   });
+}
+
+export function deleteStudy(studyId: string): Promise<SoftDeleteReceipt> {
+  return requestJson<SoftDeleteReceipt>(`/studies/${studyId}`, { method: "DELETE" });
+}
+
+export function restoreStudy(studyId: string): Promise<SoftDeleteReceipt> {
+  return requestJson<SoftDeleteReceipt>(`/studies/${studyId}/restore`, { method: "POST" });
+}
+
+export function deleteTopic(topicId: string): Promise<SoftDeleteReceipt> {
+  return requestJson<SoftDeleteReceipt>(`/topics/${topicId}`, { method: "DELETE" });
+}
+
+export function restoreTopic(topicId: string): Promise<SoftDeleteReceipt> {
+  return requestJson<SoftDeleteReceipt>(`/topics/${topicId}/restore`, { method: "POST" });
 }
