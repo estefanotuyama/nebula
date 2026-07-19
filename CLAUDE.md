@@ -14,14 +14,15 @@ Conversational learning product: an agent (the Tutor) teaches on a live canvas b
 | Migrations | `make backend-migrate` |
 | Backend tests | `make backend-test` |
 | Frontend tests | `make frontend-test` |
+| Type check (frontend) | `make frontend-typecheck` (tsc) |
 | Python lint+format | `make ruff` |
 | Type check (backend) | `make typecheck` (pyright) |
 | Frontend lint | `make lint` |
-| **Everything** | `make verify` |
+| **Everything** | `make verify` (lint, type checks, and tests) |
 | Regenerate TS event types | `make gen-events` *(from phase 4)* |
 | Seed / reset dev data | `make seed` / `make reset-db` *(from phase 13)* |
 
-After backend changes: `make ruff && make typecheck && make backend-test`. After frontend changes: `make lint && make frontend-test`.
+After backend changes: `make ruff && make typecheck && make backend-test`. After frontend changes: `make frontend-typecheck && make lint && make frontend-test`.
 
 ## Architecture map
 

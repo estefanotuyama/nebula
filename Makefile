@@ -1,4 +1,4 @@
-.PHONY: bdev fdev backend-up backend-migrate backend-test frontend-test lint ruff typecheck verify
+.PHONY: bdev fdev backend-up backend-migrate backend-test frontend-test frontend-typecheck lint ruff typecheck verify
 
 bdev:
 	cd backend && uv run uvicorn app.main:app --reload --port 8031
@@ -18,6 +18,9 @@ backend-test:
 frontend-test:
 	cd frontend && npm run test
 
+frontend-typecheck:
+	cd frontend && npm run typecheck
+
 lint:
 	cd frontend && npm run lint
 
@@ -27,4 +30,4 @@ ruff:
 typecheck:
 	cd backend && uv run pyright
 
-verify: ruff typecheck backend-test lint frontend-test
+verify: ruff typecheck backend-test frontend-typecheck lint frontend-test
