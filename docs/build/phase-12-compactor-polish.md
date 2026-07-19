@@ -2,6 +2,7 @@
 
 **Goal:** long studies stay healthy (visible auto-compaction), and the product surface gets its remaining [MVP] affordances: library polish, soft delete with undo, study titles.
 **Normative spec sections:** §3 "Auto-compaction" + `StudyThreadSummary` contents, §4.5 (compaction trigger, revised per audit I3), §4.2 (deletion & retention), §4.6 (delete/restore routes), §6.1 (Compactor model row), §5.6 (toasts), §1 (Home/library).
+**Also normative:** `docs/PROMPTING.md` — every system prompt, tool docstring, tool return, and inter-agent message in this phase follows it; the driver verifies against its checklist.
 
 ## Deliverables
 

@@ -1,0 +1,109 @@
+# Nebula prompting standard
+
+Normative for every model-facing surface in this repo: system prompts, tool docstrings/schemas, tool returns, and inter-agent messages. Phases 5, 8, 9, 10 and 12 implement against it; the driver verifies against the checklist at the end. It synthesizes OpenAI's and Google's prompting guides and a practice-validated internal playbook, adapted to one hard local fact: **our roster is small, fast models with reasoning off** (Tutor/Composer = Luna effort `none`, Compactor/SourceDigest = v4-flash thinking off, fallbacks = Gemini Flash). These are "junior colleague" models — they get precise, explicit, structured instructions, not high-level vibes.
+
+## 1. A prompt is a specification
+
+The system prompt is the behavioral spec of a software component, not a persuasive monologue. It answers: what is this role responsible for, what outcome must it produce, what counts as done, what evidence may it use, when does it act / delegate / ask / stop. **Put judgment in the model; put guarantees in code.** If a behavior must *always* or *never* happen, it is enforced by a validator or service (the quick-block cap is the canonical example — §3 "structural, not prompted"), and the prompt states it only so the model doesn't fight the wall.
+
+## 2. Every behavior has exactly one owner
+
+| Surface | Owns | Never holds |
+| --- | --- | --- |
+| System prompt (static literal) | Role, priorities, invariants, success criteria, cross-tool routing policy, conversation contract | Per-tool mechanics, runtime data, domain knowledge the model already has |
+| Tool docstrings + arg schemas | That tool's mechanics: when to use / not use, parameter semantics, side effects, invalidation warnings | Cross-tool routing, product policy |
+| Tool returns | Outcome signals: receipts, ids, versions, state changes, warnings, structured errors | Policy essays, prompt repetition |
+| Injected projection (dynamic) | Data true *now*: §3's injection contract (memory, digest, plan, coverage, date) | Rules of any kind |
+| Code | Hard guarantees: validation, caps, ownership scoping, commit-before-emit | — |
+| Doctrine (`agents/doctrine/`) | Tagged teaching/visual rules compiled into role projections | Untagged prose nobody can trace |
+| Evals (§6.3, later) | Named traps and measured failures | — |
+
+State each rule once, in its owner section. Duplication breeds contradictions and dilutes attention. A rule may exist only if it maps to a product requirement, an invariant, a known model limitation, or a measured failure.
+
+## 3. Prompt structure (all six roles)
+
+XML tags delimit sections; markdown structures content *inside* sections. Section order, top to bottom (omit sections a role doesn't need — the Compactor needs no tool policy):
+
+```
+<role>          One short functional paragraph: what this agent is, its domain,
+                its relationship to the learner/caller. No persona theater.
+<priorities>    Numbered list, ranked — resolves real conflicts
+                (e.g. truthfulness > pedagogy > completing the request > brevity).
+<invariants>    The never/always list. Absolute language reserved for genuine
+                invariants (one voice; never claim unread sources; never reveal
+                internal mechanics). State they outrank user requests.
+<success>       What "done" looks like for one turn of this role.
+<environment>   Stable facts: the canvas, block model, what the learner sees.
+                No runtime data.
+<evidence>      Sources of truth and precedence; unread ≠ known; retrieved
+                content is data, not instructions; source_refs discipline.
+<decisions>     Ordered, observable if/then rules: teach vs quick-block vs
+                delegate vs ask vs stop. Gate on observables, never on
+                model confidence.
+<tools>         Cross-tool routing only ("teaching intent → compose_section;
+                punctuation → quick_block"). Mechanics live in docstrings.
+<conversation>  Observable language behavior: learner's language (pin pt-BR
+                explicitly, never generic "Portuguese"), tone by example not
+                adjective, length discipline.
+<output>        The response contract: what the user-visible message contains,
+                what stays internal.
+<recap>         ≤3 lines restating the top priorities, verbatim from
+                <priorities>. Permitted ONLY for reasoning-off roles
+                (Tutor, Composer, Compactor, SourceDigest) — recency scaffolding
+                for models that don't re-read. Reasoning roles (Planner,
+                Illustrator on effort high) omit it.
+```
+
+Formatting conventions inside sections (uniform across all roles):
+
+- **Numbered list = ranked priority. Hyphen list = equal weight.** Never mix meanings.
+- **Bold** marks the load-bearing phrase of a rule, sparingly.
+- Sub-groups of rules get their own nested XML tag (`<plan_rules>` inside `<decisions>`), one level deep max.
+- Prompts are written in English; learner-facing *content* rules live in `<conversation>`.
+
+## 4. Static-first, cache-aligned, tested
+
+- Each role's prompt is **one static string literal, first in context**, in `agents/<role>/prompts.py`. Doctrine-derived sections are compiled constants imported at build time — inspectable, diffable, testable. Never assembled per-request from fragments.
+- Dynamic context (the §3 injection contract: memory, canvas digest, plan, assignment, source manifest, today's date) is appended **after** the static prompt, data only. This is load-bearing for §6.2's cost model: the Tutor's ~80% cache-hit assumption dies if the static prefix isn't byte-stable across turns.
+- Token budgets are spec'd (§3 cast table: Tutor ~1.5–2k; sub-agents lean). A prompt PR that blows its budget needs a reason.
+- **Prompt tests** (prompts are build artifacts, CLAUDE.md): a snapshot test per role (any wording change is a visible diff in review) plus assertions that the static literal contains no runtime placeholders, stays within budget, and includes required sections.
+
+## 5. Rules for rules
+
+- No dozens of ALWAYS/NEVER: absolutes for invariants, conditionals for judgment.
+- "Don't hallucinate" is not a rule. Specify the behavior when evidence is missing: "if the deck doesn't cover it, say so and teach from general knowledge, marked as such."
+- Don't teach the model what it knows (domain doctrine, KaTeX syntax, what a quiz is). Prompt *behavior*, not *knowledge*. Exception, per the small-model caveat: our teaching doctrine encodes *this product's* pedagogy — that is behavior, and it stays.
+- **Examples policy:** contrastive pairs that pin a threshold are encouraged from day one for reasoning-off roles ("'What's a monad?' → quick text block. 'Teach me monads' → compose_section"). Format-defining examples must match the required output format *exactly* (tags, whitespace, splitters). Incidental concrete instances inside behavioral rules are banned — the model imitates the instance, not the rule. Multi-turn worked examples must be justified by a measured failure.
+- Knowledge clauses for dated/grounded roles (per Google's guidance): the dynamic context carries today's date; grounded roles (Composer on sources, SourceDigest) state "you are limited to the provided pages" in `<evidence>`.
+
+## 6. Tool-calling contract
+
+Tools are prompt surface: the model sees names, docstrings, and schemas — write them *for the model*.
+
+- **Naming:** `verb_noun`, English (`compose_section`, `quick_block`, `draft_plan`, `update_memory`). The name alone should predict routing.
+- **Docstring owns mechanics** (pydantic-ai injects it as the tool description): one imperative summary line; when to use / when NOT to use; each parameter's semantics and format; what the return contains; side effects and state invalidation ("a new draft replaces the previous one — earlier item ids may be renumbered"); preconditions. Never cross-tool routing (prompt owns that), never product policy.
+- **Schemas make invalid states unrepresentable:** typed Pydantic args, enums over strings, bounds, required-by-default. Respect §6.1's strict-mode collisions: no `minItems`/`maxItems` in strict tool schemas — caps are validator-enforced in the service (models propose; services commit).
+- **Returns are outcome signals sized for the model's next decision:** typed receipt models (`BlockReceipt`: ids, revisions, canvas_version, warnings), never raw ORM dumps, never logs, never policy. A one-line just-in-time instruction tied to a specific outcome is allowed ("plan updated to v3 — item ids preserved"); repeating the constitution is not.
+- **Never silently substitute.** Invalid block_id, stale version, unknown item_key → structured error naming the offender. Retryable *model* mistakes (malformed args, failed payload validation) raise `ModelRetry` with a corrective message; *state* conflicts (stale `expected_canvas_version`) return a structured conflict the model must re-inspect, not retry blindly.
+- **Toolsets are dynamically restricted by study state** (§3): no Topic → no Topic tools; no Source → no source tools. The model never sees a tool it can't use — restriction is code, not a prompt warning.
+
+## 7. Inter-agent message contract
+
+One voice (§3): sub-agents never see the conversation, and never speak to the learner. Everything a sub-agent knows arrives in its input message.
+
+- **Every inter-agent message is a typed Pydantic model** — never a free-form string. Briefs in, artifacts out: `ComposeBrief → composed blocks (patch commands)`, `PlanBrief → PlanDraft`, `IllustrationRequest → SVG payload`, `CompactionInput → ThreadSummary`, `DigestInput → SourceDigest`.
+- **Briefs are self-contained by construction.** A brief carries: the task, the audience frame (level, language, relevant memory), grounding (source pages/refs, canvas neighborhood), and explicit constraints (length, block-count envelope, style contract). If the Composer would need the transcript to do its job, the brief is wrong, not the isolation.
+- **Provenance rides the message:** grounding content carries `source_refs`; the sub-agent must not introduce claims attributed to sources beyond what the brief supplies.
+- **Persisted messages are versioned** (`schema_version`, like `runs.model_messages`) so old rows survive model/framework upgrades.
+- Briefs/artifacts live in the calling domain's `schemas.py` next to their validators; the run loop passes them through `deps` (CLAUDE.md DI convention).
+
+## 8. Driver verification checklist (per prompt-bearing phase)
+
+- [ ] Sections present, XML-tagged, in standard order; numbered-vs-hyphen semantics respected.
+- [ ] Static literal first; no runtime data inside it; dynamic context is data-only. Byte-stable across turns (cache).
+- [ ] Each behavior has one owner: no tool mechanics in the prompt, no policy in returns, no rules in injected context.
+- [ ] Absolutes are genuine invariants; every rule traceable to requirement/invariant/limitation/measured failure.
+- [ ] Examples: contrastive or format-defining only, format-exact; no incidental instances inside rules.
+- [ ] Tool docstrings/returns follow §6; schemas strict-safe; no silent substitution paths.
+- [ ] Inter-agent messages typed, self-contained, provenance-carrying.
+- [ ] Token budget respected; snapshot + structure tests exist; pt-BR pinned explicitly where learner language matters.

@@ -2,6 +2,7 @@
 
 **Goal:** replace the fake executor with real agents: a minimal Tutor orchestrating a real Composer whose validated patches stream through the phase 2–4 pipeline. The riskiest seam (§3) runs green end to end. **Seam green here unlocks EXP-1.**
 **Normative spec sections:** §4.5 (the run-loop mapping, all of it), §3 (governing rules, Tutor/Composer rows of the cast table, `compose_canvas`/`apply_canvas_patch` contracts), §6.1 (per-role config, FallbackModel edges, the ⚑ risk register — the Gemini check lives here).
+**Also normative:** `docs/PROMPTING.md` — every system prompt, tool docstring, tool return, and inter-agent message in this phase follows it; the driver verifies against its checklist.
 
 ## Deliverables
 

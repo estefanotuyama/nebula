@@ -2,6 +2,7 @@
 
 **Goal:** the Tutor becomes the §3 Tutor: full tool surface (minus plan/source tools), the real context projection (digest + injection contract), both memory scopes with undo, and the doctrine-derived prompts as build artifacts.
 **Normative spec sections:** §3 (cast table Tutor row, tool surface, context management, memory, injection contract), §4.5 (projection builder, per-step filtered toolsets), §4.6 (undo route), §4.2 (`learner_notes`).
+**Also normative:** `docs/PROMPTING.md` — every system prompt, tool docstring, tool return, and inter-agent message in this phase follows it; the driver verifies against its checklist.
 
 ## Deliverables
 

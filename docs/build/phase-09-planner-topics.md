@@ -2,6 +2,7 @@
 
 **Goal:** the deep-goal flows work end to end: plan drafting live on canvas, revision with stable identity, the atomic adoption transaction, fresh-Study lessons, coverage, and the Topic surface.
 **Normative spec sections:** §3 (Planner row, plan tools, "Plan flow", the lesson rule, adoption contract), §1 (object model, canonical flows, three surfaces), §4.2 (plans/plan_versions/plan_items/coverage), §4.6 (accept/lessons/topic routes), §5.5–5.6 (topic strip, plan block UI, action chips).
+**Also normative:** `docs/PROMPTING.md` — every system prompt, tool docstring, tool return, and inter-agent message in this phase follows it; the driver verifies against its checklist.
 
 ## Deliverables
 

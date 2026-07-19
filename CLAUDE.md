@@ -58,6 +58,7 @@ Frontend `frontend/src/`: `lib/stream/` (**the only SSE code in the app**), `fea
 - `get_db` auto-commits for plain HTTP routes only — the run loop owns its own short transactions (spec §4.5).
 - **No per-row queries — an N+1 is a review-blocking defect.** No lazy ORM loads.
 - **Pydantic AI DI:** agents are module-level stateless singletons; all per-run state (services, run_id, cancellation, event emitter) arrives via the deps dataclass through `RunContext`. Tools never import services directly.
+- **Prompts & model surfaces:** every system prompt, tool docstring, tool return, and inter-agent message follows `docs/PROMPTING.md` (structure, one-owner rule, tool contract, typed briefs). Normative — violations are review-blocking.
 - **Logging:** no `print()`, ever. Logfire spans/logs with `study_id`/`run_id`/`role` attributes where owned.
 - **Dependencies:** uv-managed, locked. A new dependency requires a one-line justification in the commit body.
 - **Migrations:** autogenerate → hand-review → never edit after commit; one head at all times. `alembic/versions/` excluded from ruff.

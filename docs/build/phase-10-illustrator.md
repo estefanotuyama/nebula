@@ -2,6 +2,7 @@
 
 **Goal:** the wow block ships: async agent-drawn SVG behind a placeholder, hardened by the allowlist sanitizer, with visible degradation and revision-safe swaps.
 **Normative spec sections:** Appendix A (all of it — A6 + hardening addendum especially), §3 (Illustrator row, `queue_illustration` contract), §4.2 (`illustration_jobs`), §4.5 (task lifecycle), §5.4 (skeleton/degraded/failed UI), §6.1 (GLM-5.2 via Z.ai).
+**Also normative:** `docs/PROMPTING.md` — every system prompt, tool docstring, tool return, and inter-agent message in this phase follows it; the driver verifies against its checklist.
 
 ## Deliverables
 
