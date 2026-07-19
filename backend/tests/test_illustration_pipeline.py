@@ -1,0 +1,364 @@
+from datetime import UTC, datetime
+from uuid import UUID, uuid4
+
+import pytest
+from pydantic_ai.messages import ModelMessage, ModelRequest, ModelResponse, ToolCallPart, UserPromptPart
+from pydantic_ai.models.function import AgentInfo, FunctionModel
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from app.agents.models import ModelBinding
+from app.canvas.models import CanvasBlock, IllustrationJob
+from app.canvas.models import PatchReceipt as PatchReceiptRow
+from app.canvas.schemas import AppendOperation, IllustrationBlock, PatchCommand
+from app.canvas.service import apply_patch, queue_illustration
+from app.core.exceptions import BadRequestError
+from app.core.models import User
+from app.core.wake_channel import InMemoryStudyEventBus
+from app.illustration.executor import PydanticIllustrationExecutor
+from app.illustration.service import IllustrationJobService
+from app.runs.models import Run, RunEvent
+from app.runs.recovery import startup_sweep
+from app.runs.tasks import RunControl
+from app.studies.models import Study
+
+VALID_SVG = (
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 60" role="img">'
+    "<title>Intuition</title><desc>A ball settling into a valley.</desc>"
+    '<circle class="ill-fill-a ill-stroke-a" cx="60" cy="40" r="8"/>'
+    '<text class="ill-text" x="20" y="55">Minimum</text></svg>'
+)
+INVALID_SVG = (
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10" role="img">'
+    "<title>t</title><desc>d</desc>"
+    '<rect fill="#ff0000" x="0" y="0" width="5" height="5"/></svg>'
+)
+
+
+def _factory(db_session: AsyncSession) -> async_sessionmaker[AsyncSession]:
+    bind = db_session.bind
+    assert bind is not None
+    return async_sessionmaker(bind, expire_on_commit=False)
+
+
+async def _seed_study_and_run(session: AsyncSession) -> tuple[UUID, UUID]:
+    user = User()
+    session.add(user)
+    await session.flush()
+    study = Study(
+        user_id=user.id,
+        title="Illustration",
+        language="en",
+        canvas_version=0,
+        last_activity_at=datetime.now(UTC),
+    )
+    session.add(study)
+    await session.flush()
+    run = Run(
+        study_id=study.id,
+        run_seq=1,
+        trigger="message",
+        status="running",
+        model_messages=[],
+        schema_version=1,
+    )
+    session.add(run)
+    await session.flush()
+    study_id, run_id = study.id, run.id
+    await session.commit()
+    return study_id, run_id
+
+
+def _job_request(*, marker: str = "a ball rolling downhill") -> dict[str, object]:
+    return {
+        "request": {
+            "schema_version": 1,
+            "title": "The core intuition",
+            "alt_text": "An intuition diagram.",
+            "description": "A visual metaphor.",
+            "intuition": marker,
+            "audience": {"level": "beginner", "language": "en"},
+            "constraints": [],
+        },
+        "fallback": {
+            "type": "text",
+            "content": "The mechanism settles like a ball into its lowest point.",
+            "style": "default",
+            "source_refs": [],
+        },
+    }
+
+
+async def _enqueue(
+    factory: async_sessionmaker[AsyncSession],
+    *,
+    study_id: UUID,
+    run_id: UUID | None,
+    bus: InMemoryStudyEventBus,
+) -> tuple[UUID, UUID]:
+    async with factory() as session:
+        result = await queue_illustration(
+            command_id=uuid4(),
+            study_id=study_id,
+            run_id=run_id,
+            expected_canvas_version=0,
+            placeholder=IllustrationBlock(
+                title="The core intuition",
+                alt_text="An intuition diagram.",
+                description="A visual metaphor.",
+            ),
+            request=_job_request(),
+            session=session,
+            wake_channel=bus,
+        )
+    return result.job_id, result.block_id
+
+
+def _executor(svgs: list[str], seen: list[str]) -> PydanticIllustrationExecutor:
+    calls = {"n": 0}
+
+    def illustrator(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        for message in reversed(messages):
+            if isinstance(message, ModelRequest):
+                for part in reversed(message.parts):
+                    if isinstance(part, UserPromptPart) and isinstance(part.content, str):
+                        seen.append(part.content)
+                        break
+                break
+        svg = svgs[min(calls["n"], len(svgs) - 1)]
+        calls["n"] += 1
+        return ModelResponse(
+            parts=[
+                ToolCallPart(
+                    tool_name=info.output_tools[0].name,
+                    tool_call_id=f"illustration-{calls['n']}",
+                    args={"schema_version": 1, "svg": svg},
+                )
+            ]
+        )
+
+    binding = ModelBinding(model=FunctionModel(illustrator), settings={"thinking": "high"})
+    return PydanticIllustrationExecutor(binding=binding)
+
+
+def _service(
+    factory: async_sessionmaker[AsyncSession],
+    bus: InMemoryStudyEventBus,
+    svgs: list[str],
+    seen: list[str],
+) -> IllustrationJobService:
+    return IllustrationJobService(
+        session_factory=factory,
+        wake_channel=bus,
+        executor=_executor(svgs, seen),
+    )
+
+
+async def test_queue_illustration_drops_a_pending_placeholder_and_job(db_session: AsyncSession) -> None:
+    factory = _factory(db_session)
+    async with factory() as session:
+        study_id, run_id = await _seed_study_and_run(session)
+    bus = InMemoryStudyEventBus()
+
+    job_id, block_id = await _enqueue(factory, study_id=study_id, run_id=run_id, bus=bus)
+
+    async with factory() as session:
+        block = await session.get(CanvasBlock, block_id)
+        job = await session.get(IllustrationJob, job_id)
+        study = await session.get(Study, study_id)
+        events = tuple((await session.scalars(select(RunEvent).where(RunEvent.study_id == study_id))).all())
+        assert block is not None and block.type == "illustration" and block.status == "pending"
+        assert block.payload.get("svg") is None
+        assert job is not None and job.status == "queued" and job.expected_block_revision == 1
+        assert study is not None and study.canvas_version == 1
+        assert [event.kind for event in events] == ["canvas.patch"]
+
+
+async def test_successful_job_swaps_a_sanitized_illustration(db_session: AsyncSession) -> None:
+    factory = _factory(db_session)
+    async with factory() as session:
+        study_id, run_id = await _seed_study_and_run(session)
+    bus = InMemoryStudyEventBus()
+    job_id, block_id = await _enqueue(factory, study_id=study_id, run_id=run_id, bus=bus)
+    seen: list[str] = []
+    service = _service(factory, bus, [VALID_SVG], seen)
+
+    await service.run_job(job_id, RunControl())
+
+    async with factory() as session:
+        block = await session.get(CanvasBlock, block_id)
+        job = await session.get(IllustrationJob, job_id)
+        job_events = tuple(
+            (
+                await session.scalars(
+                    select(RunEvent).where(RunEvent.study_id == study_id, RunEvent.kind == "canvas.job")
+                )
+            ).all()
+        )
+        assert block is not None and block.status == "active" and block.type == "illustration"
+        svg = block.payload.get("svg")
+        assert isinstance(svg, str) and svg.startswith("<svg") and "ill-fill-a" in svg
+        assert job is not None and job.status == "succeeded" and job.attempts == 1
+        assert len(job_events) == 1 and job_events[0].payload["status"] == "active"
+
+
+async def test_repeated_failure_feeds_errors_back_then_degrades(db_session: AsyncSession) -> None:
+    factory = _factory(db_session)
+    async with factory() as session:
+        study_id, run_id = await _seed_study_and_run(session)
+    bus = InMemoryStudyEventBus()
+    job_id, block_id = await _enqueue(factory, study_id=study_id, run_id=run_id, bus=bus)
+    seen: list[str] = []
+    service = _service(factory, bus, [INVALID_SVG], seen)
+
+    await service.run_job(job_id, RunControl())
+
+    # Default is two correction retries, so three attempts, each rejection fed back to the model.
+    assert len(seen) == 3
+    assert "rejected by the sanitizer" in seen[1]
+    assert "rejected by the sanitizer" in seen[2]
+
+    async with factory() as session:
+        block = await session.get(CanvasBlock, block_id)
+        job = await session.get(IllustrationJob, job_id)
+        job_events = tuple(
+            (
+                await session.scalars(
+                    select(RunEvent).where(RunEvent.study_id == study_id, RunEvent.kind == "canvas.job")
+                )
+            ).all()
+        )
+        swap_patch = (
+            await session.scalars(
+                select(RunEvent)
+                .where(RunEvent.study_id == study_id, RunEvent.kind == "canvas.patch")
+                .order_by(RunEvent.event_seq.desc())
+            )
+        ).first()
+        assert block is not None and block.status == "degraded"
+        assert block.type == "text" and block.degraded_from == "illustration"
+        assert block.payload.get("content", "").startswith("The mechanism settles")
+        assert job is not None and job.status == "failed" and job.attempts == 3
+        assert len(job_events) == 1 and job_events[0].payload["status"] == "degraded"
+        assert job_events[0].payload["degraded_from"] == "illustration"
+        # The swap event itself reports the degraded status, not the interim active.
+        assert swap_patch is not None
+        assert swap_patch.payload["operations"][0]["block"]["status"] == "degraded"
+
+
+async def test_stale_job_cannot_clobber_a_revised_block(db_session: AsyncSession) -> None:
+    factory = _factory(db_session)
+    async with factory() as session:
+        study_id, run_id = await _seed_study_and_run(session)
+    bus = InMemoryStudyEventBus()
+    job_id, block_id = await _enqueue(factory, study_id=study_id, run_id=run_id, bus=bus)
+
+    # The placeholder is revised before the job's swap lands (a stale expected_block_revision).
+    async with factory() as session, session.begin():
+        block = await session.get(CanvasBlock, block_id)
+        assert block is not None
+        block.revision = 2
+        block.status = "active"
+        block.type = "text"
+        block.payload = {"content": "The learner replaced this.", "style": "default"}
+
+    seen: list[str] = []
+    service = _service(factory, bus, [VALID_SVG], seen)
+    await service.run_job(job_id, RunControl())
+
+    async with factory() as session:
+        block = await session.get(CanvasBlock, block_id)
+        job = await session.get(IllustrationJob, job_id)
+        assert block is not None and block.revision == 2
+        assert block.payload.get("content") == "The learner replaced this."
+        assert job is not None and job.status == "failed"
+
+
+async def test_startup_sweep_redispatches_a_pending_illustration_job(db_session: AsyncSession) -> None:
+    factory = _factory(db_session)
+    async with factory() as session:
+        study_id, run_id = await _seed_study_and_run(session)
+    bus = InMemoryStudyEventBus()
+    job_id, _ = await _enqueue(factory, study_id=study_id, run_id=run_id, bus=bus)
+
+    # A restart caught the job mid-flight.
+    async with factory() as session, session.begin():
+        job = await session.get(IllustrationJob, job_id)
+        assert job is not None
+        job.status = "running"
+        job.started_at = datetime.now(UTC)
+        run = await session.get(Run, run_id)
+        assert run is not None
+        run.status = "completed"
+        run.completed_at = datetime.now(UTC)
+
+    sweep = await startup_sweep(session_factory=factory, wake_channel=bus)
+
+    assert sweep.jobs == (job_id,)
+    async with factory() as session:
+        job = await session.get(IllustrationJob, job_id)
+        assert job is not None and job.status == "queued" and job.started_at is None
+
+
+async def test_non_job_origin_cannot_author_illustration_svg(db_session: AsyncSession) -> None:
+    factory = _factory(db_session)
+    async with factory() as session:
+        study_id, run_id = await _seed_study_and_run(session)
+    command = PatchCommand(
+        command_id=uuid4(),
+        study_id=study_id,
+        run_id=run_id,
+        origin="composer",
+        expected_canvas_version=0,
+        operations=(
+            AppendOperation(
+                blocks=(
+                    IllustrationBlock(
+                        title="Smuggled",
+                        alt_text="alt",
+                        description="desc",
+                        svg="<svg/>",
+                    ),
+                )
+            ),
+        ),
+    )
+    async with factory() as session:
+        with pytest.raises(BadRequestError):
+            await apply_patch(command, session=session, wake_channel=InMemoryStudyEventBus())
+
+
+async def test_queue_illustration_is_idempotent_on_command_id(db_session: AsyncSession) -> None:
+    factory = _factory(db_session)
+    async with factory() as session:
+        study_id, run_id = await _seed_study_and_run(session)
+    bus = InMemoryStudyEventBus()
+    command_id = uuid4()
+
+    async def enqueue() -> UUID:
+        async with factory() as session:
+            result = await queue_illustration(
+                command_id=command_id,
+                study_id=study_id,
+                run_id=run_id,
+                expected_canvas_version=0,
+                placeholder=IllustrationBlock(title="T", alt_text="alt", description="desc"),
+                request=_job_request(),
+                session=session,
+                wake_channel=bus,
+            )
+        return result.job_id
+
+    first = await enqueue()
+    second = await enqueue()
+
+    assert first == second
+    async with factory() as session:
+        blocks = tuple(
+            (await session.scalars(select(CanvasBlock).where(CanvasBlock.study_id == study_id))).all()
+        )
+        receipts = tuple(
+            (await session.scalars(select(PatchReceiptRow).where(PatchReceiptRow.study_id == study_id))).all()
+        )
+        assert len(blocks) == 1
+        assert len(receipts) == 1

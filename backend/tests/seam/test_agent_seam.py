@@ -503,6 +503,29 @@ def _bindings(
             model=FunctionModel(_planner_stub, model_name="scripted-planner"),
             settings={"thinking": "xhigh"},
         ),
+        illustrator=ModelBinding(
+            model=FunctionModel(_illustrator_stub, model_name="scripted-illustrator"),
+            settings={"thinking": "high"},
+        ),
+    )
+
+
+def _illustrator_stub(_: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+    return ModelResponse(
+        parts=[
+            ToolCallPart(
+                tool_name=info.output_tools[0].name,
+                tool_call_id="scripted-illustration",
+                args={
+                    "schema_version": 1,
+                    "svg": (
+                        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10" role="img">'
+                        "<title>t</title><desc>d</desc>"
+                        '<rect class="ill-panel" x="0" y="0" width="10" height="10"/></svg>'
+                    ),
+                },
+            )
+        ]
     )
 
 

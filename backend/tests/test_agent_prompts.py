@@ -2,7 +2,7 @@ import hashlib
 
 from app.agents.composer.agent import composer_agent
 from app.agents.composer.prompts import COMPOSER_SYSTEM_PROMPT
-from app.agents.composer.schemas import ComposeBrief
+from app.agents.composer.schemas import ComposeBrief, QueueIllustrationArgs
 from app.agents.deps import AppDeps
 from app.agents.doctrine.projections import (
     COMPOSER_SURVIVING_TAGS,
@@ -11,6 +11,8 @@ from app.agents.doctrine.projections import (
     TUTOR_SURVIVING_TAGS,
 )
 from app.agents.doctrine.rules import RULES_BY_TAG
+from app.agents.illustrator.agent import illustrator_agent
+from app.agents.illustrator.prompts import ILLUSTRATOR_SYSTEM_PROMPT
 from app.agents.planner.agent import planner_agent
 from app.agents.planner.prompts import PLANNER_SYSTEM_PROMPT
 from app.agents.planner.schemas import PlanBrief, PlanDraft
@@ -44,9 +46,23 @@ def test_tutor_prompt_snapshot_and_structure() -> None:
 
 def test_composer_prompt_snapshot_and_structure() -> None:
     assert _digest(COMPOSER_SYSTEM_PROMPT) == (
-        "39ab37ec4e0af0f7acefee749d8225929af7139c3a6f2b32f44e6377c10576e3"
+        "8e6b1150001136d552e8717d56371b4a055d191220f1661804114300e29018ca"
     )
     _assert_prompt_contract(COMPOSER_SYSTEM_PROMPT, token_budget=8_000)
+
+
+def test_illustrator_prompt_snapshot_and_structure() -> None:
+    assert _digest(ILLUSTRATOR_SYSTEM_PROMPT) == (
+        "e1e1218708c6a05341eaf7fae3f1c1d0d619987a1f8f2211290477cdd9760e3a"
+    )
+    _assert_prompt_contract(
+        ILLUSTRATOR_SYSTEM_PROMPT,
+        token_budget=2_800,
+        sections=REASONING_SECTIONS,
+    )
+    # Reasoning role (effort high): no recency-scaffolding recap (PROMPTING.md §3).
+    assert "<recap>" not in ILLUSTRATOR_SYSTEM_PROMPT
+    assert "<tools>" not in ILLUSTRATOR_SYSTEM_PROMPT
 
 
 def test_planner_prompt_snapshot_and_structure() -> None:
@@ -81,6 +97,7 @@ def test_patch_tool_models_are_strict_safe() -> None:
         DraftPlanArgs.model_json_schema(),
         InspectCanvasArgs.model_json_schema(),
         ReviseCanvasArgs.model_json_schema(),
+        QueueIllustrationArgs.model_json_schema(),
     )
 
     assert all(not _contains_array_bound(schema) for schema in schemas)
@@ -90,9 +107,11 @@ def test_agents_are_stateless_module_singletons_with_typed_deps() -> None:
     assert tutor_agent.model is None
     assert composer_agent.model is None
     assert planner_agent.model is None
+    assert illustrator_agent.model is None
     assert tutor_agent.deps_type is AppDeps
     assert composer_agent.deps_type is AppDeps
     assert planner_agent.deps_type is type(None)
+    assert illustrator_agent.deps_type is type(None)
 
 
 def _assert_prompt_contract(

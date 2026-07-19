@@ -352,7 +352,7 @@ async def test_urgent_interaction_releases_failed_claim_and_startup_rescans(
     assert submitted.cancel_run_id == active_run_id
     control = RunControl()
     control.cancel_requested.set()
-    promoted_run_ids = await lifecycle.execute_run(active_run_id, control, TextOnlyExecutor())
+    promoted_run_ids = (await lifecycle.execute_run(active_run_id, control, TextOnlyExecutor())).run_ids
     promoted_run_id = promoted_run_ids[0] if promoted_run_ids else None
 
     assert promoted_run_id == submitted.receipt.run_id
@@ -369,9 +369,9 @@ async def test_urgent_interaction_releases_failed_claim_and_startup_rescans(
 
     rescanned = await startup_sweep(session_factory=factory, wake_channel=InMemoryStudyEventBus())
 
-    assert len(rescanned) == 1
+    assert len(rescanned.runs) == 1
     async with factory() as session:
-        retry_run = await session.get(Run, rescanned[0])
+        retry_run = await session.get(Run, rescanned.runs[0])
         assert retry_run is not None
         assert retry_run.status == "running"
         assert retry_run.trigger == "interaction"

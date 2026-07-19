@@ -414,6 +414,7 @@ async def test_filtered_toolset_hides_topic_tools_and_rechecks_after_state_chang
         services=AgentServices(
             canvas=cast(Any, _StubCanvas()),
             canvas_inspector=cast(Any, _StubInspector()),
+            illustrations=cast(Any, object()),
             memory=cast(Any, _StubMemory()),
             coverage=cast(Any, _StubCoverage()),
             plans=cast(Any, _StubPlans()),
@@ -462,6 +463,7 @@ async def test_adopt_plan_rejects_a_model_claim_without_current_turn_acceptance_
         services=AgentServices(
             canvas=cast(Any, _StubCanvas()),
             canvas_inspector=cast(Any, _StubInspector()),
+            illustrations=cast(Any, object()),
             memory=cast(Any, _StubMemory()),
             coverage=cast(Any, _StubCoverage()),
             plans=cast(Any, plans),

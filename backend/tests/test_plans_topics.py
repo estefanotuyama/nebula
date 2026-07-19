@@ -479,11 +479,13 @@ async def test_fake_deep_goal_flow_drafts_adopts_and_starts_a_fresh_lesson(
         study_id=created.study_id,
         command=SendMessageCommand(content="Start the first lesson.", client_message_id=uuid4()),
     )
-    launched = await lifecycle.execute_run(
-        lesson_turn.receipt.run_id,
-        RunControl(),
-        FakeRunExecutor(delay_seconds=0),
-    )
+    launched = (
+        await lifecycle.execute_run(
+            lesson_turn.receipt.run_id,
+            RunControl(),
+            FakeRunExecutor(delay_seconds=0),
+        )
+    ).run_ids
     assert len(launched) == 1
 
     async with factory() as session:

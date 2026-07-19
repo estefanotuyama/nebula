@@ -14,12 +14,15 @@ from app.canvas.service import apply_patch
 from app.core.exceptions import ConflictError
 from app.core.models import User
 from app.core.wake_channel import InMemoryStudyEventBus, StudyWakeChannel
+from app.illustration.executor import PydanticIllustrationExecutor
+from app.illustration.service import IllustrationJobService
 from app.runs import lifecycle as lifecycle_module
 from app.runs.executor import (
     FakeRunExecutor,
     RunExecutionContext,
     RunExecutionResult,
     TextSink,
+    fake_model_bindings,
 )
 from app.runs.lifecycle import RunLifecycle
 from app.runs.live_chat import LiveChatHub
@@ -159,7 +162,7 @@ async def test_message_during_run_queues_promotes_and_retries_idempotently(
         FakeRunExecutor(delay_seconds=0),
     )
 
-    assert promoted == (queued_run_id,)
+    assert promoted.run_ids == (queued_run_id,)
     async with factory() as session:
         active = await session.get(Run, active_run_id)
         queued = await session.get(Run, queued_run_id)
@@ -197,7 +200,7 @@ async def test_fake_model_agents_commit_starter_patches_and_terminal_state(
         FakeRunExecutor(delay_seconds=0),
     )
 
-    assert promoted == ()
+    assert promoted.run_ids == ()
     async with factory() as session:
         run = await session.get(Run, created.run_id)
         blocks = tuple(
@@ -331,12 +334,13 @@ async def test_startup_sweep_fails_interrupted_work_and_promotes_queue(
             position=0,
             type="text",
             revision=1,
-            status="pending",
-            semantic_label="Pending",
-            payload={"content": "Pending"},
+            status="active",
+            semantic_label="Revised",
+            payload={"content": "Revised"},
         )
         session.add(block)
         await session.flush()
+        # The placeholder was revised away, so the job is stale and must interrupt, never re-dispatch.
         job = IllustrationJob(
             study_id=study_id,
             block_id=block.id,
@@ -363,9 +367,10 @@ async def test_startup_sweep_fails_interrupted_work_and_promotes_queue(
         source_id = source.id
 
     bus = InMemoryStudyEventBus()
-    promoted = await startup_sweep(session_factory=factory, wake_channel=bus)
+    sweep = await startup_sweep(session_factory=factory, wake_channel=bus)
 
-    assert promoted == (queued_id,)
+    assert sweep.runs == (queued_id,)
+    assert sweep.jobs == ()
     async with factory() as session:
         running = await session.get(Run, running_id)
         queued = await session.get(Run, queued_id)
@@ -386,9 +391,77 @@ async def test_startup_sweep_fails_interrupted_work_and_promotes_queue(
         assert [event.kind for event in events[1:]] == [
             "run.failed",
             "run.started",
-            "canvas.job",
             "source.status",
         ]
+
+
+def _illustration_service(
+    factory: async_sessionmaker[AsyncSession],
+    bus: InMemoryStudyEventBus,
+) -> IllustrationJobService:
+    return IllustrationJobService(
+        session_factory=factory,
+        wake_channel=bus,
+        executor=PydanticIllustrationExecutor(binding=fake_model_bindings(0.0).illustrator),
+    )
+
+
+async def _drive_illustration_study(
+    db_session: AsyncSession,
+    message: str,
+) -> tuple[async_sessionmaker[AsyncSession], UUID, CanvasBlock]:
+    user = User()
+    db_session.add(user)
+    await db_session.commit()
+    factory = session_factory(db_session)
+    bus = InMemoryStudyEventBus()
+    lifecycle = RunLifecycle(session_factory=factory, wake_channel=bus, live_chat=LiveChatHub())
+    created = await lifecycle.create_study(user_id=user.id, message=message)
+
+    followups = await lifecycle.execute_run(created.run_id, RunControl(), FakeRunExecutor(delay_seconds=0))
+    assert len(followups.job_ids) == 1
+    job_id = followups.job_ids[0]
+
+    async with factory() as session:
+        placeholder = (
+            await session.scalars(
+                select(CanvasBlock).where(
+                    CanvasBlock.study_id == created.study_id, CanvasBlock.type == "illustration"
+                )
+            )
+        ).one()
+        assert placeholder.status == "pending"
+
+    await _illustration_service(factory, bus).run_job(job_id, RunControl())
+
+    async with factory() as session:
+        block = (
+            await session.scalars(
+                select(CanvasBlock)
+                .where(CanvasBlock.study_id == created.study_id)
+                .order_by(CanvasBlock.position.desc())
+            )
+        ).first()
+    assert block is not None
+    return factory, created.study_id, block
+
+
+async def test_autonomous_fake_run_swaps_a_sanitized_illustration(db_session: AsyncSession) -> None:
+    _, _, block = await _drive_illustration_study(db_session, "Illustrate how gradient descent works")
+
+    assert block.type == "illustration" and block.status == "active"
+    svg = block.payload.get("svg")
+    assert isinstance(svg, str) and svg.startswith("<svg") and "ill-" in svg
+
+
+async def test_autonomous_fake_run_degrades_when_the_drawing_keeps_failing(
+    db_session: AsyncSession,
+) -> None:
+    _, _, block = await _drive_illustration_study(db_session, "Illustrate the broken gradient descent")
+
+    assert block.status == "degraded"
+    assert block.degraded_from == "illustration"
+    assert block.type != "illustration"
 
 
 async def test_terminal_transaction_is_atomic_on_payload_failure(

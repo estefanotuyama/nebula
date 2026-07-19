@@ -31,7 +31,7 @@ def test_default_model_configuration() -> None:
         ),
         ModelRole.ILLUSTRATOR: (
             "zai:glm-5.2",
-            {"effort": "high"},
+            {"thinking": "high"},
             ("google:gemini-3.5-flash",),
         ),
         ModelRole.COMPACTOR: (
@@ -71,17 +71,28 @@ def test_fake_model_mode_is_env_selectable(monkeypatch: MonkeyPatch) -> None:
 
 
 def test_agent_roles_use_fallback_models_with_unified_settings() -> None:
-    settings = NoEnvSettings(openai_api_key="test", google_api_key="test", deepseek_api_key="test")
+    settings = NoEnvSettings(
+        openai_api_key="test",
+        google_api_key="test",
+        deepseek_api_key="test",
+        zai_api_key="test",
+    )
 
     bindings = build_agent_model_bindings(settings)
 
     assert isinstance(bindings.tutor.model, FallbackModel)
     assert isinstance(bindings.composer.model, FallbackModel)
     assert isinstance(bindings.planner.model, FallbackModel)
+    assert isinstance(bindings.illustrator.model, FallbackModel)
     assert [model.model_name for model in bindings.tutor.model.models] == [
         "gpt-5.6-luna",
+        "gemini-3.5-flash",
+    ]
+    assert [model.model_name for model in bindings.illustrator.model.models] == [
+        "glm-5.2",
         "gemini-3.5-flash",
     ]
     assert bindings.tutor.settings == {"thinking": False}
     assert bindings.composer.settings == {"thinking": "low"}
     assert bindings.planner.settings == {"thinking": "xhigh"}
+    assert bindings.illustrator.settings == {"thinking": "high"}
