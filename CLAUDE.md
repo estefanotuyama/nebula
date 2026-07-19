@@ -37,7 +37,7 @@ Two apps. Backend `backend/app/`, domain-first (spec §4.1):
 - `runs/` — run loop, runs + run_events, the SSE endpoint, signal consumption
 - `topics/` `plans/` `memory/` `sources/` — per spec §4.1
 
-Frontend `frontend/src/`: `lib/stream/` (**the only SSE code in the app**), `features/study/` (canvas/, blocks/ — one renderer file per block type), `components/` shared, `pages/` thin routes, `components/ui/` shadcn primitives only.
+Frontend `frontend/src/`: `lib/stream/` (**the only SSE code in the app**), `features/study/` (canvas/, blocks/ — one renderer file per block type), `components/` shared (`AppShell` + `Sidebar` are the app frame around every route; `Composer` is the one input surface shared by Home and the study chat rail), `pages/` thin routes, `components/ui/` shadcn primitives only.
 
 **The four governing rules (spec §3) — never violate:**
 1. One voice: only the Tutor talks to the learner.
