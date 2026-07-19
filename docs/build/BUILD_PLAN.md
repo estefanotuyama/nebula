@@ -35,7 +35,7 @@ Run via `/phase` (`.claude/commands/phase.md`), or manually:
 | – | Pre-0: driver setup (checklist below) | driver | done | – | 7ea4017, 58f0fba, 15323c1 | v1 branch + v1-final tag at 2e94ffc |
 | 0 | Scaffold & repo mechanics | terra | **done** | 019f783b-b618-73d2-8563-054f57a5f985 | 7eac5de, 5ecd167, b9c536d, acd7222 | 3 fix rounds, CI green 2026-07-19. Sandbox had no network/Docker: driver ran uv sync / npm install / Postgres / DoD itself — expect the same every phase. Placeholder `.env` lives at `backend/.env` (config reads it relative to `backend/`). |
 | 1 | Schema, migrations & constraint suite | terra | **done** | 019f7862-acc2-72c0-9559-4b05c938d0a8 | 3902c7e | 2 fix rounds (FK-cycle use_alter; expired-instance access after rollback). §4.2 integrity + index walk verified against live pg_constraint/pg_indexes. 30/30 tests on real Postgres. |
-| 2 | Patch engine & event log core | **sol** | pending | | | |
+| 2 | Patch engine & event log core | **sol** | **done** | 019f7880-7317-74c1-afb0-499a1a6a00ee | 7316df7 | zero fix rounds. 40/40 on real Postgres; §4.3 step walk, single-writer grep, structural cap/whitelist all verified. |
 | 3 | Streaming protocol & run infrastructure | **sol** | pending | | | |
 | 4 | Frontend stream layer & minimal shell | terra | pending | | | |
 | 5 | The seam, live (minimal Tutor + Composer) | **sol** | pending | | | |
