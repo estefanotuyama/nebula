@@ -38,7 +38,7 @@ Run via `/phase` (`.claude/commands/phase.md`), or manually:
 | 2 | Patch engine & event log core | **sol** | **done** | 019f7880-7317-74c1-afb0-499a1a6a00ee | 7316df7 | zero fix rounds. 40/40 on real Postgres; §4.3 step walk, single-writer grep, structural cap/whitelist all verified. |
 | 3 | Streaming protocol & run infrastructure | **sol** | **done** | 019f78ad-05a3-7e83-a59f-bd68b5849781 | 0d3360e, 62f1740, 624ae74, c2833d1 | 1 fix round (UOW flush-ordering FK bug; Row.tuple deprecation). 60/60 on real Postgres, CI green. §4.4 connect sequence / crash matrix / payload-free bus / event_seq-as-SSE-id all verified. |
 | 4 | Frontend stream layer & minimal shell | terra | **done** | 019f78dc-3d4d-71b0-96ca-7a983fa98756 | 4bf6baa, ad484cd, 701d970 | 1 stop (GET /library ruling) + 4 single-shot fix rounds (datetime wire format; RTL ambiguity; dead v1 CSS imports; Vite proxy vs HTML navigation — the last two found only by the manual browser smoke). Full smoke passed incl. mid-stream reload recovery. CI green. |
-| 5 | The seam, live (minimal Tutor + Composer) | **sol** | pending | | | |
+| 5 | The seam, live (minimal Tutor + Composer) | **sol** | implementing | 019f78fd-704d-72b1-a581-5972cf05d36c | | launched 2026-07-19; log: workstation scratchpad `phase05-run.log` |
 | 6 | Full block catalog & renderers | terra | pending | | | |
 | 7 | Interactions & block-pinned chat | terra | pending | | | |
 | 8 | Tutor completion: tools, projection, memory | terra | pending | | | |
