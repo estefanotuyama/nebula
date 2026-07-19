@@ -7,7 +7,12 @@ from app.core.dependencies import current_user
 from app.core.exceptions import BadRequestError
 from app.core.models import User
 from app.runs.runtime import RunRuntime
-from app.runs.schemas import MessageReceipt, SendMessageCommand
+from app.runs.schemas import (
+    InteractionReceipt,
+    MessageReceipt,
+    SendMessageCommand,
+    SubmitInteractionCommand,
+)
 from app.studies.schemas import StudyRestore
 
 router = APIRouter(prefix="/studies", tags=["studies"])
@@ -49,6 +54,20 @@ async def send_message(
     command: SendMessageCommand,
 ) -> MessageReceipt:
     return await _runtime(request).send_message(
+        user_id=user.id,
+        study_id=study_id,
+        command=command,
+    )
+
+
+@router.post("/{study_id}/interactions", response_model=InteractionReceipt)
+async def submit_interaction(
+    request: Request,
+    user: CurrentUser,
+    study_id: UUID,
+    command: SubmitInteractionCommand,
+) -> InteractionReceipt:
+    return await _runtime(request).submit_interaction(
         user_id=user.id,
         study_id=study_id,
         command=command,

@@ -7,13 +7,15 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.canvas.models import CanvasBlock, IllustrationJob
 from app.core.exceptions import NotFoundError
 from app.plans.models import Plan
+from app.runs.interactions import interaction_state
 from app.runs.live_chat import LiveChatHub
-from app.runs.models import Run, RunEvent
+from app.runs.models import InteractionEvent, Run, RunEvent
 from app.sources.models import Source
 from app.studies.models import Study, StudyMessage
 from app.studies.schemas import (
     ActionChipView,
     CanvasBlockView,
+    InteractionProjection,
     PartialChatView,
     PendingJobView,
     RunView,
@@ -75,6 +77,21 @@ async def get_study_restore(
             for row in (
                 await session.scalars(
                     select(CanvasBlock).where(CanvasBlock.study_id == study_id).order_by(CanvasBlock.position)
+                )
+            ).all()
+        )
+        interactions = tuple(
+            _interaction_view(row)
+            for row in (
+                await session.scalars(
+                    select(InteractionEvent)
+                    .join(
+                        CanvasBlock,
+                        (CanvasBlock.id == InteractionEvent.block_id)
+                        & (CanvasBlock.revision == InteractionEvent.block_revision),
+                    )
+                    .where(InteractionEvent.study_id == study_id)
+                    .order_by(InteractionEvent.occurred_at, InteractionEvent.event_id)
                 )
             ).all()
         )
@@ -148,7 +165,7 @@ async def get_study_restore(
             canvas_version=study.canvas_version,
             messages=messages,
             blocks=blocks,
-            interactions=(),
+            interactions=interactions,
             active_run=active_run,
             queued_runs=queued_runs,
             partial_chat=partial_chat,
@@ -183,6 +200,16 @@ def _block_view(row: CanvasBlock) -> CanvasBlockView:
         payload=row.payload,
         source_refs=tuple(row.source_refs or ()),
         degraded_from=row.degraded_from,
+    )
+
+
+def _interaction_view(row: InteractionEvent) -> InteractionProjection:
+    return InteractionProjection(
+        event_id=row.event_id,
+        block_id=row.block_id,
+        block_revision=row.block_revision,
+        kind=row.kind,
+        state=interaction_state(row),
     )
 
 

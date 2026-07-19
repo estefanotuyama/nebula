@@ -4,7 +4,7 @@ from typing import Literal, cast
 from uuid import UUID, uuid4
 
 import logfire
-from sqlalchemy import func, select
+from sqlalchemy import case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.agents.deps import AgentServices, CancellationToken
@@ -13,16 +13,27 @@ from app.canvas.schemas import PatchCommand, PatchResult
 from app.canvas.service import apply_patch
 from app.core.exceptions import CancellationRequestedError, ConflictError
 from app.core.wake_channel import StudyWakeChannel
-from app.runs.commands import CancelledRun, CreatedStudy, RunCommands, SubmittedTurn
+from app.runs.commands import (
+    CancelledRun,
+    CreatedStudy,
+    RunCommands,
+    SubmittedInteraction,
+    SubmittedTurn,
+)
 from app.runs.executor import (
     RunExecutionContext,
     RunExecutionResult,
     RunExecutor,
     RunShutdownRequestedError,
 )
+from app.runs.interactions import (
+    claim_unconsumed_interactions,
+    consume_claimed_interactions,
+    release_claimed_interactions,
+)
 from app.runs.live_chat import LiveChatHub
-from app.runs.models import Run, RunEvent
-from app.runs.schemas import SendMessageCommand
+from app.runs.models import InteractionEvent, Run, RunEvent
+from app.runs.schemas import SendMessageCommand, SubmitInteractionCommand
 from app.runs.support import (
     message_payload,
     next_event_seq,
@@ -92,6 +103,19 @@ class RunLifecycle:
 
     async def cancel_run(self, *, user_id: UUID, run_id: UUID) -> CancelledRun:
         return await self._commands.cancel_run(user_id=user_id, run_id=run_id)
+
+    async def submit_interaction(
+        self,
+        *,
+        user_id: UUID,
+        study_id: UUID,
+        command: SubmitInteractionCommand,
+    ) -> SubmittedInteraction:
+        return await self._commands.submit_interaction(
+            user_id=user_id,
+            study_id=study_id,
+            command=command,
+        )
 
     async def execute_run(
         self,
@@ -180,6 +204,21 @@ class RunLifecycle:
                     )
                 ).all()
             )
+            claimed_events = tuple(
+                (
+                    await session.scalars(
+                        select(InteractionEvent)
+                        .where(
+                            InteractionEvent.claimed_by_run_id.in_({run.id for run in runs}),
+                            InteractionEvent.consumed_at.is_(None),
+                        )
+                        .with_for_update()
+                    )
+                ).all()
+            )
+            for interaction in claimed_events:
+                interaction.claimed_by_run_id = None
+                interaction.claimed_at = None
             sequence_rows = (
                 await session.execute(
                     select(RunEvent.study_id, func.max(RunEvent.event_seq))
@@ -209,7 +248,15 @@ class RunLifecycle:
             await self._wake_channel.poke(study_id)
 
     async def _execution_context(self, run_id: UUID) -> RunExecutionContext | None:
-        async with self._session_factory() as session:
+        async with self._session_factory() as session, session.begin():
+            run = await session.get(Run, run_id)
+            if run is None or run.status not in {"running", "cancel_requested"}:
+                return None
+            study = await session.scalar(select(Study).where(Study.id == run.study_id).with_for_update())
+            if study is None:
+                return None
+            if run.status == "running":
+                await claim_unconsumed_interactions(session, run=run)
             projection = await build_study_projection(
                 session,
                 run_id=run_id,
@@ -287,6 +334,11 @@ class RunLifecycle:
                 run.error_code = "interrupted" if terminal_mode == "interrupted" else "run_execution_failed"
                 run.error_detail = error_detail or "The run was interrupted before it completed."
 
+            if run.status == "completed":
+                await consume_claimed_interactions(session, run_id=run.id)
+            else:
+                await release_claimed_interactions(session, run_id=run.id)
+
             run.completed_at = now
             terminal_kind = "run.failed" if run.status == "failed" else "run.completed"
             events.append(
@@ -305,7 +357,7 @@ class RunLifecycle:
                 queued = await session.scalar(
                     select(Run)
                     .where(Run.study_id == study.id, Run.status == "queued")
-                    .order_by(Run.run_seq)
+                    .order_by(case((Run.trigger == "interaction", 0), else_=1), Run.run_seq)
                     .with_for_update()
                     .limit(1)
                 )

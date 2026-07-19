@@ -8,7 +8,13 @@ from app.runs.executor import FakeRunExecutor, PydanticRunExecutor, RunExecutor
 from app.runs.lifecycle import RunLifecycle
 from app.runs.live_chat import LiveChatHub
 from app.runs.recovery import startup_sweep
-from app.runs.schemas import CancelRunReceipt, MessageReceipt, SendMessageCommand
+from app.runs.schemas import (
+    CancelRunReceipt,
+    InteractionReceipt,
+    MessageReceipt,
+    SendMessageCommand,
+    SubmitInteractionCommand,
+)
 from app.runs.stream import StudyEventStreamer
 from app.runs.tasks import RunControl, TaskRegistry
 from app.studies.schemas import StudyRestore
@@ -75,6 +81,24 @@ class RunRuntime:
         if cancelled.signal_run_id is not None:
             self.tasks.request_cancel(cancelled.signal_run_id)
         return cancelled.receipt
+
+    async def submit_interaction(
+        self,
+        *,
+        user_id: UUID,
+        study_id: UUID,
+        command: SubmitInteractionCommand,
+    ) -> InteractionReceipt:
+        submitted = await self.lifecycle.submit_interaction(
+            user_id=user_id,
+            study_id=study_id,
+            command=command,
+        )
+        if submitted.cancel_run_id is not None:
+            self.tasks.request_cancel(submitted.cancel_run_id)
+        if submitted.start_run_id is not None:
+            self.tasks.start(submitted.start_run_id)
+        return submitted.receipt
 
     async def restore(self, *, user_id: UUID, study_id: UUID) -> StudyRestore:
         return await get_study_restore(

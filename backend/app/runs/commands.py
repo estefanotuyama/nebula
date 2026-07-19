@@ -6,10 +6,26 @@ from uuid import UUID, uuid4
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.core.exceptions import BadRequestError, NotFoundError
+from app.canvas.models import CanvasBlock
+from app.canvas.schemas import PredictRevealBlock, QuizBlock
+from app.core.exceptions import (
+    BadRequestError,
+    ConflictError,
+    InteractionAlreadyRecordedError,
+    NotFoundError,
+    StaleBlockRevisionError,
+)
 from app.core.wake_channel import StudyWakeChannel
-from app.runs.models import Run, RunEvent
-from app.runs.schemas import CancelRunReceipt, MessageReceipt, RunStatus, SendMessageCommand
+from app.runs.interactions import interaction_projection_payload, interaction_receipt
+from app.runs.models import InteractionEvent, Run, RunEvent
+from app.runs.schemas import (
+    CancelRunReceipt,
+    InteractionReceipt,
+    MessageReceipt,
+    RunStatus,
+    SendMessageCommand,
+    SubmitInteractionCommand,
+)
 from app.runs.support import (
     lock_owned_study,
     message_payload,
@@ -34,6 +50,13 @@ class CreatedStudy:
 @dataclass(frozen=True)
 class SubmittedTurn:
     receipt: MessageReceipt
+    start_run_id: UUID | None
+    cancel_run_id: UUID | None
+
+
+@dataclass(frozen=True)
+class SubmittedInteraction:
+    receipt: InteractionReceipt
     start_run_id: UUID | None
     cancel_run_id: UUID | None
 
@@ -282,3 +305,199 @@ class RunCommands:
         if changed and study_id is not None:
             await self._wake_channel.poke(study_id)
         return CancelledRun(receipt=receipt, signal_run_id=signal_run_id)
+
+    async def submit_interaction(
+        self,
+        *,
+        user_id: UUID,
+        study_id: UUID,
+        command: SubmitInteractionCommand,
+    ) -> SubmittedInteraction:
+        start_run_id: UUID | None = None
+        cancel_run_id: UUID | None = None
+        async with self._session_factory() as session, session.begin():
+            study = await lock_owned_study(session, user_id=user_id, study_id=study_id)
+            existing = await session.get(InteractionEvent, command.event_id)
+            if existing is not None:
+                if existing.study_id != study_id:
+                    raise ConflictError("event_id is already used by another study")
+                return SubmittedInteraction(
+                    receipt=interaction_receipt(existing, run_id=_event_run_id(existing)),
+                    start_run_id=None,
+                    cancel_run_id=None,
+                )
+
+            block = await session.scalar(
+                select(CanvasBlock).where(
+                    CanvasBlock.id == command.block_id,
+                    CanvasBlock.study_id == study_id,
+                )
+            )
+            if block is None:
+                raise NotFoundError("Canvas block", str(command.block_id))
+            if block.revision != command.block_revision:
+                raise StaleBlockRevisionError(
+                    "block_revision is stale",
+                    detail={
+                        "block_id": str(block.id),
+                        "expected_revision": command.block_revision,
+                        "current_revision": block.revision,
+                    },
+                )
+
+            state, delivery = _interaction_outcome(block, command)
+            attempted = await session.scalar(
+                select(InteractionEvent.event_id)
+                .where(
+                    InteractionEvent.block_id == block.id,
+                    InteractionEvent.block_revision == block.revision,
+                    InteractionEvent.kind.in_(("quiz_answer", "predict_reveal_flip")),
+                )
+                .with_for_update()
+            )
+            if attempted is not None:
+                raise InteractionAlreadyRecordedError(
+                    "this block revision already has a recorded interaction",
+                    detail={"block_id": str(block.id), "block_revision": block.revision},
+                )
+
+            now = datetime.now(UTC)
+            run: Run | None = None
+            active = await session.scalar(
+                select(Run)
+                .where(
+                    Run.study_id == study_id,
+                    Run.status.in_(("running", "cancel_requested")),
+                )
+                .order_by(Run.run_seq)
+                .limit(1)
+            )
+            if delivery == "immediate":
+                if active is None:
+                    run = _interaction_run(
+                        study_id=study_id,
+                        run_seq=await next_run_seq(session, study_id),
+                        status="running",
+                        now=now,
+                    )
+                    start_run_id = run.id
+                else:
+                    if active.status == "running":
+                        active.status = "cancel_requested"
+                    cancel_run_id = active.id
+                    run = await session.scalar(
+                        select(Run)
+                        .where(
+                            Run.study_id == study_id,
+                            Run.status == "queued",
+                            Run.trigger == "interaction",
+                        )
+                        .order_by(Run.run_seq)
+                        .limit(1)
+                    )
+                    if run is None:
+                        run = _interaction_run(
+                            study_id=study_id,
+                            run_seq=await next_run_seq(session, study_id),
+                            status="queued",
+                            now=now,
+                        )
+
+            event = InteractionEvent(
+                event_id=command.event_id,
+                study_id=study_id,
+                block_id=block.id,
+                block_revision=block.revision,
+                kind=command.kind,
+                payload={**state, "run_id": str(run.id) if run is not None else None},
+                delivery=delivery,
+                occurred_at=now,
+                created_at=now,
+                updated_at=now,
+            )
+            session.add(event)
+            if run is not None:
+                session.add(run)
+                await session.flush()
+
+            event_seq = await next_event_seq(session, study_id)
+            events = [
+                RunEvent(
+                    study_id=study_id,
+                    event_seq=event_seq,
+                    run_id=None,
+                    kind="interaction.recorded",
+                    payload=interaction_projection_payload(event),
+                    created_at=now,
+                )
+            ]
+            if run is not None and run.status == "running":
+                events.append(
+                    RunEvent(
+                        study_id=study_id,
+                        event_seq=event_seq + 1,
+                        run_id=run.id,
+                        kind="run.started",
+                        payload=run_started_payload(run),
+                        created_at=now,
+                    )
+                )
+            study.last_activity_at = now
+            session.add_all(events)
+            receipt = interaction_receipt(event, run_id=run.id if run is not None else None)
+
+        await self._wake_channel.poke(study_id)
+        return SubmittedInteraction(
+            receipt=receipt,
+            start_run_id=start_run_id,
+            cancel_run_id=cancel_run_id,
+        )
+
+
+def _interaction_outcome(
+    block: CanvasBlock,
+    command: SubmitInteractionCommand,
+) -> tuple[dict[str, object], str]:
+    payload = {"type": block.type, **block.payload}
+    if command.kind == "quiz_answer":
+        if block.type != "quiz":
+            raise BadRequestError("quiz_answer requires a quiz block")
+        quiz = QuizBlock.model_validate(payload)
+        if quiz.quiz_type == "open":
+            raise BadRequestError("open quiz answers must be sent as study messages")
+        if quiz.correct_answer is None:
+            raise RuntimeError("closed quiz is missing a correct answer")
+        correct = command.payload.answer == quiz.correct_answer
+        return {"answer": command.payload.answer, "correct": correct}, ("queued" if correct else "immediate")
+    if block.type != "predict_reveal":
+        raise BadRequestError("predict_reveal_flip requires a predict_reveal block")
+    PredictRevealBlock.model_validate(payload)
+    return {}, "queued"
+
+
+def _interaction_run(
+    *,
+    study_id: UUID,
+    run_seq: int,
+    status: str,
+    now: datetime,
+) -> Run:
+    return Run(
+        id=uuid4(),
+        study_id=study_id,
+        run_seq=run_seq,
+        trigger="interaction",
+        status=status,
+        model_messages=[],
+        schema_version=1,
+        started_at=now if status == "running" else None,
+        created_at=now,
+        updated_at=now,
+    )
+
+
+def _event_run_id(event: InteractionEvent) -> UUID | None:
+    value = event.payload.get("run_id")
+    if not isinstance(value, str):
+        return None
+    return UUID(value)

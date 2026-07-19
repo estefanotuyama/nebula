@@ -24,6 +24,25 @@ class CanvasDigestItem(SnapshotSchema):
     semantic_label: str
 
 
+class PinnedBlockPayload(SnapshotSchema):
+    id: UUID
+    type: str
+    revision: int = Field(ge=1)
+    status: str
+    semantic_label: str
+    payload: dict[str, object]
+    source_refs: tuple[dict[str, object], ...]
+
+
+class InteractionSignal(SnapshotSchema):
+    event_id: UUID
+    block_id: UUID
+    block_revision: int = Field(ge=1)
+    kind: Literal["quiz_answer", "predict_reveal_flip"]
+    delivery: Literal["queued", "immediate"]
+    state: dict[str, object]
+
+
 class StudySnapshot(SnapshotSchema):
     schema_version: Literal[1] = 1
     study_id: UUID
@@ -33,6 +52,8 @@ class StudySnapshot(SnapshotSchema):
     current_date: date
     thread_summary: dict[str, object] | None
     canvas_digest: tuple[CanvasDigestItem, ...]
+    interaction_signals: tuple[InteractionSignal, ...]
+    pinned_block: PinnedBlockPayload | None
 
 
 class CanvasPatchService(Protocol):

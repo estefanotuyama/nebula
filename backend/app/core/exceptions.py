@@ -38,6 +38,14 @@ class CancellationRequestedError(ConflictError):
     code = "run_cancel_requested"
 
 
+class StaleBlockRevisionError(ConflictError):
+    code = "stale_block_revision"
+
+
+class InteractionAlreadyRecordedError(ConflictError):
+    code = "interaction_already_recorded"
+
+
 async def domain_error_handler(_: Request, exc: Exception) -> JSONResponse:
     if not isinstance(exc, DomainError):
         raise exc
