@@ -88,6 +88,29 @@ test("requests snapshot resync for the golden stream reset", () => {
   expect(application.state).toBe(state);
 });
 
+// §4.4 crash matrix, final stage: a reducer error after receipt triggers snapshot reconciliation
+// (a resync request), never a mutated state or a thrown handler that only reconnects the stream.
+test("requests snapshot resync when a durable payload fails to reduce", () => {
+  const state = createStudyStreamState(restore(1));
+
+  const application = applyEvent(state, {
+    protocol_version: 2,
+    event_seq: 2,
+    kind: "canvas.patch",
+    payload: {
+      canvas_version: 1,
+      operations: [{ op: "insert_after", block_id: "missing-anchor", blocks: [] }],
+    },
+  } as StudyStreamEvent);
+
+  expect(application.status).toBe("resync");
+  if (application.status === "resync") {
+    expect(application.reason).toBe("invalid_payload");
+  }
+  expect(application.state).toBe(state);
+  expect(application.state.cursor).toBe(1);
+});
+
 test("replaces only the synced run's partial chat and appends contiguous deltas", () => {
   const golden = fixture("sync_barrier.json");
   let state = createStudyStreamState(restore(golden.initial_cursor));
