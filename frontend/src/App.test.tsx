@@ -1,9 +1,82 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { http, HttpResponse } from "msw";
+
+import type { StudyRestore } from "@/features/study/types";
 
 import App from "./App";
+import { server } from "./test/server";
 
-test("renders the blank shell", () => {
+const bootstrap: StudyRestore = {
+  id: "study-1",
+  title: "Teach me commit ordering",
+  language: "en",
+  canvas_version: 0,
+  messages: [
+    {
+      id: "message-1",
+      seq: 1,
+      run_id: "run-1",
+      role: "user",
+      content: "Teach me commit ordering",
+      pinned_block_id: null,
+      created_at: "2026-07-19T12:00:00+00:00",
+    },
+  ],
+  blocks: [],
+  interactions: [],
+  active_run: {
+    id: "run-1",
+    run_seq: 1,
+    trigger: "message",
+    status: "running",
+    started_at: "2026-07-19T12:00:00+00:00",
+  },
+  queued_runs: [],
+  partial_chat: null,
+  pending_jobs: [],
+  action_chips: [],
+  topic: null,
+  sources: [],
+  stream_cursor: 2,
+};
+
+test("creates a study from Home and opens the bootstrap shell", async () => {
+  let submittedMessage = "";
+  server.use(
+    http.get("/library", () =>
+      HttpResponse.json({
+        topics: [{ id: "topic-1", name: "Databases", goal: "Understand transactions" }],
+        studies: [],
+      }),
+    ),
+    http.post("/studies", async ({ request }) => {
+      submittedMessage = String((await request.formData()).get("message"));
+      return HttpResponse.json(bootstrap, { status: 201 });
+    }),
+    http.get("/studies/study-1/events", () =>
+      new HttpResponse(
+        'event: heartbeat\ndata: {"protocol_version":2,"kind":"heartbeat","payload":{}}\n\n',
+        { headers: { "Content-Type": "text/event-stream" } },
+      ),
+    ),
+  );
+  window.history.replaceState(null, "", "/");
   render(<App />);
 
-  expect(screen.getByRole("main", { name: "Nebula" })).toBeEmptyDOMElement();
+  expect(screen.getByRole("heading", { name: "What would you like to understand?" })).toBeInTheDocument();
+  expect(await screen.findByText("Databases")).toBeInTheDocument();
+
+  fireEvent.change(screen.getByRole("textbox", { name: "What do you want to learn?" }), {
+    target: { value: "Teach me commit ordering" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Begin" }));
+
+  await waitFor(() => expect(submittedMessage).toBe("Teach me commit ordering"));
+  expect(await screen.findByRole("main", { name: "Study" })).toHaveAttribute("data-phase", "chat_only");
+  expect(screen.getByRole("heading", { name: "Teach me commit ordering" })).toBeInTheDocument();
+  expect(
+    within(screen.getByRole("region", { name: "Tutor conversation" })).getByText("Teach me commit ordering", {
+      selector: "article p",
+    }),
+  ).toBeInTheDocument();
 });
