@@ -80,3 +80,43 @@ test("creates a study from Home and opens the bootstrap shell", async () => {
     }),
   ).toBeInTheDocument();
 });
+
+test("keeps the split study frame and canvas scroll pane viewport-bound", async () => {
+  const splitBootstrap: StudyRestore = {
+    ...bootstrap,
+    blocks: [
+      {
+        id: "block-1",
+        position: 0,
+        type: "heading",
+        revision: 1,
+        status: "active",
+        semantic_label: "Canvas",
+        payload: { level: 1, text: "Canvas" },
+        source_refs: [],
+        degraded_from: null,
+      },
+    ],
+  };
+  server.use(
+    http.get("/studies/study-1/events", () =>
+      new HttpResponse(
+        'event: heartbeat\ndata: {"protocol_version":2,"kind":"heartbeat","payload":{}}\n\n',
+        { headers: { "Content-Type": "text/event-stream" } },
+      ),
+    ),
+  );
+  window.history.replaceState({ bootstrap: splitBootstrap }, "", "/studies/study-1");
+  render(<App />);
+
+  const study = await screen.findByRole("main", { name: "Study" });
+  const canvas = screen.getByLabelText("Lesson canvas");
+  const canvasPane = canvas.parentElement;
+
+  expect(study).toHaveAttribute("data-phase", "split");
+  expect(study).toHaveClass("h-dvh", "overflow-hidden");
+  expect(canvasPane).toHaveClass("min-h-0", "overflow-y-auto");
+  expect(
+    screen.getByRole("region", { name: "Tutor conversation" }),
+  ).toHaveClass("min-h-0");
+});

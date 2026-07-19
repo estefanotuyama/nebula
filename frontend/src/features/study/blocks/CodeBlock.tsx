@@ -1,14 +1,30 @@
-import type { CanvasBlock } from "../types";
+import { useEffect, useState } from "react";
+import { codeToHtml } from "shiki";
 
-type CodeBlockProps = {
-  block: CanvasBlock;
-};
+import type { CanvasBlock } from "../types";
+import { optionalString } from "./payload";
+
+type CodeBlockProps = { block: CanvasBlock };
 
 export function CodeBlock({ block }: CodeBlockProps) {
   const title = optionalString(block.payload, "title");
   const explanation = optionalString(block.payload, "explanation");
   const language = optionalString(block.payload, "language") ?? "text";
   const code = optionalString(block.payload, "code") ?? "";
+  const [highlighted, setHighlighted] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    setHighlighted(null);
+    void codeToHtml(code, { lang: language, theme: "github-dark" })
+      .then((html) => {
+        if (active) setHighlighted(html);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [code, language]);
 
   return (
     <section className="overflow-hidden rounded-lg border border-edge bg-bg-deep">
@@ -16,15 +32,21 @@ export function CodeBlock({ block }: CodeBlockProps) {
         <span>{title ?? "Code"}</span>
         <span className="font-mono text-xs">{language}</span>
       </div>
-      <pre className="overflow-x-auto p-4 text-sm leading-relaxed text-fg">
-        <code>{code}</code>
-      </pre>
-      {explanation === undefined ? null : <p className="px-4 pb-4 text-sm leading-relaxed text-fg-secondary">{explanation}</p>}
+      {highlighted === null ? (
+        <pre className="overflow-x-auto p-4 text-sm leading-relaxed text-fg">
+          <code>{code}</code>
+        </pre>
+      ) : (
+        <div
+          className="overflow-x-auto p-4 text-sm leading-relaxed text-fg [&_pre]:m-0 [&_pre]:!bg-transparent [&_span]:![color:var(--fg)]"
+          dangerouslySetInnerHTML={{ __html: highlighted }}
+        />
+      )}
+      {explanation === undefined ? null : (
+        <p className="px-4 pb-4 text-sm leading-relaxed text-fg-secondary">
+          {explanation}
+        </p>
+      )}
     </section>
   );
-}
-
-function optionalString(payload: Record<string, unknown>, key: string): string | undefined {
-  const value = payload[key];
-  return typeof value === "string" ? value : undefined;
 }

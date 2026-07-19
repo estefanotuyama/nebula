@@ -1,0 +1,57 @@
+import { useMemo } from "react";
+import katex from "katex";
+import "katex/dist/katex.min.css";
+
+import type { CanvasBlock } from "../types";
+import { optionalString, records } from "./payload";
+
+type FormulaBlockProps = {
+  block: CanvasBlock;
+};
+
+export function FormulaBlock({ block }: FormulaBlockProps) {
+  const latex = optionalString(block.payload, "latex") ?? "";
+  const description = optionalString(block.payload, "description");
+  const variables = records(block.payload.variables);
+  const formula = useMemo(() => renderLatex(latex, true), [latex]);
+
+  return (
+    <section className="rounded-lg bg-surface px-5 py-5 text-center">
+      <div
+        className="overflow-x-auto text-fg"
+        dangerouslySetInnerHTML={{ __html: formula }}
+      />
+      {description === undefined ? null : (
+        <p className="mt-3 text-sm leading-relaxed text-fg-secondary">
+          {description}
+        </p>
+      )}
+      {variables.length === 0 ? null : (
+        <dl className="mt-4 flex flex-wrap justify-center gap-x-5 gap-y-2 text-sm">
+          {variables.map((variable, index) => (
+            <div className="flex gap-2" key={index}>
+              <dt className="font-medium text-fg">
+                {optionalString(variable, "symbol")}
+              </dt>
+              <dd className="text-fg-muted">
+                {optionalString(variable, "meaning")}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      )}
+    </section>
+  );
+}
+
+function renderLatex(latex: string, displayMode: boolean): string {
+  try {
+    return katex.renderToString(latex, {
+      displayMode,
+      strict: false,
+      throwOnError: false,
+    });
+  } catch {
+    return latex;
+  }
+}

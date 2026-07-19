@@ -1,42 +1,95 @@
 import { memo, type ComponentType } from "react";
 
 import { CalloutBlock } from "../blocks/CalloutBlock";
+import { AnalogyBlock } from "../blocks/AnalogyBlock";
+import { ChartBlock } from "../blocks/ChartBlock";
+import { ComparisonBlock } from "../blocks/ComparisonBlock";
 import { CodeBlock } from "../blocks/CodeBlock";
+import { FlowBlock } from "../blocks/FlowBlock";
+import { FormulaBlock } from "../blocks/FormulaBlock";
 import { HeadingBlock } from "../blocks/HeadingBlock";
+import { IllustrationBlock } from "../blocks/IllustrationBlock";
+import { ImageBlock } from "../blocks/ImageBlock";
 import { KeyPointsBlock } from "../blocks/KeyPointsBlock";
+import { MisconceptionBlock } from "../blocks/MisconceptionBlock";
+import { PlanBlock } from "../blocks/PlanBlock";
+import { PredictRevealBlock } from "../blocks/PredictRevealBlock";
+import { QuizBlock } from "../blocks/QuizBlock";
+import { TableBlock } from "../blocks/TableBlock";
 import { TextBlock } from "../blocks/TextBlock";
+import { TimelineBlock } from "../blocks/TimelineBlock";
+import { WorkedExampleBlock } from "../blocks/WorkedExampleBlock";
 import type { CanvasBlock } from "../types";
 
 type BlockRendererProps = {
   block: CanvasBlock;
 };
 
-const starterRenderers: Record<string, ComponentType<BlockRendererProps>> = {
+const blockRenderers: Record<string, ComponentType<BlockRendererProps>> = {
   heading: HeadingBlock,
   text: TextBlock,
   callout: CalloutBlock,
   key_points: KeyPointsBlock,
+  table: TableBlock,
+  comparison: ComparisonBlock,
+  timeline: TimelineBlock,
+  chart: ChartBlock,
+  formula: FormulaBlock,
   code: CodeBlock,
+  image: ImageBlock,
+  flow: FlowBlock,
+  illustration: IllustrationBlock,
+  quiz: QuizBlock,
+  predict_reveal: PredictRevealBlock,
+  worked_example: WorkedExampleBlock,
+  misconception: MisconceptionBlock,
+  analogy: AnalogyBlock,
+  plan: PlanBlock,
 };
 
 export const BlockRenderer = memo(
   function BlockRenderer({ block }: BlockRendererProps) {
     if (block.status === "pending") {
-      return <div aria-busy="true" className="h-28 animate-pulse rounded-lg bg-surface" />;
+      if (block.type === "illustration") {
+        return <IllustrationBlock block={block} />;
+      }
+      return (
+        <div
+          aria-busy="true"
+          className="h-28 animate-pulse rounded-lg bg-surface"
+        />
+      );
     }
     if (block.status === "failed") {
-      return <div role="alert" className="rounded-lg border border-warning bg-warning-soft px-4 py-3 text-warning">This block could not be produced.</div>;
+      if (block.type === "illustration") {
+        return <IllustrationBlock block={block} />;
+      }
+      return (
+        <div
+          role="alert"
+          className="rounded-lg border border-warning bg-warning-soft px-4 py-3 text-warning"
+        >
+          This block could not be produced.
+        </div>
+      );
     }
 
-    const Renderer = starterRenderers[block.type];
+    const Renderer = blockRenderers[block.type];
     if (Renderer === undefined) {
-      return <div className="rounded-lg bg-surface px-4 py-3 text-fg-muted">Unsupported block: {block.type}</div>;
+      return (
+        <div className="rounded-lg bg-surface px-4 py-3 text-fg-muted">
+          Unsupported block: {block.type}
+        </div>
+      );
     }
 
     return (
       <div className="space-y-3" data-block-id={block.id}>
         {block.status === "degraded" ? (
-          <div role="alert" className="rounded-md bg-warning-soft px-3 py-2 text-sm text-warning">
+          <div
+            role="alert"
+            className="rounded-md bg-warning-soft px-3 py-2 text-sm text-warning"
+          >
             Couldn’t produce the illustration — showing a structured fallback.
           </div>
         ) : null}
@@ -44,5 +97,7 @@ export const BlockRenderer = memo(
       </div>
     );
   },
-  (previous, next) => previous.block.id === next.block.id && previous.block.revision === next.block.revision,
+  (previous, next) =>
+    previous.block.id === next.block.id &&
+    previous.block.revision === next.block.revision,
 );

@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 
 import { BlockRenderer } from "./BlockRenderer";
 
@@ -18,7 +18,9 @@ test("renders each starter block type", () => {
       }}
     />,
   );
-  expect(screen.getByRole("heading", { name: "The main idea" })).toBeInTheDocument();
+  expect(
+    screen.getByRole("heading", { name: "The main idea" }),
+  ).toBeInTheDocument();
 
   rerender(
     <BlockRenderer
@@ -46,7 +48,11 @@ test("renders each starter block type", () => {
         revision: 1,
         status: "active",
         semantic_label: "Callout",
-        payload: { variant: "tip", title: "Remember", content: "Check the invariant." },
+        payload: {
+          variant: "tip",
+          title: "Remember",
+          content: "Check the invariant.",
+        },
         source_refs: [],
         degraded_from: null,
       }}
@@ -63,7 +69,10 @@ test("renders each starter block type", () => {
         revision: 1,
         status: "active",
         semantic_label: "Points",
-        payload: { title: "Key points", items: [{ text: "One" }, { text: "Two" }] },
+        payload: {
+          title: "Key points",
+          items: [{ text: "One" }, { text: "Two" }],
+        },
         source_refs: [],
         degraded_from: null,
       }}
@@ -88,6 +97,271 @@ test("renders each starter block type", () => {
     />,
   );
   expect(screen.getByText("print('hello')")).toBeInTheDocument();
+});
+
+test("renders every catalog block payload", () => {
+  const { rerender } = render(
+    <BlockRenderer
+      block={block("table", {
+        columns: ["Term"],
+        rows: [{ cells: ["Mutex"] }],
+      })}
+    />,
+  );
+  expect(screen.getByText("Mutex")).toBeInTheDocument();
+
+  rerender(
+    <BlockRenderer
+      block={block("comparison", {
+        columns: [
+          {
+            label: "Mutex",
+            items: [{ dimension: "Scope", value: "One owner" }],
+          },
+          {
+            label: "Semaphore",
+            items: [{ dimension: "Scope", value: "Many permits" }],
+          },
+        ],
+      })}
+    />,
+  );
+  expect(screen.getByText("Semaphore")).toBeInTheDocument();
+
+  rerender(
+    <BlockRenderer
+      block={block("timeline", {
+        steps: [
+          { label: "Request", description: "Ask for access." },
+          { label: "Grant", description: "Receive access." },
+        ],
+      })}
+    />,
+  );
+  expect(screen.getByText("Request")).toBeInTheDocument();
+
+  rerender(
+    <BlockRenderer
+      block={block("chart", {
+        title: "Quadratic growth",
+        chart_type: "function",
+        series: [
+          {
+            label: "x squared",
+            expression: "x ** 2",
+            points: [
+              { x: 0, y: 0 },
+              { x: 1, y: 1 },
+            ],
+          },
+        ],
+      })}
+    />,
+  );
+  expect(
+    screen.getByRole("img", { name: "Quadratic growth" }),
+  ).toBeInTheDocument();
+
+  rerender(
+    <BlockRenderer
+      block={block("formula", {
+        latex: "E = mc^2",
+        description: "Energy and mass are related.",
+      })}
+    />,
+  );
+  expect(screen.getByText("Energy and mass are related.")).toBeInTheDocument();
+
+  rerender(
+    <BlockRenderer
+      block={block("image", {
+        url: "/diagram.png",
+        alt_text: "A pipeline diagram",
+        explanation: "The data flows left to right.",
+      })}
+    />,
+  );
+  expect(
+    screen.getByRole("img", { name: "A pipeline diagram" }),
+  ).toBeInTheDocument();
+
+  rerender(
+    <BlockRenderer
+      block={block("flow", {
+        flow_type: "process",
+        nodes: [
+          { id: "start", label: "Start" },
+          { id: "end", label: "End" },
+        ],
+        edges: [{ source: "start", target: "end" }],
+      })}
+    />,
+  );
+  expect(screen.getByText("Start")).toBeInTheDocument();
+
+  rerender(
+    <BlockRenderer
+      block={block("illustration", {
+        title: "Diffusion",
+        alt_text: "Particles spreading",
+        description: "A visual metaphor.",
+      })}
+    />,
+  );
+  expect(screen.getByText("Diffusion")).toBeInTheDocument();
+
+  rerender(
+    <BlockRenderer
+      block={block("quiz", {
+        question: "Which lock has one owner?",
+        quiz_type: "multiple_choice",
+        options: ["Mutex", "Semaphore"],
+      })}
+    />,
+  );
+  expect(screen.getByText("Which lock has one owner?")).toBeInTheDocument();
+
+  rerender(
+    <BlockRenderer
+      block={block("predict_reveal", {
+        question: "What happens next?",
+        answer: "The lock releases.",
+      })}
+    />,
+  );
+  expect(screen.getByText("The lock releases.")).toBeInTheDocument();
+
+  rerender(
+    <BlockRenderer
+      block={block("worked_example", {
+        title: "Acquire a lock",
+        problem: "Protect a counter.",
+        subgoals: [
+          {
+            label: "Acquire",
+            steps: [{ action: "Lock", reasoning: "Exclude writers." }],
+          },
+        ],
+        takeaway: "Protect the invariant.",
+      })}
+    />,
+  );
+  expect(screen.getByText("Protect the invariant.")).toBeInTheDocument();
+
+  rerender(
+    <BlockRenderer
+      block={block("misconception", {
+        title: "Locks eliminate all bugs",
+        wrong: "One lock fixes concurrency.",
+        why_wrong: "Ordering still matters.",
+        correct: "Protect each shared invariant.",
+      })}
+    />,
+  );
+  expect(
+    screen.getByText("Protect each shared invariant."),
+  ).toBeInTheDocument();
+
+  rerender(
+    <BlockRenderer
+      block={block("analogy", {
+        title: "A mutex as a key",
+        base_domain: "A key cabinet",
+        target_domain: "A critical section",
+        mappings: [{ base: "Key", target: "Ownership" }],
+        breaks: "Threads do not hold physical keys.",
+      })}
+    />,
+  );
+  expect(
+    screen.getByText("Threads do not hold physical keys."),
+  ).toBeInTheDocument();
+
+  rerender(
+    <BlockRenderer
+      block={block("plan", {
+        title: "Concurrency plan",
+        items: [
+          {
+            item_key: "locks",
+            title: "Locks",
+            objective: "Protect shared state",
+            status: "not_started",
+          },
+        ],
+      })}
+    />,
+  );
+  expect(screen.getByText("Concurrency plan")).toBeInTheDocument();
+});
+
+test("renders numeric Cartesian axes with authored labels and legible tick density", async () => {
+  const restoreResizeObserver = resizeObserverWithSize(640, 288);
+  const sampledPoints = Array.from({ length: 25 }, (_, index) => ({
+    x: -3 + index * 0.25,
+    y: (-3 + index * 0.25) ** 2,
+  }));
+  try {
+    const { rerender } = render(
+      <BlockRenderer
+        block={block("chart", {
+          title: "Quadratic growth",
+          chart_type: "function",
+          x_label: "Input",
+          y_label: "Output",
+          series: [
+            {
+              label: "x squared",
+              points: sampledPoints,
+            },
+          ],
+        })}
+      />,
+    );
+
+    const chart = screen.getByRole("img", { name: "Quadratic growth" });
+    await waitFor(() => {
+      expect(chart.querySelectorAll(".recharts-cartesian-axis")).toHaveLength(2);
+    });
+    expect(
+      chart.querySelectorAll(".recharts-xAxis .recharts-cartesian-axis-tick").length,
+    ).toBeLessThanOrEqual(8);
+    expect(chart.querySelector(".recharts-line")).toHaveClass(
+      "stroke-brand",
+      "[&_.recharts-line-curve]:stroke-brand",
+    );
+    expect(chart.querySelector(".recharts-line-curve")).not.toHaveAttribute(
+      "stroke",
+      "var(--brand)",
+    );
+    expect(chart.querySelector(".recharts-line-dot")).toHaveClass("fill-brand", "stroke-brand");
+    expect(screen.getByText("Input")).toBeInTheDocument();
+    expect(screen.getByText("Output")).toBeInTheDocument();
+
+    rerender(
+      <BlockRenderer
+        block={{
+          ...block("chart", {
+            title: "Quadratic bars",
+            chart_type: "bar",
+            x_label: "Input",
+            y_label: "Output",
+            series: [{ label: "x squared", points: sampledPoints }],
+          }),
+          revision: 2,
+        }}
+      />,
+    );
+    const barChart = screen.getByRole("img", { name: "Quadratic bars" });
+    await waitFor(() => {
+      expect(barChart.querySelectorAll(".recharts-bar-rectangle")).toHaveLength(25);
+    });
+    expect(
+      barChart.querySelectorAll(".recharts-xAxis .recharts-cartesian-axis-tick").length,
+    ).toBeLessThanOrEqual(8);
+  } finally {
+    restoreResizeObserver();
+  }
 });
 
 test("keeps failed and degraded block states visible", () => {
@@ -123,6 +397,107 @@ test("keeps failed and degraded block states visible", () => {
       }}
     />,
   );
-  expect(screen.getByRole("alert")).toHaveTextContent("showing a structured fallback");
-  expect(screen.getByRole("heading", { name: "Fallback heading" })).toBeInTheDocument();
+  expect(screen.getByRole("alert")).toHaveTextContent(
+    "showing a structured fallback",
+  );
+  expect(
+    screen.getByRole("heading", { name: "Fallback heading" }),
+  ).toBeInTheDocument();
 });
+
+test("keeps illustration pending, degraded, and failed states visible", () => {
+  const { rerender } = render(
+    <BlockRenderer
+      block={block(
+        "illustration",
+        {
+          title: "Diffusion",
+          alt_text: "Particles spreading",
+          description: "A visual metaphor.",
+        },
+        "pending",
+      )}
+    />,
+  );
+  expect(screen.getByRole("status")).toHaveAttribute("aria-busy", "true");
+
+  rerender(
+    <BlockRenderer
+      block={block(
+        "flow",
+        {
+          flow_type: "process",
+          nodes: [{ id: "start", label: "Structured fallback" }],
+          edges: [],
+        },
+        "degraded",
+        "illustration",
+      )}
+    />,
+  );
+  expect(screen.getByRole("alert")).toHaveTextContent(
+    "showing a structured fallback",
+  );
+  expect(screen.getByText("Structured fallback")).toBeInTheDocument();
+
+  rerender(
+    <BlockRenderer
+      block={block(
+        "illustration",
+        {
+          title: "Diffusion",
+          alt_text: "Particles spreading",
+          description: "A visual metaphor.",
+        },
+        "failed",
+      )}
+    />,
+  );
+  expect(screen.getByRole("alert")).toHaveTextContent(
+    "Couldn’t produce the illustration",
+  );
+});
+
+function block(
+  type: string,
+  payload: Record<string, unknown>,
+  status: "active" | "pending" | "degraded" | "failed" = "active",
+  degradedFrom: string | null = null,
+) {
+  return {
+    id: `${type}-${status}`,
+    position: 0,
+    type,
+    revision: 1,
+    status,
+    semantic_label: type,
+    payload,
+    source_refs: [],
+    degraded_from: degradedFrom,
+  };
+}
+
+function resizeObserverWithSize(width: number, height: number): () => void {
+  const original = globalThis.ResizeObserver;
+  globalThis.ResizeObserver = class ResizeObserverWithSize {
+    constructor(private readonly callback: ResizeObserverCallback) {}
+
+    observe(target: Element): void {
+      this.callback(
+        [{ contentRect: { height, width }, target } as ResizeObserverEntry],
+        this as unknown as ResizeObserver,
+      );
+    }
+
+    unobserve(): void {
+      return;
+    }
+
+    disconnect(): void {
+      return;
+    }
+  } as unknown as typeof ResizeObserver;
+  return () => {
+    globalThis.ResizeObserver = original;
+  };
+}

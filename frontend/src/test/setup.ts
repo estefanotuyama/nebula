@@ -4,6 +4,50 @@ import { afterAll, afterEach, beforeAll } from "vitest";
 
 import { server } from "./server";
 
-beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+if (globalThis.localStorage === undefined) {
+  const values = new Map<string, string>();
+  Object.defineProperty(globalThis, "localStorage", {
+    configurable: true,
+    value: {
+      clear: () => values.clear(),
+      getItem: (key: string) => values.get(key) ?? null,
+      key: (index: number) => [...values.keys()][index] ?? null,
+      get length() {
+        return values.size;
+      },
+      removeItem: (key: string) => values.delete(key),
+      setItem: (key: string, value: string) => values.set(key, value),
+    } satisfies Storage,
+  });
+}
+
+if (globalThis.ResizeObserver === undefined) {
+  globalThis.ResizeObserver = class ResizeObserverStub {
+    observe(): void {
+      return;
+    }
+
+    unobserve(): void {
+      return;
+    }
+
+    disconnect(): void {
+      return;
+    }
+  } as unknown as typeof ResizeObserver;
+}
+
+beforeAll(async () => {
+  const request = new Request("http://localhost", {
+    body: "message=test",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    method: "POST",
+  });
+  const nativeFormData = await request.formData();
+  if (!(new FormData() instanceof nativeFormData.constructor)) {
+    globalThis.FormData = nativeFormData.constructor as typeof FormData;
+  }
+  server.listen({ onUnhandledRequest: "error" });
+});
 afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
