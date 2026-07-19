@@ -39,6 +39,11 @@ class Settings(BaseSettings):
     deepseek_api_key: str = ""
     zai_api_key: str = ""
     compaction_token_threshold: int = 20_000
+    fake_model: bool = False
+    fake_model_delta_delay_seconds: float = 0.02
+    stream_heartbeat_seconds: float = 15.0
+    run_shutdown_grace_seconds: float = 5.0
+    web_concurrency: int = 1
     tutor: RoleModelConfig = RoleModelConfig(
         model="openai:gpt-5.6-luna",
         settings={"effort": "none"},

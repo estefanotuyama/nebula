@@ -22,7 +22,12 @@ from app.canvas.schemas import (
     SourceRef,
     TextBlock,
 )
-from app.core.exceptions import BadRequestError, ConflictError, NotFoundError
+from app.core.exceptions import (
+    BadRequestError,
+    CancellationRequestedError,
+    ConflictError,
+    NotFoundError,
+)
 from app.core.wake_channel import StudyWakeChannel
 from app.runs.models import Run, RunEvent
 from app.sources.models import Source, SourcePage
@@ -143,7 +148,7 @@ async def _load_run(session: AsyncSession, command: PatchCommand) -> Run | None:
 
 def _reject_cancelled_run(run: Run | None) -> None:
     if run is not None and run.status == "cancel_requested":
-        raise ConflictError("run cancellation was requested")
+        raise CancellationRequestedError("run cancellation was requested")
 
 
 async def _validate_quick_block_cap(session: AsyncSession, command: PatchCommand) -> None:

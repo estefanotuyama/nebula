@@ -1,6 +1,7 @@
 from typing import ClassVar
 
 from fastapi import Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 
@@ -33,6 +34,10 @@ class ConflictError(DomainError):
     code = "conflict"
 
 
+class CancellationRequestedError(ConflictError):
+    code = "run_cancel_requested"
+
+
 async def domain_error_handler(_: Request, exc: Exception) -> JSONResponse:
     if not isinstance(exc, DomainError):
         raise exc
@@ -41,3 +46,20 @@ async def domain_error_handler(_: Request, exc: Exception) -> JSONResponse:
     if exc.detail is not None:
         content["detail"] = exc.detail
     return JSONResponse(status_code=exc.status_code, content=content)
+
+
+async def request_validation_error_handler(_: Request, exc: Exception) -> JSONResponse:
+    if not isinstance(exc, RequestValidationError):
+        raise exc
+    detail = [
+        {
+            "location": list(error["loc"]),
+            "message": error["msg"],
+            "type": error["type"],
+        }
+        for error in exc.errors()
+    ]
+    return JSONResponse(
+        status_code=422,
+        content={"code": "validation_error", "message": "Invalid request", "detail": detail},
+    )

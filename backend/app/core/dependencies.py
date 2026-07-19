@@ -24,4 +24,6 @@ async def ensure_current_user() -> None:
 
 
 async def current_user(session: Annotated[AsyncSession, Depends(get_db)]) -> User:
-    return await get_or_create_current_user(session)
+    user = await get_or_create_current_user(session)
+    await session.commit()
+    return user

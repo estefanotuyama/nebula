@@ -1,0 +1,326 @@
+import asyncio
+from datetime import UTC, datetime
+from typing import Literal, cast
+from uuid import NAMESPACE_URL, UUID, uuid4, uuid5
+
+import logfire
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from app.canvas.schemas import AppendOperation, PatchCommand
+from app.canvas.service import apply_patch
+from app.core.exceptions import CancellationRequestedError, ConflictError
+from app.core.wake_channel import StudyWakeChannel
+from app.runs.commands import CancelledRun, CreatedStudy, RunCommands, SubmittedTurn
+from app.runs.executor import RunExecutionContext, RunExecutor, TextDelta
+from app.runs.live_chat import LiveChatHub
+from app.runs.models import Run, RunEvent
+from app.runs.schemas import SendMessageCommand
+from app.runs.support import (
+    message_payload,
+    next_event_seq,
+    next_message_seq,
+    run_started_payload,
+    run_terminal_payload,
+)
+from app.runs.tasks import RunControl
+from app.studies.models import Study, StudyMessage
+
+TerminalMode = Literal["completed", "failed", "cancelled", "interrupted"]
+
+
+class RunLifecycle:
+    def __init__(
+        self,
+        *,
+        session_factory: async_sessionmaker[AsyncSession],
+        wake_channel: StudyWakeChannel,
+        live_chat: LiveChatHub,
+    ) -> None:
+        self._session_factory = session_factory
+        self._wake_channel = wake_channel
+        self._live_chat = live_chat
+        self._commands = RunCommands(
+            session_factory=session_factory,
+            wake_channel=wake_channel,
+        )
+
+    async def create_study(self, *, user_id: UUID, message: str) -> CreatedStudy:
+        return await self._commands.create_study(user_id=user_id, message=message)
+
+    async def send_message(
+        self,
+        *,
+        user_id: UUID,
+        study_id: UUID,
+        command: SendMessageCommand,
+    ) -> SubmittedTurn:
+        return await self._commands.send_message(
+            user_id=user_id,
+            study_id=study_id,
+            command=command,
+        )
+
+    async def cancel_run(self, *, user_id: UUID, run_id: UUID) -> CancelledRun:
+        return await self._commands.cancel_run(user_id=user_id, run_id=run_id)
+
+    async def execute_run(
+        self,
+        run_id: UUID,
+        control: RunControl,
+        executor: RunExecutor,
+    ) -> UUID | None:
+        context = await self._execution_context(run_id)
+        if context is None:
+            return None
+
+        await self._live_chat.start(context.study_id, run_id)
+        text_parts: list[str] = []
+        canvas_version = context.canvas_version
+        batch_index = 0
+        try:
+            async for output in executor.stream(context):
+                if control.shutdown_requested.is_set():
+                    return await self._finish_run(run_id, mode="interrupted", assistant_text="")
+                if control.cancel_requested.is_set():
+                    return await self._finish_run(run_id, mode="cancelled", assistant_text="")
+                if isinstance(output, TextDelta):
+                    text_parts.append(output.text)
+                    await self._live_chat.append(run_id, output.text)
+                    continue
+
+                batch_index += 1
+                command = PatchCommand(
+                    command_id=uuid5(NAMESPACE_URL, f"nebula:{run_id}:canvas-batch:{batch_index}"),
+                    study_id=context.study_id,
+                    run_id=run_id,
+                    origin="composer",
+                    expected_canvas_version=canvas_version,
+                    operations=(AppendOperation(blocks=output.blocks),),
+                )
+                async with self._session_factory() as session:
+                    result = await apply_patch(
+                        command,
+                        session=session,
+                        wake_channel=self._wake_channel,
+                    )
+                canvas_version = result.canvas_version
+
+            if control.shutdown_requested.is_set():
+                return await self._finish_run(run_id, mode="interrupted", assistant_text="")
+            if control.cancel_requested.is_set():
+                return await self._finish_run(run_id, mode="cancelled", assistant_text="")
+            return await self._finish_run(
+                run_id,
+                mode="completed",
+                assistant_text="".join(text_parts),
+            )
+        except asyncio.CancelledError:
+            raise
+        except CancellationRequestedError:
+            return await self._finish_run(run_id, mode="cancelled", assistant_text="")
+        except ConflictError as exc:
+            return await self._finish_run(
+                run_id,
+                mode="failed",
+                assistant_text="",
+                error_detail=exc.message,
+            )
+        except Exception as exc:
+            logfire.error("Run execution failed", run_id=str(run_id), exception=exc)
+            return await self._finish_run(
+                run_id,
+                mode="failed",
+                assistant_text="",
+                error_detail="The run could not be completed.",
+            )
+        finally:
+            await self._live_chat.finish(run_id)
+
+    async def interrupt_runs(self, run_ids: set[UUID]) -> None:
+        if not run_ids:
+            return
+        now = datetime.now(UTC)
+        changed_studies: set[UUID] = set()
+        async with self._session_factory() as session, session.begin():
+            study_ids = set(
+                (
+                    await session.scalars(
+                        select(Run.study_id).where(
+                            Run.id.in_(run_ids),
+                            Run.status.in_(("running", "cancel_requested")),
+                        )
+                    )
+                ).all()
+            )
+            if not study_ids:
+                return
+            await session.scalars(
+                select(Study).where(Study.id.in_(study_ids)).order_by(Study.id).with_for_update()
+            )
+            runs = tuple(
+                (
+                    await session.scalars(
+                        select(Run).where(
+                            Run.id.in_(run_ids),
+                            Run.status.in_(("running", "cancel_requested")),
+                        )
+                    )
+                ).all()
+            )
+            sequence_rows = (
+                await session.execute(
+                    select(RunEvent.study_id, func.max(RunEvent.event_seq))
+                    .where(RunEvent.study_id.in_(study_ids))
+                    .group_by(RunEvent.study_id)
+                )
+            ).all()
+            counters = {study_id: cast(int, event_seq) for study_id, event_seq in sequence_rows}
+            for run in runs:
+                counters[run.study_id] = counters.get(run.study_id, 0) + 1
+                run.status = "failed"
+                run.error_code = "interrupted"
+                run.error_detail = "The run was interrupted during process shutdown."
+                run.completed_at = now
+                session.add(
+                    RunEvent(
+                        study_id=run.study_id,
+                        event_seq=counters[run.study_id],
+                        run_id=run.id,
+                        kind="run.failed",
+                        payload=run_terminal_payload(run, status="failed"),
+                        created_at=now,
+                    )
+                )
+                changed_studies.add(run.study_id)
+        for study_id in changed_studies:
+            await self._wake_channel.poke(study_id)
+
+    async def _execution_context(self, run_id: UUID) -> RunExecutionContext | None:
+        async with self._session_factory() as session:
+            row = (
+                await session.execute(
+                    select(Run, Study.canvas_version, StudyMessage.content)
+                    .join(Study, Study.id == Run.study_id)
+                    .join(
+                        StudyMessage,
+                        (StudyMessage.run_id == Run.id) & (StudyMessage.role == "user"),
+                    )
+                    .where(Run.id == run_id)
+                )
+            ).one_or_none()
+            if row is None:
+                return None
+            run, canvas_version, content = row
+            if run.status not in {"running", "cancel_requested"}:
+                return None
+            return RunExecutionContext(
+                run_id=run.id,
+                study_id=run.study_id,
+                user_message=content,
+                canvas_version=canvas_version,
+            )
+
+    async def _finish_run(
+        self,
+        run_id: UUID,
+        *,
+        mode: TerminalMode,
+        assistant_text: str,
+        error_detail: str | None = None,
+    ) -> UUID | None:
+        promoted_run_id: UUID | None = None
+        study_id: UUID | None = None
+        changed = False
+        async with self._session_factory() as session, session.begin():
+            run_study_id = await session.scalar(select(Run.study_id).where(Run.id == run_id))
+            if run_study_id is None:
+                return None
+            study = await session.scalar(select(Study).where(Study.id == run_study_id).with_for_update())
+            run = await session.get(Run, run_id)
+            if run is None:
+                return None
+            if study is None or run.status in {"completed", "failed", "cancelled"}:
+                return None
+
+            study_id = study.id
+            now = datetime.now(UTC)
+            terminal_mode = (
+                "cancelled" if run.status == "cancel_requested" and mode != "interrupted" else mode
+            )
+            event_seq = await next_event_seq(session, study.id)
+            events: list[RunEvent] = []
+            if terminal_mode == "completed":
+                message = StudyMessage(
+                    id=uuid4(),
+                    study_id=study.id,
+                    seq=await next_message_seq(session, study.id),
+                    run_id=run.id,
+                    role="assistant",
+                    content=assistant_text,
+                    created_at=now,
+                )
+                run.status = "completed"
+                run.model_messages = [{"role": "assistant", "content": assistant_text}]
+                events.append(
+                    RunEvent(
+                        study_id=study.id,
+                        event_seq=event_seq,
+                        run_id=run.id,
+                        kind="chat.message",
+                        payload=message_payload(message),
+                        created_at=now,
+                    )
+                )
+                event_seq += 1
+                session.add(message)
+            elif terminal_mode == "cancelled":
+                run.status = "cancelled"
+            else:
+                run.status = "failed"
+                run.error_code = "interrupted" if terminal_mode == "interrupted" else "run_execution_failed"
+                run.error_detail = error_detail or "The run was interrupted before it completed."
+
+            run.completed_at = now
+            terminal_kind = "run.failed" if run.status == "failed" else "run.completed"
+            events.append(
+                RunEvent(
+                    study_id=study.id,
+                    event_seq=event_seq,
+                    run_id=run.id,
+                    kind=terminal_kind,
+                    payload=run_terminal_payload(run, status=run.status),
+                    created_at=now,
+                )
+            )
+            event_seq += 1
+            queued = None
+            if terminal_mode != "interrupted":
+                queued = await session.scalar(
+                    select(Run)
+                    .where(Run.study_id == study.id, Run.status == "queued")
+                    .order_by(Run.run_seq)
+                    .with_for_update()
+                    .limit(1)
+                )
+            if queued is not None:
+                queued.status = "running"
+                queued.started_at = now
+                promoted_run_id = queued.id
+                events.append(
+                    RunEvent(
+                        study_id=study.id,
+                        event_seq=event_seq,
+                        run_id=queued.id,
+                        kind="run.started",
+                        payload=run_started_payload(queued),
+                        created_at=now,
+                    )
+                )
+            study.last_activity_at = now
+            session.add_all(events)
+            changed = True
+
+        if changed and study_id is not None:
+            await self._wake_channel.poke(study_id)
+        return promoted_run_id
