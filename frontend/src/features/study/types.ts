@@ -145,3 +145,19 @@ export type LibraryResponse = {
   topics: LibraryTopic[];
   studies: LibraryStudy[];
 };
+
+export type MemoryUndoReceipt = {
+  event_id: number;
+  event_seq: number;
+  restored_note: {
+    id: string;
+    scope: "user" | "topic";
+    concept_key: string;
+    kind: string;
+    observation: string;
+    basis: "stated" | "inferred";
+    status: "active" | "resolved" | "superseded";
+    last_observed_at: string;
+  } | null;
+  already_undone: boolean;
+};

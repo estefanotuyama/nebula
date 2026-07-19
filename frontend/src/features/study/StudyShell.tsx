@@ -35,8 +35,10 @@ export function StudyShell() {
     pinnedBlock,
     pinBlock,
     clearPinnedBlock,
+    memoryUndo,
     sendMessage,
     submitInteraction,
+    undoMemory,
   } = useStudy();
   const openedWithBlocks = useRef(state.blocks.length > 0);
   const [phase, setPhase] = useState<StudyPhase>(() =>
@@ -104,6 +106,17 @@ export function StudyShell() {
         >
           {resyncError}
         </p>
+      )}
+      {memoryUndo === null ? null : (
+        <aside
+          aria-live="polite"
+          className="absolute right-4 bottom-4 z-20 flex max-w-sm items-center gap-3 rounded-md border border-edge bg-surface-2 px-4 py-3 text-sm text-fg shadow-lg"
+        >
+          <span className="line-clamp-2">Memory updated: {memoryUndo.observation}</span>
+          <button className="text-brand hover:text-brand-fg" onClick={() => void undoMemory()} type="button">
+            Undo
+          </button>
+        </aside>
       )}
       {phase === "chat_only" ? (
         <div className="mx-auto flex h-full min-h-0 w-full max-w-3xl">

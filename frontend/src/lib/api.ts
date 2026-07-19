@@ -1,6 +1,7 @@
 import type {
   InteractionReceipt,
   LibraryResponse,
+  MemoryUndoReceipt,
   SendMessageCommand,
   StudyRestore,
   SubmitInteractionCommand,
@@ -56,5 +57,11 @@ export function submitStudyInteraction(
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(command),
+  });
+}
+
+export function undoMemoryEvent(eventId: number): Promise<MemoryUndoReceipt> {
+  return requestJson<MemoryUndoReceipt>(`/memory/events/${eventId}/undo`, {
+    method: "POST",
   });
 }
