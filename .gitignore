@@ -49,8 +49,9 @@ coverage/
 *.tgz
 .cache/
 
-# AI
-.claude
+# AI (commands are committed — the /phase driver command is part of the build's definition package)
+.claude/*
+!.claude/commands/
 
 # Python
 __pycache__/

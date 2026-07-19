@@ -1,168 +1,99 @@
-# Nebula project specific guidelines
+# Nebula v2 — Agent instructions
 
-Web app that transforms lecture slides (.pptx, .pdf) into interactive, AI-generated study content. SPA frontend consuming a FastAPI backend — no SSR, no Next.js.
+Conversational learning product: an agent (the Tutor) teaches on a live canvas beside the chat. FastAPI + Pydantic AI + Postgres backend, React 19 + Vite + TS frontend, SSE streaming.
+
+**`NEBULA_V2_SPEC.md` is the constitution.** This file tells you how to work in the repo; the spec defines what the product is. On any conflict, the spec wins — stop and report, don't improvise. The build is phased: `docs/build/BUILD_PLAN.md` tracks state; your work order is `docs/build/phase-NN-*.md`.
 
 ## Commands
 
-| Task               | Command                                               |
-| ------------------ | ----------------------------------------------------- |
-| Frontend dev       | `make fdev` (Vite on :5173)                           |
-| Backend dev        | `make bdev` (uvicorn on :8031)                        |
-| Start database     | `make backend-up` (PostgreSQL 16 via Docker on :5432) |
-| Migrations         | `make backend-migrate`                                |
-| Backend tests      | `make backend-test`                                   |
-| Frontend lint      | `make lint`                                           |
-| Frontend tests     | `make frontend-test` (Vitest)                         |
-| Python format/lint | `make ruff` (ruff check --fix + ruff format)          |
-| Install all deps   | `make install && make backend-install`                |
+| Task | Command |
+| --- | --- |
+| Backend dev | `make bdev` (uvicorn) |
+| Frontend dev | `make fdev` (Vite) |
+| Database | `make backend-up` (Postgres 16, Docker) |
+| Migrations | `make backend-migrate` |
+| Backend tests | `make backend-test` |
+| Frontend tests | `make frontend-test` |
+| Python lint+format | `make ruff` |
+| Type check (backend) | `make typecheck` (pyright) |
+| Frontend lint | `make lint` |
+| **Everything** | `make verify` |
+| Regenerate TS event types | `make gen-events` *(from phase 4)* |
+| Seed / reset dev data | `make seed` / `make reset-db` *(from phase 13)* |
 
-After any backend change: `make ruff` then `make backend-test`. After any frontend change: `make lint` then `make frontend-test`.
+After backend changes: `make ruff && make typecheck && make backend-test`. After frontend changes: `make lint && make frontend-test`.
 
-## Architecture
+## Architecture map
 
-Monorepo with two apps:
+Two apps. Backend `backend/app/`, domain-first (spec §4.1):
 
-- `frontend/` — React 19 + Vite 8 + TypeScript + Tailwind v4 + shadcn/ui. Path alias `@/` → `src/`.
-- `backend/` — FastAPI + SQLAlchemy 2.0 async + PostgreSQL 16. Domain-first layout: each domain is a self-contained package (`folders/`, `studies/`, `generation/`, `chat/`) with its own `router.py`, `schemas.py`, `models.py` (where needed), `service.py`. Shared infrastructure lives in `core/` only.
+- `core/` — config (pydantic-settings; **per-role model config**), database, exceptions, study event bus, logfire
+- `agents/` — tutor/ composer/ planner/ illustrator/ + compactor.py + doctrine/ (tagged rules + compiled prompt projections; prompts are build artifacts with tests)
+- `canvas/` — block schemas (discriminated union), the patch engine, validators. **`canvas/service.py` is the ONLY writer of `canvas_blocks`.**
+- `studies/` — Study CRUD, the `StudyRestore` read model, the context-projection builder
+- `runs/` — run loop, runs + run_events, the SSE endpoint, signal consumption
+- `topics/` `plans/` `memory/` `sources/` — per spec §4.1
 
-Key data model: **Folder** (hierarchical, `parent_id` self-ref) → **Study** (generated content from one upload, `blocks` stored as JSONB).
+Frontend `frontend/src/`: `lib/stream/` (**the only SSE code in the app**), `features/study/` (canvas/, blocks/ — one renderer file per block type), `components/` shared, `pages/` thin routes, `components/ui/` shadcn primitives only.
 
-Backend exposes two SSE endpoints: `GET /studies/{id}/stream` for generation progress and `POST /studies/{id}/chat` for AI chat streaming — no Celery/Redis in V0.
+**The four governing rules (spec §3) — never violate:**
+1. One voice: only the Tutor talks to the learner.
+2. Models propose; application services validate and commit. Agents never touch DB sessions.
+3. Streaming is a persistence protocol: every canvas change is a validated, versioned patch committed **before** its SSE event is emitted.
+4. The model window is a projection rebuilt from Postgres each turn — never accumulated history.
 
-AI services: **Gemini** (google-genai, `GEMINI_API_KEY`) powers study generation. **OpenAI** (`OPENAI_API_KEY`, default model `gpt-4o-mini`) powers the chat feature. Both are configured via `app.core.config`.
+## Where things go
+
+- **New block type** → schema in `canvas/schemas.py` (union member) + renderer file in `features/study/blocks/` + registry entry + Composer guidance line. Schema test + renderer test.
+- **New SSE event kind** → backend event union + `make gen-events` (never hand-edit TS event types) + reducer case + fixture.
+- **New route** → domain `router.py` (HTTP only) → `service.py` (logic, returns schemas) → mounted in `main.py`. Mutating commands carry a client idempotency key (spec §4.6).
+- **New setting** → `core/config.py` + `.env.example` in the same commit.
+- **New agent behavior** → tools call services through `deps`; prompt text lives in `agents/*/`, doctrine-derived parts in `agents/doctrine/`.
+- **New DB query** → explicit read-model query with a named owner; check the spec §4.2 index plan before adding an index.
 
 ## Conventions
 
-**Frontend**
+- Routers = HTTP concerns only; services = business logic + direct `AsyncSession`; domain exceptions from `core/exceptions.py`, never raw HTTPException in services. No repository pattern.
+- `get_db` auto-commits for plain HTTP routes only — the run loop owns its own short transactions (spec §4.5).
+- **No per-row queries — an N+1 is a review-blocking defect.** No lazy ORM loads.
+- **Pydantic AI DI:** agents are module-level stateless singletons; all per-run state (services, run_id, cancellation, event emitter) arrives via the deps dataclass through `RunContext`. Tools never import services directly.
+- **Logging:** no `print()`, ever. Logfire spans/logs with `study_id`/`run_id`/`role` attributes where owned.
+- **Dependencies:** uv-managed, locked. A new dependency requires a one-line justification in the commit body.
+- **Migrations:** autogenerate → hand-review → never edit after commit; one head at all times. `alembic/versions/` excluded from ruff.
+- Typing: full annotations; pyright must pass; `# type: ignore` requires a reason on the same line.
+- Frontend: `@/` imports; **token-only colors** (the design tokens in `globals.css` are canonical — carried from v1, do not restyle); CSS-first responsive, mobile-first utilities; no CSS files beyond `globals.css`; `rem` units, `dvh` for full-height.
+- Module hygiene (soft): a module past ~400 lines or a component past ~80 lines of JSX should propose a split.
+- **Language:** code, identifiers, comments, commits, docs, UI chrome — English. The content the agent teaches the learner — the learner's language. Never mix these up.
+- Commits: conventional (`feat:`, `fix:`, `chore:`, …), no Co-Authored-By.
 
-- All imports use `@/` alias (`@/components/ui/button`, `@/lib/utils`)
-- Semantic colors (green/amber/red/cyan) only in callouts, badges, and status indicators.
-- Border-radius: `8px` for inputs/small cards, `10-12px` for large cards/panels. Smaller inline elements (badges, toggles) may use `4-6px`.
-- UI language is English.
-- Component organization:
-  - `src/components/ui/` — shadcn/ui primitives only (button, input, dialog, etc.). No app logic.
-  - `src/components/` — shared app-level components used across multiple pages (sidebar, breadcrumb, file-upload, etc.).
-  - `src/pages/` — one file per route. Thin orchestrators that compose components and hooks — minimal logic.
-  - `src/features/<domain>/` — domain-specific components grouped by feature (e.g., `features/study/blocks/`, `features/study/chat/`, `features/library/`). Mirrors the backend's domain-first layout.
-  - `src/hooks/` — shared custom hooks. Feature-specific hooks live inside their feature folder.
-  - `src/lib/` — pure utilities, API client, constants.
-- Extract a component when it has its own state, is reused, or exceeds ~80 lines of JSX. Each study block renderer (e.g., `TextBlock`, `CalloutBlock`, `DiagramBlock`) gets its own file under `features/study/blocks/`.
-- CSS & Responsiveness:
-  - **CSS-first**: all responsive behavior that is purely visual (show/hide, reflow, spacing) must be done with Tailwind classes — never JS. Use `hidden md:block`, `flex-col md:flex-row`, etc.
-  - **Mobile-first**: the unsuffixed Tailwind classes are the mobile base. Add complexity upward with `sm:`, `md:`, `lg:`. Never write desktop-first and override down.
-  - **Container queries**: use Tailwind v4 `@container` utilities when a component's layout should adapt to its parent's width, not the viewport (e.g., study blocks or cards reused in different layout zones).
-  - **JS for structural changes only**: use a `useMediaQuery` hook only when the DOM tree itself must differ between breakpoints (e.g., `<MobileDrawer>` vs `<DesktopSidebar>`). Hiding via `display: none` still downloads and renders the component — prefer conditional rendering when the hidden tree is heavy.
-  - **Units**: use `rem` for typography and spacing. Use `dvh` (dynamic viewport height) instead of `vh` for full-screen layouts — this avoids the mobile address-bar overlap issue. Avoid fixed `px` except for borders and fine details.
-  - **Media**: images and videos must be fluid by default (`max-w-full h-auto`).
-  - **No separate CSS files**: all styles live in Tailwind classes in JSX. No CSS Modules, no CSS-in-JS, no global stylesheets beyond `globals.css` (Tailwind base/reset).
-- Colors & theming:
-  - **Token-only colors in JSX**: every color must reference a Tailwind token — never use raw `rgba()`, `#hex`, or `var(--*)` in arbitrary brackets.
-  - **Default theme**: define CSS vars in `:root` in `globals.css`.
-  - **Additional themes**: define vars under a class selector (e.g., `.light`) — enables Tailwind's `@custom-variant` to work with class-prefixed utilities.
-  - **Single source of truth**: all color values live in `globals.css`. Tailwind tokens wired via `@theme inline`.
-  - **Adding a new theme**: define CSS vars under a class selector, add `@custom-variant` for Tailwind v4 compatibility.
+## Documentation standard
 
-**Backend**
+- A comment must state something the code cannot: an invariant, a constraint, a non-obvious why, or a spec reference (`# §4.3: commit-before-emit — do not reorder`). Never what the next line does.
+- Deletion test: if removing the comment loses nothing, remove it.
+- Banned: narration comments, banner comments, commented-out code, TODO without an issue number.
+- Expected density: **most functions have zero comments.** A genuinely tricky one has one or two.
+- Python docstrings: one imperative line, only where name + signature don't already say it. No Args/Returns/Raises sections when typing covers them.
+- Frontend: types are the documentation; JSDoc only for non-obvious contracts.
+- Comment slop is a **review-blocking defect** — same tier as an N+1.
 
-- Domain layer responsibilities: `router.py` handles HTTP concerns (status codes, request parsing) and delegates to the service — no business logic. `service.py` contains all business logic, DB queries, and returns Pydantic response schemas. `schemas.py` defines request/response models. `models.py` defines SQLAlchemy ORM models.
-- Cross-module SQLAlchemy model imports use `TYPE_CHECKING` guard to avoid circular imports (see `folders/models.py` and `studies/models.py`).
-- `alembic/versions/` is excluded from ruff — never hand-edit migration files.
-- Raise domain exceptions from `app.core.exceptions` — never generic HTTP exceptions directly in services. Existing types: `NotFoundError`, `BadRequestError`, `FileTooLargeError`, `UnsupportedFileTypeError`, `GenerationError`. Add new types there if needed and wire a handler in `main.py`.
-- Services access the DB directly via SQLAlchemy `AsyncSession` — no repository pattern.
-- `get_db` dependency (from `app.core.database`) auto-commits on success and auto-rollbacks on exception — don't add manual commit/rollback in services.
-- Config via pydantic-settings: env vars loaded from `.env`, accessed via `settings` singleton from `app.core.config`. Never hardcode config values.
-- Each domain's `router` is mounted in `app/main.py` with its own prefix. New domains must be wired there.
-- Generated content language is user-configurable.
-- Chat responses are streamed via SSE (`event: token` / `event: done` / `event: error`). The chat service takes a `block_id` to optionally focus the AI on a specific block — this is injected as a `BLOCK_FOCUS_ADDENDUM` into the system prompt.
+## Testing standard
 
-**Testing**
+- Backend: pytest against **real Postgres** (fixtures in `conftest.py`) — SQLAlchemy is never mocked.
+- **`pydantic_ai.models.ALLOW_MODEL_REQUESTS = False` in conftest — tests never call a real LLM provider.** Agent behavior via `FunctionModel` (scripted turns + tool calls); `TestModel` for wiring checks only.
+- Layers: schema constraint tests · service behavior tests (the bulk) · endpoint contract tests (httpx: status codes, idempotency, problem-details) · `tests/seam/` protocol suite with **golden stream fixtures shared with the frontend reducer tests**.
+- Frontend: Vitest + RTL co-located; RTL queries only; MSW for HTTP. Priority: stream reducer fixtures → block renderer tests → interaction flows.
+- Every work order pre-names the tests that define done. Every bug found later gets a regression test **before** its fix. Coverage is measured, never gated.
 
-- Write tests after every new feature, before committing.
-- Backend: `backend/tests/`. Use `db_session`/`client` fixtures from `conftest.py` — tests hit a real PostgreSQL test DB, never mock SQLAlchemy. Run with `make backend-test`.
-- Frontend: Vitest + React Testing Library. Test files co-located as `component-name.test.tsx` next to source. Use RTL queries (`getByRole`, `getByText`) — never querySelector or implementation details. Run with `make frontend-test`.
+## Behavioral guidelines
 
-**Git**
+**1. Think before coding.** State assumptions; if multiple interpretations exist, present them; if something is unclear or contradicts the spec, stop and ask — don't pick silently.
 
-- Conventional commits (`feat:`, `fix:`, `chore:`, etc.).
-- One branch per issue (`feature/issue-N-short-description`).
+**2. Simplicity first.** Minimum code that solves the problem. No speculative features, abstractions for single-use code, or configurability nobody asked for. If 200 lines could be 50, rewrite.
 
-## Self-improvement
+**3. Surgical changes.** Touch only what the task requires. Don't improve adjacent code or reformat. Match existing style. Remove only orphans your own change created.
 
-After a coding session, if a repeated mistake or a validated pattern revealed a missing convention, propose adding it to this file. Only add what would actually prevent future errors — not obvious things.
+**4. Goal-driven execution.** Success criteria are the work order's DoD; run the commands, make them pass, report honestly — failures included.
 
-# Behavioral guidelines
+## Maintenance contract
 
-## 1. Think Before Coding
-
-**Don't assume. Don't hide confusion. Surface tradeoffs.**
-
-Before implementing:
-
-- State your assumptions explicitly. If uncertain, ask.
-- If multiple interpretations exist, present them - don't pick silently.
-- If a simpler approach exists, say so. Push back when warranted.
-- If something is unclear, stop. Name what's confusing. Ask.
-
-## 2. Simplicity First
-
-**Minimum code that solves the problem. Nothing speculative.**
-
-- No features beyond what was asked.
-- No abstractions for single-use code.
-- No "flexibility" or "configurability" that wasn't requested.
-- No error handling for impossible scenarios.
-- If you write 200 lines and it could be 50, rewrite it.
-
-Ask yourself: "Would a senior engineer say this is overcomplicated?" If yes, simplify.
-
-## 3. Surgical Changes
-
-**Touch only what you must. Clean up only your own mess.**
-
-When editing existing code:
-
-- Don't "improve" adjacent code, comments, or formatting.
-- Don't refactor things that aren't broken.
-- Match existing style, even if you'd do it differently.
-- If you notice unrelated dead code, mention it - don't delete it.
-
-When your changes create orphans:
-
-- Remove imports/variables/functions that YOUR changes made unused.
-- Don't remove pre-existing dead code unless asked.
-
-The test: Every changed line should trace directly to the user's request.
-
-## 4. Goal-Driven Execution
-
-**Define success criteria. Loop until verified.**
-
-Transform tasks into verifiable goals:
-
-- "Add validation" → "Write tests for invalid inputs, then make them pass"
-- "Fix the bug" → "Write a test that reproduces it, then make it pass"
-- "Refactor X" → "Ensure tests pass before and after"
-
-For multi-step tasks, state a brief plan:
-
-```
-1. [Step] → verify: [check]
-2. [Step] → verify: [check]
-3. [Step] → verify: [check]
-```
-
-Strong success criteria let you loop independently. Weak criteria ("make it work") require constant clarification.
-
-## Agent skills
-
-### Issue tracker
-
-Issues live in the `estefanotuyama/nebula` GitHub repository, managed via the `gh` CLI. See `docs/agents/issue-tracker.md`.
-
-### Triage labels
-
-Default canonical labels — `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
-
-### Domain docs
-
-Single-context — one `CONTEXT.md` at the repo root, ADRs under `docs/adr/`. See `docs/agents/domain.md`.
+This file describes the **present**, never history. A change that alters commands, the architecture map, "where things go", or a convention updates this file **in the same commit** — that is part of the definition of done and gets checked in verification. Keep it lean: no changelog entries, no duplicated spec content.
