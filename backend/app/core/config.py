@@ -29,7 +29,6 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    app_environment: str = "development"
     database_url: str = "postgresql+asyncpg://postgres:postgres@localhost:5432/nebula"
     test_database_url: str = "postgresql+asyncpg://postgres:postgres@localhost:5432/nebula_test"
     logfire_token: str = ""

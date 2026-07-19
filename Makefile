@@ -1,4 +1,4 @@
-.PHONY: bdev fdev backend-up backend-migrate backend-test frontend-test frontend-typecheck lint ruff typecheck gen-events check-gen-events verify
+.PHONY: bdev fdev backend-up backend-migrate backend-test frontend-test frontend-typecheck lint ruff typecheck gen-events check-gen-events verify seed reset-db gen-fixtures
 
 bdev:
 	cd backend && uv run uvicorn app.main:app --reload --port 8031
@@ -37,3 +37,12 @@ check-gen-events: gen-events
 	git diff --exit-code -- backend/app/runs/study_stream_event.schema.json frontend/src/lib/stream/events.generated.ts
 
 verify: check-gen-events ruff typecheck backend-test frontend-typecheck lint frontend-test
+
+seed:
+	cd backend && uv run python scripts/seed_dev_data.py
+
+reset-db:
+	cd backend && uv run python scripts/reset_db.py && uv run alembic upgrade head
+
+gen-fixtures:
+	cd backend && uv run python -m tests.seam.generate_fixtures

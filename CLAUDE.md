@@ -20,7 +20,8 @@ Conversational learning product: an agent (the Tutor) teaches on a live canvas b
 | Frontend lint | `make lint` |
 | **Everything** | `make verify` (lint, type checks, and tests) |
 | Regenerate TS event types | `make gen-events` (`make check-gen-events` = drift check, in CI and verify) |
-| Seed / reset dev data | `make seed` / `make reset-db` *(from phase 13)* |
+| Regenerate golden stream fixtures | `make gen-fixtures` (drift-guarded by the seam suite) |
+| Seed / reset dev data | `make seed` (one Topic + Study + synthetic deck) / `make reset-db` (drop+recreate DB, clear assets, migrate) |
 
 After backend changes: `make ruff && make typecheck && make backend-test`. After frontend changes: `make frontend-typecheck && make lint && make frontend-test`.
 
