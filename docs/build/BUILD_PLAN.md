@@ -13,7 +13,7 @@ Run via `/phase` (`.claude/commands/phase.md`), or manually:
    - **Diff traceability:** every changed file maps to the deliverables list; zero out-of-scope edits.
    - **Test honesty:** read the tests — they must assert the real contract (the pre-named tests in the work order), not be shaped to pass.
    - **Standards:** comment slop, CLAUDE.md truth, `.env.example` currency — all review-blocking (see CLAUDE.md).
-4. Findings go back into the **same codex session**: `codex exec resume <session-id> "<findings>"`. After ~2 failed fix rounds, or if the session is visibly confused, abandon it: fold the findings into the work order and start a fresh session (escalate the model per the policy below).
+4. Findings go back into the **same codex session**: `codex exec -m <model> -c model_reasoning_effort=xhigh --sandbox workspace-write resume <session-id> "<findings>"`. **Always pin the model flags — `resume` does NOT inherit the session's model** (it silently falls back to the user's codex config default; verified 2026-07-19). Flags go on `exec`, before `resume`. After ~2 failed fix rounds, or if the session is visibly confused, abandon it: fold the findings into the work order and start a fresh session (escalate the model per the policy below).
 5. Green → the driver commits (`type: summary` conventional commits, files split logically, no Co-Authored-By), pushes, waits for CI green.
 6. Update this file: status, commit hash(es), session id, deviations. Stop — one phase per invocation.
 
@@ -33,7 +33,7 @@ Run via `/phase` (`.claude/commands/phase.md`), or manually:
 | # | Phase | Model | Status | Session | Commit(s) | Notes |
 |---|-------|-------|--------|---------|-----------|-------|
 | – | Pre-0: driver setup (checklist below) | driver | done | – | 7ea4017, 58f0fba, 15323c1 | v1 branch + v1-final tag at 2e94ffc |
-| 0 | Scaffold & repo mechanics | terra | pending | | | |
+| 0 | Scaffold & repo mechanics | terra | **done** | 019f783b-b618-73d2-8563-054f57a5f985 | 7eac5de, 5ecd167, b9c536d, acd7222 | 3 fix rounds, CI green 2026-07-19. Sandbox had no network/Docker: driver ran uv sync / npm install / Postgres / DoD itself — expect the same every phase. Placeholder `.env` lives at `backend/.env` (config reads it relative to `backend/`). |
 | 1 | Schema, migrations & constraint suite | terra | pending | | | |
 | 2 | Patch engine & event log core | **sol** | pending | | | |
 | 3 | Streaming protocol & run infrastructure | **sol** | pending | | | |
@@ -80,4 +80,7 @@ Checkpoint items are **not** part of any phase's DoD — phases close on their p
 
 *(newest first — every improvisation, spec conflict, or scope change lands here with a date)*
 
+- 2026-07-19 (phase 0, round 3): CI caught what local verify didn't — `make verify` lacked frontend tsc. Fixed: `make frontend-typecheck` added to verify (verify must stay a superset of CI); `vitest.config.ts` split from `vite.config.ts` (Vite 6/Vitest 2 type conflict). Also: `logfire[pydantic-ai]` extra doesn't exist in logfire 4.37 — pyproject uses `logfire[fastapi,httpx,sqlalchemy]`; pydantic-ai instrumentation is in the base SDK.
+- 2026-07-19 (phase 0, verification): the spec §6.1 table wrote two fallback ids bare (`gpt-5.4-nano`, `gemini-3.1-flash-lite`), violating its own "explicit model ids only" rule — a bare Gemini id would infer the wrong provider in pydantic-ai. Driver ruling, written into the spec: `openai:gpt-5.4-nano`, `google:gemini-3.1-flash-lite`.
+- 2026-07-19 (phase 0): implementer stopped on two §6.1 ambiguities (correct behavior). Driver rulings, written into the spec table: Tutor effort defaults to `none` (`low` env-overridable — the row's own TTFT rationale decides it); Illustrator explicit model string is `zai:glm-5.2` (pydantic-ai 2.13.x has a dedicated Z.AI class per the market scan; Z.ai direct ids are lowercase).
 - 2026-07-18 (pre-0): `.gitignore` ignored `.claude` wholesale, blocking the checklist's requirement to commit `.claude/commands/`; changed to `.claude/*` + `!.claude/commands/`. No other setup deviations.

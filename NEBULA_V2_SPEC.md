@@ -549,12 +549,12 @@ Vitest + RTL, co-located (v1 convention). The stream reducer's fixture suite is 
 
 | Role | Default | Settings | Fallback | Why |
 | --- | --- | --- | --- | --- |
-| Tutor | `openai:gpt-5.6-luna` ($1/$6, cache-read $0.10) | effort `none`/`low` | `google:gemini-3.5-flash` (thinking `minimal`) | best measured cheap orchestrator (agentic composite 84.1); true reasoning-off for TTFT; strict outputs for quick blocks |
+| Tutor | `openai:gpt-5.6-luna` ($1/$6, cache-read $0.10) | effort `none` default (`low` env-overridable) | `google:gemini-3.5-flash` (thinking `minimal`) | best measured cheap orchestrator (agentic composite 84.1); true reasoning-off for TTFT; strict outputs for quick blocks |
 | Composer | `openai:gpt-5.6-luna` | effort `low`; strict schemas on the patch tool | `google:gemini-3.5-flash` (thinking `low`) | constrained decoding (<0.1% schema failure) exactly where the v1 scar lives; the Gemini fallback carries the only *verified* pt-BR signal in the scan |
 | Planner | `deepseek:deepseek-v4-pro` ($0.435/$0.87) | thinking on, effort `max` | `google:gemini-3.5-flash` (thinking `high`) | reasoning-heavy, rare, latency-tolerant, human-reviewed artifact — the safe home for the cheapest strong reasoner |
-| Illustrator | GLM-5.2 (Z.ai direct) | effort `high` | `google:gemini-3.5-flash` | measured best-in-class SVG (outclasses GPT-5.6 and Claude Fable 5 in Willison's tests); async role contains the risk; MIT weights |
-| Compactor | `deepseek:deepseek-v4-flash` ($0.14/$0.28) | thinking off | `gpt-5.4-nano` | plain model call, no tools — DeepSeek's weak agentic scores are irrelevant here; strongest summarizer at nano-class price |
-| SourceDigest | `deepseek:deepseek-v4-flash` | thinking off | `gemini-3.1-flash-lite` | 1M ctx, best-in-family multilingual; digest errors propagate silently into teaching, so the eval suite includes a digest-vs-deck golden check |
+| Illustrator | `zai:glm-5.2` (Z.ai direct; pydantic-ai's dedicated Z.AI class) | effort `high` | `google:gemini-3.5-flash` | measured best-in-class SVG (outclasses GPT-5.6 and Claude Fable 5 in Willison's tests); async role contains the risk; MIT weights |
+| Compactor | `deepseek:deepseek-v4-flash` ($0.14/$0.28) | thinking off | `openai:gpt-5.4-nano` | plain model call, no tools — DeepSeek's weak agentic scores are irrelevant here; strongest summarizer at nano-class price |
+| SourceDigest | `deepseek:deepseek-v4-flash` | thinking off | `google:gemini-3.1-flash-lite` | 1M ctx, best-in-family multilingual; digest errors propagate silently into teaching, so the eval suite includes a digest-vs-deck golden check |
 
 Why DeepSeek does not hold Tutor/Composer *by default*: those are the two latency-sensitive, schema-strict roles where product feel dies first, and exactly where its measurements are weakest — v4-flash agentic composite 49.1, v4-pro 59.1 with ~87% first-attempt tool-call success under Pydantic AI (vs Luna's 84.1 plus constrained decoding), pt-BR rated "strong, with light review" (EN/ZH-optimized). Honest market tension: v4-pro has the *highest* agentic-app adoption on OpenRouter (34 apps) — the market loves it for cheap, retry-tolerant background agents, which our interactive validated-patch pipeline is not.
 
