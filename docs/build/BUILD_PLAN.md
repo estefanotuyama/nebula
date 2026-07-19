@@ -1,0 +1,83 @@
+# Nebula v2 — Build Plan
+
+**This file is the build's state tracker and driver protocol.** Any session — human or agent, before or after a context compaction — resumes the build by reading this file first. `NEBULA_V2_SPEC.md` is the constitution; the work orders (`phase-*.md`) point into it and never restate its contracts. On any conflict: the spec wins, and the conflict gets reported, never improvised around.
+
+## The driver loop (one phase per invocation)
+
+Run via `/phase` (`.claude/commands/phase.md`), or manually:
+
+1. Read this file. The next phase = the first row not `done`. If a row is `implementing`/`verifying`, resume it where its notes say.
+2. Launch the implementer: `codex exec` with the preamble below + the phase's work order. Record the session id in the phase table.
+3. Verify — four standard checks plus the work order's phase-specific checklist:
+   - **DoD fresh:** re-run every definition-of-done command yourself.
+   - **Diff traceability:** every changed file maps to the deliverables list; zero out-of-scope edits.
+   - **Test honesty:** read the tests — they must assert the real contract (the pre-named tests in the work order), not be shaped to pass.
+   - **Standards:** comment slop, CLAUDE.md truth, `.env.example` currency — all review-blocking (see CLAUDE.md).
+4. Findings go back into the **same codex session**: `codex exec resume <session-id> "<findings>"`. After ~2 failed fix rounds, or if the session is visibly confused, abandon it: fold the findings into the work order and start a fresh session (escalate the model per the policy below).
+5. Green → the driver commits (`type: summary` conventional commits, files split logically, no Co-Authored-By), pushes, waits for CI green.
+6. Update this file: status, commit hash(es), session id, deviations. Stop — one phase per invocation.
+
+## Implementer policy
+
+- Default: `codex exec` with `gpt-5.6-terra`, reasoning effort `xhigh`.
+- **Sol phases — 2, 3, 5** run on `gpt-5.6-sol` xhigh (protocol-subtle: the patch engine, the streaming protocol, the live seam).
+- Escalation: a phase Terra cannot land in two fix rounds re-runs on Sol xhigh with the findings folded in.
+- The implementer never commits. The driver commits after verification passes.
+
+## Codex preamble (prepend verbatim to every phase launch)
+
+> You are implementing one phase of Nebula v2. Read, in order: `CLAUDE.md`, your work order (path given below), and the spec sections the work order lists in `NEBULA_V2_SPEC.md`. Rules: the spec is normative — if the work order or the existing code contradicts it, or anything is ambiguous, STOP and report the conflict; do not improvise around it. Touch only files covered by the deliverables list. Follow CLAUDE.md's conventions, documentation standard, and testing standard exactly. Run the definition-of-done commands yourself before reporting. Tests must never call a real LLM provider (`ALLOW_MODEL_REQUESTS = False` is set in conftest and must stay). Do NOT commit. End your run with: what you built, any deviations, and the DoD command output.
+
+## Phase table
+
+| # | Phase | Model | Status | Session | Commit(s) | Notes |
+|---|-------|-------|--------|---------|-----------|-------|
+| – | Pre-0: driver setup (checklist below) | driver | pending | – | | |
+| 0 | Scaffold & repo mechanics | terra | pending | | | |
+| 1 | Schema, migrations & constraint suite | terra | pending | | | |
+| 2 | Patch engine & event log core | **sol** | pending | | | |
+| 3 | Streaming protocol & run infrastructure | **sol** | pending | | | |
+| 4 | Frontend stream layer & minimal shell | terra | pending | | | |
+| 5 | The seam, live (minimal Tutor + Composer) | **sol** | pending | | | |
+| 6 | Full block catalog & renderers | terra | pending | | | |
+| 7 | Interactions & block-pinned chat | terra | pending | | | |
+| 8 | Tutor completion: tools, projection, memory | terra | pending | | | |
+| 9 | Planner, Plans, Topics & adoption | terra | pending | | | |
+| 10 | Illustrator & illustration jobs | terra | pending | | | |
+| 11 | Sources: parser, ingestion, grounding | terra | pending | | | |
+| 12 | Compactor, library polish & soft delete | terra | pending | | | |
+| 13 | Hardening, latency, dev ergonomics, README | terra | pending | | | |
+
+## Pre-phase-0 driver checklist (no codex involved)
+
+**Fresh-session warning:** until this checklist runs, the repo-root `CLAUDE.md` is **v1's and stale** — ignore it; this file and the spec govern. The checklist replaces it.
+
+- [ ] In the nebula repo: `git branch v1 && git tag v1-final` — v1 preserved; master becomes v2 land.
+- [ ] Install `docs/build/CLAUDE_V2.md` as the repo-root `CLAUDE.md` (replacing v1's) and create root `AGENTS.md` containing exactly: `All agent instructions live in CLAUDE.md — read it before doing anything.`
+- [ ] Commit the definition package (spec §7, docs/build/, .claude/commands/, CLAUDE.md, AGENTS.md).
+
+**Inputs only Estéfano can supply:**
+
+- [ ] `.env` with **placeholder** provider keys — the app must boot with them; the build makes **zero real LLM calls**. Real keys appear only at the human-present checkpoints below.
+- [ ] The v1 teaching doctrine (~7.3k words) — phase 8's projection source. If it exists as a document, drop it at `docs/teaching-doctrine-v1.md`; otherwise the driver mines the `v1` branch and stops only if it's genuinely too thin.
+
+## Real-provider checkpoints (human present — the only place real keys and real spend exist)
+
+The build itself is provider-free: `ALLOW_MODEL_REQUESTS = False` in tests, `FAKE_MODEL=1` for every autonomous smoke. Everything that needs a real model call is batched here and run by Estéfano + driver together (each checkpoint is a handful of study turns — cents):
+
+- **Checkpoint A — after phase 5 (gates EXP-1):** the real seam smoke ("explain X" → streamed composition, mid-composition reload/replay, TTFT sanity) and the §6.1 Composer-vs-Gemini fallback check. Keys: OpenAI + Google.
+- **Checkpoint B — after phase 10:** memory persisting across studies (phase 8), the deep-goal plan flow (phase 9), a real GLM-5.2 illustration + forced-failure degrade (phase 10). Keys add: DeepSeek, Z.ai.
+- **Checkpoint C — after phase 13:** the latency harness run for real numbers (§4.8 targets), a real slides study with whatever deck Estéfano picks that day (phase 11), a long-study compaction feel-check (phase 12). Then the stop-condition review.
+
+Checkpoint items are **not** part of any phase's DoD — phases close on their provider-free DoD; checkpoints get checked off here when run.
+
+## Milestones between phases
+
+- **After phase 5 (seam green): EXP-1 unlocks** — config-swap to `deepseek-v4-pro` (Tutor thinking off, Composer strict) and a week of real studying, per spec §6.1. Real use, not a build phase; later phases proceed in parallel.
+- **After phase 13:** stop-condition review against spec §7.4.
+
+## Deviations log
+
+*(newest first — every improvisation, spec conflict, or scope change lands here with a date)*
+
+- none yet
