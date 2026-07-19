@@ -1,7 +1,11 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { ChevronRight } from "lucide-react";
 
+import { PlanStatusIcon } from "@/components/PlanStatusIcon";
 import { createTopicStudy, getTopic, startTopicLesson } from "@/lib/api";
 import { navigate } from "@/lib/navigation";
+
+import type { TopicPlanItem, TopicStudy } from "@/features/study/types";
 
 type TopicPageProps = {
   topicId: string;
@@ -19,14 +23,36 @@ export function TopicPage({ topicId }: TopicPageProps) {
   });
 
   if (topic.isLoading) {
-    return <main aria-label="Topic" className="min-h-dvh bg-bg px-6 py-12 text-fg-muted">Loading topic…</main>;
+    return (
+      <main aria-label="Topic" className="min-h-full px-8 py-10 text-fg">
+        <div className="mx-auto max-w-5xl">
+          <div className="h-9 w-64 animate-pulse rounded-md bg-surface-2" />
+          <div className="mt-3 h-4 w-96 max-w-full animate-pulse rounded bg-surface-2" />
+          <div className="mt-8 grid grid-cols-1 gap-4 lg:grid-cols-[5fr_3fr]">
+            <SkeletonCard />
+            <SkeletonCard />
+          </div>
+        </div>
+      </main>
+    );
   }
   if (topic.isError || topic.data === undefined) {
-    return <main aria-label="Topic" className="min-h-dvh bg-bg px-6 py-12 text-warning">Topic unavailable.</main>;
+    return (
+      <main aria-label="Topic" className="min-h-full px-8 py-10">
+        <p className="mx-auto max-w-5xl text-sm text-warning" role="alert">
+          This topic could not be loaded. Try again.
+        </p>
+      </main>
+    );
   }
 
-  const plan = topic.data.accepted_plan;
-  const nextItem = plan?.items.find((item) => item.id === topic.data.next_plan_item_id) ?? null;
+  const data = topic.data;
+  const plan = data.accepted_plan;
+  const nextItem = plan?.items.find((item) => item.id === data.next_plan_item_id) ?? null;
+  const covered = plan?.items.filter((item) => item.state === "covered").length ?? 0;
+  const total = plan?.items.length ?? 0;
+  const launchingId = launchLesson.isPending ? launchLesson.variables : undefined;
+
   const openItem = (planItemId: string, studyId: string | null) => {
     if (studyId !== null) {
       navigate(`/studies/${studyId}`);
@@ -36,104 +62,194 @@ export function TopicPage({ topicId }: TopicPageProps) {
   };
 
   return (
-    <main aria-label="Topic" className="min-h-dvh bg-bg px-6 py-12 text-fg">
-      <section className="mx-auto max-w-4xl">
-        <button className="text-sm font-medium text-brand hover:text-brand-strong" onClick={() => navigate("/")} type="button">
-          Home
-        </button>
-        <div className="mt-5 flex flex-wrap items-start justify-between gap-5">
-          <div>
-            <p className="text-xs font-medium uppercase tracking-[0.18em] text-brand">Topic</p>
-            <h1 className="mt-2 font-heading text-5xl tracking-tight">{topic.data.name}</h1>
-            <p className="mt-3 max-w-2xl text-fg-secondary">{topic.data.goal}</p>
+    <main aria-label="Topic" className="min-h-full px-8 py-10 text-fg">
+      <div className="mx-auto max-w-5xl">
+        <header className="flex flex-wrap items-start justify-between gap-5">
+          <div className="min-w-0">
+            <h1 className="serif text-[2rem] leading-tight sm:text-[2.125rem]">{data.name}</h1>
+            <p className="mt-2 line-clamp-2 max-w-2xl text-fg-secondary">{data.goal}</p>
           </div>
-          <button
-            className="rounded-md border border-edge bg-surface px-4 py-2 text-sm font-medium text-fg hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-60"
-            disabled={createStudy.isPending}
-            onClick={() => createStudy.mutate()}
-            type="button"
-          >
-            {createStudy.isPending ? "Creating…" : "+ New study"}
-          </button>
-        </div>
-        {createStudy.isError ? <p className="mt-3 text-sm text-warning" role="alert">Couldn’t create the study. Please try again.</p> : null}
-        {plan === null ? (
-          <section className="mt-10 rounded-lg bg-surface px-5 py-5">
-            <h2 className="font-heading text-2xl">No plan yet</h2>
-            <p className="mt-2 text-fg-secondary">Start a Study to shape this Topic’s learning path.</p>
-          </section>
-        ) : (
-          <section className="mt-10 rounded-lg bg-surface px-5 py-5">
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <div>
-                <p className="text-xs font-medium uppercase tracking-wide text-brand">Learning plan</p>
-                <h2 className="mt-1 font-heading text-3xl">{plan.title}</h2>
-                <p className="mt-2 max-w-2xl text-fg-secondary">{plan.overview}</p>
-              </div>
-              {nextItem === null ? null : (
-                <button
-                  className="rounded-md bg-brand px-4 py-2 text-sm font-medium text-bg-deep disabled:cursor-not-allowed disabled:opacity-60"
-                  disabled={launchLesson.isPending}
-                  onClick={() => openItem(nextItem.id, nextItem.study_id)}
-                  type="button"
-                >
-                  {launchLesson.isPending ? "Starting…" : `Continue: ${nextItem.title}`}
-                </button>
-              )}
+          <div className="flex shrink-0 items-center gap-2">
+            <button
+              className="rounded-lg border border-edge px-3 py-1.5 text-sm text-fg-secondary transition-colors hover:bg-surface hover:text-fg disabled:cursor-not-allowed disabled:opacity-60"
+              disabled={createStudy.isPending}
+              onClick={() => createStudy.mutate()}
+              type="button"
+            >
+              New study
+            </button>
+            {nextItem === null ? null : (
+              <button
+                className="rounded-lg bg-fg px-3 py-1.5 text-sm font-medium text-bg-deep transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+                disabled={launchingId === nextItem.id}
+                onClick={() => openItem(nextItem.id, nextItem.study_id)}
+                type="button"
+              >
+                {launchingId === nextItem.id ? "Starting…" : `Continue: ${truncate(nextItem.title, 28)}`}
+              </button>
+            )}
+          </div>
+        </header>
+        {createStudy.isError ? (
+          <p className="mt-3 text-sm text-warning" role="alert">
+            The study could not be created. Try again.
+          </p>
+        ) : null}
+
+        {plan === null ? null : (
+          <div className="mt-8">
+            <div className="h-0.5 w-full overflow-hidden rounded-full bg-surface-3">
+              <div className="h-full bg-fg" style={{ width: `${total === 0 ? 0 : (covered / total) * 100}%` }} />
             </div>
-            {launchLesson.isError ? <p className="mt-3 text-sm text-warning" role="alert">Couldn’t start the lesson. Please try again.</p> : null}
-            <ol className="mt-7 space-y-3">
-              {plan.items.map((item) => (
-                <li className="rounded-md bg-bg px-4 py-4" key={item.id}>
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div>
-                      <p className="font-medium text-fg">{item.title}</p>
-                      <p className="mt-1 text-sm text-fg-secondary">{item.objective}</p>
-                    </div>
-                    <span className="text-sm text-fg-muted">{stateLabel(item.state, item.id === nextItem?.id)}</span>
-                  </div>
-                  <button
-                    className="mt-3 text-sm font-medium text-brand hover:text-brand-strong"
-                    disabled={launchLesson.isPending}
-                    onClick={() => openItem(item.id, item.study_id)}
-                    type="button"
-                  >
-                    {item.study_id === null ? "Start this lesson" : "Open study"}
-                  </button>
-                </li>
-              ))}
-            </ol>
-          </section>
+            <p className="mt-2 text-right text-[13px] text-fg-muted">
+              {covered} of {total} covered
+            </p>
+          </div>
         )}
-        <section className="mt-10">
-          <h2 className="font-heading text-2xl">Studies</h2>
-          {topic.data.studies.length === 0 ? <p className="mt-3 text-fg-muted">No Studies yet.</p> : null}
-          <ul className="mt-3 space-y-2">
-            {topic.data.studies.map((study) => (
-              <li key={study.id}>
+
+        <div className="mt-8 grid grid-cols-1 gap-4 lg:grid-cols-[5fr_3fr]">
+          <section className="rounded-xl border border-edge-faint bg-surface p-5">
+            {plan === null ? (
+              <div>
+                <p className="text-sm font-medium text-fg">No plan yet</p>
+                <p className="mt-1 text-[13px] text-fg-muted">
+                  Start a study to shape this topic&rsquo;s learning path.
+                </p>
                 <button
-                  className="w-full rounded-md bg-surface px-4 py-3 text-left hover:bg-surface-2"
-                  onClick={() => navigate(`/studies/${study.id}`)}
+                  className="mt-4 rounded-lg border border-edge px-3 py-1.5 text-sm text-fg-secondary transition-colors hover:bg-surface-2 hover:text-fg disabled:cursor-not-allowed disabled:opacity-60"
+                  disabled={createStudy.isPending}
+                  onClick={() => createStudy.mutate()}
                   type="button"
                 >
-                  <p>{study.title}</p>
-                  <p className="mt-1 text-sm text-fg-muted">Last active {new Date(study.last_activity_at).toLocaleDateString()}</p>
+                  Start a study
                 </button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      </section>
+              </div>
+            ) : (
+              <>
+                <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-fg-faint">Learning plan</p>
+                <p className="mt-1 text-sm font-medium text-fg">{plan.title}</p>
+                <p className="mt-1 line-clamp-2 text-[13px] text-fg-muted">{plan.overview}</p>
+                <ul className="mt-4 divide-y divide-edge-faint">
+                  {plan.items.map((item) => (
+                    <PlanRow
+                      isNext={item.id === nextItem?.id}
+                      item={item}
+                      key={item.id}
+                      onOpen={() => openItem(item.id, item.study_id)}
+                      starting={launchingId === item.id}
+                    />
+                  ))}
+                </ul>
+                {launchLesson.isError ? (
+                  <p className="mt-3 text-sm text-warning" role="alert">
+                    The lesson could not be started. Try again.
+                  </p>
+                ) : null}
+              </>
+            )}
+          </section>
+
+          <section className="rounded-xl border border-edge-faint bg-surface p-5">
+            <div className="flex items-baseline justify-between">
+              <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-fg-faint">Studies</p>
+              <span className="text-[13px] text-fg-muted">{data.studies.length}</span>
+            </div>
+            {data.studies.length === 0 ? (
+              <p className="mt-3 text-[13px] text-fg-muted">No studies yet.</p>
+            ) : (
+              <ul className="mt-2 divide-y divide-edge-faint">
+                {data.studies.map((study) => (
+                  <StudyRow key={study.id} study={study} />
+                ))}
+              </ul>
+            )}
+          </section>
+        </div>
+      </div>
     </main>
   );
 }
 
-function stateLabel(state: "not_started" | "in_progress" | "covered", isNext: boolean): string {
-  if (state === "covered") {
-    return "Covered";
-  }
-  if (state === "in_progress") {
-    return "In progress";
-  }
-  return isNext ? "Next" : "Not started";
+function PlanRow({
+  item,
+  isNext,
+  starting,
+  onOpen,
+}: {
+  item: TopicPlanItem;
+  isNext: boolean;
+  starting: boolean;
+  onOpen: () => void;
+}) {
+  return (
+    <li>
+      <button
+        aria-label={item.study_id !== null ? `Open study ${item.title}` : `Start lesson ${item.title}`}
+        className="group flex w-full items-center gap-3 py-3 text-left transition-colors"
+        disabled={starting}
+        onClick={onOpen}
+        type="button"
+      >
+        <PlanStatusIcon state={item.state} />
+        <span className="min-w-0 flex-1">
+          <span className="flex items-center gap-2">
+            <span className="truncate text-sm text-fg">{item.title}</span>
+            {isNext ? (
+              <span className="shrink-0 rounded-full bg-surface-2 px-1.5 py-0.5 text-[11px] text-fg-muted">Next</span>
+            ) : null}
+          </span>
+          <span className="mt-0.5 block truncate text-[13px] text-fg-muted">
+            {starting ? "Starting…" : item.objective}
+          </span>
+        </span>
+        <ChevronRight
+          aria-hidden="true"
+          className="shrink-0 text-fg-faint opacity-0 transition-opacity group-hover:opacity-100"
+          size={16}
+        />
+      </button>
+    </li>
+  );
+}
+
+function StudyRow({ study }: { study: TopicStudy }) {
+  return (
+    <li>
+      <button
+        aria-label={`Open study ${study.title}`}
+        className="group flex w-full items-center gap-3 rounded-md px-1 py-3 text-left transition-colors hover:bg-surface-2"
+        onClick={() => navigate(`/studies/${study.id}`)}
+        type="button"
+      >
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm text-fg">{study.title}</span>
+          <span className="mt-0.5 block text-xs text-fg-muted">
+            Last active {new Date(study.last_activity_at).toLocaleDateString()}
+          </span>
+        </span>
+        <ChevronRight
+          aria-hidden="true"
+          className="shrink-0 text-fg-faint opacity-0 transition-opacity group-hover:opacity-100"
+          size={16}
+        />
+      </button>
+    </li>
+  );
+}
+
+function SkeletonCard() {
+  return (
+    <div className="rounded-xl border border-edge-faint bg-surface p-5">
+      <div className="h-3 w-24 animate-pulse rounded bg-surface-2" />
+      <div className="mt-4 space-y-3">
+        {[0, 1, 2].map((row) => (
+          <div className="h-10 animate-pulse rounded-md bg-surface-2" key={row} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function truncate(value: string, max: number): string {
+  return value.length > max ? `${value.slice(0, max - 1).trimEnd()}…` : value;
 }

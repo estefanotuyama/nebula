@@ -1,17 +1,18 @@
 import { useEffect, useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
+import { AppShell, type AppRoute } from "@/components/AppShell";
 import { HomePage } from "@/pages/HomePage";
 import { StudyPage } from "@/pages/StudyPage";
 import { TopicPage } from "@/pages/TopicPage";
 
-function routeFor(pathname: string) {
+function routeFor(pathname: string): AppRoute {
   const study = pathname.match(/^\/studies\/([^/]+)$/);
   if (study !== null) {
-    return { name: "study" as const, studyId: study[1] };
+    return { name: "study", studyId: study[1] };
   }
   const topic = pathname.match(/^\/topics\/([^/]+)$/);
-  return topic === null ? { name: "home" as const } : { name: "topic" as const, topicId: topic[1] };
+  return topic === null ? { name: "home" } : { name: "topic", topicId: topic[1] };
 }
 
 export default function App() {
@@ -26,9 +27,11 @@ export default function App() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      {route.name === "study" ? <StudyPage studyId={route.studyId} /> : null}
-      {route.name === "topic" ? <TopicPage topicId={route.topicId} /> : null}
-      {route.name === "home" ? <HomePage /> : null}
+      <AppShell route={route}>
+        {route.name === "study" ? <StudyPage studyId={route.studyId} /> : null}
+        {route.name === "topic" ? <TopicPage topicId={route.topicId} /> : null}
+        {route.name === "home" ? <HomePage /> : null}
+      </AppShell>
     </QueryClientProvider>
   );
 }

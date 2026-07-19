@@ -1,0 +1,60 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+
+import { Composer } from "./Composer";
+
+test("Enter submits and Shift+Enter does not", () => {
+  const onSubmit = vi.fn();
+  render(<Composer onSubmit={onSubmit} placeholder="Ask a question" />);
+  const textarea = screen.getByRole("textbox", { name: "Ask a question" });
+
+  fireEvent.change(textarea, { target: { value: "hello" } });
+  fireEvent.keyDown(textarea, { key: "Enter", shiftKey: true });
+  expect(onSubmit).not.toHaveBeenCalled();
+
+  fireEvent.keyDown(textarea, { key: "Enter" });
+  expect(onSubmit).toHaveBeenCalledWith("hello");
+});
+
+test("send is disabled until there is content", () => {
+  render(<Composer onSubmit={vi.fn()} placeholder="Ask a question" />);
+  const send = screen.getByRole("button", { name: "Send message" });
+  expect(send).toBeDisabled();
+
+  fireEvent.change(screen.getByRole("textbox", { name: "Ask a question" }), { target: { value: "x" } });
+  expect(send).toBeEnabled();
+});
+
+test("send is enabled with no content when canSubmitEmpty is set", () => {
+  render(<Composer canSubmitEmpty onSubmit={vi.fn()} placeholder="Ask a question" />);
+  expect(screen.getByRole("button", { name: "Send message" })).toBeEnabled();
+});
+
+test("renders chips and removes them", () => {
+  const onRemove = vi.fn();
+  render(
+    <Composer
+      chips={[{ id: "a", label: "deck.pdf", onRemove }]}
+      onSubmit={vi.fn()}
+      placeholder="Ask a question"
+    />,
+  );
+  expect(screen.getByText("deck.pdf")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Remove deck.pdf" }));
+  expect(onRemove).toHaveBeenCalledTimes(1);
+});
+
+test("wires the attach control to onAttach", () => {
+  const onAttach = vi.fn();
+  render(<Composer onAttach={onAttach} onSubmit={vi.fn()} placeholder="Ask a question" />);
+  const file = new File(["x"], "deck.pdf", { type: "application/pdf" });
+  fireEvent.change(screen.getByLabelText("Attach a slide deck or PDF"), { target: { files: [file] } });
+  expect(onAttach).toHaveBeenCalledWith(file);
+});
+
+test("clears the textarea after a successful submit", async () => {
+  render(<Composer onSubmit={() => Promise.resolve()} placeholder="Ask a question" />);
+  const textarea = screen.getByRole("textbox", { name: "Ask a question" }) as HTMLTextAreaElement;
+  fireEvent.change(textarea, { target: { value: "hello" } });
+  fireEvent.keyDown(textarea, { key: "Enter" });
+  await waitFor(() => expect(textarea.value).toBe(""));
+});

@@ -84,6 +84,13 @@ const topicDashboard: TopicDashboard = {
   ],
 };
 
+function streamResponse(): HttpResponse<string> {
+  return new HttpResponse(
+    'event: heartbeat\ndata: {"protocol_version":2,"kind":"heartbeat","payload":{}}\n\n',
+    { headers: { "Content-Type": "text/event-stream" } },
+  );
+}
+
 test("creates a study from Home and opens the bootstrap shell", async () => {
   let submittedMessage = "";
   server.use(
@@ -97,26 +104,22 @@ test("creates a study from Home and opens the bootstrap shell", async () => {
       submittedMessage = String((await request.formData()).get("message"));
       return HttpResponse.json(bootstrap, { status: 201 });
     }),
-    http.get("/studies/study-1/events", () =>
-      new HttpResponse(
-        'event: heartbeat\ndata: {"protocol_version":2,"kind":"heartbeat","payload":{}}\n\n',
-        { headers: { "Content-Type": "text/event-stream" } },
-      ),
-    ),
+    http.get("/studies/study-1/events", () => streamResponse()),
   );
   window.history.replaceState(null, "", "/");
   render(<App />);
 
-  expect(screen.getByRole("heading", { name: "What would you like to understand?" })).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "What would you like to learn?" })).toBeInTheDocument();
   expect(await screen.findByText("Databases")).toBeInTheDocument();
 
-  fireEvent.change(screen.getByRole("textbox", { name: "What do you want to learn?" }), {
+  fireEvent.change(screen.getByRole("textbox", { name: "Ask a question or name a topic" }), {
     target: { value: "Teach me commit ordering" },
   });
-  fireEvent.click(screen.getByRole("button", { name: "Begin" }));
+  fireEvent.click(screen.getByRole("button", { name: "Send message" }));
 
   await waitFor(() => expect(submittedMessage).toBe("Teach me commit ordering"));
-  expect(await screen.findByRole("main", { name: "Study" })).toHaveAttribute("data-phase", "chat_only");
+  const study = await screen.findByRole("main", { name: "Study" });
+  expect(study).not.toHaveAttribute("data-phase");
   expect(screen.getByRole("heading", { name: "Teach me commit ordering" })).toBeInTheDocument();
   expect(
     within(screen.getByRole("region", { name: "Tutor conversation" })).getByText("Teach me commit ordering", {
@@ -125,7 +128,7 @@ test("creates a study from Home and opens the bootstrap shell", async () => {
   ).toBeInTheDocument();
 });
 
-test("keeps the split study frame and canvas scroll pane viewport-bound", async () => {
+test("keeps the split study frame with the canvas scroll pane viewport-bound", async () => {
   const splitBootstrap: StudyRestore = {
     ...bootstrap,
     blocks: [
@@ -142,14 +145,7 @@ test("keeps the split study frame and canvas scroll pane viewport-bound", async 
       },
     ],
   };
-  server.use(
-    http.get("/studies/study-1/events", () =>
-      new HttpResponse(
-        'event: heartbeat\ndata: {"protocol_version":2,"kind":"heartbeat","payload":{}}\n\n',
-        { headers: { "Content-Type": "text/event-stream" } },
-      ),
-    ),
-  );
+  server.use(http.get("/studies/study-1/events", () => streamResponse()));
   window.history.replaceState({ bootstrap: splitBootstrap }, "", "/studies/study-1");
   render(<App />);
 
@@ -157,12 +153,10 @@ test("keeps the split study frame and canvas scroll pane viewport-bound", async 
   const canvas = screen.getByLabelText("Lesson canvas");
   const canvasPane = canvas.parentElement;
 
-  expect(study).toHaveAttribute("data-phase", "split");
+  expect(study).not.toHaveAttribute("data-phase");
   expect(study).toHaveClass("h-dvh", "overflow-hidden");
   expect(canvasPane).toHaveClass("min-h-0", "overflow-y-auto");
-  expect(
-    screen.getByRole("region", { name: "Tutor conversation" }),
-  ).toHaveClass("min-h-0");
+  expect(screen.getByRole("region", { name: "Tutor conversation" })).toHaveClass("min-h-0");
 });
 
 test("pins a canvas block into the message composer", async () => {
@@ -184,14 +178,9 @@ test("pins a canvas block into the message composer", async () => {
   };
   let sent: Record<string, unknown> | undefined;
   server.use(
-    http.get("/studies/study-1/events", () =>
-      new HttpResponse(
-        'event: heartbeat\ndata: {"protocol_version":2,"kind":"heartbeat","payload":{}}\n\n',
-        { headers: { "Content-Type": "text/event-stream" } },
-      ),
-    ),
+    http.get("/studies/study-1/events", () => streamResponse()),
     http.post("/studies/study-1/messages", async ({ request }) => {
-      sent = await request.json() as Record<string, unknown>;
+      sent = (await request.json()) as Record<string, unknown>;
       return HttpResponse.json({});
     }),
   );
@@ -201,10 +190,10 @@ test("pins a canvas block into the message composer", async () => {
   fireEvent.click(await screen.findByRole("heading", { name: "Canvas" }));
 
   expect(screen.getByText("Referencing: Canvas")).toBeInTheDocument();
-  fireEvent.change(screen.getByRole("textbox", { name: "Message the Tutor" }), {
+  fireEvent.change(screen.getByRole("textbox", { name: "Ask a question or continue the lesson" }), {
     target: { value: "Explain this" },
   });
-  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  fireEvent.click(screen.getByRole("button", { name: "Send message" }));
 
   await waitFor(() => expect(sent?.pinned_block_id).toBe("block-1"));
 });
@@ -270,9 +259,10 @@ test("accepts a visible plan and opens its Topic dashboard", async () => {
     ],
   };
   server.use(
+    http.get("/library", () => HttpResponse.json({ topics: [], studies: [] })),
     http.get("/studies/study-1/events", () => streamResponse()),
     http.post("/plans/plan-1/accept", async ({ request }) => {
-      accepted = await request.json() as Record<string, unknown>;
+      accepted = (await request.json()) as Record<string, unknown>;
       return HttpResponse.json({
         kind: "adoption_receipt",
         plan_id: "plan-1",
@@ -295,7 +285,7 @@ test("accepts a visible plan and opens its Topic dashboard", async () => {
   expect(screen.getByRole("button", { name: "Continue: Foundation" })).toBeInTheDocument();
 });
 
-test("renders the durable topic strip and action chip after a Study reload", async () => {
+test("opens the plan flyout from the study top bar and survives reload", async () => {
   const topicBootstrap: StudyRestore = {
     ...bootstrap,
     action_chips: [{ kind: "start_first_lesson", label: "Start first lesson", target_id: "topic-1" }],
@@ -317,19 +307,12 @@ test("renders the durable topic strip and action chip after a Study reload", asy
   const firstRender = render(<App />);
 
   expect(await screen.findByRole("button", { name: "Start first lesson" })).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Open topic plan: Databases" }));
-  expect(await screen.findByLabelText("Topic plan")).toBeInTheDocument();
-  expect(await screen.findByRole("button", { name: "Open study" })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "0/2 covered" }));
+  expect(await screen.findByRole("complementary", { name: "Topic plan" })).toBeInTheDocument();
+  expect(await screen.findByRole("button", { name: "Open study Foundation" })).toBeInTheDocument();
   firstRender.unmount();
 
   window.history.replaceState({ bootstrap: topicBootstrap }, "", "/studies/study-1");
   render(<App />);
   expect(await screen.findByRole("button", { name: "Start first lesson" })).toBeInTheDocument();
 });
-
-function streamResponse(): HttpResponse<string> {
-  return new HttpResponse(
-    'event: heartbeat\ndata: {"protocol_version":2,"kind":"heartbeat","payload":{}}\n\n',
-    { headers: { "Content-Type": "text/event-stream" } },
-  );
-}

@@ -1,6 +1,8 @@
+import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { ArrowUpRight, ChevronRight, X } from "lucide-react";
 
+import { PlanStatusIcon } from "@/components/PlanStatusIcon";
 import { getTopic } from "@/lib/api";
 import { navigate } from "@/lib/navigation";
 
@@ -8,106 +10,111 @@ import type { TopicStripView } from "./types";
 
 type TopicStripProps = {
   topic: TopicStripView;
+  open: boolean;
+  onClose: () => void;
 };
 
-export function TopicStrip({ topic }: TopicStripProps) {
-  const [isOpen, setIsOpen] = useState(false);
+export function TopicStrip({ topic, open, onClose }: TopicStripProps) {
   const dashboard = useQuery({
     queryKey: ["topic", topic.id],
     queryFn: () => getTopic(topic.id),
-    enabled: isOpen,
+    enabled: open,
   });
   const plan = dashboard.data?.accepted_plan;
 
-  return (
-    <>
-      <button
-        aria-expanded={isOpen}
-        aria-label={`Open topic plan: ${topic.name}`}
-        className="absolute inset-x-0 top-0 z-20 flex min-h-16 items-center justify-between gap-4 border-b border-edge bg-bg-elev px-6 text-left hover:bg-surface"
-        onClick={() => setIsOpen(true)}
-        type="button"
-      >
-        <span className="min-w-0">
-          <span className="block truncate text-sm font-medium text-fg">{topic.name}</span>
-          <span className="block truncate text-xs text-fg-muted">
-            {topic.current_item_title ?? topic.goal}
-          </span>
-        </span>
-        <span className="shrink-0 text-sm text-fg-secondary">
-          {topic.covered_item_count}/{topic.plan_item_count} covered
-        </span>
-      </button>
-      {isOpen ? (
-        <aside
-          aria-label="Topic plan"
-          className="absolute inset-y-0 right-0 z-30 flex w-full max-w-md flex-col border-l border-edge bg-bg-elev shadow-2xl"
-        >
-          <header className="flex items-start justify-between gap-4 border-b border-edge px-6 py-5">
-            <div>
-              <p className="text-xs font-medium uppercase tracking-wide text-brand">Topic</p>
-              <h2 className="mt-1 font-heading text-2xl text-fg">{topic.name}</h2>
-            </div>
-            <button
-              aria-label="Close topic plan"
-              className="rounded-md px-2 py-1 text-fg-muted hover:bg-surface-2 hover:text-fg"
-              onClick={() => setIsOpen(false)}
-              type="button"
-            >
-              Close
-            </button>
-          </header>
-          <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
-            <button
-              className="text-sm font-medium text-brand hover:text-brand-strong"
-              onClick={() => navigate(`/topics/${topic.id}`)}
-              type="button"
-            >
-              Open topic dashboard
-            </button>
-            {dashboard.isLoading ? <p className="mt-5 text-sm text-fg-muted">Loading plan…</p> : null}
-            {dashboard.isError ? <p className="mt-5 text-sm text-warning">Plan unavailable.</p> : null}
-            {plan === null ? (
-              <p className="mt-5 text-sm text-fg-muted">This Topic does not have an accepted plan yet.</p>
-            ) : null}
-            {plan === undefined || plan === null ? null : (
-              <ol className="mt-5 space-y-3">
-                {plan.items.map((item) => {
-                  const isCurrent = item.id === topic.current_plan_item_id;
-                  return (
-                    <li
-                      className={`rounded-md px-3 py-3 ${isCurrent ? "bg-brand-soft" : "bg-surface"}`}
-                      key={item.id}
-                    >
-                      <p className="text-sm font-medium text-fg">{item.title}</p>
-                      <p className="mt-1 text-xs text-fg-muted">{stateLabel(item.state)}</p>
-                      {item.study_id === null ? null : (
-                        <button
-                          className="mt-2 text-sm text-brand hover:text-brand-strong"
-                          onClick={() => navigate(`/studies/${item.study_id}`)}
-                          type="button"
-                        >
-                          Open study
-                        </button>
-                      )}
-                    </li>
-                  );
-                })}
-              </ol>
-            )}
-          </div>
-        </aside>
-      ) : null}
-    </>
-  );
-}
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
 
-function stateLabel(state: "not_started" | "in_progress" | "covered"): string {
-  if (state === "covered") {
-    return "Covered";
+  if (!open) {
+    return null;
   }
-  if (state === "in_progress") {
-    return "In progress";
-  }
-  return "Not started";
+
+  return (
+    <div className="fixed inset-0 z-40">
+      <div aria-hidden="true" className="absolute inset-0" onClick={onClose} />
+      <aside
+        aria-label="Topic plan"
+        className="absolute inset-y-0 right-0 flex w-full max-w-md flex-col border-l border-edge-faint bg-bg-elev shadow-lg"
+      >
+        <header className="flex items-start justify-between gap-4 border-b border-edge-faint px-6 py-5">
+          <h2 className="serif text-xl text-fg">{topic.name}</h2>
+          <button
+            aria-label="Close topic plan"
+            className="flex size-7 items-center justify-center rounded-md text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg"
+            onClick={onClose}
+            type="button"
+          >
+            <X aria-hidden="true" size={16} />
+          </button>
+        </header>
+        <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
+          <button
+            className="flex items-center gap-1.5 text-sm text-fg-secondary transition-colors hover:text-fg"
+            onClick={() => navigate(`/topics/${topic.id}`)}
+            type="button"
+          >
+            Open topic dashboard
+            <ArrowUpRight aria-hidden="true" size={14} />
+          </button>
+          {dashboard.isLoading ? <p className="mt-5 text-sm text-fg-muted">Loading plan…</p> : null}
+          {dashboard.isError ? <p className="mt-5 text-sm text-warning">The plan could not be loaded.</p> : null}
+          {plan === null ? (
+            <p className="mt-5 text-sm text-fg-muted">This topic has no accepted plan yet.</p>
+          ) : null}
+          {plan === undefined || plan === null ? null : (
+            <ul className="mt-4 divide-y divide-edge-faint">
+              {plan.items.map((item) => {
+                const isCurrent = item.id === topic.current_plan_item_id;
+                const hasStudy = item.study_id !== null;
+                return (
+                  <li key={item.id}>
+                    <button
+                      aria-label={hasStudy ? `Open study ${item.title}` : item.title}
+                      className="group flex w-full items-center gap-3 py-3 text-left transition-colors disabled:cursor-default"
+                      disabled={!hasStudy}
+                      onClick={() => {
+                        if (item.study_id !== null) {
+                          navigate(`/studies/${item.study_id}`);
+                        }
+                      }}
+                      type="button"
+                    >
+                      <PlanStatusIcon state={item.state} />
+                      <span className="min-w-0 flex-1">
+                        <span className="flex items-center gap-2">
+                          <span className="truncate text-sm text-fg">{item.title}</span>
+                          {isCurrent ? (
+                            <span className="shrink-0 rounded-full bg-surface-2 px-1.5 py-0.5 text-[11px] text-fg-muted">
+                              Next
+                            </span>
+                          ) : null}
+                        </span>
+                      </span>
+                      {hasStudy ? (
+                        <ChevronRight
+                          aria-hidden="true"
+                          className="shrink-0 text-fg-faint opacity-0 transition-opacity group-hover:opacity-100"
+                          size={16}
+                        />
+                      ) : null}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+      </aside>
+    </div>
+  );
 }

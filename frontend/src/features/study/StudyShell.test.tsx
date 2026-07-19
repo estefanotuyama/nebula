@@ -1,13 +1,13 @@
-import { render, screen, waitFor } from "@testing-library/react";
-import { MotionGlobalConfig } from "framer-motion";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { http, HttpResponse } from "msw";
 
+import { server } from "@/test/server";
 import type { StudyStreamState } from "@/lib/stream/state";
 
 import { StudyShell } from "./StudyShell";
 import { StudyContext, type StudyContextValue } from "./studyContext";
-import type { CanvasBlock } from "./types";
-
-MotionGlobalConfig.skipAnimations = true;
+import type { CanvasBlock, TopicStripView } from "./types";
 
 function textBlock(): CanvasBlock {
   return {
@@ -23,7 +23,7 @@ function textBlock(): CanvasBlock {
   };
 }
 
-function streamState(blocks: CanvasBlock[]): StudyStreamState {
+function streamState(blocks: CanvasBlock[], overrides: Partial<StudyStreamState> = {}): StudyStreamState {
   return {
     id: "study-1",
     title: "Transactions",
@@ -40,6 +40,20 @@ function streamState(blocks: CanvasBlock[]): StudyStreamState {
     topic: null,
     sources: [],
     cursor: 0,
+    ...overrides,
+  };
+}
+
+function topicStrip(overrides: Partial<TopicStripView> = {}): TopicStripView {
+  return {
+    id: "topic-1",
+    name: "Databases",
+    goal: "Understand transactions",
+    current_plan_item_id: "item-1",
+    current_item_title: "Foundation",
+    covered_item_count: 0,
+    plan_item_count: 2,
+    ...overrides,
   };
 }
 
@@ -59,9 +73,11 @@ function shell(state: StudyStreamState, compactionNotice: string | null = null) 
     undoMemory: () => Promise.resolve(),
   };
   return (
-    <StudyContext.Provider value={value}>
-      <StudyShell />
-    </StudyContext.Provider>
+    <QueryClientProvider client={new QueryClient()}>
+      <StudyContext.Provider value={value}>
+        <StudyShell />
+      </StudyContext.Provider>
+    </QueryClientProvider>
   );
 }
 
@@ -73,21 +89,25 @@ function chatRail(): HTMLElement {
   return rail;
 }
 
-// Regression: Motion cannot interpolate minmax()/fr templates, so the live
-// chat_only->split transition must land on a plain percentage rail width.
-test("live chat_only to split transition lands the chat rail at its resting width", async () => {
-  window.localStorage.setItem("nebula.study.rail-width", "40");
+test("renders the split layout with the canvas left of the chat rail", () => {
+  render(shell(streamState([textBlock()])));
+
+  const study = screen.getByRole("main", { name: "Study" });
+  expect(study).not.toHaveAttribute("data-phase");
+  expect(study).toHaveClass("h-dvh", "overflow-hidden");
+
+  const canvas = screen.getByRole("region", { name: "Lesson canvas" });
+  const rail = screen.getByRole("region", { name: "Tutor conversation" });
+  expect(canvas.compareDocumentPosition(rail) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
+test("study opened with blocks rests at the persisted rail width", async () => {
+  window.localStorage.setItem("nebula.study.rail-width", "25");
   try {
-    const { rerender } = render(shell(streamState([])));
-    expect(screen.getByRole("main", { name: "Study" })).toHaveAttribute("data-phase", "chat_only");
-
-    rerender(shell(streamState([textBlock()])));
-
-    expect(screen.getByRole("main", { name: "Study" })).toHaveAttribute("data-phase", "split");
+    render(shell(streamState([textBlock()])));
     await waitFor(() => {
-      expect(chatRail().style.width).toBe("40%");
+      expect(chatRail().style.width).toBe("25%");
     });
-    expect(screen.getByRole("region", { name: "Lesson canvas" })).toBeInTheDocument();
   } finally {
     window.localStorage.removeItem("nebula.study.rail-width");
   }
@@ -112,6 +132,31 @@ test("absent or invalid stored rail width falls back to the 35% default", async 
   }
 });
 
+test("shows the send-a-message empty state when the canvas has no blocks and no run", () => {
+  render(shell(streamState([])));
+  expect(screen.queryByRole("region", { name: "Lesson canvas" })).not.toBeInTheDocument();
+  expect(
+    screen.getByText("Send a message to begin. The canvas fills as the lesson unfolds."),
+  ).toBeInTheDocument();
+});
+
+test("shows the preparing empty state when a run is active before any blocks", () => {
+  render(
+    shell(
+      streamState([], {
+        active_run: {
+          id: "run-1",
+          run_seq: 1,
+          trigger: "lesson_start",
+          status: "running",
+          started_at: null,
+        },
+      }),
+    ),
+  );
+  expect(screen.getByText("Your tutor is preparing the lesson…")).toBeInTheDocument();
+});
+
 test("renders the compaction notice when the study has been condensed", () => {
   render(shell(streamState([textBlock()]), "Condensed the earlier conversation. The full transcript is untouched."));
   expect(
@@ -119,16 +164,52 @@ test("renders the compaction notice when the study has been condensed", () => {
   ).toBeInTheDocument();
 });
 
-test("study opened with blocks rests at the persisted rail width", async () => {
-  window.localStorage.setItem("nebula.study.rail-width", "25");
-  try {
-    render(shell(streamState([textBlock()])));
+test("hides the coverage caption when the topic has no plan items", () => {
+  render(shell(streamState([textBlock()], { topic: topicStrip({ plan_item_count: 0, covered_item_count: 0 }) })));
+  expect(screen.queryByText(/covered/)).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Open topic plan" })).toBeInTheDocument();
+});
 
-    expect(screen.getByRole("main", { name: "Study" })).toHaveAttribute("data-phase", "split");
-    await waitFor(() => {
-      expect(chatRail().style.width).toBe("25%");
-    });
-  } finally {
-    window.localStorage.removeItem("nebula.study.rail-width");
-  }
+test("breadcrumb links to the topic page", () => {
+  window.history.replaceState(null, "", "/studies/study-1");
+  render(shell(streamState([textBlock()], { topic: topicStrip() })));
+  fireEvent.click(screen.getByRole("button", { name: "Databases" }));
+  expect(window.location.pathname).toBe("/topics/topic-1");
+});
+
+test("coverage caption opens the plan flyout", async () => {
+  server.use(
+    http.get("/topics/topic-1", () =>
+      HttpResponse.json({
+        id: "topic-1",
+        name: "Databases",
+        goal: "Understand transactions",
+        accepted_plan: {
+          id: "plan-1",
+          version: 1,
+          title: "Transaction foundations",
+          overview: "Build foundations first.",
+          items: [
+            {
+              id: "item-1",
+              item_key: "foundation",
+              title: "Foundation",
+              objective: "Explain boundaries.",
+              prerequisites: [],
+              page_ranges: [],
+              state: "in_progress",
+              study_id: "study-1",
+            },
+          ],
+        },
+        next_plan_item_id: "item-1",
+        studies: [],
+      }),
+    ),
+  );
+  render(shell(streamState([textBlock()], { topic: topicStrip() })));
+
+  fireEvent.click(screen.getByRole("button", { name: "0/2 covered" }));
+  expect(await screen.findByRole("complementary", { name: "Topic plan" })).toBeInTheDocument();
+  expect(await screen.findByRole("button", { name: "Open study Foundation" })).toBeInTheDocument();
 });

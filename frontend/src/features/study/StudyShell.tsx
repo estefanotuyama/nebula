@@ -1,30 +1,22 @@
-import {
-  useEffect,
-  useRef,
-  useState,
-  type PointerEvent as ReactPointerEvent,
-} from "react";
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { List, PanelLeft, X } from "lucide-react";
+
+import { useAppShell } from "@/components/appShellContext";
+import { startTopicLesson } from "@/lib/api";
+import { navigate } from "@/lib/navigation";
 
 import { Canvas } from "./canvas/Canvas";
 import { ChatPanel } from "./ChatPanel";
 import { useStudy } from "./studyContext";
 import { TopicStrip } from "./TopicStrip";
-import { startTopicLesson } from "@/lib/api";
-import { navigate } from "@/lib/navigation";
-
-type StudyPhase = "loading" | "chat_only" | "split";
+import type { SourceStatusView, TopicStripView } from "./types";
 
 const RAIL_STORAGE_KEY = "nebula.study.rail-width";
 const DEFAULT_RAIL_WIDTH = 35;
 
 export function StudyLoadingShell() {
-  const phase: StudyPhase = "loading";
   return (
-    <main
-      aria-label="Study"
-      className="h-dvh bg-bg px-6 py-12 text-fg-muted"
-      data-phase={phase}
-    >
+    <main aria-label="Study" className="h-dvh bg-bg px-6 py-12 text-fg-muted">
       Loading study…
     </main>
   );
@@ -45,17 +37,12 @@ export function StudyShell() {
     acceptPlan,
     undoMemory,
   } = useStudy();
-  const openedWithBlocks = useRef(state.blocks.length > 0);
-  const [phase, setPhase] = useState<StudyPhase>(() =>
-    openedWithBlocks.current ? "split" : "chat_only",
-  );
-  const [animateSplit, setAnimateSplit] = useState(false);
-  const [railEntering, setRailEntering] = useState(false);
+  const { openSidebar } = useAppShell();
+  const [flyoutOpen, setFlyoutOpen] = useState(false);
   const [isResizing, setIsResizing] = useState(false);
   const [railWidth, setRailWidth] = useState(readStoredRailWidth);
   const layoutRef = useRef<HTMLDivElement>(null);
   const resizeCleanupRef = useRef<(() => void) | null>(null);
-  const contentHeight = state.topic === null ? "h-full" : "mt-16 h-[calc(100dvh-4rem)]";
 
   const acceptVisiblePlan = async (planId: string, version: number) => {
     const receipt = await acceptPlan(planId, version);
@@ -69,25 +56,6 @@ export function StudyShell() {
     const launch = await startTopicLesson(chip.target_id, null, crypto.randomUUID());
     navigate(launch.route);
   };
-
-  useEffect(() => {
-    if (phase !== "chat_only" || state.blocks.length === 0) {
-      return;
-    }
-    setAnimateSplit(true);
-    setRailEntering(true);
-    setPhase("split");
-  }, [phase, state.blocks.length]);
-
-  // The entrance is CSS-driven: the inline style always holds the resting width, so the split
-  // layout stays correct even when no animation frame ever runs (hidden tab, reduced motion).
-  useEffect(() => {
-    if (!railEntering) {
-      return;
-    }
-    const timer = window.setTimeout(() => setRailEntering(false), 50);
-    return () => window.clearTimeout(timer);
-  }, [railEntering]);
 
   useEffect(() => {
     window.localStorage.setItem(RAIL_STORAGE_KEY, String(railWidth));
@@ -114,13 +82,11 @@ export function StudyShell() {
       return;
     }
     const bounds = layout.getBoundingClientRect();
+    // The rail lives on the right, so its width is measured from the pointer to the right edge.
     const updateRailWidth = (clientX: number) => {
-      setRailWidth(
-        clampRailWidth(((clientX - bounds.left) / bounds.width) * 100),
-      );
+      setRailWidth(clampRailWidth(((bounds.right - clientX) / bounds.width) * 100));
     };
-    const onPointerMove = (moveEvent: globalThis.PointerEvent) =>
-      updateRailWidth(moveEvent.clientX);
+    const onPointerMove = (moveEvent: globalThis.PointerEvent) => updateRailWidth(moveEvent.clientX);
     const onPointerUp = () => {
       setIsResizing(false);
       window.removeEventListener("pointermove", onPointerMove);
@@ -135,50 +101,48 @@ export function StudyShell() {
     window.addEventListener("pointerup", onPointerUp);
   };
 
+  const parsingSource = state.sources.find(isParsing) ?? null;
+
   return (
-    <main
-      aria-label="Study"
-      className="relative h-dvh overflow-hidden bg-bg"
-      data-phase={phase}
-    >
-      {resyncError === null ? null : (
-        <p
-          role="status"
-          className="absolute inset-x-0 top-0 z-10 px-6 py-2 text-sm text-fg-muted"
+    <main aria-label="Study" className="flex h-dvh flex-col overflow-hidden bg-bg">
+      <TopBar
+        onOpenFlyout={() => setFlyoutOpen(true)}
+        onToggleSidebar={openSidebar}
+        title={state.title}
+        topic={state.topic}
+      />
+      <div className="flex min-h-0 flex-1" ref={layoutRef}>
+        <div className="min-h-0 min-w-0 flex-1 overflow-y-auto bg-bg">
+          {state.blocks.length === 0 ? (
+            <CanvasEmptyState
+              parsingSource={parsingSource}
+              runActive={state.active_run !== null}
+              title={state.title}
+            />
+          ) : (
+            <Canvas
+              blocks={state.blocks}
+              interactions={state.interactions}
+              onAcceptPlan={acceptVisiblePlan}
+              onPinBlock={pinBlock}
+              onSubmitInteraction={submitInteraction}
+            />
+          )}
+        </div>
+        <button
+          aria-label="Resize chat rail"
+          className="group relative w-2 shrink-0 cursor-col-resize"
+          onPointerDown={startResize}
+          role="separator"
+          type="button"
         >
-          {resyncError}
-        </p>
-      )}
-      {memoryUndo === null ? null : (
-        <aside
-          aria-live="polite"
-          className="absolute right-4 bottom-4 z-20 flex max-w-sm items-center gap-3 rounded-md border border-edge bg-surface-2 px-4 py-3 text-sm text-fg shadow-lg"
-        >
-          <span className="line-clamp-2">Memory updated: {memoryUndo.observation}</span>
-          <button className="text-brand hover:text-brand-fg" onClick={() => void undoMemory()} type="button">
-            Undo
-          </button>
-        </aside>
-      )}
-      {compactionNotice === null ? null : (
-        <aside
-          aria-live="polite"
-          className="absolute inset-x-0 top-0 z-20 mx-auto mt-4 flex max-w-md items-center justify-between gap-3 rounded-md border border-edge bg-surface-2 px-4 py-3 text-sm text-fg-muted shadow-lg"
-        >
-          <span>{compactionNotice}</span>
-          <button
-            aria-label="Dismiss notice"
-            className="text-fg-muted hover:text-fg"
-            onClick={dismissCompactionNotice}
-            type="button"
-          >
-            ×
-          </button>
-        </aside>
-      )}
-      {state.topic === null ? null : <TopicStrip topic={state.topic} />}
-      {phase === "chat_only" ? (
-        <div className={`mx-auto flex min-h-0 w-full max-w-3xl ${contentHeight}`}>
+          <span
+            className={`absolute inset-y-0 left-1/2 w-px -translate-x-1/2 ${
+              isResizing ? "bg-edge-strong" : "bg-edge-faint group-hover:bg-edge-strong"
+            }`}
+          />
+        </button>
+        <aside className="flex min-h-0 min-w-0 shrink-0" style={{ width: `${railWidth}%` }}>
           <ChatPanel
             onActionChip={activateChip}
             onClearPinnedBlock={clearPinnedBlock}
@@ -186,48 +150,137 @@ export function StudyShell() {
             pinnedBlock={pinnedBlock}
             state={state}
           />
-        </div>
-      ) : (
-        <div
-          className={`flex min-h-0 overflow-hidden transition-opacity duration-[450ms] ease-out ${contentHeight}`}
-          data-animate={animateSplit ? "enter" : "none"}
-          ref={layoutRef}
-          style={{ opacity: railEntering ? 0.96 : 1 }}
+        </aside>
+      </div>
+
+      {state.topic === null ? null : (
+        <TopicStrip onClose={() => setFlyoutOpen(false)} open={flyoutOpen} topic={state.topic} />
+      )}
+
+      {resyncError === null ? null : (
+        <p className="absolute inset-x-0 top-12 z-10 px-6 py-2 text-sm text-fg-muted" role="status">
+          {resyncError}
+        </p>
+      )}
+      {memoryUndo === null ? null : (
+        <aside
+          aria-live="polite"
+          className="absolute bottom-4 right-4 z-20 flex max-w-sm items-center gap-3 rounded-lg border border-edge bg-surface-2 px-4 py-3 text-sm text-fg shadow-lg"
         >
-          <div
-            className={`flex min-h-0 min-w-0 shrink-0 ${
-              isResizing ? "" : "transition-[width] duration-[450ms] ease-out"
-            }`}
-            style={{ width: railEntering ? "100%" : `${railWidth}%` }}
-          >
-            <ChatPanel
-              onActionChip={activateChip}
-              onClearPinnedBlock={clearPinnedBlock}
-              onSendMessage={sendMessage}
-              pinnedBlock={pinnedBlock}
-              state={state}
-            />
-          </div>
+          <span className="line-clamp-2">Memory updated: {memoryUndo.observation}</span>
           <button
-            aria-label="Resize chat rail"
-            className="w-4 shrink-0 cursor-col-resize bg-edge-faint transition-colors hover:bg-brand-line"
-            onPointerDown={startResize}
-            role="separator"
+            className="font-medium text-fg-muted underline-offset-2 hover:text-fg hover:underline"
+            onClick={() => void undoMemory()}
             type="button"
-          />
-          <div className="min-h-0 min-w-0 flex-1 overflow-y-auto bg-bg">
-            <Canvas
-              blocks={state.blocks}
-              interactions={state.interactions}
-              onPinBlock={pinBlock}
-              onSubmitInteraction={submitInteraction}
-              onAcceptPlan={acceptVisiblePlan}
-            />
-          </div>
-        </div>
+          >
+            Undo
+          </button>
+        </aside>
+      )}
+      {compactionNotice === null ? null : (
+        <aside
+          aria-live="polite"
+          className="absolute inset-x-0 top-16 z-20 mx-auto flex max-w-md items-center justify-between gap-3 rounded-lg border border-edge bg-surface-2 px-4 py-3 text-sm text-fg-muted shadow-lg"
+        >
+          <span>{compactionNotice}</span>
+          <button
+            aria-label="Dismiss notice"
+            className="flex size-6 items-center justify-center rounded-md text-fg-muted hover:text-fg"
+            onClick={dismissCompactionNotice}
+            type="button"
+          >
+            <X aria-hidden="true" size={14} />
+          </button>
+        </aside>
       )}
     </main>
   );
+}
+
+type TopBarProps = {
+  title: string;
+  topic: TopicStripView | null;
+  onToggleSidebar: () => void;
+  onOpenFlyout: () => void;
+};
+
+function TopBar({ title, topic, onToggleSidebar, onOpenFlyout }: TopBarProps) {
+  return (
+    <header className="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-edge-faint px-4">
+      <div className="flex min-w-0 items-center gap-2">
+        <button
+          aria-label="Open sidebar"
+          className="flex size-7 shrink-0 items-center justify-center rounded-md text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg"
+          onClick={onToggleSidebar}
+          type="button"
+        >
+          <PanelLeft aria-hidden="true" size={16} />
+        </button>
+        <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-2 text-sm">
+          {topic === null ? null : (
+            <>
+              <button
+                className="shrink-0 truncate text-fg-muted transition-colors hover:text-fg"
+                onClick={() => navigate(`/topics/${topic.id}`)}
+                type="button"
+              >
+                {topic.name}
+              </button>
+              <span aria-hidden="true" className="text-fg-ghost">
+                /
+              </span>
+            </>
+          )}
+          <span className="truncate font-medium text-fg">{title}</span>
+        </nav>
+      </div>
+      {topic === null ? null : topic.plan_item_count > 0 ? (
+        <button
+          className="shrink-0 text-[13px] text-fg-muted transition-colors hover:text-fg"
+          onClick={onOpenFlyout}
+          type="button"
+        >
+          {topic.covered_item_count}/{topic.plan_item_count} covered
+        </button>
+      ) : (
+        <button
+          aria-label="Open topic plan"
+          className="flex size-7 shrink-0 items-center justify-center rounded-md text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg"
+          onClick={onOpenFlyout}
+          type="button"
+        >
+          <List aria-hidden="true" size={16} />
+        </button>
+      )}
+    </header>
+  );
+}
+
+type CanvasEmptyStateProps = {
+  title: string;
+  runActive: boolean;
+  parsingSource: SourceStatusView | null;
+};
+
+function CanvasEmptyState({ title, runActive, parsingSource }: CanvasEmptyStateProps) {
+  const caption = runActive
+    ? "Your tutor is preparing the lesson…"
+    : "Send a message to begin. The canvas fills as the lesson unfolds.";
+  return (
+    <div className="flex h-full flex-col items-center justify-center px-8 py-10 text-center">
+      <h2 className="serif text-2xl text-fg">{title}</h2>
+      <p className={`mt-3 max-w-md text-sm text-fg-muted ${runActive ? "animate-pulse" : ""}`}>{caption}</p>
+      {parsingSource === null ? null : (
+        <p className="mt-3 rounded-full bg-surface-2 px-3 py-1 text-xs text-fg-muted">
+          Preparing {parsingSource.filename}…
+        </p>
+      )}
+    </div>
+  );
+}
+
+function isParsing(source: SourceStatusView): boolean {
+  return source.status === "uploaded" || source.status === "parsing";
 }
 
 function readStoredRailWidth(): number {
