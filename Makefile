@@ -7,7 +7,7 @@ fdev:
 	cd frontend && npm run dev
 
 backend-up:
-	docker compose up -d
+	docker compose up -d --wait
 
 backend-migrate:
 	cd backend && uv run alembic upgrade head
