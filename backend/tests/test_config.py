@@ -1,6 +1,8 @@
+from pydantic_ai.models.fallback import FallbackModel
 from pydantic_settings import SettingsConfigDict
 from pytest import MonkeyPatch
 
+from app.agents.models import build_agent_model_bindings
 from app.core.config import ModelRole, Settings
 
 
@@ -14,12 +16,12 @@ def test_default_model_configuration() -> None:
     expected = {
         ModelRole.TUTOR: (
             "openai:gpt-5.6-luna",
-            {"effort": "none"},
+            {"thinking": False},
             ("google:gemini-3.5-flash",),
         ),
         ModelRole.COMPOSER: (
             "openai:gpt-5.6-luna",
-            {"effort": "low"},
+            {"thinking": "low"},
             ("google:gemini-3.5-flash",),
         ),
         ModelRole.PLANNER: (
@@ -52,12 +54,12 @@ def test_default_model_configuration() -> None:
     assert actual == expected
 
 
-def test_tutor_effort_is_env_overridable(monkeypatch: MonkeyPatch) -> None:
-    monkeypatch.setenv("TUTOR__SETTINGS", '{"effort":"low"}')
+def test_tutor_thinking_is_env_overridable(monkeypatch: MonkeyPatch) -> None:
+    monkeypatch.setenv("TUTOR__SETTINGS", '{"thinking":"low"}')
 
     settings = NoEnvSettings()
 
-    assert settings.tutor.settings == {"effort": "low"}
+    assert settings.tutor.settings == {"thinking": "low"}
 
 
 def test_fake_model_mode_is_env_selectable(monkeypatch: MonkeyPatch) -> None:
@@ -66,3 +68,18 @@ def test_fake_model_mode_is_env_selectable(monkeypatch: MonkeyPatch) -> None:
     settings = NoEnvSettings()
 
     assert settings.fake_model is True
+
+
+def test_tutor_and_composer_use_fallback_models_with_unified_settings() -> None:
+    settings = NoEnvSettings(openai_api_key="test", google_api_key="test")
+
+    bindings = build_agent_model_bindings(settings)
+
+    assert isinstance(bindings.tutor.model, FallbackModel)
+    assert isinstance(bindings.composer.model, FallbackModel)
+    assert [model.model_name for model in bindings.tutor.model.models] == [
+        "gpt-5.6-luna",
+        "gemini-3.5-flash",
+    ]
+    assert bindings.tutor.settings == {"thinking": False}
+    assert bindings.composer.settings == {"thinking": "low"}
