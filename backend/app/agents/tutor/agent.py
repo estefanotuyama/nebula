@@ -13,14 +13,21 @@ from app.agents.composer.schemas import (
     ComposeBrief,
     CompositionFailure,
     CompositionReport,
+    GroundingPage,
     PatchConflict,
 )
 from app.agents.deps import AppDeps
 from app.agents.planner.agent import planner_agent
-from app.agents.planner.schemas import PlanBrief, PlannerAudience, PlannerSource
+from app.agents.planner.schemas import (
+    PlanBrief,
+    PlannerAudience,
+    PlannerGroundingPage,
+    PlannerSource,
+)
 from app.agents.tutor.prompts import TUTOR_SYSTEM_PROMPT
 from app.agents.tutor.schemas import (
     AdoptPlanArgs,
+    AttachSourceToTopicArgs,
     CanvasBlockView,
     CanvasInspection,
     CanvasInspectionError,
@@ -30,13 +37,14 @@ from app.agents.tutor.schemas import (
     MarkCoverageArgs,
     PlanToolError,
     QuickBlock,
+    ReadSourcePagesArgs,
     RememberNoteArgs,
     ResolveNoteArgs,
     ReviseCanvasArgs,
     RevisePlanArgs,
     StartLessonArgs,
 )
-from app.canvas.schemas import AppendOperation, PlanBlock, PlanBlockItem, ReplaceOperation
+from app.canvas.schemas import AppendOperation, PlanBlock, PlanBlockItem, ReplaceOperation, SourceRef
 from app.core.exceptions import (
     BadRequestError,
     CancellationRequestedError,
@@ -45,9 +53,11 @@ from app.core.exceptions import (
 )
 from app.memory.schemas import MemoryMutationReceipt
 from app.plans.schemas import AdoptionReceipt, CoverageReceipt, LessonLaunch, PlanDraftReceipt, TopicReceipt
+from app.sources.schemas import SourceAttachReceipt, SourceReadError, SourceReadResult
 
 TOPIC_TOOL_NAMES = frozenset({"mark_coverage", "start_lesson"})
-SOURCE_TOOL_NAMES = frozenset({"search_source", "read_source_pages", "attach_source_to_topic"})
+# search_source is intentionally NOT built — FTS is deferred wholesale (§4.2/§4.7 [LATER]).
+SOURCE_TOOL_NAMES = frozenset({"read_source_pages", "attach_source_to_topic"})
 
 tutor_toolset = FunctionToolset[AppDeps]()
 
@@ -150,6 +160,7 @@ async def _compose(
     placement: Literal["append", "revise"],
     scope: tuple[UUID, ...],
 ) -> CompositionReport:
+    brief = await _ground_compose_brief(ctx, brief)
     committed_cursor = len(ctx.deps.canvas.committed)
     failure_cursor = len(ctx.deps.canvas.failures)
     composer_deps = replace(
@@ -388,6 +399,7 @@ async def draft_plan(
     )
     if isinstance(brief, PlanToolError):
         return brief
+    brief = await _attach_planner_grounding(ctx, brief)
     try:
         plan_id = await ctx.deps.services.plans.create_draft(
             study_id=ctx.deps.study.study_id,
@@ -497,6 +509,7 @@ async def revise_plan(
         )
         if isinstance(brief, PlanToolError):
             return brief
+        brief = await _attach_planner_grounding(ctx, brief)
         draft = await _run_planner(ctx, brief)
         stored = await ctx.deps.services.plans.store_draft(
             study_id=ctx.deps.study.study_id,
@@ -634,8 +647,83 @@ async def start_lesson(
     return launch
 
 
+@tutor_toolset.tool(strict=True, sequential=True)
+async def read_source_pages(
+    ctx: RunContext[AppDeps],
+    request: ReadSourcePagesArgs,
+) -> SourceReadResult | SourceReadError:
+    """Read the full text and notes of up to eight pages from an attached, ready source.
+
+    Use when the whole-deck grounding pack is not enough and specific pages must be consulted. Pass the
+    source id and the exact page numbers. Returns the requested pages or a non-retryable state error.
+    """
+    return await ctx.deps.services.sources.read_pages(
+        study_id=ctx.deps.study.study_id,
+        user_id=ctx.deps.study.user_id,
+        source_id=request.source_id,
+        pages=request.pages,
+    )
+
+
+@tutor_toolset.tool(strict=True, sequential=True)
+async def attach_source_to_topic(
+    ctx: RunContext[AppDeps],
+    request: AttachSourceToTopicArgs,
+) -> SourceAttachReceipt | SourceReadError:
+    """Move one study-attached source up to its Topic after the learner asks to reuse it there.
+
+    Use only for a study inside a Topic and only on explicit intent. Passes the source id; the source then
+    grounds every study in the Topic. Returns the attachment receipt or a non-retryable state error.
+    """
+    return await ctx.deps.services.sources.attach_to_topic(
+        study_id=ctx.deps.study.study_id,
+        user_id=ctx.deps.study.user_id,
+        source_id=request.source_id,
+    )
+
+
 def _plan_error(exc: ConflictError | NotFoundError) -> PlanToolError:
     return PlanToolError(code=exc.code, message=exc.message, detail=exc.detail)
+
+
+async def _ground_compose_brief(ctx: RunContext[AppDeps], brief: ComposeBrief) -> ComposeBrief:
+    # Models propose the source policy; the application supplies the deck pages (§3 grounding, rule 2).
+    if brief.source_policy == "general_knowledge" or not ctx.deps.tool_availability.has_source:
+        return brief
+    slices = await ctx.deps.services.sources.grounding_pack(study_id=ctx.deps.study.study_id)
+    if not slices:
+        return brief
+    grounding = tuple(
+        GroundingPage(
+            source_ref=SourceRef(source_id=slice_.source_id, page_number=slice_.page_number),
+            title=slice_.title,
+            content=slice_.content,
+        )
+        for slice_ in slices
+    )
+    return brief.model_copy(update={"grounding": grounding})
+
+
+async def _attach_planner_grounding(ctx: RunContext[AppDeps], brief: PlanBrief) -> PlanBrief:
+    source_ids = tuple(source.id for source in brief.source_manifest)
+    if not source_ids:
+        return brief
+    slices = await ctx.deps.services.sources.grounding_pack(
+        study_id=ctx.deps.study.study_id,
+        source_ids=source_ids,
+    )
+    if not slices:
+        return brief
+    grounding = tuple(
+        PlannerGroundingPage(
+            source_id=slice_.source_id,
+            page_number=slice_.page_number,
+            title=slice_.title,
+            content=slice_.content,
+        )
+        for slice_ in slices
+    )
+    return brief.model_copy(update={"grounding": grounding})
 
 
 async def _run_planner(ctx: RunContext[AppDeps], brief: PlanBrief):

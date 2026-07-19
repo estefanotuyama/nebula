@@ -81,11 +81,19 @@ class PlannerSource(PlannerSchema):
     page_count: int | None
 
 
+class PlannerGroundingPage(PlannerSchema):
+    source_id: UUID
+    page_number: int
+    title: NonEmptyText | None
+    content: NonEmptyText
+
+
 class PlanBrief(PlannerSchema):
     schema_version: Literal[1] = 1
     goal: NonEmptyText
     audience: PlannerAudience
     constraints: tuple[NonEmptyText, ...]
     source_manifest: tuple[PlannerSource, ...]
+    grounding: tuple[PlannerGroundingPage, ...] = ()
     current_plan: PlanDraft | None
     feedback: NonEmptyText | None

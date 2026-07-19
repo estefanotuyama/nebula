@@ -39,6 +39,11 @@ class Settings(BaseSettings):
     deepseek_api_key: str = ""
     zai_api_key: str = ""
     compaction_token_threshold: int = 20_000
+    assets_dir: str = "var/assets"
+    source_max_bytes: int = 50 * 1024 * 1024
+    source_max_pages: int = 300
+    source_parse_timeout_seconds: float = 60.0
+    source_grounding_token_budget: int = 12_000
     fake_model: bool = False
     fake_model_delta_delay_seconds: float = 0.02
     stream_heartbeat_seconds: float = 15.0

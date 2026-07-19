@@ -1,8 +1,10 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from app.core.config import settings
@@ -39,6 +41,8 @@ app = FastAPI(title="Nebula API", version="2.0.0", lifespan=lifespan)
 app.add_exception_handler(DomainError, domain_error_handler)
 app.add_exception_handler(RequestValidationError, request_validation_error_handler)
 app.state.runtime = RunRuntime(session_factory=async_session, settings=settings)
+Path(settings.assets_dir).mkdir(parents=True, exist_ok=True)
+app.mount("/assets", StaticFiles(directory=settings.assets_dir, check_dir=False), name="assets")
 app.include_router(library_router)
 app.include_router(memory_router)
 app.include_router(studies_router)

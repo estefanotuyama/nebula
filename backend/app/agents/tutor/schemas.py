@@ -125,6 +125,23 @@ class StartLessonArgs(TutorSchema):
     plan_item_id: UUID | None = None
 
 
+class ReadSourcePagesArgs(TutorSchema):
+    source_id: UUID
+    pages: tuple[int, ...]
+
+    @model_validator(mode="after")
+    def validate_pages(self) -> "ReadSourcePagesArgs":
+        if not 1 <= len(self.pages) <= 8:
+            raise ValueError("read_source_pages accepts one to eight pages")
+        if any(page < 1 for page in self.pages):
+            raise ValueError("source page numbers start at one")
+        return self
+
+
+class AttachSourceToTopicArgs(TutorSchema):
+    source_id: UUID
+
+
 class PlanToolError(TutorSchema):
     kind: Literal["tool_error"] = "tool_error"
     code: str

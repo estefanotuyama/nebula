@@ -21,6 +21,8 @@ from app.core.wake_channel import StudyWakeChannel
 from app.memory.schemas import MemoryBasis, MemoryKind, MemoryMutationReceipt, MemoryScope
 from app.plans.schemas import CoverageReceipt, CoverageState
 from app.plans.service import PlanService
+from app.sources.grounding import GroundingSlice
+from app.sources.schemas import SourceAttachReceipt, SourceReadError, SourceReadResult
 
 
 class SnapshotSchema(BaseModel):
@@ -204,6 +206,32 @@ class PlanCoverageService(Protocol):
     ) -> CoverageReceipt: ...
 
 
+class SourceGroundingService(Protocol):
+    async def grounding_pack(
+        self,
+        *,
+        study_id: UUID,
+        source_ids: tuple[UUID, ...] | None = None,
+    ) -> tuple[GroundingSlice, ...]: ...
+
+    async def read_pages(
+        self,
+        *,
+        study_id: UUID,
+        user_id: UUID,
+        source_id: UUID,
+        pages: tuple[int, ...],
+    ) -> SourceReadResult | SourceReadError: ...
+
+    async def attach_to_topic(
+        self,
+        *,
+        study_id: UUID,
+        user_id: UUID,
+        source_id: UUID,
+    ) -> SourceAttachReceipt | SourceReadError: ...
+
+
 @dataclass(frozen=True)
 class AgentServices:
     canvas: CanvasPatchService
@@ -212,6 +240,7 @@ class AgentServices:
     memory: LearnerMemoryService
     coverage: PlanCoverageService
     plans: PlanService
+    sources: SourceGroundingService
 
 
 @dataclass(frozen=True)

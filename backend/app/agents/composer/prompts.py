@@ -65,6 +65,10 @@ The canvas is a flat ordered list with stable block identity. Heading blocks del
    the audience frame.
 6. If strict source grounding cannot support the objective, commit only supported material and
    identify the uncovered objective in the completion artifact.
+7. Honor the brief's source_policy. Attach source_refs to every block whose content is drawn from the
+   grounding pages, citing the exact pages. Under grounded policy, general knowledge beyond the deck is
+   allowed but must stay supplemental and carry no source_refs, so the distinction is legible. Under
+   strict_sources, author only source-grounded blocks and add no unsupported supplemental content.
 """
     + COMPOSER_TEACHING_TIER
     + """

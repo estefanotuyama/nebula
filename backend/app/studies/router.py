@@ -13,6 +13,7 @@ from app.runs.schemas import (
     SendMessageCommand,
     SubmitInteractionCommand,
 )
+from app.sources.schemas import SourceUploadReceipt
 from app.studies.schemas import StudyRestore
 
 router = APIRouter(prefix="/studies", tags=["studies"])
@@ -30,11 +31,43 @@ async def create_study(
     message: Annotated[str | None, Form()] = None,
     file: Annotated[UploadFile | None, File()] = None,
 ) -> StudyRestore:
+    has_message = message is not None and message.strip() != ""
     if file is not None:
-        raise BadRequestError("Source uploads are not available until Phase 11")
-    if message is None or not message.strip():
+        content = await file.read()
+        if not content:
+            raise BadRequestError("the uploaded source is empty")
+        return await _runtime(request).create_study_with_source(
+            user_id=user.id,
+            message=message if has_message else None,
+            filename=file.filename or "source",
+            content=content,
+        )
+    if not has_message:
         raise BadRequestError("at least one of message or file is required")
+    assert message is not None
     return await _runtime(request).create_study(user_id=user.id, message=message)
+
+
+@router.post(
+    "/{study_id}/sources",
+    response_model=SourceUploadReceipt,
+    status_code=status.HTTP_202_ACCEPTED,
+)
+async def attach_source(
+    request: Request,
+    user: CurrentUser,
+    study_id: UUID,
+    file: Annotated[UploadFile, File()],
+) -> SourceUploadReceipt:
+    content = await file.read()
+    if not content:
+        raise BadRequestError("the uploaded source is empty")
+    return await _runtime(request).attach_source(
+        user_id=user.id,
+        study_id=study_id,
+        filename=file.filename or "source",
+        content=content,
+    )
 
 
 @router.get("/{study_id}", response_model=StudyRestore)

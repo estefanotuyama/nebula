@@ -21,6 +21,9 @@ from app.runs.schemas import (
 )
 from app.runs.stream import StudyEventStreamer
 from app.runs.tasks import RunControl, TaskRegistry
+from app.sources.ingestion import SourceIngestionService
+from app.sources.schemas import SourceUploadReceipt
+from app.sources.storage import AssetStorage
 from app.studies.schemas import StudyRestore
 from app.studies.service import ensure_study_access, get_study_restore
 
@@ -40,15 +43,27 @@ class RunRuntime:
         self.event_bus = event_bus or InMemoryStudyEventBus()
         self.live_chat = live_chat or LiveChatHub()
         self.executor = executor or _configured_executor(settings)
+        self.storage = AssetStorage(settings.assets_dir)
         self.lifecycle = RunLifecycle(
             session_factory=session_factory,
             wake_channel=self.event_bus,
             live_chat=self.live_chat,
+            storage=self.storage,
+            source_max_bytes=settings.source_max_bytes,
+            grounding_token_budget=settings.source_grounding_token_budget,
         )
         self.illustrations = IllustrationJobService(
             session_factory=session_factory,
             wake_channel=self.event_bus,
             executor=illustration_executor or _configured_illustration_executor(settings),
+        )
+        self.source_ingestion = SourceIngestionService(
+            session_factory=session_factory,
+            storage=self.storage,
+            wake_channel=self.event_bus,
+            max_bytes=settings.source_max_bytes,
+            max_pages=settings.source_max_pages,
+            timeout_seconds=settings.source_parse_timeout_seconds,
         )
         self.tasks = TaskRegistry(
             self._execute,
@@ -58,6 +73,11 @@ class RunRuntime:
         self.jobs = TaskRegistry(
             self._execute_job,
             self.illustrations.interrupt_jobs,
+            shutdown_grace_seconds=settings.run_shutdown_grace_seconds,
+        )
+        self.source_tasks = TaskRegistry(
+            self._execute_ingestion,
+            self.source_ingestion.interrupt_sources,
             shutdown_grace_seconds=settings.run_shutdown_grace_seconds,
         )
         self.streamer = StudyEventStreamer(
@@ -72,6 +92,46 @@ class RunRuntime:
         restore = await self.restore(user_id=user_id, study_id=created.study_id)
         self.tasks.start(created.run_id)
         return restore
+
+    async def create_study_with_source(
+        self,
+        *,
+        user_id: UUID,
+        message: str | None,
+        filename: str,
+        content: bytes,
+    ) -> StudyRestore:
+        created = await self.lifecycle.create_study_with_source(
+            user_id=user_id,
+            message=message,
+            filename=filename,
+            content=content,
+        )
+        restore = await self.restore(user_id=user_id, study_id=created.study_id)
+        self.source_tasks.start(created.source_id)
+        return restore
+
+    async def attach_source(
+        self,
+        *,
+        user_id: UUID,
+        study_id: UUID,
+        filename: str,
+        content: bytes,
+    ) -> SourceUploadReceipt:
+        source = await self.lifecycle.attach_source(
+            user_id=user_id,
+            study_id=study_id,
+            filename=filename,
+            content=content,
+        )
+        self.source_tasks.start(source.id)
+        return SourceUploadReceipt(
+            source_id=source.id,
+            study_id=study_id,
+            filename=source.filename,
+            status="uploaded",
+        )
 
     async def accept_plan(self, *, user_id: UUID, plan_id: UUID, version: int) -> AdoptionReceipt:
         return await self.lifecycle.accept_plan(user_id=user_id, plan_id=plan_id, version=version)
@@ -179,6 +239,7 @@ class RunRuntime:
     async def shutdown(self) -> None:
         await self.tasks.shutdown()
         await self.jobs.shutdown()
+        await self.source_tasks.shutdown()
 
     async def _execute(self, run_id: UUID, control: RunControl) -> None:
         followups = await self.lifecycle.execute_run(run_id, control, self.executor)
@@ -189,6 +250,11 @@ class RunRuntime:
 
     async def _execute_job(self, job_id: UUID, control: RunControl) -> None:
         await self.illustrations.run_job(job_id, control)
+
+    async def _execute_ingestion(self, source_id: UUID, control: RunControl) -> None:
+        promoted_run_id = await self.source_ingestion.run_ingestion(source_id, control)
+        if promoted_run_id is not None:
+            self.tasks.start(promoted_run_id)
 
 
 def assert_single_worker(settings: Settings) -> None:

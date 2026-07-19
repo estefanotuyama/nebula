@@ -46,6 +46,9 @@ from app.runs.support import (
     run_terminal_payload,
 )
 from app.runs.tasks import RunControl
+from app.sources.models import Source
+from app.sources.service import SourceService, prepare_source
+from app.sources.storage import AssetStorage
 from app.studies.models import Study, StudyMessage
 from app.studies.projection import build_study_projection
 
@@ -111,10 +114,16 @@ class RunLifecycle:
         session_factory: async_sessionmaker[AsyncSession],
         wake_channel: StudyWakeChannel,
         live_chat: LiveChatHub,
+        storage: AssetStorage | None = None,
+        source_max_bytes: int = 50 * 1024 * 1024,
+        grounding_token_budget: int = 12_000,
     ) -> None:
+        storage = storage or AssetStorage("var/assets")
         self._session_factory = session_factory
         self._wake_channel = wake_channel
         self._live_chat = live_chat
+        self._storage = storage
+        self._source_max_bytes = source_max_bytes
         self._memory = MemoryService(session_factory=session_factory, wake_channel=wake_channel)
         self._agent_services = AgentServices(
             canvas=LifecycleCanvasPatchService(session_factory),
@@ -123,6 +132,11 @@ class RunLifecycle:
             memory=self._memory,
             coverage=CoverageService(session_factory=session_factory, wake_channel=wake_channel),
             plans=PlanService(session_factory=session_factory, wake_channel=wake_channel),
+            sources=SourceService(
+                session_factory=session_factory,
+                storage=storage,
+                grounding_token_budget=grounding_token_budget,
+            ),
         )
         self._commands = RunCommands(
             session_factory=session_factory,
@@ -131,6 +145,49 @@ class RunLifecycle:
 
     async def create_study(self, *, user_id: UUID, message: str) -> CreatedStudy:
         return await self._commands.create_study(user_id=user_id, message=message)
+
+    async def create_study_with_source(
+        self,
+        *,
+        user_id: UUID,
+        message: str | None,
+        filename: str,
+        content: bytes,
+    ):
+        study_id = uuid4()
+        source = prepare_source(
+            self._storage,
+            user_id=user_id,
+            study_id=study_id,
+            filename=filename,
+            content=content,
+            max_bytes=self._source_max_bytes,
+        )
+        return await self._commands.create_study_with_source(
+            study_id=study_id,
+            user_id=user_id,
+            message=message,
+            source=source,
+        )
+
+    async def attach_source(
+        self,
+        *,
+        user_id: UUID,
+        study_id: UUID,
+        filename: str,
+        content: bytes,
+    ) -> Source:
+        source = prepare_source(
+            self._storage,
+            user_id=user_id,
+            study_id=study_id,
+            filename=filename,
+            content=content,
+            max_bytes=self._source_max_bytes,
+        )
+        await self._commands.attach_source(user_id=user_id, study_id=study_id, source=source)
+        return source
 
     async def accept_plan(self, *, user_id: UUID, plan_id: UUID, version: int):
         return await self._agent_services.plans.accept_plan(

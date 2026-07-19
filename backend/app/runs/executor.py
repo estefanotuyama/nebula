@@ -18,6 +18,7 @@ from pydantic_ai.messages import (
     ModelMessage,
     ModelRequest,
     ModelResponse,
+    SystemPromptPart,
     ToolCallPart,
     ToolReturnPart,
     UserPromptPart,
@@ -270,6 +271,9 @@ def fake_model_bindings(delay_seconds: float) -> AgentModelBindings:
                 objective = "Illustrate the core intuition for the learner."
                 if "broken" in prompt or "degrade" in prompt:
                     objective = "Illustrate force_degrade: the intuition drawing must fail sanitization."
+            grounded = _snapshot_has_ready_source(messages)
+            if grounded:
+                objective = "Teach the uploaded deck, grounding claims in its pages."
             brief = {
                 "schema_version": 1,
                 "objective": objective,
@@ -281,10 +285,10 @@ def fake_model_bindings(delay_seconds: float) -> AgentModelBindings:
                 },
                 "constraints": [],
                 "style_contract": ["Prefer short paragraphs and explicit transitions."],
-                "block_count": {"minimum": 6, "maximum": 6},
+                "block_count": {"minimum": 3, "maximum": 6},
                 "plan_item": None,
                 "focus_blocks": [],
-                "source_policy": "general_knowledge",
+                "source_policy": "grounded" if grounded else "general_knowledge",
                 "grounding": [],
             }
             yield {
@@ -301,7 +305,58 @@ def fake_model_bindings(delay_seconds: float) -> AgentModelBindings:
             yield fragment
 
     def composer_function(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
-        brief = (_current_user_prompt(messages) or "").casefold()
+        brief_text = _current_user_prompt(messages) or ""
+        brief = brief_text.casefold()
+        grounding = _brief_grounding(brief_text)
+        if grounding:
+            if _tool_return_count(messages, "apply_canvas_patch") == 0:
+                first_ref = grounding[0]["source_ref"]
+                return ModelResponse(
+                    parts=[
+                        ToolCallPart(
+                            tool_name="apply_canvas_patch",
+                            tool_call_id="fake-grounded-patch",
+                            args={
+                                "operations": [
+                                    {
+                                        "op": "append",
+                                        "blocks": [
+                                            {"type": "heading", "level": 1, "text": "From your deck"},
+                                            {
+                                                "type": "text",
+                                                "content": "Grounded directly in the uploaded pages.",
+                                                "style": "default",
+                                                "source_refs": [first_ref],
+                                            },
+                                            {
+                                                "type": "callout",
+                                                "variant": "tip",
+                                                "title": "Beyond the deck",
+                                                "content": "Supplemental context; it carries no source refs.",
+                                            },
+                                        ],
+                                    }
+                                ]
+                            },
+                        )
+                    ]
+                )
+            output_tool = info.output_tools[0].name
+            return ModelResponse(
+                parts=[
+                    ToolCallPart(
+                        tool_name=output_tool,
+                        tool_call_id="fake-completion",
+                        args={
+                            "schema_version": 1,
+                            "claimed_status": "completed",
+                            "claimed_block_ids": [],
+                            "claimed_failures": [],
+                            "addressed_objectives": ["Teach the uploaded deck from its pages."],
+                        },
+                    )
+                ]
+            )
         if "illustrate" in brief:
             if _tool_return_count(messages, "queue_illustration") == 0:
                 intuition = (
@@ -519,6 +574,29 @@ _FAKE_INVALID_SVG = (
     "<title>t</title><desc>d</desc>"
     '<rect fill="#ff0000" x="0" y="0" width="50" height="50"/></svg>'
 )
+
+
+def _snapshot_has_ready_source(messages: list[ModelMessage]) -> bool:
+    for message in messages:
+        if not isinstance(message, ModelRequest):
+            continue
+        for part in message.parts:
+            if (
+                isinstance(part, SystemPromptPart)
+                and "source_manifest" in part.content
+                and '"status":"ready"' in part.content
+            ):
+                return True
+    return False
+
+
+def _brief_grounding(brief_text: str) -> list[dict[str, object]]:
+    try:
+        brief = json.loads(brief_text)
+    except (json.JSONDecodeError, TypeError):
+        return []
+    grounding = brief.get("grounding") if isinstance(brief, dict) else None
+    return grounding if isinstance(grounding, list) else []
 
 
 def _tool_return_count(messages: list[ModelMessage], tool_name: str) -> int:

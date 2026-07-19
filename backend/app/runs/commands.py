@@ -38,6 +38,8 @@ from app.runs.support import (
     study_title,
     validate_pinned_block,
 )
+from app.sources.models import Source
+from app.sources.service import reject_existing_study_source
 from app.studies.models import Study, StudyMessage
 
 
@@ -45,6 +47,13 @@ from app.studies.models import Study, StudyMessage
 class CreatedStudy:
     study_id: UUID
     run_id: UUID
+
+
+@dataclass(frozen=True)
+class CreatedStudyWithSource:
+    study_id: UUID
+    source_id: UUID
+    run_id: UUID | None
 
 
 @dataclass(frozen=True)
@@ -147,6 +156,80 @@ class RunCommands:
 
         await self._wake_channel.poke(study_id)
         return CreatedStudy(study_id=study_id, run_id=run_id)
+
+    async def create_study_with_source(
+        self,
+        *,
+        study_id: UUID,
+        user_id: UUID,
+        message: str | None,
+        source: Source,
+    ) -> CreatedStudyWithSource:
+        # §4.7 source-first lifecycle: a first message depending on the upload is queued until 'ready'.
+        content = message.strip() if message is not None else None
+        now = datetime.now(UTC)
+        run_id: UUID | None = None
+        async with self._session_factory() as session, session.begin():
+            study = Study(
+                id=study_id,
+                user_id=user_id,
+                title=study_title(content) if content else study_title(source.filename),
+                language="und",
+                canvas_version=0,
+                last_activity_at=now,
+                created_at=now,
+                updated_at=now,
+            )
+            session.add(study)
+            await session.flush()
+            session.add(source)
+            if content:
+                run_id = uuid4()
+                run = Run(
+                    id=run_id,
+                    study_id=study_id,
+                    run_seq=1,
+                    trigger="message",
+                    status="queued",
+                    client_message_id=uuid4(),
+                    model_messages=[],
+                    schema_version=1,
+                    started_at=None,
+                    created_at=now,
+                    updated_at=now,
+                )
+                session.add(run)
+                await session.flush()
+                user_message = StudyMessage(
+                    id=uuid4(),
+                    study_id=study_id,
+                    seq=1,
+                    run_id=run_id,
+                    role="user",
+                    content=content,
+                    created_at=now,
+                )
+                session.add_all(
+                    [
+                        user_message,
+                        RunEvent(
+                            study_id=study_id,
+                            event_seq=1,
+                            run_id=run_id,
+                            kind="chat.message",
+                            payload=message_payload(user_message),
+                            created_at=now,
+                        ),
+                    ]
+                )
+        return CreatedStudyWithSource(study_id=study_id, source_id=source.id, run_id=run_id)
+
+    async def attach_source(self, *, user_id: UUID, study_id: UUID, source: Source) -> UUID:
+        async with self._session_factory() as session, session.begin():
+            await lock_owned_study(session, user_id=user_id, study_id=study_id)
+            await reject_existing_study_source(session, study_id)
+            session.add(source)
+        return source.id
 
     async def send_message(
         self,
