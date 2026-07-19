@@ -7,11 +7,13 @@ from uuid import NAMESPACE_URL, UUID, uuid5
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.agents.models import ModelBinding
+from app.agents.planner.schemas import PlanPageRange
 from app.canvas.models import CanvasBlock
 from app.canvas.schemas import PatchCommand, PatchOperation, PatchOrigin, PatchResult
 from app.core.wake_channel import StudyWakeChannel
 from app.memory.schemas import MemoryBasis, MemoryKind, MemoryMutationReceipt, MemoryScope
 from app.plans.schemas import CoverageReceipt, CoverageState
+from app.plans.service import PlanService
 
 
 class SnapshotSchema(BaseModel):
@@ -79,9 +81,36 @@ class SourceManifestItem(SnapshotSchema):
     page_count: int | None
 
 
+class TopicPlanItemProjection(SnapshotSchema):
+    plan_item_id: UUID
+    item_key: str
+    title: str
+    objective: str
+    prerequisites: tuple[str, ...]
+    page_ranges: tuple[PlanPageRange, ...]
+    coverage: Literal["not_started", "in_progress", "covered"]
+
+
+class TopicNeighborProjection(SnapshotSchema):
+    plan_item_id: UUID
+    title: str
+    coverage: Literal["not_started", "in_progress", "covered"]
+
+
+class TopicPlanProjection(SnapshotSchema):
+    id: UUID
+    version: int = Field(ge=1)
+    title: str
+    overview: str
+    items: tuple[TopicPlanItemProjection, ...]
+
+
 class TopicProjection(SnapshotSchema):
     id: UUID
     goal: str
+    plan: TopicPlanProjection | None = None
+    current_assignment: TopicPlanItemProjection | None = None
+    neighbors: tuple[TopicNeighborProjection, ...] = ()
 
 
 class StudySnapshot(SnapshotSchema):
@@ -160,6 +189,7 @@ class AgentServices:
     canvas_inspector: CanvasInspectionService
     memory: LearnerMemoryService
     coverage: PlanCoverageService
+    plans: PlanService
 
 
 @dataclass(frozen=True)
@@ -210,10 +240,12 @@ class AppDeps:
     cancellation: CancellationToken
     event_emitter: StudyWakeChannel
     composer_model: ModelBinding
+    planner_model: ModelBinding
     canvas: CanvasRunState
     tool_availability: ToolAvailability
     composition_placement: Literal["append", "revise"] | None = None
     composition_scope: tuple[UUID, ...] = ()
+    launched_run_ids: list[UUID] = field(default_factory=list)
 
     async def commit_patch(
         self,

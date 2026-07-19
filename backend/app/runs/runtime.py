@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.core.config import Settings
 from app.core.wake_channel import InMemoryStudyEventBus
 from app.memory.schemas import MemoryUndoReceipt
+from app.plans.schemas import AdoptionReceipt, LessonLaunch, TopicStudyReceipt
 from app.runs.executor import FakeRunExecutor, PydanticRunExecutor, RunExecutor
 from app.runs.lifecycle import RunLifecycle
 from app.runs.live_chat import LiveChatHub
@@ -58,6 +59,39 @@ class RunRuntime:
         restore = await self.restore(user_id=user_id, study_id=created.study_id)
         self.tasks.start(created.run_id)
         return restore
+
+    async def accept_plan(self, *, user_id: UUID, plan_id: UUID, version: int) -> AdoptionReceipt:
+        return await self.lifecycle.accept_plan(user_id=user_id, plan_id=plan_id, version=version)
+
+    async def create_topic_study(
+        self,
+        *,
+        user_id: UUID,
+        topic_id: UUID,
+        client_request_id: UUID,
+    ) -> TopicStudyReceipt:
+        return await self.lifecycle.create_topic_study(
+            user_id=user_id,
+            topic_id=topic_id,
+            client_request_id=client_request_id,
+        )
+
+    async def start_lesson(
+        self,
+        *,
+        user_id: UUID,
+        topic_id: UUID,
+        plan_item_id: UUID | None,
+        client_request_id: UUID,
+    ) -> LessonLaunch:
+        launch = await self.lifecycle.start_lesson(
+            user_id=user_id,
+            topic_id=topic_id,
+            plan_item_id=plan_item_id,
+            client_request_id=client_request_id,
+        )
+        self.tasks.start(launch.run_id)
+        return launch
 
     async def send_message(
         self,
@@ -131,9 +165,8 @@ class RunRuntime:
         await self.tasks.shutdown()
 
     async def _execute(self, run_id: UUID, control: RunControl) -> None:
-        promoted = await self.lifecycle.execute_run(run_id, control, self.executor)
-        if promoted is not None:
-            self.tasks.start(promoted)
+        for next_run_id in await self.lifecycle.execute_run(run_id, control, self.executor):
+            self.tasks.start(next_run_id)
 
 
 def assert_single_worker(settings: Settings) -> None:

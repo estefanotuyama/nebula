@@ -53,6 +53,7 @@ class RunExecutionResult:
     assistant_text: str
     model_messages: list[dict[str, object]]
     usage: dict[str, object]
+    start_run_ids: tuple[UUID, ...] = ()
 
 
 class RunShutdownRequestedError(Exception):
@@ -101,6 +102,7 @@ class PydanticRunExecutor:
             cancellation=cancellation,
             event_emitter=event_emitter,
             composer_model=bindings.composer,
+            planner_model=bindings.planner,
             canvas=CanvasRunState(expected_canvas_version=context.projection.snapshot.canvas_version),
             tool_availability=ToolAvailability(
                 has_topic=context.projection.snapshot.topic_id is not None,
@@ -149,6 +151,7 @@ class PydanticRunExecutor:
             assistant_text="".join(text_parts),
             model_messages=model_messages,
             usage=cast(dict[str, object], asdict(result_event.result.usage)),
+            start_run_ids=tuple(deps.launched_run_ids),
         )
 
     def _model_bindings(self) -> AgentModelBindings:
@@ -183,7 +186,8 @@ def _fake_model_bindings(delay_seconds: float) -> AgentModelBindings:
         messages: list[ModelMessage],
         _: AgentInfo,
     ):
-        if "remember preference" in (_current_user_prompt(messages) or "").casefold():
+        prompt = (_current_user_prompt(messages) or "").casefold()
+        if "remember preference" in prompt:
             if _tool_return_count(messages, "remember_note") == 0:
                 yield {
                     0: DeltaToolCall(
@@ -204,6 +208,59 @@ def _fake_model_bindings(delay_seconds: float) -> AgentModelBindings:
                 }
                 return
             yield "I will use a concrete example before notation."
+            return
+        if "master" in prompt:
+            if _tool_return_count(messages, "draft_plan") == 0:
+                yield {
+                    0: DeltaToolCall(
+                        name="draft_plan",
+                        json_args=json.dumps(
+                            {
+                                "request": {
+                                    "goal": _current_user_prompt(messages) or "Master the topic",
+                                    "constraints": [],
+                                    "source_ids": [],
+                                }
+                            }
+                        ),
+                        tool_call_id="fake-draft-plan",
+                    )
+                }
+                return
+            yield "I drafted a learning path for your review."
+            return
+        if "accept" in prompt or "approve" in prompt:
+            if _tool_return_count(messages, "adopt_plan") == 0:
+                draft = _latest_tool_result(messages, "draft_plan")
+                if draft is not None:
+                    yield {
+                        0: DeltaToolCall(
+                            name="adopt_plan",
+                            json_args=json.dumps(
+                                {
+                                    "request": {
+                                        "plan_id": draft["plan_id"],
+                                        "expected_version": draft["version"],
+                                    }
+                                }
+                            ),
+                            tool_call_id="fake-adopt-plan",
+                        )
+                    }
+                    return
+            yield "Your plan is now a Topic."
+            return
+        if "start" in prompt and "lesson" in prompt:
+            if _tool_return_count(messages, "start_lesson") == 0:
+                yield {
+                    0: DeltaToolCall(
+                        name="start_lesson",
+                        json_args=json.dumps({"request": {"plan_item_id": None}}),
+                        tool_call_id="fake-start-lesson",
+                    )
+                }
+                return
+            yield "Your first lesson is ready."
             return
         if _tool_return_count(messages, "compose_canvas") == 0:
             brief = {
@@ -331,11 +388,45 @@ def _fake_model_bindings(delay_seconds: float) -> AgentModelBindings:
             ]
         )
 
+    def planner_function(_: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        output_tool = info.output_tools[0].name
+        return ModelResponse(
+            parts=[
+                ToolCallPart(
+                    tool_name=output_tool,
+                    tool_call_id="fake-plan",
+                    args={
+                        "schema_version": 1,
+                        "title": "A durable learning path",
+                        "overview": "Build foundations before applying them in a fresh lesson.",
+                        "items": [
+                            {
+                                "item_key": "foundations",
+                                "title": "Foundations",
+                                "objective": "Establish the concepts needed for later practice.",
+                                "prerequisites": [],
+                                "page_ranges": [],
+                            },
+                            {
+                                "item_key": "application",
+                                "title": "Application",
+                                "objective": "Apply the foundation to a representative problem.",
+                                "prerequisites": ["foundations"],
+                                "page_ranges": [],
+                            },
+                        ],
+                    },
+                )
+            ]
+        )
+
     tutor_model = FunctionModel(stream_function=tutor_stream, model_name="fake-tutor")
     composer_model = FunctionModel(composer_function, model_name="fake-composer")
+    planner_model = FunctionModel(planner_function, model_name="fake-planner")
     return AgentModelBindings(
         tutor=ModelBinding(model=tutor_model, settings={"thinking": False}),
         composer=ModelBinding(model=composer_model, settings={"thinking": "low"}),
+        planner=ModelBinding(model=planner_model, settings={"thinking": "xhigh"}),
     )
 
 
@@ -367,4 +458,24 @@ def _current_user_prompt(messages: list[ModelMessage]) -> str | None:
         for part in reversed(message.parts):
             if isinstance(part, UserPromptPart):
                 return part.content if isinstance(part.content, str) else None
+    return None
+
+
+def _latest_tool_result(messages: list[ModelMessage], tool_name: str) -> dict[str, object] | None:
+    for message in reversed(messages):
+        if not isinstance(message, ModelRequest):
+            continue
+        for part in reversed(message.parts):
+            if not isinstance(part, ToolReturnPart) or part.tool_name != tool_name:
+                continue
+            if isinstance(part.content, str):
+                try:
+                    payload = json.loads(part.content)
+                except json.JSONDecodeError:
+                    return None
+            elif isinstance(part.content, dict):
+                payload = part.content
+            else:
+                return None
+            return cast(dict[str, object], payload) if isinstance(payload, dict) else None
     return None

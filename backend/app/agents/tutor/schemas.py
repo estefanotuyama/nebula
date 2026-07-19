@@ -13,7 +13,7 @@ from app.canvas.schemas import (
     TextBlock,
 )
 from app.memory.schemas import MemoryBasis, MemoryKind, MemoryScope
-from app.plans.schemas import CoverageState
+from app.plans.schemas import CoverageState, TopicCreateRequest
 
 NonEmptyText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 
@@ -83,3 +83,51 @@ class MarkCoverageArgs(TutorSchema):
 
 class ReviseCanvasArgs(InspectCanvasArgs):
     instruction: NonEmptyText
+
+
+class DraftPlanArgs(TutorSchema):
+    goal: NonEmptyText
+    constraints: tuple[NonEmptyText, ...]
+    source_ids: tuple[UUID, ...]
+
+    @model_validator(mode="after")
+    def require_unique_sources(self) -> "DraftPlanArgs":
+        if len(set(self.source_ids)) != len(self.source_ids):
+            raise ValueError("draft_plan source_ids must be unique")
+        return self
+
+
+class RevisePlanArgs(TutorSchema):
+    plan_id: UUID
+    expected_version: int = Field(ge=1)
+    feedback: NonEmptyText
+
+
+class CreateTopicArgs(TutorSchema):
+    topic: TopicCreateRequest
+
+
+class AdoptPlanArgs(TutorSchema):
+    plan_id: UUID
+    expected_version: int = Field(ge=1)
+    topic_id: UUID | None = None
+    new_topic: TopicCreateRequest | None = None
+    current_study_item_id: UUID | None = None
+
+    @model_validator(mode="after")
+    def select_one_topic(self) -> "AdoptPlanArgs":
+        if self.topic_id is not None and self.new_topic is not None:
+            raise ValueError("adopt_plan may select an existing Topic or create one, not both")
+        return self
+
+
+class StartLessonArgs(TutorSchema):
+    plan_item_id: UUID | None = None
+
+
+class PlanToolError(TutorSchema):
+    kind: Literal["tool_error"] = "tool_error"
+    code: str
+    message: str
+    detail: object | None
+    retryable: Literal[False] = False

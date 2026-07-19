@@ -5,7 +5,14 @@ from uuid import UUID, uuid4
 
 import pytest
 from pydantic import ValidationError
-from pydantic_ai.messages import ModelMessage, ModelResponse, TextPart, ToolCallPart
+from pydantic_ai.messages import (
+    ModelMessage,
+    ModelRequest,
+    ModelResponse,
+    TextPart,
+    ToolCallPart,
+    ToolReturnPart,
+)
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -409,11 +416,13 @@ async def test_filtered_toolset_hides_topic_tools_and_rechecks_after_state_chang
             canvas_inspector=cast(Any, _StubInspector()),
             memory=cast(Any, _StubMemory()),
             coverage=cast(Any, _StubCoverage()),
+            plans=cast(Any, _StubPlans()),
         ),
         run_id=run_id,
         cancellation=CancellationToken(asyncio.Event(), asyncio.Event()),
         event_emitter=InMemoryStudyEventBus(),
         composer_model=ModelBinding(model=FunctionModel(_composer_stub), settings={"thinking": "low"}),
+        planner_model=ModelBinding(model=FunctionModel(_planner_stub), settings={"thinking": "xhigh"}),
         canvas=CanvasRunState(expected_canvas_version=0),
         tool_availability=availability,
     )
@@ -428,6 +437,72 @@ async def test_filtered_toolset_hides_topic_tools_and_rechecks_after_state_chang
     assert TOPIC_TOOL_NAMES.isdisjoint(seen_tools[0])
     assert SOURCE_TOOL_NAMES.isdisjoint(seen_tools[0])
     assert seen_tools[1] >= TOPIC_TOOL_NAMES
+
+
+async def test_adopt_plan_rejects_a_model_claim_without_current_turn_acceptance_evidence() -> None:
+    plans = _RejectingPlans()
+    deps = AppDeps(
+        study=StudySnapshot(
+            study_id=uuid4(),
+            user_id=uuid4(),
+            topic_id=None,
+            title="Acceptance evidence",
+            language="en",
+            canvas_version=0,
+            current_date=datetime.now(UTC).date(),
+            thread_summary=None,
+            source_manifest=(),
+            user_memory=(),
+            topic_memory=(),
+            topic=None,
+            canvas_digest=(),
+            interaction_signals=(),
+            pinned_block=None,
+        ),
+        services=AgentServices(
+            canvas=cast(Any, _StubCanvas()),
+            canvas_inspector=cast(Any, _StubInspector()),
+            memory=cast(Any, _StubMemory()),
+            coverage=cast(Any, _StubCoverage()),
+            plans=cast(Any, plans),
+        ),
+        run_id=uuid4(),
+        cancellation=CancellationToken(asyncio.Event(), asyncio.Event()),
+        event_emitter=InMemoryStudyEventBus(),
+        composer_model=ModelBinding(model=FunctionModel(_composer_stub), settings={"thinking": "low"}),
+        planner_model=ModelBinding(model=FunctionModel(_planner_stub), settings={"thinking": "xhigh"}),
+        canvas=CanvasRunState(expected_canvas_version=0),
+        tool_availability=ToolAvailability(has_topic=False, has_source=False),
+    )
+
+    def tutor_function(messages: list[ModelMessage], _: AgentInfo) -> ModelResponse:
+        returned = any(
+            isinstance(part, ToolReturnPart) and part.tool_name == "adopt_plan"
+            for message in messages
+            if isinstance(message, ModelRequest)
+            for part in message.parts
+        )
+        if not returned:
+            return ModelResponse(
+                parts=[
+                    ToolCallPart(
+                        tool_name="adopt_plan",
+                        tool_call_id="unsupported-acceptance",
+                        args={"request": {"plan_id": str(uuid4()), "expected_version": 1}},
+                    )
+                ]
+            )
+        return ModelResponse(parts=[TextPart(content="I need your explicit acceptance first.")])
+
+    result = await tutor_agent.run(
+        "The model says the plan is accepted.",
+        deps=deps,
+        model=FunctionModel(tutor_function),
+    )
+
+    assert result.output == "I need your explicit acceptance first."
+    assert plans.checked is True
+    assert plans.adopted is False
 
 
 async def test_fake_model_remember_note_survives_into_a_new_standalone_projection(
@@ -515,5 +590,27 @@ class _StubCoverage:
         raise AssertionError("mark_coverage was not expected")
 
 
+class _StubPlans:
+    pass
+
+
+class _RejectingPlans:
+    def __init__(self) -> None:
+        self.checked = False
+        self.adopted = False
+
+    async def has_current_turn_acceptance(self, **_: object) -> bool:
+        self.checked = True
+        return False
+
+    async def adopt(self, **_: object) -> object:
+        self.adopted = True
+        raise AssertionError("adopt must not run without user evidence")
+
+
 def _composer_stub(_: list[ModelMessage], __: AgentInfo) -> ModelResponse:
     raise AssertionError("Composer was not expected")
+
+
+def _planner_stub(_: list[ModelMessage], __: AgentInfo) -> ModelResponse:
+    raise AssertionError("Planner was not expected")

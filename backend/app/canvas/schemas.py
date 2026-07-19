@@ -396,10 +396,19 @@ class PlanBlockItem(Schema):
     status: Literal["not_started", "in_progress", "covered"] = "not_started"
 
 
+class PlanBlockChange(Schema):
+    kind: Literal["added", "updated", "removed"]
+    title: NonEmptyText
+
+
 class PlanBlock(BlockBase):
     type: Literal["plan"] = "plan"
+    plan_id: UUID | None = None
+    version: int | None = None
+    status: Literal["drafting", "validated"] = "validated"
     title: NonEmptyText
     items: tuple[PlanBlockItem, ...]
+    changes: tuple[PlanBlockChange, ...] = ()
 
     @field_validator("items")
     @classmethod

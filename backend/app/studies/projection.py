@@ -18,6 +18,9 @@ from app.agents.deps import (
     PinnedBlockPayload,
     SourceManifestItem,
     StudySnapshot,
+    TopicNeighborProjection,
+    TopicPlanItemProjection,
+    TopicPlanProjection,
     TopicProjection,
 )
 from app.canvas.models import CanvasBlock
@@ -29,7 +32,8 @@ from app.memory.service import (
     rank_notes,
     select_active_notes,
 )
-from app.plans.models import PlanItem
+from app.plans.models import Plan, PlanItem, PlanItemCoverage, PlanVersion
+from app.plans.schemas import PlanSnapshot
 from app.runs.interactions import interaction_state
 from app.runs.models import InteractionEvent, Run
 from app.sources.models import Source
@@ -221,7 +225,76 @@ async def _topic_projection(session: AsyncSession, study: Study) -> TopicProject
     topic = await session.get(Topic, study.topic_id)
     if topic is None:
         return None
-    return TopicProjection(id=topic.id, goal=topic.goal)
+    plan = await session.scalar(
+        select(Plan).where(Plan.topic_id == topic.id, Plan.status == "accepted").with_for_update(read=True)
+    )
+    if plan is None or plan.accepted_version is None:
+        return TopicProjection(id=topic.id, goal=topic.goal)
+    snapshot_payload = await session.scalar(
+        select(PlanVersion.snapshot).where(
+            PlanVersion.plan_id == plan.id,
+            PlanVersion.version == plan.accepted_version,
+        )
+    )
+    if snapshot_payload is None:
+        raise RuntimeError("accepted plan is missing its snapshot")
+    snapshot = PlanSnapshot.model_validate(snapshot_payload)
+    item_ids = tuple(item.plan_item_id for item in snapshot.items)
+    coverage = {
+        item_id: state
+        for item_id, state in (
+            await session.execute(
+                select(PlanItemCoverage.plan_item_id, PlanItemCoverage.state).where(
+                    PlanItemCoverage.plan_item_id.in_(item_ids)
+                )
+            )
+        ).all()
+    }
+    items = tuple(
+        TopicPlanItemProjection(
+            plan_item_id=item.plan_item_id,
+            item_key=item.item_key,
+            title=item.title,
+            objective=item.objective,
+            prerequisites=item.prerequisites,
+            page_ranges=item.page_ranges,
+            coverage=cast(
+                Literal["not_started", "in_progress", "covered"],
+                coverage.get(item.plan_item_id, "not_started"),
+            ),
+        )
+        for item in snapshot.items
+    )
+    current_index = next(
+        (index for index, item in enumerate(items) if item.plan_item_id == study.plan_item_id),
+        None,
+    )
+    neighbors = ()
+    current_assignment = None
+    if current_index is not None:
+        current_assignment = items[current_index]
+        neighbors = tuple(
+            TopicNeighborProjection(
+                plan_item_id=item.plan_item_id,
+                title=item.title,
+                coverage=item.coverage,
+            )
+            for item in items[max(0, current_index - 1) : current_index + 2]
+            if item.plan_item_id != current_assignment.plan_item_id
+        )
+    return TopicProjection(
+        id=topic.id,
+        goal=topic.goal,
+        plan=TopicPlanProjection(
+            id=plan.id,
+            version=plan.accepted_version,
+            title=snapshot.title,
+            overview=snapshot.overview,
+            items=items,
+        ),
+        current_assignment=current_assignment,
+        neighbors=neighbors,
+    )
 
 
 async def _current_concept_keys(session: AsyncSession, study: Study) -> frozenset[str]:

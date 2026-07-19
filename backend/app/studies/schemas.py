@@ -70,6 +70,10 @@ class TopicStripView(Schema):
     id: UUID
     name: str
     goal: str
+    current_plan_item_id: UUID | None
+    current_item_title: str | None
+    covered_item_count: int = Field(ge=0)
+    plan_item_count: int = Field(ge=0)
 
 
 class SourceStatusView(Schema):

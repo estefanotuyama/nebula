@@ -6,7 +6,8 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.canvas.models import CanvasBlock, IllustrationJob
 from app.core.exceptions import NotFoundError
-from app.plans.models import Plan
+from app.plans.models import Plan, PlanItemCoverage, PlanVersion
+from app.plans.schemas import PlanSnapshot
 from app.runs.interactions import interaction_state
 from app.runs.live_chat import LiveChatHub
 from app.runs.models import InteractionEvent, Run, RunEvent
@@ -140,7 +141,7 @@ async def get_study_restore(
                 .order_by(Source.created_at, Source.id)
             )
         ).all()
-        topic = await _topic_view(session, study.topic_id)
+        topic = await _topic_view(session, study.topic_id, study.plan_item_id)
         action_chips = await _action_chips(session, study)
         stream_cursor = cast(
             int,
@@ -242,13 +243,59 @@ def _source_view(row: Source) -> SourceStatusView:
     )
 
 
-async def _topic_view(session: AsyncSession, topic_id: UUID | None) -> TopicStripView | None:
+async def _topic_view(
+    session: AsyncSession,
+    topic_id: UUID | None,
+    plan_item_id: UUID | None,
+) -> TopicStripView | None:
     if topic_id is None:
         return None
     row = await session.get(Topic, topic_id)
     if row is None or row.deleted_at is not None:
         return None
-    return TopicStripView(id=row.id, name=row.name, goal=row.goal)
+    plan = await session.scalar(select(Plan).where(Plan.topic_id == row.id, Plan.status == "accepted"))
+    if plan is None or plan.accepted_version is None:
+        return TopicStripView(
+            id=row.id,
+            name=row.name,
+            goal=row.goal,
+            current_plan_item_id=None,
+            current_item_title=None,
+            covered_item_count=0,
+            plan_item_count=0,
+        )
+    snapshot_payload = await session.scalar(
+        select(PlanVersion.snapshot).where(
+            PlanVersion.plan_id == plan.id,
+            PlanVersion.version == plan.accepted_version,
+        )
+    )
+    if snapshot_payload is None:
+        raise RuntimeError("accepted plan is missing its snapshot")
+    snapshot = PlanSnapshot.model_validate(snapshot_payload)
+    coverage = {
+        item_id: state
+        for item_id, state in (
+            await session.execute(
+                select(PlanItemCoverage.plan_item_id, PlanItemCoverage.state).where(
+                    PlanItemCoverage.plan_item_id.in_(tuple(item.plan_item_id for item in snapshot.items))
+                )
+            )
+        ).all()
+    }
+    current_item = next(
+        (item for item in snapshot.items if item.plan_item_id == plan_item_id),
+        None,
+    )
+    return TopicStripView(
+        id=row.id,
+        name=row.name,
+        goal=row.goal,
+        current_plan_item_id=plan_item_id,
+        current_item_title=current_item.title if current_item is not None else None,
+        covered_item_count=sum(state == "covered" for state in coverage.values()),
+        plan_item_count=len(snapshot.items),
+    )
 
 
 async def _action_chips(session: AsyncSession, study: Study) -> tuple[ActionChipView, ...]:

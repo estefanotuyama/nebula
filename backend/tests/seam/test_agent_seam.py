@@ -499,6 +499,35 @@ def _bindings(
             model=FunctionModel(configured_composer, model_name="scripted-composer"),
             settings={"thinking": "low"},
         ),
+        planner=ModelBinding(
+            model=FunctionModel(_planner_stub, model_name="scripted-planner"),
+            settings={"thinking": "xhigh"},
+        ),
+    )
+
+
+def _planner_stub(_: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+    return ModelResponse(
+        parts=[
+            ToolCallPart(
+                tool_name=info.output_tools[0].name,
+                tool_call_id="planner-completion",
+                args={
+                    "schema_version": 1,
+                    "title": "Plan",
+                    "overview": "A focused learning path.",
+                    "items": [
+                        {
+                            "item_key": "foundation",
+                            "title": "Foundation",
+                            "objective": "Establish the prerequisite concept.",
+                            "prerequisites": [],
+                            "page_ranges": [],
+                        }
+                    ],
+                },
+            )
+        ]
     )
 
 

@@ -19,6 +19,7 @@ from app.memory.router import router as memory_router
 from app.runs.router import router as runs_router
 from app.runs.runtime import RunRuntime, assert_single_worker
 from app.studies.router import router as studies_router
+from app.topics.router import router as topics_router
 
 
 @asynccontextmanager
@@ -41,6 +42,7 @@ app.state.runtime = RunRuntime(session_factory=async_session, settings=settings)
 app.include_router(library_router)
 app.include_router(memory_router)
 app.include_router(studies_router)
+app.include_router(topics_router)
 app.include_router(runs_router)
 
 

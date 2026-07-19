@@ -159,7 +159,7 @@ async def test_message_during_run_queues_promotes_and_retries_idempotently(
         FakeRunExecutor(delay_seconds=0),
     )
 
-    assert promoted == queued_run_id
+    assert promoted == (queued_run_id,)
     async with factory() as session:
         active = await session.get(Run, active_run_id)
         queued = await session.get(Run, queued_run_id)
@@ -197,7 +197,7 @@ async def test_fake_model_agents_commit_starter_patches_and_terminal_state(
         FakeRunExecutor(delay_seconds=0),
     )
 
-    assert promoted is None
+    assert promoted == ()
     async with factory() as session:
         run = await session.get(Run, created.run_id)
         blocks = tuple(

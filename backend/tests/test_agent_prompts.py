@@ -11,9 +11,12 @@ from app.agents.doctrine.projections import (
     TUTOR_SURVIVING_TAGS,
 )
 from app.agents.doctrine.rules import RULES_BY_TAG
+from app.agents.planner.agent import planner_agent
+from app.agents.planner.prompts import PLANNER_SYSTEM_PROMPT
+from app.agents.planner.schemas import PlanBrief, PlanDraft
 from app.agents.tutor.agent import tutor_agent
 from app.agents.tutor.prompts import TUTOR_SYSTEM_PROMPT
-from app.agents.tutor.schemas import InspectCanvasArgs, ReviseCanvasArgs
+from app.agents.tutor.schemas import AdoptPlanArgs, DraftPlanArgs, InspectCanvasArgs, ReviseCanvasArgs
 from app.canvas.schemas import PatchCommand
 
 REQUIRED_SECTIONS = (
@@ -29,11 +32,12 @@ REQUIRED_SECTIONS = (
     "output",
     "recap",
 )
+REASONING_SECTIONS = tuple(section for section in REQUIRED_SECTIONS if section not in {"tools", "recap"})
 
 
 def test_tutor_prompt_snapshot_and_structure() -> None:
     assert _digest(TUTOR_SYSTEM_PROMPT) == (
-        "3cf5c201ab76723342c24b4cc746b4285f56c93d70c5e7a4a789d99c93cade6a"
+        "8e12a47274f6e00ce84fbf3add65b2ed73f260dff2fd128200ae7a640aba60b6"
     )
     _assert_prompt_contract(TUTOR_SYSTEM_PROMPT, token_budget=2_000)
 
@@ -43,6 +47,19 @@ def test_composer_prompt_snapshot_and_structure() -> None:
         "39ab37ec4e0af0f7acefee749d8225929af7139c3a6f2b32f44e6377c10576e3"
     )
     _assert_prompt_contract(COMPOSER_SYSTEM_PROMPT, token_budget=8_000)
+
+
+def test_planner_prompt_snapshot_and_structure() -> None:
+    assert _digest(PLANNER_SYSTEM_PROMPT) == (
+        "d0408209878bd9c704e8e6938c638061635c86505263e140e9f1feb57ba89ba8"
+    )
+    _assert_prompt_contract(
+        PLANNER_SYSTEM_PROMPT,
+        token_budget=4_000,
+        sections=REASONING_SECTIONS,
+    )
+    assert _estimated_tokens(PLANNER_SYSTEM_PROMPT) >= 3_000
+    assert "<recap>" not in PLANNER_SYSTEM_PROMPT
 
 
 def test_doctrine_projections_preserve_their_tagged_rules() -> None:
@@ -58,6 +75,10 @@ def test_patch_tool_models_are_strict_safe() -> None:
     schemas = (
         PatchCommand.model_json_schema(),
         ComposeBrief.model_json_schema(),
+        PlanBrief.model_json_schema(),
+        PlanDraft.model_json_schema(),
+        AdoptPlanArgs.model_json_schema(),
+        DraftPlanArgs.model_json_schema(),
         InspectCanvasArgs.model_json_schema(),
         ReviseCanvasArgs.model_json_schema(),
     )
@@ -68,12 +89,19 @@ def test_patch_tool_models_are_strict_safe() -> None:
 def test_agents_are_stateless_module_singletons_with_typed_deps() -> None:
     assert tutor_agent.model is None
     assert composer_agent.model is None
+    assert planner_agent.model is None
     assert tutor_agent.deps_type is AppDeps
     assert composer_agent.deps_type is AppDeps
+    assert planner_agent.deps_type is type(None)
 
 
-def _assert_prompt_contract(prompt: str, *, token_budget: int) -> None:
-    positions = [prompt.index(f"<{section}>") for section in REQUIRED_SECTIONS]
+def _assert_prompt_contract(
+    prompt: str,
+    *,
+    token_budget: int,
+    sections: tuple[str, ...] = REQUIRED_SECTIONS,
+) -> None:
+    positions = [prompt.index(f"<{section}>") for section in sections]
 
     assert positions == sorted(positions)
     assert "pt-BR" in prompt

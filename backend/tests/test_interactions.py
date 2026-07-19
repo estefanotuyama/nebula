@@ -352,7 +352,8 @@ async def test_urgent_interaction_releases_failed_claim_and_startup_rescans(
     assert submitted.cancel_run_id == active_run_id
     control = RunControl()
     control.cancel_requested.set()
-    promoted_run_id = await lifecycle.execute_run(active_run_id, control, TextOnlyExecutor())
+    promoted_run_ids = await lifecycle.execute_run(active_run_id, control, TextOnlyExecutor())
+    promoted_run_id = promoted_run_ids[0] if promoted_run_ids else None
 
     assert promoted_run_id == submitted.receipt.run_id
     assert promoted_run_id is not None

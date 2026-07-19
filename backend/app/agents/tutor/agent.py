@@ -1,6 +1,6 @@
 from dataclasses import replace
 from typing import Literal
-from uuid import UUID
+from uuid import NAMESPACE_URL, UUID, uuid5
 
 import logfire
 from pydantic_ai import Agent, ModelRetry, RunContext
@@ -16,19 +16,27 @@ from app.agents.composer.schemas import (
     PatchConflict,
 )
 from app.agents.deps import AppDeps
+from app.agents.planner.agent import planner_agent
+from app.agents.planner.schemas import PlanBrief, PlannerAudience, PlannerSource
 from app.agents.tutor.prompts import TUTOR_SYSTEM_PROMPT
 from app.agents.tutor.schemas import (
+    AdoptPlanArgs,
     CanvasBlockView,
     CanvasInspection,
     CanvasInspectionError,
+    CreateTopicArgs,
+    DraftPlanArgs,
     InspectCanvasArgs,
     MarkCoverageArgs,
+    PlanToolError,
     QuickBlock,
     RememberNoteArgs,
     ResolveNoteArgs,
     ReviseCanvasArgs,
+    RevisePlanArgs,
+    StartLessonArgs,
 )
-from app.canvas.schemas import AppendOperation
+from app.canvas.schemas import AppendOperation, PlanBlock, PlanBlockItem, ReplaceOperation
 from app.core.exceptions import (
     BadRequestError,
     CancellationRequestedError,
@@ -36,9 +44,9 @@ from app.core.exceptions import (
     NotFoundError,
 )
 from app.memory.schemas import MemoryMutationReceipt
-from app.plans.schemas import CoverageReceipt
+from app.plans.schemas import AdoptionReceipt, CoverageReceipt, LessonLaunch, PlanDraftReceipt, TopicReceipt
 
-TOPIC_TOOL_NAMES = frozenset({"mark_coverage"})
+TOPIC_TOOL_NAMES = frozenset({"mark_coverage", "start_lesson"})
 SOURCE_TOOL_NAMES = frozenset({"search_source", "read_source_pages", "attach_source_to_topic"})
 
 tutor_toolset = FunctionToolset[AppDeps]()
@@ -359,3 +367,338 @@ async def mark_coverage(
 
 def _inspection_error(exc: ConflictError | NotFoundError) -> CanvasInspectionError:
     return CanvasInspectionError(code=exc.code, message=exc.message, detail=exc.detail)
+
+
+@tutor_toolset.tool(strict=True, sequential=True)
+async def draft_plan(
+    ctx: RunContext[AppDeps],
+    request: DraftPlanArgs,
+) -> PlanDraftReceipt | PlanToolError:
+    """Draft one visible learning plan from the learner's confirmed goal.
+
+    Use after gathering meaningful scope constraints. Pass the goal, only constraints that affect its
+    sequence or scope, and the ready source ids selected for this route. The new draft returns its
+    committed version and canvas block after validation.
+    """
+    brief = _plan_brief(
+        ctx,
+        goal=request.goal,
+        constraints=request.constraints,
+        source_ids=request.source_ids,
+    )
+    if isinstance(brief, PlanToolError):
+        return brief
+    try:
+        plan_id = await ctx.deps.services.plans.create_draft(
+            study_id=ctx.deps.study.study_id,
+            user_id=ctx.deps.study.user_id,
+        )
+        placeholder = PlanBlock(
+            plan_id=plan_id,
+            status="drafting",
+            title="Drafting plan",
+            items=(
+                PlanBlockItem(
+                    item_key="drafting",
+                    title="Drafting the learning path",
+                    objective="Turning the confirmed goal into a prerequisite-aware sequence.",
+                ),
+            ),
+        )
+        projected = await ctx.deps.commit_patch(
+            (AppendOperation(blocks=(placeholder,)),),
+            origin="plan_projection",
+            tool_call_id=f"{ctx.tool_call_id}:drafting",
+        )
+        placeholder_block = projected.blocks[0]
+        await ctx.deps.services.plans.attach_canvas_block(
+            study_id=ctx.deps.study.study_id,
+            user_id=ctx.deps.study.user_id,
+            plan_id=plan_id,
+            canvas_block_id=placeholder_block.id,
+        )
+        draft = await _run_planner(ctx, brief)
+        stored = await ctx.deps.services.plans.store_draft(
+            study_id=ctx.deps.study.study_id,
+            user_id=ctx.deps.study.user_id,
+            plan_id=plan_id,
+            expected_version=0,
+            goal=request.goal,
+            draft=draft,
+            source_ids=request.source_ids,
+        )
+        block = await ctx.deps.services.plans.plan_block(
+            plan_id=plan_id,
+            version=stored.version,
+            snapshot=stored.snapshot,
+            changes=stored.changes,
+        )
+        committed = await ctx.deps.commit_patch(
+            (
+                ReplaceOperation(
+                    block_id=placeholder_block.id,
+                    expected_revision=placeholder_block.revision,
+                    block=block,
+                ),
+            ),
+            origin="plan_projection",
+            tool_call_id=f"{ctx.tool_call_id}:validated",
+        )
+        return PlanDraftReceipt(
+            plan_id=plan_id,
+            version=stored.version,
+            canvas_block_id=placeholder_block.id,
+            canvas_version=committed.canvas_version,
+            event_seq=committed.event_seq,
+        )
+    except (ConflictError, NotFoundError) as exc:
+        return _plan_error(exc)
+
+
+@tutor_toolset.tool(strict=True, sequential=True)
+async def revise_plan(
+    ctx: RunContext[AppDeps],
+    request: RevisePlanArgs,
+) -> PlanDraftReceipt | PlanToolError:
+    """Revise one visible plan while preserving stable item identities.
+
+    Use only after learner feedback changes the draft. Pass the last returned version and concise
+    feedback. A stale version returns a state error; success replaces the same canvas block.
+    """
+    try:
+        reference, current = await ctx.deps.services.plans.latest_draft(
+            study_id=ctx.deps.study.study_id,
+            user_id=ctx.deps.study.user_id,
+            plan_id=request.plan_id,
+        )
+        if reference.latest_version != request.expected_version:
+            return PlanToolError(
+                code="conflict",
+                message="expected_version is stale",
+                detail={"expected": request.expected_version, "actual": reference.latest_version},
+            )
+        current_block = (
+            await ctx.deps.services.canvas_inspector.inspect(
+                study_id=ctx.deps.study.study_id,
+                block_ids=(reference.canvas_block_id,),
+            )
+        )[0]
+        brief = _plan_brief(
+            ctx,
+            goal=current.goal,
+            constraints=(),
+            source_ids=tuple(
+                dict.fromkeys(
+                    page_range.source_id for item in current.items for page_range in item.page_ranges
+                )
+            ),
+            current_plan=current.as_draft(),
+            feedback=request.feedback,
+        )
+        if isinstance(brief, PlanToolError):
+            return brief
+        draft = await _run_planner(ctx, brief)
+        stored = await ctx.deps.services.plans.store_draft(
+            study_id=ctx.deps.study.study_id,
+            user_id=ctx.deps.study.user_id,
+            plan_id=request.plan_id,
+            expected_version=request.expected_version,
+            goal=current.goal,
+            draft=draft,
+            source_ids=tuple(
+                dict.fromkeys(
+                    page_range.source_id for item in current.items for page_range in item.page_ranges
+                )
+            ),
+        )
+        block = await ctx.deps.services.plans.plan_block(
+            plan_id=request.plan_id,
+            version=stored.version,
+            snapshot=stored.snapshot,
+            changes=stored.changes,
+        )
+        committed = await ctx.deps.commit_patch(
+            (
+                ReplaceOperation(
+                    block_id=current_block.id,
+                    expected_revision=current_block.revision,
+                    block=block,
+                ),
+            ),
+            origin="plan_projection",
+            tool_call_id=f"{ctx.tool_call_id}:revision",
+        )
+        return PlanDraftReceipt(
+            plan_id=request.plan_id,
+            version=stored.version,
+            canvas_block_id=current_block.id,
+            canvas_version=committed.canvas_version,
+            event_seq=committed.event_seq,
+        )
+    except (ConflictError, NotFoundError) as exc:
+        return _plan_error(exc)
+
+
+@tutor_toolset.tool(strict=True, sequential=True)
+async def create_topic(
+    ctx: RunContext[AppDeps],
+    request: CreateTopicArgs,
+) -> TopicReceipt | PlanToolError:
+    """Create one empty Topic after the learner explicitly asks for a container.
+
+    Pass the learner-visible name and goal. Use only for a deliberate zero-plan Topic; the committed
+    receipt makes the Topic available to state-aware tools.
+    """
+    if not await ctx.deps.services.plans.has_current_turn_topic_intent(
+        study_id=ctx.deps.study.study_id,
+        run_id=ctx.deps.run_id,
+    ):
+        return PlanToolError(
+            code="topic_intent_required",
+            message="create_topic requires explicit user intent in the current turn",
+            detail=None,
+        )
+    try:
+        receipt = await ctx.deps.services.plans.create_topic(
+            study_id=ctx.deps.study.study_id,
+            user_id=ctx.deps.study.user_id,
+            request=request.topic,
+        )
+    except (ConflictError, NotFoundError) as exc:
+        return _plan_error(exc)
+    ctx.deps.tool_availability.has_topic = True
+    return receipt
+
+
+@tutor_toolset.tool(strict=True, sequential=True)
+async def adopt_plan(
+    ctx: RunContext[AppDeps],
+    request: AdoptPlanArgs,
+) -> AdoptionReceipt | PlanToolError:
+    """Adopt one explicitly accepted plan into a Topic without starting a lesson.
+
+    Use only when the learner accepted the current plan in this turn. Pass its current version, choose an
+    existing Topic or optional new Topic details, and map this Study only when a matching item is known.
+    """
+    if not await ctx.deps.services.plans.has_current_turn_acceptance(
+        study_id=ctx.deps.study.study_id,
+        run_id=ctx.deps.run_id,
+    ):
+        return PlanToolError(
+            code="acceptance_required",
+            message="adopt_plan requires explicit user acceptance in the current turn",
+            detail=None,
+        )
+    try:
+        receipt = await ctx.deps.services.plans.adopt(
+            study_id=ctx.deps.study.study_id,
+            user_id=ctx.deps.study.user_id,
+            plan_id=request.plan_id,
+            version=request.expected_version,
+            topic_id=request.topic_id,
+            new_topic=request.new_topic,
+            plan_item_id=request.current_study_item_id,
+        )
+    except (ConflictError, NotFoundError) as exc:
+        return _plan_error(exc)
+    ctx.deps.tool_availability.has_topic = True
+    return receipt
+
+
+@tutor_toolset.tool(strict=True, sequential=True)
+async def start_lesson(
+    ctx: RunContext[AppDeps],
+    request: StartLessonArgs,
+) -> LessonLaunch | PlanToolError:
+    """Launch the next or requested plan item in a fresh Study.
+
+    Use for a Topic only. Pass a plan item id when the learner chose one; otherwise the service resolves
+    the next uncovered item. The return contains the new Study route and never repurposes this Study.
+    """
+    if ctx.deps.study.topic_id is None:
+        return PlanToolError(code="topic_required", message="start_lesson requires a Topic", detail=None)
+    client_request_id = uuid5(
+        NAMESPACE_URL,
+        f"nebula:lesson:{ctx.deps.run_id}:{ctx.tool_call_id or 'start'}",
+    )
+    try:
+        launch = await ctx.deps.services.plans.start_lesson(
+            user_id=ctx.deps.study.user_id,
+            topic_id=ctx.deps.study.topic_id,
+            plan_item_id=request.plan_item_id,
+            client_request_id=client_request_id,
+        )
+    except (ConflictError, NotFoundError) as exc:
+        return _plan_error(exc)
+    ctx.deps.launched_run_ids.append(launch.run_id)
+    return launch
+
+
+def _plan_error(exc: ConflictError | NotFoundError) -> PlanToolError:
+    return PlanToolError(code=exc.code, message=exc.message, detail=exc.detail)
+
+
+async def _run_planner(ctx: RunContext[AppDeps], brief: PlanBrief):
+    with logfire.span(
+        "draft plan",
+        study_id=str(ctx.deps.study.study_id),
+        run_id=str(ctx.deps.run_id),
+        role="planner",
+    ):
+        result = await planner_agent.run(
+            brief.model_dump_json(),
+            model=ctx.deps.planner_model.model,
+            model_settings=ctx.deps.planner_model.settings,
+            usage=ctx.usage,
+            usage_limits=ctx.usage_limits,
+            metadata={
+                "study_id": str(ctx.deps.study.study_id),
+                "run_id": str(ctx.deps.run_id),
+                "role": "planner",
+            },
+        )
+    return result.output
+
+
+def _plan_brief(
+    ctx: RunContext[AppDeps],
+    *,
+    goal: str,
+    constraints: tuple[str, ...],
+    source_ids: tuple[UUID, ...],
+    current_plan=None,
+    feedback: str | None = None,
+) -> PlanBrief | PlanToolError:
+    sources_by_id = {source.id: source for source in ctx.deps.study.source_manifest}
+    missing_source_ids = tuple(source_id for source_id in source_ids if source_id not in sources_by_id)
+    unavailable_source_ids = tuple(
+        source_id
+        for source_id in source_ids
+        if source_id in sources_by_id and sources_by_id[source_id].status != "ready"
+    )
+    if missing_source_ids or unavailable_source_ids:
+        return PlanToolError(
+            code="source_not_available",
+            message="draft_plan requires selected sources that are ready and available to this Study",
+            detail={
+                "missing_source_ids": [str(source_id) for source_id in missing_source_ids],
+                "unavailable_source_ids": [str(source_id) for source_id in unavailable_source_ids],
+            },
+        )
+    return PlanBrief(
+        goal=goal,
+        audience=PlannerAudience(
+            level="mixed",
+            language=ctx.deps.study.language,
+            relevant_memory=tuple(note.observation for note in ctx.deps.study.user_memory)
+            + tuple(note.observation for note in ctx.deps.study.topic_memory),
+        ),
+        constraints=constraints,
+        source_manifest=tuple(
+            PlannerSource(id=source.id, filename=source.filename, page_count=source.page_count)
+            for source_id in source_ids
+            if (source := sources_by_id[source_id]).status == "ready"
+        ),
+        current_plan=current_plan,
+        feedback=feedback,
+    )

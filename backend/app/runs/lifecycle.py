@@ -15,7 +15,7 @@ from app.core.exceptions import CancellationRequestedError, ConflictError
 from app.core.wake_channel import StudyWakeChannel
 from app.memory.schemas import MemoryUndoReceipt
 from app.memory.service import MemoryService
-from app.plans.service import CoverageService
+from app.plans.service import CoverageService, PlanService
 from app.runs.commands import (
     CancelledRun,
     CreatedStudy,
@@ -86,6 +86,7 @@ class RunLifecycle:
             canvas_inspector=CanvasInspectorService(session_factory),
             memory=self._memory,
             coverage=CoverageService(session_factory=session_factory, wake_channel=wake_channel),
+            plans=PlanService(session_factory=session_factory, wake_channel=wake_channel),
         )
         self._commands = RunCommands(
             session_factory=session_factory,
@@ -94,6 +95,41 @@ class RunLifecycle:
 
     async def create_study(self, *, user_id: UUID, message: str) -> CreatedStudy:
         return await self._commands.create_study(user_id=user_id, message=message)
+
+    async def accept_plan(self, *, user_id: UUID, plan_id: UUID, version: int):
+        return await self._agent_services.plans.accept_plan(
+            user_id=user_id,
+            plan_id=plan_id,
+            version=version,
+        )
+
+    async def create_topic_study(
+        self,
+        *,
+        user_id: UUID,
+        topic_id: UUID,
+        client_request_id: UUID,
+    ):
+        return await self._agent_services.plans.create_topic_study(
+            user_id=user_id,
+            topic_id=topic_id,
+            client_request_id=client_request_id,
+        )
+
+    async def start_lesson(
+        self,
+        *,
+        user_id: UUID,
+        topic_id: UUID,
+        plan_item_id: UUID | None,
+        client_request_id: UUID,
+    ):
+        return await self._agent_services.plans.start_lesson(
+            user_id=user_id,
+            topic_id=topic_id,
+            plan_item_id=plan_item_id,
+            client_request_id=client_request_id,
+        )
 
     async def send_message(
         self,
@@ -132,17 +168,17 @@ class RunLifecycle:
         run_id: UUID,
         control: RunControl,
         executor: RunExecutor,
-    ) -> UUID | None:
+    ) -> tuple[UUID, ...]:
         context = await self._execution_context(run_id)
         if context is None:
-            return None
+            return ()
 
         await self._live_chat.start(context.study_id, run_id)
         try:
             if control.shutdown_requested.is_set():
-                return await self._finish_run(run_id, mode="interrupted", assistant_text="")
+                return _started_runs(await self._finish_run(run_id, mode="interrupted", assistant_text=""))
             if control.cancel_requested.is_set():
-                return await self._finish_run(run_id, mode="cancelled", assistant_text="")
+                return _started_runs(await self._finish_run(run_id, mode="cancelled", assistant_text=""))
             result = await executor.execute(
                 context,
                 services=self._agent_services,
@@ -153,32 +189,37 @@ class RunLifecycle:
                 ),
                 text_sink=lambda text: self._live_chat.append(run_id, text),
             )
-            return await self._finish_run(
+            promoted = await self._finish_run(
                 run_id,
                 mode="completed",
                 assistant_text=result.assistant_text,
                 execution_result=result,
             )
+            return (*result.start_run_ids, *_started_runs(promoted))
         except asyncio.CancelledError:
             raise
         except RunShutdownRequestedError:
-            return await self._finish_run(run_id, mode="interrupted", assistant_text="")
+            return _started_runs(await self._finish_run(run_id, mode="interrupted", assistant_text=""))
         except CancellationRequestedError:
-            return await self._finish_run(run_id, mode="cancelled", assistant_text="")
+            return _started_runs(await self._finish_run(run_id, mode="cancelled", assistant_text=""))
         except ConflictError as exc:
-            return await self._finish_run(
-                run_id,
-                mode="failed",
-                assistant_text="",
-                error_detail=exc.message,
+            return _started_runs(
+                await self._finish_run(
+                    run_id,
+                    mode="failed",
+                    assistant_text="",
+                    error_detail=exc.message,
+                )
             )
         except Exception as exc:
             logfire.error("Run execution failed", run_id=str(run_id), exception=exc)
-            return await self._finish_run(
-                run_id,
-                mode="failed",
-                assistant_text="",
-                error_detail="The run could not be completed.",
+            return _started_runs(
+                await self._finish_run(
+                    run_id,
+                    mode="failed",
+                    assistant_text="",
+                    error_detail="The run could not be completed.",
+                )
             )
         finally:
             await self._live_chat.finish(run_id)
@@ -392,3 +433,7 @@ class RunLifecycle:
         if changed and study_id is not None:
             await self._wake_channel.poke(study_id)
         return promoted_run_id
+
+
+def _started_runs(run_id: UUID | None) -> tuple[UUID, ...]:
+    return () if run_id is None else (run_id,)
