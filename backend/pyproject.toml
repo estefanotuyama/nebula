@@ -5,6 +5,7 @@ requires-python = ">=3.12"
 dependencies = [
     "alembic>=1.14",
     "asyncpg>=0.30",
+    "defusedxml>=0.7.1",
     "fastapi>=0.115",
     "logfire[fastapi,httpx,sqlalchemy]>=4.34",
     "pydantic>=2.11",
