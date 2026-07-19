@@ -105,3 +105,42 @@ test("replaces only the synced run's partial chat and appends contiguous deltas"
     through_offset: 3,
   });
 });
+
+test("applies the golden interaction projection only at its current block revision", () => {
+  const golden = fixture("interaction.json");
+  const initial = restore(golden.initial_cursor);
+  initial.blocks = [
+    {
+      id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+      position: 0,
+      type: "quiz",
+      revision: 1,
+      status: "active",
+      semantic_label: "Mutex quiz",
+      payload: { question: "Which lock has one owner?" },
+      source_refs: [],
+      degraded_from: null,
+    },
+  ];
+
+  const application = applyEvent(
+    createStudyStreamState(initial),
+    golden.events[0]!,
+  );
+
+  expect(application.status).toBe("applied");
+  expect(application.state.interactions).toEqual([
+    {
+      event_id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      block_id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+      block_revision: 1,
+      kind: "quiz_answer",
+      state: {
+        answered: true,
+        answer: "Mutex",
+        correct: true,
+        revealed: true,
+      },
+    },
+  ]);
+});

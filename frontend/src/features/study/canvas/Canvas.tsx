@@ -2,13 +2,25 @@ import { motion } from "framer-motion";
 import { useRef } from "react";
 
 import { BlockRenderer } from "./BlockRenderer";
-import type { CanvasBlock } from "../types";
+import type {
+  CanvasBlock,
+  InteractionProjection,
+  SubmitInteractionCommand,
+} from "../types";
 
 type CanvasProps = {
   blocks: CanvasBlock[];
+  interactions: InteractionProjection[];
+  onPinBlock: (blockId: string) => void;
+  onSubmitInteraction: (command: SubmitInteractionCommand) => Promise<void>;
 };
 
-export function Canvas({ blocks }: CanvasProps) {
+export function Canvas({
+  blocks,
+  interactions,
+  onPinBlock,
+  onSubmitInteraction,
+}: CanvasProps) {
   const initialBlockRevisions = useRef(
     new Set(blocks.map((block) => `${block.id}-${block.revision}`)),
   );
@@ -34,7 +46,15 @@ export function Canvas({ blocks }: CanvasProps) {
             key={`${block.id}-${block.revision}`}
             transition={{ duration: 0.24, ease: "easeOut" }}
           >
-            <BlockRenderer block={block} />
+            <BlockRenderer
+              block={block}
+              interaction={interactions.find(
+                (candidate) =>
+                  candidate.block_id === block.id && candidate.block_revision === block.revision,
+              )}
+              onPinBlock={onPinBlock}
+              onSubmitInteraction={onSubmitInteraction}
+            />
           </motion.div>
         </motion.div>
       ))}

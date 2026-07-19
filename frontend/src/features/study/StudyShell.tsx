@@ -29,7 +29,15 @@ export function StudyLoadingShell() {
 }
 
 export function StudyShell() {
-  const { state, resyncError } = useStudy();
+  const {
+    state,
+    resyncError,
+    pinnedBlock,
+    pinBlock,
+    clearPinnedBlock,
+    sendMessage,
+    submitInteraction,
+  } = useStudy();
   const openedWithBlocks = useRef(state.blocks.length > 0);
   const [phase, setPhase] = useState<StudyPhase>(() =>
     openedWithBlocks.current ? "split" : "chat_only",
@@ -99,7 +107,12 @@ export function StudyShell() {
       )}
       {phase === "chat_only" ? (
         <div className="mx-auto flex h-full min-h-0 w-full max-w-3xl">
-          <ChatPanel state={state} />
+          <ChatPanel
+            onClearPinnedBlock={clearPinnedBlock}
+            onSendMessage={sendMessage}
+            pinnedBlock={pinnedBlock}
+            state={state}
+          />
         </div>
       ) : (
         <motion.div
@@ -120,7 +133,12 @@ export function StudyShell() {
           ref={layoutRef}
           transition={{ duration: 0.45, ease: "easeOut" }}
         >
-          <ChatPanel state={state} />
+          <ChatPanel
+            onClearPinnedBlock={clearPinnedBlock}
+            onSendMessage={sendMessage}
+            pinnedBlock={pinnedBlock}
+            state={state}
+          />
           <button
             aria-label="Resize chat rail"
             className="cursor-col-resize bg-edge-faint transition-colors hover:bg-brand-line"
@@ -129,7 +147,12 @@ export function StudyShell() {
             type="button"
           />
           <div className="min-h-0 min-w-0 overflow-y-auto bg-bg">
-            <Canvas blocks={state.blocks} />
+            <Canvas
+              blocks={state.blocks}
+              interactions={state.interactions}
+              onPinBlock={pinBlock}
+              onSubmitInteraction={submitInteraction}
+            />
           </div>
         </motion.div>
       )}

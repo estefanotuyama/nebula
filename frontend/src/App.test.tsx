@@ -120,3 +120,47 @@ test("keeps the split study frame and canvas scroll pane viewport-bound", async 
     screen.getByRole("region", { name: "Tutor conversation" }),
   ).toHaveClass("min-h-0");
 });
+
+test("pins a canvas block into the message composer", async () => {
+  const splitBootstrap: StudyRestore = {
+    ...bootstrap,
+    blocks: [
+      {
+        id: "block-1",
+        position: 0,
+        type: "heading",
+        revision: 1,
+        status: "active",
+        semantic_label: "Canvas",
+        payload: { level: 1, text: "Canvas" },
+        source_refs: [],
+        degraded_from: null,
+      },
+    ],
+  };
+  let sent: Record<string, unknown> | undefined;
+  server.use(
+    http.get("/studies/study-1/events", () =>
+      new HttpResponse(
+        'event: heartbeat\ndata: {"protocol_version":2,"kind":"heartbeat","payload":{}}\n\n',
+        { headers: { "Content-Type": "text/event-stream" } },
+      ),
+    ),
+    http.post("/studies/study-1/messages", async ({ request }) => {
+      sent = await request.json() as Record<string, unknown>;
+      return HttpResponse.json({});
+    }),
+  );
+  window.history.replaceState({ bootstrap: splitBootstrap }, "", "/studies/study-1");
+  render(<App />);
+
+  fireEvent.click(await screen.findByRole("heading", { name: "Canvas" }));
+
+  expect(screen.getByText("Referencing: Canvas")).toBeInTheDocument();
+  fireEvent.change(screen.getByRole("textbox", { name: "Message the Tutor" }), {
+    target: { value: "Explain this" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+
+  await waitFor(() => expect(sent?.pinned_block_id).toBe("block-1"));
+});

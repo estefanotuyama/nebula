@@ -1,10 +1,48 @@
+import { useState, type FormEvent } from "react";
+
 import type { StudyStreamState } from "@/lib/stream/state";
+
+import type { CanvasBlock, SendMessageCommand } from "./types";
 
 type ChatPanelProps = {
   state: StudyStreamState;
+  pinnedBlock: CanvasBlock | null;
+  onClearPinnedBlock: () => void;
+  onSendMessage: (command: SendMessageCommand) => Promise<void>;
 };
 
-export function ChatPanel({ state }: ChatPanelProps) {
+export function ChatPanel({
+  state,
+  pinnedBlock,
+  onClearPinnedBlock,
+  onSendMessage,
+}: ChatPanelProps) {
+  const [content, setContent] = useState("");
+  const [isSending, setIsSending] = useState(false);
+  const [sendError, setSendError] = useState<string | null>(null);
+
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const message = content.trim();
+    if (!message || isSending) {
+      return;
+    }
+    setIsSending(true);
+    setSendError(null);
+    try {
+      await onSendMessage({
+        content: message,
+        pinned_block_id: pinnedBlock?.id ?? null,
+        client_message_id: crypto.randomUUID(),
+      });
+      setContent("");
+    } catch {
+      setSendError("Your message could not be sent. Try again.");
+    } finally {
+      setIsSending(false);
+    }
+  };
+
   return (
     <section aria-label="Tutor conversation" className="flex min-h-0 flex-1 flex-col bg-bg-elev">
       <div className="border-b border-edge px-6 py-4">
@@ -29,6 +67,40 @@ export function ChatPanel({ state }: ChatPanelProps) {
           <p className="text-sm text-fg-muted">The Tutor is thinking…</p>
         ) : null}
       </div>
+      <form className="border-t border-edge p-4" onSubmit={submit}>
+        {pinnedBlock === null ? null : (
+          <div className="mb-3 flex items-center justify-between gap-3 rounded-md bg-brand-soft px-3 py-2 text-sm text-fg-secondary">
+            <span>Referencing: {pinnedBlock.semantic_label}</span>
+            <button
+              aria-label="Remove block reference"
+              className="text-fg-muted hover:text-fg"
+              onClick={onClearPinnedBlock}
+              type="button"
+            >
+              Remove
+            </button>
+          </div>
+        )}
+        {sendError === null ? null : <p role="alert" className="mb-2 text-sm text-warning">{sendError}</p>}
+        <label className="sr-only" htmlFor="study-message">Message the Tutor</label>
+        <textarea
+          className="min-h-20 w-full resize-y rounded-md border border-edge bg-bg px-3 py-2 text-fg outline-none placeholder:text-fg-muted focus:border-brand-line"
+          disabled={isSending}
+          id="study-message"
+          onChange={(event) => setContent(event.target.value)}
+          placeholder="Ask a question or continue the lesson…"
+          value={content}
+        />
+        <div className="mt-2 flex justify-end">
+          <button
+            className="rounded-md bg-brand px-4 py-2 text-sm font-medium text-brand-fg disabled:cursor-not-allowed disabled:opacity-60"
+            disabled={isSending || !content.trim()}
+            type="submit"
+          >
+            {isSending ? "Sending…" : "Send"}
+          </button>
+        </div>
+      </form>
     </section>
   );
 }

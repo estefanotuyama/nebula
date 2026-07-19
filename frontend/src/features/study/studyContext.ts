@@ -2,9 +2,20 @@ import { createContext, useContext } from "react";
 
 import type { StudyStreamState } from "@/lib/stream/state";
 
+import type {
+  CanvasBlock,
+  SendMessageCommand,
+  SubmitInteractionCommand,
+} from "./types";
+
 export type StudyContextValue = {
   state: StudyStreamState;
   resyncError: string | null;
+  pinnedBlock: CanvasBlock | null;
+  pinBlock: (blockId: string) => void;
+  clearPinnedBlock: () => void;
+  sendMessage: (command: SendMessageCommand) => Promise<void>;
+  submitInteraction: (command: SubmitInteractionCommand) => Promise<void>;
 };
 
 export const StudyContext = createContext<StudyContextValue | null>(null);

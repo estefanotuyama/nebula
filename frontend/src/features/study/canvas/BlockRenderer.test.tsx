@@ -227,6 +227,13 @@ test("renders every catalog block payload", () => {
         question: "What happens next?",
         answer: "The lock releases.",
       })}
+      interaction={{
+        event_id: "prediction-event",
+        block_id: "predict_reveal-active",
+        block_revision: 1,
+        kind: "predict_reveal_flip",
+        state: { revealed: true },
+      }}
     />,
   );
   expect(screen.getByText("The lock releases.")).toBeInTheDocument();

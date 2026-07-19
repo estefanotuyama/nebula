@@ -19,10 +19,17 @@ import { TableBlock } from "../blocks/TableBlock";
 import { TextBlock } from "../blocks/TextBlock";
 import { TimelineBlock } from "../blocks/TimelineBlock";
 import { WorkedExampleBlock } from "../blocks/WorkedExampleBlock";
-import type { CanvasBlock } from "../types";
+import type {
+  CanvasBlock,
+  InteractionProjection,
+  SubmitInteractionCommand,
+} from "../types";
 
 type BlockRendererProps = {
   block: CanvasBlock;
+  interaction?: InteractionProjection;
+  onPinBlock?: (blockId: string) => void;
+  onSubmitInteraction?: (command: SubmitInteractionCommand) => Promise<void>;
 };
 
 const blockRenderers: Record<string, ComponentType<BlockRendererProps>> = {
@@ -48,7 +55,12 @@ const blockRenderers: Record<string, ComponentType<BlockRendererProps>> = {
 };
 
 export const BlockRenderer = memo(
-  function BlockRenderer({ block }: BlockRendererProps) {
+  function BlockRenderer({
+    block,
+    interaction,
+    onPinBlock,
+    onSubmitInteraction,
+  }: BlockRendererProps) {
     if (block.status === "pending") {
       if (block.type === "illustration") {
         return <IllustrationBlock block={block} />;
@@ -84,7 +96,11 @@ export const BlockRenderer = memo(
     }
 
     return (
-      <div className="space-y-3" data-block-id={block.id}>
+      <div
+        className="cursor-pointer space-y-3"
+        data-block-id={block.id}
+        onClick={() => onPinBlock?.(block.id)}
+      >
         {block.status === "degraded" ? (
           <div
             role="alert"
@@ -93,11 +109,20 @@ export const BlockRenderer = memo(
             Couldn’t produce the illustration — showing a structured fallback.
           </div>
         ) : null}
-        <Renderer block={block} />
+        <Renderer
+          block={block}
+          interaction={interaction}
+          onPinBlock={onPinBlock}
+          onSubmitInteraction={onSubmitInteraction}
+        />
       </div>
     );
   },
   (previous, next) =>
     previous.block.id === next.block.id &&
-    previous.block.revision === next.block.revision,
+    previous.block.revision === next.block.revision &&
+    previous.interaction?.event_id === next.interaction?.event_id &&
+    previous.interaction?.state === next.interaction?.state &&
+    previous.onPinBlock === next.onPinBlock &&
+    previous.onSubmitInteraction === next.onSubmitInteraction,
 );

@@ -28,8 +28,45 @@ export type InteractionProjection = {
   event_id: string;
   block_id: string;
   block_revision: number;
-  kind: string;
+  kind: "quiz_answer" | "predict_reveal_flip";
   state: JsonRecord;
+};
+
+export type QuizAnswerInteraction = {
+  event_id: string;
+  block_id: string;
+  block_revision: number;
+  kind: "quiz_answer";
+  payload: { answer: string };
+};
+
+export type PredictRevealFlipInteraction = {
+  event_id: string;
+  block_id: string;
+  block_revision: number;
+  kind: "predict_reveal_flip";
+  payload: Record<string, never>;
+};
+
+export type SubmitInteractionCommand =
+  | QuizAnswerInteraction
+  | PredictRevealFlipInteraction;
+
+export type InteractionReceipt = {
+  study_id: string;
+  event_id: string;
+  block_id: string;
+  block_revision: number;
+  kind: InteractionProjection["kind"];
+  delivery: "queued" | "immediate";
+  state: JsonRecord;
+  run_id: string | null;
+};
+
+export type SendMessageCommand = {
+  content: string;
+  pinned_block_id: string | null;
+  client_message_id: string;
 };
 
 export type RunView = {

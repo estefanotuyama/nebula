@@ -1,4 +1,11 @@
-import type { CanvasBlock, JsonRecord, RunView, StudyMessage, StudyRestore } from "@/features/study/types";
+import type {
+  CanvasBlock,
+  InteractionProjection,
+  JsonRecord,
+  RunView,
+  StudyMessage,
+  StudyRestore,
+} from "@/features/study/types";
 
 import type { StudyStreamEvent } from "./events.generated";
 
@@ -56,6 +63,8 @@ function applyPayload(state: StudyStreamState, event: StudyStreamEvent): StudySt
       return applyCanvasPatch(state, event.payload);
     case "canvas.job":
       return applyCanvasJob(state, event.payload);
+    case "interaction.recorded":
+      return applyInteractionRecorded(state, event.payload);
     case "study.updated":
       return applyStudyUpdate(state, event.payload);
     case "stream.reset":
@@ -63,7 +72,6 @@ function applyPayload(state: StudyStreamState, event: StudyStreamEvent): StudySt
     case "error":
       throw new Error(event.payload.message);
     case "heartbeat":
-    case "interaction.recorded":
     case "plan.updated":
     case "coverage.updated":
     case "memory.updated":
@@ -181,6 +189,27 @@ function applyCanvasPatch(state: StudyStreamState, payload: JsonRecord): StudySt
     ...state,
     canvas_version: canvasVersion,
     blocks: blocks.map((block, position) => ({ ...block, position })),
+    interactions: interactionsAtCurrentRevisions(
+      state.interactions,
+      blocks,
+    ),
+  };
+}
+
+function applyInteractionRecorded(state: StudyStreamState, payload: JsonRecord): StudyStreamState {
+  const projection = interactionFromPayload(payload);
+  const interactions = [
+    ...state.interactions.filter(
+      (interaction) =>
+        interaction.event_id !== projection.event_id &&
+        (interaction.block_id !== projection.block_id ||
+          interaction.block_revision !== projection.block_revision),
+    ),
+    projection,
+  ];
+  return {
+    ...state,
+    interactions: interactionsAtCurrentRevisions(interactions, state.blocks),
   };
 }
 
@@ -204,6 +233,39 @@ function applyCanvasJob(state: StudyStreamState, payload: JsonRecord): StudyStre
 function applyStudyUpdate(state: StudyStreamState, payload: JsonRecord): StudyStreamState {
   const title = optionalString(payload, "title");
   return title === undefined ? state : { ...state, title };
+}
+
+function interactionFromPayload(payload: JsonRecord): InteractionProjection {
+  const kind = requiredString(payload, "kind");
+  if (kind !== "quiz_answer" && kind !== "predict_reveal_flip") {
+    throw new Error("invalid interaction kind");
+  }
+  const state = requiredRecord(payload.state, "interaction state");
+  if (kind === "quiz_answer") {
+    if (typeof state.answer !== "string" || typeof state.correct !== "boolean") {
+      throw new Error("invalid quiz interaction state");
+    }
+  }
+  if (kind === "predict_reveal_flip" && state.revealed !== true) {
+    throw new Error("invalid prediction interaction state");
+  }
+  return {
+    event_id: requiredString(payload, "event_id"),
+    block_id: requiredString(payload, "block_id"),
+    block_revision: requiredNumber(payload, "block_revision"),
+    kind,
+    state,
+  };
+}
+
+function interactionsAtCurrentRevisions(
+  interactions: InteractionProjection[],
+  blocks: CanvasBlock[],
+): InteractionProjection[] {
+  const revisions = new Map(blocks.map((block) => [block.id, block.revision]));
+  return interactions.filter(
+    (interaction) => revisions.get(interaction.block_id) === interaction.block_revision,
+  );
 }
 
 function runFromPayload(payload: JsonRecord, current: RunView | null): RunView {
