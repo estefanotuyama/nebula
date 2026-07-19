@@ -1,0 +1,147 @@
+import asyncio
+from dataclasses import dataclass, field
+from datetime import date
+from typing import Literal, Protocol
+from uuid import NAMESPACE_URL, UUID, uuid5
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from app.agents.models import ModelBinding
+from app.canvas.schemas import PatchCommand, PatchOperation, PatchOrigin, PatchResult
+from app.core.wake_channel import StudyWakeChannel
+
+
+class SnapshotSchema(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class CanvasDigestItem(SnapshotSchema):
+    id: UUID
+    position: int = Field(ge=0)
+    type: str
+    revision: int = Field(ge=1)
+    status: str
+    semantic_label: str
+
+
+class StudySnapshot(SnapshotSchema):
+    schema_version: Literal[1] = 1
+    study_id: UUID
+    title: str
+    language: str
+    canvas_version: int = Field(ge=0)
+    current_date: date
+    thread_summary: dict[str, object] | None
+    canvas_digest: tuple[CanvasDigestItem, ...]
+
+
+class CanvasPatchService(Protocol):
+    async def apply_patch(
+        self,
+        command: PatchCommand,
+        *,
+        event_emitter: StudyWakeChannel,
+    ) -> PatchResult: ...
+
+
+@dataclass(frozen=True)
+class AgentServices:
+    canvas: CanvasPatchService
+
+
+@dataclass(frozen=True)
+class CancellationToken:
+    cancel_requested: asyncio.Event
+    shutdown_requested: asyncio.Event
+
+    @property
+    def requested(self) -> bool:
+        return self.cancel_requested.is_set() or self.shutdown_requested.is_set()
+
+
+@dataclass(frozen=True)
+class CommittedPatch:
+    origin: PatchOrigin
+    result: PatchResult
+
+
+@dataclass(frozen=True)
+class PatchFailure:
+    origin: PatchOrigin
+    code: str
+    message: str
+    detail: object | None = None
+
+
+@dataclass
+class CanvasRunState:
+    expected_canvas_version: int
+    committed: list[CommittedPatch] = field(default_factory=list)
+    failures: list[PatchFailure] = field(default_factory=list)
+    _command_ids: set[UUID] = field(default_factory=set)
+    _call_sequence: int = 0
+    _lock: asyncio.Lock = field(default_factory=asyncio.Lock)
+
+
+@dataclass(frozen=True)
+class AppDeps:
+    study: StudySnapshot
+    services: AgentServices
+    run_id: UUID
+    cancellation: CancellationToken
+    event_emitter: StudyWakeChannel
+    composer_model: ModelBinding
+    canvas: CanvasRunState
+    composition_placement: Literal["append"] | None = None
+
+    async def commit_patch(
+        self,
+        operations: tuple[PatchOperation, ...],
+        *,
+        origin: PatchOrigin,
+        tool_call_id: str | None,
+    ) -> PatchResult:
+        async with self.canvas._lock:
+            self.canvas._call_sequence += 1
+            call_identity = tool_call_id or f"call-{self.canvas._call_sequence}"
+            command_id = uuid5(
+                NAMESPACE_URL,
+                f"nebula:{self.run_id}:{origin}:{call_identity}",
+            )
+            command = PatchCommand(
+                command_id=command_id,
+                study_id=self.study.study_id,
+                run_id=self.run_id,
+                origin=origin,
+                expected_canvas_version=self.canvas.expected_canvas_version,
+                operations=operations,
+            )
+            result = await self.services.canvas.apply_patch(
+                command,
+                event_emitter=self.event_emitter,
+            )
+            self.canvas.expected_canvas_version = max(
+                self.canvas.expected_canvas_version,
+                result.canvas_version,
+            )
+            if command_id not in self.canvas._command_ids:
+                self.canvas.committed.append(CommittedPatch(origin=origin, result=result))
+                self.canvas._command_ids.add(command_id)
+            return result
+
+    def record_failure(
+        self,
+        *,
+        origin: PatchOrigin,
+        code: str,
+        message: str,
+        detail: object | None = None,
+    ) -> None:
+        self.canvas.failures.append(
+            PatchFailure(
+                origin=origin,
+                code=code,
+                message=message,
+                detail=detail,
+            )
+        )

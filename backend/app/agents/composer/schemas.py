@@ -1,0 +1,113 @@
+from typing import Annotated, Literal
+from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+
+from app.canvas.schemas import SourceRef
+
+NonEmptyText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+
+
+class Schema(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class AudienceFrame(Schema):
+    level: Literal["beginner", "intermediate", "advanced", "mixed"]
+    language: NonEmptyText
+    relevant_memory: tuple[NonEmptyText, ...]
+
+
+class PlanItemContext(Schema):
+    item_key: NonEmptyText
+    title: NonEmptyText
+    objective: NonEmptyText
+
+
+class FocusBlock(Schema):
+    block_id: UUID
+    type: NonEmptyText
+    revision: int = Field(ge=1)
+    semantic_label: NonEmptyText
+
+
+class GroundingPage(Schema):
+    source_ref: SourceRef
+    title: NonEmptyText | None
+    content: NonEmptyText
+
+
+class BlockCountEnvelope(Schema):
+    minimum: int
+    maximum: int
+
+    @model_validator(mode="after")
+    def validate_range(self) -> "BlockCountEnvelope":
+        if not 3 <= self.minimum <= self.maximum <= 8:
+            raise ValueError("composition block count must stay within the three-to-eight block envelope")
+        return self
+
+
+class ComposeBrief(Schema):
+    schema_version: Literal[1]
+    objective: NonEmptyText
+    depth: Literal["quick", "standard", "deep"]
+    audience: AudienceFrame
+    constraints: tuple[NonEmptyText, ...]
+    style_contract: tuple[NonEmptyText, ...]
+    block_count: BlockCountEnvelope
+    plan_item: PlanItemContext | None
+    focus_blocks: tuple[FocusBlock, ...]
+    source_policy: Literal["general_knowledge", "grounded", "strict_sources"]
+    grounding: tuple[GroundingPage, ...]
+
+
+class BlockReceipt(Schema):
+    kind: Literal["block_receipt"] = "block_receipt"
+    command_id: UUID
+    block_id: UUID
+    revision: int = Field(ge=1)
+    canvas_version: int = Field(ge=1)
+    event_seq: int = Field(ge=1)
+    warnings: tuple[str, ...]
+
+
+class PatchReceipt(Schema):
+    kind: Literal["patch_receipt"] = "patch_receipt"
+    command_id: UUID
+    canvas_version: int = Field(ge=1)
+    event_seq: int = Field(ge=1)
+    blocks: tuple[BlockReceipt, ...]
+    warnings: tuple[str, ...]
+
+
+class PatchConflict(Schema):
+    kind: Literal["tool_error"] = "tool_error"
+    code: str
+    message: str
+    detail: object | None
+    retryable: Literal[False] = False
+
+
+class CompositionFailure(Schema):
+    code: str
+    message: str
+    detail: object | None
+
+
+class CompositionReport(Schema):
+    kind: Literal["composition_report"] = "composition_report"
+    schema_version: Literal[1] = 1
+    status: Literal["completed", "partial", "failed"]
+    block_ids: tuple[UUID, ...]
+    canvas_version: int = Field(ge=0)
+    failures: tuple[CompositionFailure, ...]
+    addressed_objectives: tuple[str, ...]
+
+
+class ComposerCompletion(Schema):
+    schema_version: Literal[1]
+    claimed_status: Literal["completed", "partial", "failed"]
+    claimed_block_ids: tuple[UUID, ...]
+    claimed_failures: tuple[CompositionFailure, ...]
+    addressed_objectives: tuple[NonEmptyText, ...]
