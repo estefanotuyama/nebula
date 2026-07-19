@@ -1,5 +1,4 @@
 import asyncio
-from collections.abc import AsyncIterator
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
@@ -8,14 +7,20 @@ from pytest import MonkeyPatch
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.agents.deps import AgentServices, CancellationToken
 from app.canvas.models import CanvasBlock, IllustrationJob
 from app.canvas.schemas import AppendOperation, PatchCommand, TextBlock
 from app.canvas.service import apply_patch
 from app.core.exceptions import ConflictError
 from app.core.models import User
-from app.core.wake_channel import InMemoryStudyEventBus
+from app.core.wake_channel import InMemoryStudyEventBus, StudyWakeChannel
 from app.runs import lifecycle as lifecycle_module
-from app.runs.executor import FakeRunExecutor, RunExecutionContext, RunOutput, TextDelta
+from app.runs.executor import (
+    FakeRunExecutor,
+    RunExecutionContext,
+    RunExecutionResult,
+    TextSink,
+)
 from app.runs.lifecycle import RunLifecycle
 from app.runs.live_chat import LiveChatHub
 from app.runs.models import Run, RunEvent
@@ -40,9 +45,22 @@ class BlockingFirstWake:
 
 
 class TextOnlyExecutor:
-    async def stream(self, context: RunExecutionContext) -> AsyncIterator[RunOutput]:
-        del context
-        yield TextDelta(text="Atomic answer")
+    async def execute(
+        self,
+        context: RunExecutionContext,
+        *,
+        services: AgentServices,
+        event_emitter: StudyWakeChannel,
+        cancellation: CancellationToken,
+        text_sink: TextSink,
+    ) -> RunExecutionResult:
+        del context, services, event_emitter, cancellation
+        await text_sink("Atomic answer")
+        return RunExecutionResult(
+            assistant_text="Atomic answer",
+            model_messages=[],
+            usage={},
+        )
 
 
 def session_factory(db_session: AsyncSession) -> async_sessionmaker[AsyncSession]:
@@ -158,7 +176,7 @@ async def test_message_during_run_queues_promotes_and_retries_idempotently(
         assert [event.kind for event in events[-2:]] == ["run.completed", "run.started"]
 
 
-async def test_fake_executor_commits_starter_patch_and_terminal_state(
+async def test_fake_model_agents_commit_starter_patches_and_terminal_state(
     db_session: AsyncSession,
 ) -> None:
     user = User()
@@ -208,16 +226,24 @@ async def test_fake_executor_commits_starter_patch_and_terminal_state(
             ).all()
         )
         assert run is not None and run.status == "completed"
-        assert [block.type for block in blocks] == ["heading", "key_points", "callout"]
+        assert [block.type for block in blocks] == [
+            "heading",
+            "text",
+            "callout",
+            "heading",
+            "code",
+            "key_points",
+        ]
         assert [message.role for message in messages] == ["user", "assistant"]
         assert [event.kind for event in events] == [
             "chat.message",
             "run.started",
             "canvas.patch",
+            "canvas.patch",
             "chat.message",
             "run.completed",
         ]
-        assert [event.event_seq for event in events] == [1, 2, 3, 4, 5]
+        assert [event.event_seq for event in events] == [1, 2, 3, 4, 5, 6]
 
 
 async def test_cancellation_lock_allows_pre_cancel_patch_and_rejects_post_cancel_patch(
