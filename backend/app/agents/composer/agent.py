@@ -8,7 +8,7 @@ from app.agents.composer.schemas import (
     PatchReceipt,
 )
 from app.agents.deps import AppDeps
-from app.canvas.schemas import AppendOperation, PatchOperation, PatchResult
+from app.canvas.schemas import AppendOperation, PatchOperation, PatchResult, ReplaceOperation
 from app.core.exceptions import (
     BadRequestError,
     CancellationRequestedError,
@@ -47,6 +47,11 @@ async def apply_canvas_patch(
         not isinstance(operation, AppendOperation) for operation in operations
     ):
         raise ModelRetry("This composition is append-only; replace the proposed operation with append.")
+    if ctx.deps.composition_placement == "revise" and any(
+        not isinstance(operation, ReplaceOperation) or operation.block_id not in ctx.deps.composition_scope
+        for operation in operations
+    ):
+        raise ModelRetry("This revision may replace only the requested canvas blocks.")
     try:
         result = await ctx.deps.commit_patch(
             operations,

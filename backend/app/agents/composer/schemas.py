@@ -29,6 +29,8 @@ class FocusBlock(Schema):
     type: NonEmptyText
     revision: int = Field(ge=1)
     semantic_label: NonEmptyText
+    payload: dict[str, object]
+    source_refs: tuple[SourceRef, ...]
 
 
 class GroundingPage(Schema):
@@ -43,13 +45,14 @@ class BlockCountEnvelope(Schema):
 
     @model_validator(mode="after")
     def validate_range(self) -> "BlockCountEnvelope":
-        if not 3 <= self.minimum <= self.maximum <= 8:
-            raise ValueError("composition block count must stay within the three-to-eight block envelope")
+        if not 1 <= self.minimum <= self.maximum <= 8:
+            raise ValueError("composition block count must stay within the one-to-eight block envelope")
         return self
 
 
 class ComposeBrief(Schema):
     schema_version: Literal[1]
+    mode: Literal["compose", "revise"] = "compose"
     objective: NonEmptyText
     depth: Literal["quick", "standard", "deep"]
     audience: AudienceFrame
@@ -60,6 +63,14 @@ class ComposeBrief(Schema):
     focus_blocks: tuple[FocusBlock, ...]
     source_policy: Literal["general_knowledge", "grounded", "strict_sources"]
     grounding: tuple[GroundingPage, ...]
+
+    @model_validator(mode="after")
+    def validate_mode_envelope(self) -> "ComposeBrief":
+        if self.mode == "compose" and self.block_count.minimum < 3:
+            raise ValueError("new compositions require a three-to-eight block envelope")
+        if self.mode == "revise" and not self.focus_blocks:
+            raise ValueError("revisions require at least one focus block")
+        return self
 
 
 class BlockReceipt(Schema):

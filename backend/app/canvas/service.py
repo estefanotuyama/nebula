@@ -3,7 +3,7 @@ from typing import Any, cast
 from uuid import UUID, uuid4
 
 from sqlalchemy import func, select
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.canvas.models import CanvasBlock
 from app.canvas.models import PatchReceipt as PatchReceiptRow
@@ -31,6 +31,33 @@ from app.studies.models import Study
 QUICK_BLOCK_TYPES = frozenset({"text", "callout", "formula", "code", "table", "quiz", "key_points"})
 QUICK_BLOCK_LIMIT = 2
 SEMANTIC_LABEL_LENGTH = 80
+
+
+class CanvasInspectorService:
+    def __init__(self, session_factory: async_sessionmaker[AsyncSession]) -> None:
+        self._session_factory = session_factory
+
+    async def inspect(self, *, study_id: UUID, block_ids: tuple[UUID, ...]) -> tuple[CanvasBlock, ...]:
+        if not block_ids:
+            return ()
+        async with self._session_factory() as session:
+            blocks = tuple(
+                (
+                    await session.scalars(
+                        select(CanvasBlock)
+                        .where(CanvasBlock.study_id == study_id, CanvasBlock.id.in_(block_ids))
+                        .order_by(CanvasBlock.position)
+                    )
+                ).all()
+            )
+        found_ids = {block.id for block in blocks}
+        missing_ids = tuple(block_id for block_id in block_ids if block_id not in found_ids)
+        if missing_ids:
+            raise ConflictError(
+                "canvas blocks do not belong to the study",
+                detail={"block_ids": [str(block_id) for block_id in missing_ids]},
+            )
+        return blocks
 
 
 async def apply_patch(

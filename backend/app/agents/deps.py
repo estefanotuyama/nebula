@@ -1,14 +1,17 @@
 import asyncio
 from dataclasses import dataclass, field
 from datetime import date
-from typing import Literal, Protocol
+from typing import Annotated, Literal, Protocol
 from uuid import NAMESPACE_URL, UUID, uuid5
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.agents.models import ModelBinding
+from app.canvas.models import CanvasBlock
 from app.canvas.schemas import PatchCommand, PatchOperation, PatchOrigin, PatchResult
 from app.core.wake_channel import StudyWakeChannel
+from app.memory.schemas import MemoryBasis, MemoryKind, MemoryMutationReceipt, MemoryScope
+from app.plans.schemas import CoverageReceipt, CoverageState
 
 
 class SnapshotSchema(BaseModel):
@@ -16,12 +19,29 @@ class SnapshotSchema(BaseModel):
 
 
 class CanvasDigestItem(SnapshotSchema):
+    kind: Literal["block"] = "block"
     id: UUID
     position: int = Field(ge=0)
     type: str
     revision: int = Field(ge=1)
     status: str
+    section: str | None
     semantic_label: str
+
+
+class CanvasSectionDigest(SnapshotSchema):
+    kind: Literal["section"] = "section"
+    start_position: int = Field(ge=0)
+    end_position: int = Field(ge=0)
+    section: str | None
+    block_count: int = Field(ge=1)
+    block_types: tuple[str, ...]
+
+
+CanvasDigestEntry = Annotated[
+    CanvasDigestItem | CanvasSectionDigest,
+    Field(discriminator="kind"),
+]
 
 
 class PinnedBlockPayload(SnapshotSchema):
@@ -43,15 +63,42 @@ class InteractionSignal(SnapshotSchema):
     state: dict[str, object]
 
 
+class MemoryProjection(SnapshotSchema):
+    id: UUID
+    concept_key: str
+    kind: str
+    observation: str
+    basis: str
+    status: str
+
+
+class SourceManifestItem(SnapshotSchema):
+    id: UUID
+    filename: str
+    status: str
+    page_count: int | None
+
+
+class TopicProjection(SnapshotSchema):
+    id: UUID
+    goal: str
+
+
 class StudySnapshot(SnapshotSchema):
     schema_version: Literal[1] = 1
     study_id: UUID
+    user_id: UUID
+    topic_id: UUID | None
     title: str
     language: str
     canvas_version: int = Field(ge=0)
     current_date: date
     thread_summary: dict[str, object] | None
-    canvas_digest: tuple[CanvasDigestItem, ...]
+    source_manifest: tuple[SourceManifestItem, ...]
+    user_memory: tuple[MemoryProjection, ...]
+    topic_memory: tuple[MemoryProjection, ...]
+    topic: TopicProjection | None
+    canvas_digest: tuple[CanvasDigestEntry, ...]
     interaction_signals: tuple[InteractionSignal, ...]
     pinned_block: PinnedBlockPayload | None
 
@@ -65,9 +112,54 @@ class CanvasPatchService(Protocol):
     ) -> PatchResult: ...
 
 
+class CanvasInspectionService(Protocol):
+    async def inspect(self, *, study_id: UUID, block_ids: tuple[UUID, ...]) -> tuple[CanvasBlock, ...]: ...
+
+
+class LearnerMemoryService(Protocol):
+    async def remember_note(
+        self,
+        *,
+        study_id: UUID,
+        user_id: UUID,
+        run_id: UUID,
+        scope: MemoryScope,
+        kind: MemoryKind,
+        concept_key: str,
+        observation: str,
+        basis: MemoryBasis,
+    ) -> MemoryMutationReceipt: ...
+
+    async def resolve_note(
+        self,
+        *,
+        study_id: UUID,
+        user_id: UUID,
+        run_id: UUID,
+        note_id: UUID,
+        reason: str,
+    ) -> MemoryMutationReceipt: ...
+
+
+class PlanCoverageService(Protocol):
+    async def mark_coverage(
+        self,
+        *,
+        study_id: UUID,
+        user_id: UUID,
+        run_id: UUID,
+        plan_item_id: UUID,
+        state: CoverageState,
+        evidence: str,
+    ) -> CoverageReceipt: ...
+
+
 @dataclass(frozen=True)
 class AgentServices:
     canvas: CanvasPatchService
+    canvas_inspector: CanvasInspectionService
+    memory: LearnerMemoryService
+    coverage: PlanCoverageService
 
 
 @dataclass(frozen=True)
@@ -104,6 +196,12 @@ class CanvasRunState:
     _lock: asyncio.Lock = field(default_factory=asyncio.Lock)
 
 
+@dataclass
+class ToolAvailability:
+    has_topic: bool
+    has_source: bool
+
+
 @dataclass(frozen=True)
 class AppDeps:
     study: StudySnapshot
@@ -113,7 +211,9 @@ class AppDeps:
     event_emitter: StudyWakeChannel
     composer_model: ModelBinding
     canvas: CanvasRunState
-    composition_placement: Literal["append"] | None = None
+    tool_availability: ToolAvailability
+    composition_placement: Literal["append", "revise"] | None = None
+    composition_scope: tuple[UUID, ...] = ()
 
     async def commit_patch(
         self,

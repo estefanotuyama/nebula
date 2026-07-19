@@ -6,22 +6,44 @@ from uuid import UUID
 
 from pydantic_ai import ModelMessage, ModelRequest, SystemPromptPart
 from pydantic_ai.messages import ModelMessagesTypeAdapter
-from sqlalchemy import and_, select
+from sqlalchemy import and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agents.deps import (
+    CanvasDigestEntry,
     CanvasDigestItem,
+    CanvasSectionDigest,
     InteractionSignal,
+    MemoryProjection,
     PinnedBlockPayload,
+    SourceManifestItem,
     StudySnapshot,
+    TopicProjection,
 )
 from app.canvas.models import CanvasBlock
+from app.memory.models import LearnerNote
+from app.memory.service import (
+    TOPIC_MEMORY_INJECTION_CAP,
+    USER_MEMORY_INJECTION_CAP,
+    learner_note_view,
+    rank_notes,
+    select_active_notes,
+)
+from app.plans.models import PlanItem
 from app.runs.interactions import interaction_state
 from app.runs.models import InteractionEvent, Run
+from app.sources.models import Source
 from app.studies.models import Study, StudyMessage
+from app.topics.models import Topic
 
+CANVAS_COLLAPSE_THRESHOLD = 60
+LATEST_CANVAS_BLOCK_COUNT = 12
 RECENT_RUN_LIMIT = 24
-RECENT_TURN_CHARACTER_BUDGET = 24_000
+RECENT_TURN_TOKEN_BUDGET = 6_000
+ACTIVE_TOOL_SCHEMA_TOKEN_RESERVE = 3_000
+PROJECTION_TOKEN_BUDGET = 20_000
+
+CanvasDigestRow = tuple[UUID, int, str, int, str, str]
 
 
 @dataclass(frozen=True)
@@ -54,29 +76,9 @@ async def build_study_projection(
     if run.status not in {"running", "cancel_requested"}:
         return None
 
-    digest = tuple(
-        CanvasDigestItem(
-            id=block_id,
-            position=position,
-            type=block_type,
-            revision=revision,
-            status=status,
-            semantic_label=semantic_label,
-        )
-        for block_id, position, block_type, revision, status, semantic_label in (
-            await session.execute(
-                select(
-                    CanvasBlock.id,
-                    CanvasBlock.position,
-                    CanvasBlock.type,
-                    CanvasBlock.revision,
-                    CanvasBlock.status,
-                    CanvasBlock.semantic_label,
-                )
-                .where(CanvasBlock.study_id == study.id)
-                .order_by(CanvasBlock.position)
-            )
-        ).all()
+    digest_rows = tuple(
+        cast(CanvasDigestRow, digest_row)
+        for digest_row in (await session.execute(canvas_digest_statement(study.id))).all()
     )
     interaction_signals = tuple(
         InteractionSignal(
@@ -95,59 +97,205 @@ async def build_study_projection(
             )
         ).all()
     )
-    pinned_block = None
-    if pinned_block_id is not None:
-        block = await session.scalar(
-            select(CanvasBlock).where(
-                CanvasBlock.id == pinned_block_id,
-                CanvasBlock.study_id == study.id,
-            )
+    pinned_block = await _pinned_block(session, study_id=study.id, block_id=pinned_block_id)
+    topic = await _topic_projection(session, study)
+    current_concept_keys = await _current_concept_keys(session, study)
+    user_memory = tuple(
+        _memory_projection(note)
+        for note in rank_notes(
+            await select_active_notes(
+                session,
+                user_id=study.user_id,
+                scope="user",
+                topic_id=None,
+            ),
+            current_concept_keys=current_concept_keys,
+        )[:USER_MEMORY_INJECTION_CAP]
+    )
+    topic_memory = ()
+    if study.topic_id is not None:
+        topic_memory = tuple(
+            _memory_projection(note)
+            for note in rank_notes(
+                await select_active_notes(
+                    session,
+                    user_id=study.user_id,
+                    scope="topic",
+                    topic_id=study.topic_id,
+                ),
+                current_concept_keys=current_concept_keys,
+            )[:TOPIC_MEMORY_INJECTION_CAP]
         )
-        if block is not None:
-            pinned_block = PinnedBlockPayload(
-                id=block.id,
-                type=block.type,
-                revision=block.revision,
-                status=block.status,
-                semantic_label=block.semantic_label,
-                payload=cast(dict[str, object], block.payload),
-                source_refs=tuple(cast(list[dict[str, object]], block.source_refs or [])),
-            )
     snapshot = StudySnapshot(
         study_id=study.id,
+        user_id=study.user_id,
+        topic_id=study.topic_id,
         title=study.title,
         language=study.language,
         canvas_version=study.canvas_version,
         current_date=date.today(),
         thread_summary=cast(dict[str, object] | None, study.thread_summary),
-        canvas_digest=digest,
+        source_manifest=await _source_manifest(session, study),
+        user_memory=user_memory,
+        topic_memory=topic_memory,
+        topic=topic,
+        canvas_digest=_canvas_digest(digest_rows),
         interaction_signals=interaction_signals,
         pinned_block=pinned_block,
     )
-    recent_rows = (
+    selected_turns = await _recent_turns(session, study_id=study.id, run_seq=run.run_seq)
+    projection = _projection_from_parts(
+        snapshot=snapshot,
+        system_prompt=system_prompt,
+        selected_turns=selected_turns,
+        user_prompt=user_prompt,
+    )
+    while selected_turns and estimate_projection_tokens(projection) > PROJECTION_TOKEN_BUDGET:
+        selected_turns.pop()
+        projection = _projection_from_parts(
+            snapshot=snapshot,
+            system_prompt=system_prompt,
+            selected_turns=selected_turns,
+            user_prompt=user_prompt,
+        )
+    if estimate_projection_tokens(projection) > PROJECTION_TOKEN_BUDGET:
+        raise RuntimeError("study projection exceeds the token budget without recent turns")
+    return projection
+
+
+def estimate_projection_tokens(projection: StudyProjection) -> int:
+    serialized_history = ModelMessagesTypeAdapter.dump_json(list(projection.message_history))
+    user_prompt = projection.user_prompt or ""
+    return (
+        ACTIVE_TOOL_SCHEMA_TOKEN_RESERVE
+        + _estimate_tokens(serialized_history.decode())
+        + _estimate_tokens(user_prompt)
+    )
+
+
+def canvas_digest_statement(study_id: UUID):
+    return (
+        select(
+            CanvasBlock.id,
+            CanvasBlock.position,
+            CanvasBlock.type,
+            CanvasBlock.revision,
+            CanvasBlock.status,
+            CanvasBlock.semantic_label,
+        )
+        .where(CanvasBlock.study_id == study_id)
+        .order_by(CanvasBlock.position)
+    )
+
+
+async def _pinned_block(
+    session: AsyncSession,
+    *,
+    study_id: UUID,
+    block_id: UUID | None,
+) -> PinnedBlockPayload | None:
+    if block_id is None:
+        return None
+    block = await session.scalar(
+        select(CanvasBlock).where(
+            CanvasBlock.id == block_id,
+            CanvasBlock.study_id == study_id,
+        )
+    )
+    if block is None:
+        return None
+    return PinnedBlockPayload(
+        id=block.id,
+        type=block.type,
+        revision=block.revision,
+        status=block.status,
+        semantic_label=block.semantic_label,
+        payload=cast(dict[str, object], block.payload),
+        source_refs=tuple(cast(list[dict[str, object]], block.source_refs or [])),
+    )
+
+
+async def _topic_projection(session: AsyncSession, study: Study) -> TopicProjection | None:
+    if study.topic_id is None:
+        return None
+    topic = await session.get(Topic, study.topic_id)
+    if topic is None:
+        return None
+    return TopicProjection(id=topic.id, goal=topic.goal)
+
+
+async def _current_concept_keys(session: AsyncSession, study: Study) -> frozenset[str]:
+    if study.plan_item_id is None:
+        return frozenset()
+    item_key = await session.scalar(select(PlanItem.item_key).where(PlanItem.id == study.plan_item_id))
+    return frozenset({item_key}) if item_key is not None else frozenset()
+
+
+async def _source_manifest(session: AsyncSession, study: Study) -> tuple[SourceManifestItem, ...]:
+    ownership = [Source.study_id == study.id]
+    if study.topic_id is not None:
+        ownership.append(Source.topic_id == study.topic_id)
+    rows = (
+        await session.execute(
+            select(Source.id, Source.filename, Source.status, Source.page_count)
+            .where(
+                Source.user_id == study.user_id,
+                Source.deleted_at.is_(None),
+                or_(*ownership),
+            )
+            .order_by(Source.created_at, Source.id)
+        )
+    ).all()
+    return tuple(
+        SourceManifestItem(
+            id=source_id,
+            filename=filename,
+            status=status,
+            page_count=page_count,
+        )
+        for source_id, filename, status, page_count in rows
+    )
+
+
+async def _recent_turns(
+    session: AsyncSession,
+    *,
+    study_id: UUID,
+    run_seq: int,
+) -> list[list[dict[str, object]]]:
+    rows = (
         await session.execute(
             select(Run.model_messages, Run.schema_version)
             .where(
-                Run.study_id == study.id,
-                Run.run_seq < run.run_seq,
+                Run.study_id == study_id,
+                Run.run_seq < run_seq,
                 Run.status == "completed",
             )
             .order_by(Run.run_seq.desc())
             .limit(RECENT_RUN_LIMIT)
         )
     ).all()
-    selected_turns: list[list[dict[str, object]]] = []
-    selected_characters = 0
-    for payload, schema_version in recent_rows:
+    selected: list[list[dict[str, object]]] = []
+    selected_tokens = 0
+    for payload, schema_version in rows:
         if schema_version != 1:
             raise RuntimeError(f"Unsupported run model_messages schema version: {schema_version}")
         turn = cast(list[dict[str, object]], payload)
-        turn_characters = len(json.dumps(turn, separators=(",", ":")))
-        if selected_turns and selected_characters + turn_characters > RECENT_TURN_CHARACTER_BUDGET:
+        turn_tokens = _estimate_tokens(json.dumps(turn, separators=(",", ":")))
+        if selected and selected_tokens + turn_tokens > RECENT_TURN_TOKEN_BUDGET:
             break
-        selected_turns.append(turn)
-        selected_characters += turn_characters
+        selected.append(turn)
+        selected_tokens += turn_tokens
+    return selected
 
+
+def _projection_from_parts(
+    *,
+    snapshot: StudySnapshot,
+    system_prompt: str,
+    selected_turns: list[list[dict[str, object]]],
+    user_prompt: str | None,
+) -> StudyProjection:
     history: list[ModelMessage] = [
         ModelRequest(
             parts=[
@@ -163,3 +311,89 @@ async def build_study_projection(
         message_history=tuple(history),
         user_prompt=user_prompt,
     )
+
+
+def _canvas_digest(rows: tuple[CanvasDigestRow, ...]) -> tuple[CanvasDigestEntry, ...]:
+    annotated = _annotate_sections(rows)
+    if len(annotated) <= CANVAS_COLLAPSE_THRESHOLD:
+        return tuple(_digest_item(row, section) for row, section in annotated)
+    split = len(annotated) - LATEST_CANVAS_BLOCK_COUNT
+    collapsed = _collapse_stable_regions(annotated[:split])
+    latest = tuple(_digest_item(row, section) for row, section in annotated[split:])
+    return (*collapsed, *latest)
+
+
+def _annotate_sections(
+    rows: tuple[CanvasDigestRow, ...],
+) -> tuple[tuple[CanvasDigestRow, str | None], ...]:
+    section: str | None = None
+    annotated: list[tuple[CanvasDigestRow, str | None]] = []
+    for row in rows:
+        if row[2] == "heading":
+            section = row[5]
+        annotated.append((row, section))
+    return tuple(annotated)
+
+
+def _collapse_stable_regions(
+    rows: tuple[tuple[CanvasDigestRow, str | None], ...],
+) -> tuple[CanvasDigestEntry, ...]:
+    entries: list[CanvasDigestEntry] = []
+    stable: list[tuple[CanvasDigestRow, str | None]] = []
+
+    def flush() -> None:
+        if not stable:
+            return
+        first, section = stable[0]
+        last, _ = stable[-1]
+        entries.append(
+            CanvasSectionDigest(
+                start_position=first[1],
+                end_position=last[1],
+                section=section,
+                block_count=len(stable),
+                block_types=tuple(dict.fromkeys(row[2] for row, _ in stable)),
+            )
+        )
+        stable.clear()
+
+    for row, section in rows:
+        if row[4] == "active" and (not stable or stable[-1][1] == section):
+            stable.append((row, section))
+            continue
+        flush()
+        if row[4] == "active":
+            stable.append((row, section))
+        else:
+            entries.append(_digest_item(row, section))
+    flush()
+    return tuple(entries)
+
+
+def _digest_item(row: CanvasDigestRow, section: str | None) -> CanvasDigestItem:
+    block_id, position, block_type, revision, status, semantic_label = row
+    return CanvasDigestItem(
+        id=block_id,
+        position=position,
+        type=block_type,
+        revision=revision,
+        status=status,
+        section=section,
+        semantic_label=semantic_label,
+    )
+
+
+def _memory_projection(note: LearnerNote) -> MemoryProjection:
+    view = learner_note_view(note)
+    return MemoryProjection(
+        id=view.id,
+        concept_key=view.concept_key,
+        kind=view.kind,
+        observation=view.observation,
+        basis=view.basis,
+        status=view.status,
+    )
+
+
+def _estimate_tokens(value: str) -> int:
+    return (len(value) + 3) // 4

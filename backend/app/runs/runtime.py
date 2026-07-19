@@ -4,6 +4,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.config import Settings
 from app.core.wake_channel import InMemoryStudyEventBus
+from app.memory.schemas import MemoryUndoReceipt
 from app.runs.executor import FakeRunExecutor, PydanticRunExecutor, RunExecutor
 from app.runs.lifecycle import RunLifecycle
 from app.runs.live_chat import LiveChatHub
@@ -107,6 +108,9 @@ class RunRuntime:
             user_id=user_id,
             study_id=study_id,
         )
+
+    async def undo_memory_event(self, *, user_id: UUID, event_id: int) -> MemoryUndoReceipt:
+        return await self.lifecycle.undo_memory_event(user_id=user_id, event_id=event_id)
 
     async def ensure_study_access(self, *, user_id: UUID, study_id: UUID) -> None:
         await ensure_study_access(

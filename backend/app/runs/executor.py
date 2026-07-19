@@ -29,6 +29,7 @@ from app.agents.deps import (
     AppDeps,
     CancellationToken,
     CanvasRunState,
+    ToolAvailability,
 )
 from app.agents.models import AgentModelBindings, ModelBinding, build_agent_model_bindings
 from app.agents.tutor.agent import tutor_agent
@@ -101,6 +102,12 @@ class PydanticRunExecutor:
             event_emitter=event_emitter,
             composer_model=bindings.composer,
             canvas=CanvasRunState(expected_canvas_version=context.projection.snapshot.canvas_version),
+            tool_availability=ToolAvailability(
+                has_topic=context.projection.snapshot.topic_id is not None,
+                has_source=any(
+                    source.status == "ready" for source in context.projection.snapshot.source_manifest
+                ),
+            ),
         )
         usage_limits = UsageLimits()
         text_parts: list[str] = []
@@ -176,6 +183,28 @@ def _fake_model_bindings(delay_seconds: float) -> AgentModelBindings:
         messages: list[ModelMessage],
         _: AgentInfo,
     ):
+        if "remember preference" in (_current_user_prompt(messages) or "").casefold():
+            if _tool_return_count(messages, "remember_note") == 0:
+                yield {
+                    0: DeltaToolCall(
+                        name="remember_note",
+                        json_args=json.dumps(
+                            {
+                                "note": {
+                                    "scope": "user",
+                                    "kind": "preference",
+                                    "concept_key": "explanation_style",
+                                    "observation": "Prefer concrete examples before notation.",
+                                    "basis": "stated",
+                                }
+                            }
+                        ),
+                        tool_call_id="fake-remember-note",
+                    )
+                }
+                return
+            yield "I will use a concrete example before notation."
+            return
         if _tool_return_count(messages, "compose_canvas") == 0:
             brief = {
                 "schema_version": 1,
@@ -329,3 +358,13 @@ def _current_turn_messages(messages: list[ModelMessage]) -> list[ModelMessage]:
         ):
             start = index
     return messages[start:]
+
+
+def _current_user_prompt(messages: list[ModelMessage]) -> str | None:
+    for message in reversed(messages):
+        if not isinstance(message, ModelRequest):
+            continue
+        for part in reversed(message.parts):
+            if isinstance(part, UserPromptPart):
+                return part.content if isinstance(part.content, str) else None
+    return None

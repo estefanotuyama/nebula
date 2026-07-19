@@ -10,9 +10,12 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.agents.deps import AgentServices, CancellationToken
 from app.agents.tutor.prompts import TUTOR_SYSTEM_PROMPT
 from app.canvas.schemas import PatchCommand, PatchResult
-from app.canvas.service import apply_patch
+from app.canvas.service import CanvasInspectorService, apply_patch
 from app.core.exceptions import CancellationRequestedError, ConflictError
 from app.core.wake_channel import StudyWakeChannel
+from app.memory.schemas import MemoryUndoReceipt
+from app.memory.service import MemoryService
+from app.plans.service import CoverageService
 from app.runs.commands import (
     CancelledRun,
     CreatedStudy,
@@ -77,8 +80,12 @@ class RunLifecycle:
         self._session_factory = session_factory
         self._wake_channel = wake_channel
         self._live_chat = live_chat
+        self._memory = MemoryService(session_factory=session_factory, wake_channel=wake_channel)
         self._agent_services = AgentServices(
             canvas=LifecycleCanvasPatchService(session_factory),
+            canvas_inspector=CanvasInspectorService(session_factory),
+            memory=self._memory,
+            coverage=CoverageService(session_factory=session_factory, wake_channel=wake_channel),
         )
         self._commands = RunCommands(
             session_factory=session_factory,
@@ -116,6 +123,9 @@ class RunLifecycle:
             study_id=study_id,
             command=command,
         )
+
+    async def undo_memory_event(self, *, user_id: UUID, event_id: int) -> MemoryUndoReceipt:
+        return await self._memory.undo_event(user_id=user_id, event_id=event_id)
 
     async def execute_run(
         self,
