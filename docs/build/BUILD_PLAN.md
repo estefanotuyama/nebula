@@ -32,7 +32,7 @@ Run via `/phase` (`.claude/commands/phase.md`), or manually:
 
 | # | Phase | Model | Status | Session | Commit(s) | Notes |
 |---|-------|-------|--------|---------|-----------|-------|
-| – | Pre-0: driver setup (checklist below) | driver | pending | – | | |
+| – | Pre-0: driver setup (checklist below) | driver | done | – | 7ea4017, 58f0fba, 15323c1 | v1 branch + v1-final tag at 2e94ffc |
 | 0 | Scaffold & repo mechanics | terra | pending | | | |
 | 1 | Schema, migrations & constraint suite | terra | pending | | | |
 | 2 | Patch engine & event log core | **sol** | pending | | | |
@@ -52,14 +52,14 @@ Run via `/phase` (`.claude/commands/phase.md`), or manually:
 
 **Fresh-session warning:** until this checklist runs, the repo-root `CLAUDE.md` is **v1's and stale** — ignore it; this file and the spec govern. The checklist replaces it.
 
-- [ ] In the nebula repo: `git branch v1 && git tag v1-final` — v1 preserved; master becomes v2 land.
-- [ ] Install `docs/build/CLAUDE_V2.md` as the repo-root `CLAUDE.md` (replacing v1's) and create root `AGENTS.md` containing exactly: `All agent instructions live in CLAUDE.md — read it before doing anything.`
-- [ ] Commit the definition package (spec §7, docs/build/, .claude/commands/, CLAUDE.md, AGENTS.md).
+- [x] In the nebula repo: `git branch v1 && git tag v1-final` — v1 preserved; master becomes v2 land. *(both at 2e94ffc)*
+- [x] Install `docs/build/CLAUDE_V2.md` as the repo-root `CLAUDE.md` (replacing v1's) and create root `AGENTS.md` containing exactly: `All agent instructions live in CLAUDE.md — read it before doing anything.`
+- [x] Commit the definition package (spec §7, docs/build/, .claude/commands/, CLAUDE.md, AGENTS.md).
 
 **Inputs only Estéfano can supply:**
 
-- [ ] `.env` with **placeholder** provider keys — the app must boot with them; the build makes **zero real LLM calls**. Real keys appear only at the human-present checkpoints below.
-- [ ] The v1 teaching doctrine (~7.3k words) — phase 8's projection source. If it exists as a document, drop it at `docs/teaching-doctrine-v1.md`; otherwise the driver mines the `v1` branch and stops only if it's genuinely too thin.
+- [x] `.env` with **placeholder** provider keys — the app must boot with them; the build makes **zero real LLM calls**. Real keys appear only at the human-present checkpoints below. *(verified 2026-07-18: all four provider keys are placeholders, LOGFIRE_TOKEN empty)*
+- [x] The v1 teaching doctrine (~7.3k words) — phase 8's projection source. If it exists as a document, drop it at `docs/teaching-doctrine-v1.md`; otherwise the driver mines the `v1` branch and stops only if it's genuinely too thin. *(no doc; verified `backend/app/generation/prompts.py` on `v1` is ~7.3k words — mining at phase 8 is viable)*
 
 ## Real-provider checkpoints (human present — the only place real keys and real spend exist)
 
@@ -80,4 +80,4 @@ Checkpoint items are **not** part of any phase's DoD — phases close on their p
 
 *(newest first — every improvisation, spec conflict, or scope change lands here with a date)*
 
-- none yet
+- 2026-07-18 (pre-0): `.gitignore` ignored `.claude` wholesale, blocking the checklist's requirement to commit `.claude/commands/`; changed to `.claude/*` + `!.claude/commands/`. No other setup deviations.
