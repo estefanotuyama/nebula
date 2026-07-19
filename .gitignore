@@ -62,7 +62,7 @@ backend/.venv/
 *.egg-info/
 .mypy_cache/
 .pytest_cache/
-backend/uploads/
-docs/next_steps.md
-STUDY-CHAT-PLAN.md
+backend/.ruff_cache/
+backend/.pyright/
+frontend/.vite/
 .radio
