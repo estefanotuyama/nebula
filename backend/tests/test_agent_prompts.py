@@ -1,5 +1,6 @@
 import hashlib
 
+from app.agents.compactor import COMPACTOR_SYSTEM_PROMPT
 from app.agents.composer.agent import composer_agent
 from app.agents.composer.prompts import COMPOSER_SYSTEM_PROMPT
 from app.agents.composer.schemas import ComposeBrief, QueueIllustrationArgs
@@ -35,6 +36,8 @@ REQUIRED_SECTIONS = (
     "recap",
 )
 REASONING_SECTIONS = tuple(section for section in REQUIRED_SECTIONS if section not in {"tools", "recap"})
+# The Compactor is a reasoning-off role with no tools (§3): recap stays, tool policy is dropped.
+COMPACTOR_SECTIONS = tuple(section for section in REQUIRED_SECTIONS if section != "tools")
 
 
 def test_tutor_prompt_snapshot_and_structure() -> None:
@@ -76,6 +79,20 @@ def test_planner_prompt_snapshot_and_structure() -> None:
     )
     assert _estimated_tokens(PLANNER_SYSTEM_PROMPT) >= 3_000
     assert "<recap>" not in PLANNER_SYSTEM_PROMPT
+
+
+def test_compactor_prompt_snapshot_and_structure() -> None:
+    assert _digest(COMPACTOR_SYSTEM_PROMPT) == (
+        "0e7331f53db302c1bad3918e14ee7b430c9a82bb5cc08bfedab9f427b4b42542"
+    )
+    _assert_prompt_contract(
+        COMPACTOR_SYSTEM_PROMPT,
+        token_budget=1_500,
+        sections=COMPACTOR_SECTIONS,
+    )
+    # Model-assisted infrastructure (§3): no tool surface, no product identity.
+    assert "<tools>" not in COMPACTOR_SYSTEM_PROMPT
+    assert "Nebula" not in COMPACTOR_SYSTEM_PROMPT
 
 
 def test_doctrine_projections_preserve_their_tagged_rules() -> None:

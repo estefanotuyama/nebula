@@ -2,7 +2,7 @@ from pydantic_ai.models.fallback import FallbackModel
 from pydantic_settings import SettingsConfigDict
 from pytest import MonkeyPatch
 
-from app.agents.models import build_agent_model_bindings
+from app.agents.models import build_agent_model_bindings, build_compactor_binding
 from app.core.config import ModelRole, Settings
 
 
@@ -36,7 +36,7 @@ def test_default_model_configuration() -> None:
         ),
         ModelRole.COMPACTOR: (
             "deepseek:deepseek-v4-flash",
-            {"thinking": "off"},
+            {"thinking": False},
             ("openai:gpt-5.4-nano",),
         ),
         ModelRole.SOURCE_DIGEST: (
@@ -96,3 +96,16 @@ def test_agent_roles_use_fallback_models_with_unified_settings() -> None:
     assert bindings.composer.settings == {"thinking": "low"}
     assert bindings.planner.settings == {"thinking": "xhigh"}
     assert bindings.illustrator.settings == {"thinking": "high"}
+
+
+def test_compactor_binding_uses_unified_off_settings() -> None:
+    settings = NoEnvSettings(deepseek_api_key="test", openai_api_key="test")
+
+    binding = build_compactor_binding(settings)
+
+    assert isinstance(binding.model, FallbackModel)
+    assert [model.model_name for model in binding.model.models] == [
+        "deepseek-v4-flash",
+        "gpt-5.4-nano",
+    ]
+    assert binding.settings == {"thinking": False}
