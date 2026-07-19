@@ -23,12 +23,14 @@ class ModelBinding:
 class AgentModelBindings:
     tutor: ModelBinding
     composer: ModelBinding
+    planner: ModelBinding
 
 
 def build_agent_model_bindings(settings: Settings) -> AgentModelBindings:
     return AgentModelBindings(
         tutor=_build_binding(settings.tutor, settings),
         composer=_build_binding(settings.composer, settings),
+        planner=_build_binding(settings.planner, settings),
     )
 
 

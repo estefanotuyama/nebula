@@ -56,7 +56,7 @@ class Settings(BaseSettings):
     )
     planner: RoleModelConfig = RoleModelConfig(
         model="deepseek:deepseek-v4-pro",
-        settings={"thinking": "on", "effort": "max"},
+        settings={"thinking": "xhigh"},
         fallback=("google:gemini-3.5-flash",),
     )
     illustrator: RoleModelConfig = RoleModelConfig(
