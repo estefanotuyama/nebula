@@ -61,7 +61,7 @@ class Settings(BaseSettings):
     )
     illustrator: RoleModelConfig = RoleModelConfig(
         model="zai:glm-5.2",
-        settings={"effort": "high"},
+        settings={"thinking": "high"},
         fallback=("google:gemini-3.5-flash",),
     )
     compactor: RoleModelConfig = RoleModelConfig(

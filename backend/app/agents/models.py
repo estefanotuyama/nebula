@@ -24,6 +24,7 @@ class AgentModelBindings:
     tutor: ModelBinding
     composer: ModelBinding
     planner: ModelBinding
+    illustrator: ModelBinding
 
 
 def build_agent_model_bindings(settings: Settings) -> AgentModelBindings:
@@ -31,6 +32,7 @@ def build_agent_model_bindings(settings: Settings) -> AgentModelBindings:
         tutor=_build_binding(settings.tutor, settings),
         composer=_build_binding(settings.composer, settings),
         planner=_build_binding(settings.planner, settings),
+        illustrator=_build_binding(settings.illustrator, settings),
     )
 
 
