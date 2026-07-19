@@ -20,6 +20,7 @@ from app.library.router import router as library_router
 from app.memory.router import router as memory_router
 from app.runs.router import router as runs_router
 from app.runs.runtime import RunRuntime, assert_single_worker
+from app.sources.router import router as sources_router
 from app.studies.router import router as studies_router
 from app.topics.router import router as topics_router
 
@@ -47,6 +48,7 @@ app.include_router(library_router)
 app.include_router(memory_router)
 app.include_router(studies_router)
 app.include_router(topics_router)
+app.include_router(sources_router)
 app.include_router(runs_router)
 
 

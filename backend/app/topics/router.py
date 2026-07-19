@@ -9,8 +9,13 @@ from app.core.dependencies import current_user
 from app.core.models import User
 from app.plans.schemas import AdoptionReceipt, LessonLaunch, TopicDashboard, TopicStudyReceipt
 from app.runs.runtime import RunRuntime
-from app.topics.schemas import AcceptPlanCommand, CreateTopicStudyCommand, StartLessonCommand
-from app.topics.service import get_topic_dashboard
+from app.topics.schemas import (
+    AcceptPlanCommand,
+    CreateTopicStudyCommand,
+    SoftDeleteReceipt,
+    StartLessonCommand,
+)
+from app.topics.service import get_topic_dashboard, set_topic_deleted
 
 router = APIRouter(tags=["topics"])
 CurrentUser = Annotated[User, Depends(current_user)]
@@ -62,6 +67,26 @@ async def create_topic_study(
         topic_id=topic_id,
         client_request_id=command.client_request_id,
     )
+
+
+@router.delete("/topics/{topic_id}", response_model=SoftDeleteReceipt)
+async def delete_topic(
+    user: CurrentUser,
+    session: DatabaseSession,
+    topic_id: UUID,
+) -> SoftDeleteReceipt:
+    await set_topic_deleted(session=session, user_id=user.id, topic_id=topic_id, deleted=True)
+    return SoftDeleteReceipt(id=topic_id, deleted=True)
+
+
+@router.post("/topics/{topic_id}/restore", response_model=SoftDeleteReceipt)
+async def restore_topic(
+    user: CurrentUser,
+    session: DatabaseSession,
+    topic_id: UUID,
+) -> SoftDeleteReceipt:
+    await set_topic_deleted(session=session, user_id=user.id, topic_id=topic_id, deleted=False)
+    return SoftDeleteReceipt(id=topic_id, deleted=False)
 
 
 @router.get("/topics/{topic_id}", response_model=TopicDashboard)

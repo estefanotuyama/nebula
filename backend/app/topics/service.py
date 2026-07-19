@@ -1,3 +1,4 @@
+from datetime import UTC, datetime
 from uuid import UUID
 
 from sqlalchemy import select
@@ -14,6 +15,22 @@ from app.plans.schemas import (
 )
 from app.studies.models import Study
 from app.topics.models import Topic
+
+
+async def set_topic_deleted(
+    *,
+    session: AsyncSession,
+    user_id: UUID,
+    topic_id: UUID,
+    deleted: bool,
+) -> None:
+    # §4.6 soft delete is shallow: studies in the topic keep their own deleted_at (children survive).
+    topic = await session.scalar(
+        select(Topic).where(Topic.id == topic_id, Topic.user_id == user_id).with_for_update()
+    )
+    if topic is None:
+        raise NotFoundError("Topic", str(topic_id))
+    topic.deleted_at = datetime.now(UTC) if deleted else None
 
 
 async def get_topic_dashboard(

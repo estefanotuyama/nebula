@@ -43,3 +43,8 @@ class SourceReadError(Schema):
     message: str
     detail: object | None = None
     retryable: Literal[False] = False
+
+
+class SoftDeleteReceipt(Schema):
+    id: UUID
+    deleted: bool

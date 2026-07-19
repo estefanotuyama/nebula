@@ -5,7 +5,7 @@ from uuid import UUID, uuid4
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.core.exceptions import BadRequestError, ConflictError
+from app.core.exceptions import BadRequestError, ConflictError, NotFoundError
 from app.sources.grounding import GroundingSlice, build_grounding_pack
 from app.sources.models import Source, SourcePage
 from app.sources.parser import ParseError, sniff_mime
@@ -23,6 +23,22 @@ READ_PAGES_LIMIT = 8
 
 def estimate_tokens(text: str) -> int:
     return (len(text) + 3) // 4
+
+
+async def set_source_deleted(
+    *,
+    session: AsyncSession,
+    user_id: UUID,
+    source_id: UUID,
+    deleted: bool,
+) -> None:
+    # §4.6 soft delete: the original upload row is hidden, never purged (hard purge is [LATER]).
+    source = await session.scalar(
+        select(Source).where(Source.id == source_id, Source.user_id == user_id).with_for_update()
+    )
+    if source is None:
+        raise NotFoundError("Source", str(source_id))
+    source.deleted_at = datetime.now(UTC) if deleted else None
 
 
 def prepare_source(

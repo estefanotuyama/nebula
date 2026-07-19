@@ -18,3 +18,8 @@ class CreateTopicStudyCommand(TopicSchema):
 
 class AcceptPlanCommand(TopicSchema):
     version: int = Field(ge=1)
+
+
+class SoftDeleteReceipt(TopicSchema):
+    id: UUID
+    deleted: bool
