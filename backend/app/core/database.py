@@ -1,4 +1,5 @@
 from collections.abc import AsyncIterator
+from importlib import import_module
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase
@@ -21,3 +22,20 @@ async def get_db() -> AsyncIterator[AsyncSession]:
         except Exception:
             await session.rollback()
             raise
+
+
+def load_model_metadata() -> None:
+    for module_name in (
+        "app.canvas.models",
+        "app.core.models",
+        "app.memory.models",
+        "app.plans.models",
+        "app.runs.models",
+        "app.sources.models",
+        "app.studies.models",
+        "app.topics.models",
+    ):
+        import_module(module_name)
+
+
+load_model_metadata()

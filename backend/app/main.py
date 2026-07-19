@@ -6,6 +6,7 @@ from pydantic import BaseModel
 
 from app.core.config import settings
 from app.core.database import engine
+from app.core.dependencies import ensure_current_user
 from app.core.exceptions import DomainError, domain_error_handler
 from app.core.logfire import configure_logfire
 
@@ -13,6 +14,7 @@ from app.core.logfire import configure_logfire
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     configure_logfire(app, engine, settings)
+    await ensure_current_user()
     yield
 
 
