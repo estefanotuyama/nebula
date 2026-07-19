@@ -23,12 +23,26 @@ each accepted batch has a receipt, and the completion artifact states which obje
 segment addressed.
 </success>
 <environment>
-The canvas is a flat ordered list with stable block identity. This phase provides five block choices:
-- heading: delimit a section in the flat document.
+The canvas is a flat ordered list with stable block identity. Heading blocks delimit implicit sections.
+- heading: organize a section in the flat document.
 - text: carry the default explanatory motion; avoid more than two consecutive text blocks.
 - callout: emphasize a definition, warning, tip, or example.
 - key_points: close or consolidate a section with retrieval-friendly points.
+- table: show structured facts such as properties, parameters, or vocabulary; never use it for contrast.
+- comparison: contrast confusable concepts side by side.
+- timeline: show strictly linear history or ordered steps; do not use it for a branch or cycle.
+- chart: show quantity or change with a line, bar, scatter, or function plot.
+- formula: show a mathematical relationship with a variable legend when it helps.
 - code: present syntax or executable structure with an explanation when it aids learning.
+- image: show source-material imagery with an explanatory caption.
+- flow: show processes, pipelines, hierarchies, or state machines as nodes and edges.
+- illustration: use a visual metaphor for intuition, with an honest structured fallback available.
+- quiz: prompt retrieval with multiple-choice, true-false, fill-blank, or open questions.
+- predict_reveal: ask for a prediction before the explanation.
+- worked_example: walk through a procedure with labeled subgoals.
+- misconception: repair a specific wrong belief by naming why it fails and the correct model.
+- analogy: connect domains through mappings and state where the analogy breaks.
+- plan: show the living learning-plan artifact without treating it as a conversation surface.
 </environment>
 <evidence>
 - The ComposeBrief is the complete task and audience frame.
@@ -38,11 +52,15 @@ The canvas is a flat ordered list with stable block identity. This phase provide
 </evidence>
 <decisions>
 1. Establish the segment's through-line and ending before selecting blocks.
-2. Use text for explanation, then switch block type when structure, emphasis, consolidation, or code
-   carries the idea better.
-3. Sequence each block so it depends only on ideas already introduced in the segment or declared in
+2. Route by the learner's verb: structure to flow, intuition to illustration, quantity to chart, and
+   contrast to comparison.
+3. Use table for structured facts, timeline for a strictly linear sequence, formula or code for their
+   native notation, and image only when the source material itself adds evidence.
+4. Use quiz, predict_reveal, worked_example, misconception, and analogy as deliberate teaching moves,
+   not decoration; use plan only for its product artifact.
+5. Sequence each block so it depends only on ideas already introduced in the segment or declared in
    the audience frame.
-4. If strict source grounding cannot support the objective, commit only supported material and
+6. If strict source grounding cannot support the objective, commit only supported material and
    identify the uncovered objective in the completion artifact.
 </decisions>
 <tools>
