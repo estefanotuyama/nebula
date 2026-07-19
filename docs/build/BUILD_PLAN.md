@@ -39,7 +39,7 @@ Run via `/phase` (`.claude/commands/phase.md`), or manually:
 | 3 | Streaming protocol & run infrastructure | **sol** | **done** | 019f78ad-05a3-7e83-a59f-bd68b5849781 | 0d3360e, 62f1740, 624ae74, c2833d1 | 1 fix round (UOW flush-ordering FK bug; Row.tuple deprecation). 60/60 on real Postgres, CI green. §4.4 connect sequence / crash matrix / payload-free bus / event_seq-as-SSE-id all verified. |
 | 4 | Frontend stream layer & minimal shell | terra | **done** | 019f78dc-3d4d-71b0-96ca-7a983fa98756 | 4bf6baa, ad484cd, 701d970 | 1 stop (GET /library ruling) + 4 single-shot fix rounds (datetime wire format; RTL ambiguity; dead v1 CSS imports; Vite proxy vs HTML navigation — the last two found only by the manual browser smoke). Full smoke passed incl. mid-stream reload recovery. CI green. |
 | 5 | The seam, live (minimal Tutor + Composer) | **sol** | **done** | 019f78fd-704d-72b1-a581-5972cf05d36c | 2cf1ad2, 23b7dcf, 05df680, 5e24fec | **zero fix rounds — 71/71 first try.** §4.5 walk, PROMPTING.md checklist, receipts-not-claims (vs a scripted lying composer), browser smoke all verified. Fake mode now runs the REAL executor via FunctionModel bindings. **Seam green → Checkpoint A + EXP-1 await Estéfano.** |
-| 6 | Full block catalog & renderers | terra | pending | | | |
+| 6 | Full block catalog & renderers | terra | implementing | 019f7929-2cef-74b3-8c46-e9f25b63053d | | launched 2026-07-19; log: workstation scratchpad `phase06-run.log` |
 | 7 | Interactions & block-pinned chat | terra | pending | | | |
 | 8 | Tutor completion: tools, projection, memory | terra | pending | | | |
 | 9 | Planner, Plans, Topics & adoption | terra | pending | | | |
