@@ -2,7 +2,6 @@ from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.agents.models import build_agent_model_bindings
 from app.core.config import Settings
 from app.core.wake_channel import InMemoryStudyEventBus
 from app.illustration.executor import IllustrationExecutor, PydanticIllustrationExecutor
@@ -204,9 +203,8 @@ def _configured_executor(settings: Settings) -> RunExecutor:
 
 
 def _configured_illustration_executor(settings: Settings) -> IllustrationExecutor:
-    bindings = (
-        fake_model_bindings(settings.fake_model_delta_delay_seconds)
-        if settings.fake_model
-        else build_agent_model_bindings(settings)
-    )
-    return PydanticIllustrationExecutor(binding=bindings.illustrator)
+    if settings.fake_model:
+        # FunctionModel bindings need no provider keys, so eager construction is import-safe.
+        binding = fake_model_bindings(settings.fake_model_delta_delay_seconds).illustrator
+        return PydanticIllustrationExecutor(binding=binding)
+    return PydanticIllustrationExecutor(settings=settings)

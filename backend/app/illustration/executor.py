@@ -6,8 +6,9 @@ from pydantic_ai.messages import ModelMessage
 
 from app.agents.illustrator.agent import illustrator_agent
 from app.agents.illustrator.schemas import IllustrationRequest
-from app.agents.models import ModelBinding
+from app.agents.models import ModelBinding, build_agent_model_bindings
 from app.canvas.sanitizer import SanitizationError, sanitize_svg
+from app.core.config import Settings
 
 
 @dataclass(frozen=True)
@@ -38,8 +39,19 @@ class IllustrationExecutor(Protocol):
 class PydanticIllustrationExecutor:
     """Run the Illustrator, sanitize its SVG, and feed each rejection back for ≤max_retries retries."""
 
-    def __init__(self, *, binding: ModelBinding) -> None:
+    # Bindings build lazily on first execute (never at import): provider construction requires API
+    # keys, and RunRuntime is instantiated when app.main is imported — same pattern as PydanticRunExecutor.
+    def __init__(self, *, settings: Settings | None = None, binding: ModelBinding | None = None) -> None:
+        if settings is None and binding is None:
+            raise ValueError("settings or a model binding is required")
+        self._settings = settings
         self._binding = binding
+
+    def _model_binding(self) -> ModelBinding:
+        if self._binding is None:
+            assert self._settings is not None
+            self._binding = build_agent_model_bindings(self._settings).illustrator
+        return self._binding
 
     async def execute(
         self,
@@ -48,6 +60,7 @@ class PydanticIllustrationExecutor:
         namespace: str,
         max_retries: int,
     ) -> IllustrationOutcome:
+        binding = self._model_binding()
         prompt = request.model_dump_json()
         history: list[ModelMessage] | None = None
         last_error = "no illustration was produced"
@@ -56,8 +69,8 @@ class PydanticIllustrationExecutor:
                 result = await illustrator_agent.run(
                     prompt,
                     message_history=history,
-                    model=self._binding.model,
-                    model_settings=self._binding.settings,
+                    model=binding.model,
+                    model_settings=binding.settings,
                     metadata={"role": "illustrator"},
                 )
             history = result.all_messages()
