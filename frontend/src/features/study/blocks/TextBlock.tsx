@@ -1,0 +1,17 @@
+import type { CanvasBlock } from "../types";
+
+type TextBlockProps = {
+  block: CanvasBlock;
+};
+
+export function TextBlock({ block }: TextBlockProps) {
+  const content = readString(block.payload, "content");
+  const isLead = block.payload.style === "lead";
+
+  return <p className={isLead ? "text-lg leading-relaxed text-fg-secondary" : "leading-relaxed text-fg-secondary"}>{content}</p>;
+}
+
+function readString(payload: Record<string, unknown>, key: string): string {
+  const value = payload[key];
+  return typeof value === "string" ? value : "";
+}

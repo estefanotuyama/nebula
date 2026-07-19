@@ -1,0 +1,107 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+
+import { expect, test } from "vitest";
+
+import type { StudyRestore } from "@/features/study/types";
+
+import type { StudyStreamEvent } from "./events.generated";
+import { applyEvent, createStudyStreamState } from "./state";
+
+type GoldenFixture = {
+  initial_cursor: number;
+  events: StudyStreamEvent[];
+};
+
+// Reducer tests read the backend's canonical fixtures directly, so the two seam suites cannot drift by copy.
+function fixture(name: string): GoldenFixture {
+  return JSON.parse(
+    readFileSync(resolve(process.cwd(), `../backend/tests/seam/fixtures/${name}`), "utf8"),
+  ) as GoldenFixture;
+}
+
+function restore(cursor: number): StudyRestore {
+  return {
+    id: "study-1",
+    title: "Commit ordering",
+    language: "en",
+    canvas_version: 0,
+    messages: [],
+    blocks: [],
+    interactions: [],
+    active_run: null,
+    queued_runs: [],
+    partial_chat: null,
+    pending_jobs: [],
+    action_chips: [],
+    topic: null,
+    sources: [],
+    stream_cursor: cursor,
+  };
+}
+
+test("replays the golden durable event sequence", () => {
+  const golden = fixture("replay.json");
+  let state = createStudyStreamState(restore(golden.initial_cursor));
+
+  for (const event of golden.events) {
+    const application = applyEvent(state, event);
+    expect(application.status).toBe("applied");
+    state = application.state;
+  }
+
+  expect(state.cursor).toBe(5);
+  expect(state.messages).toHaveLength(1);
+  expect(state.messages[0]?.content).toBe("First answer");
+  expect(state.active_run).toBeNull();
+});
+
+test("drops the golden duplicate event before applying the next event", () => {
+  const golden = fixture("duplicate.json");
+  let state = createStudyStreamState(restore(golden.initial_cursor));
+
+  const duplicate = applyEvent(state, golden.events[0]!);
+  state = duplicate.state;
+  const next = applyEvent(state, golden.events[1]!);
+
+  expect(duplicate.status).toBe("dropped");
+  expect(next.status).toBe("applied");
+  expect(next.state.cursor).toBe(4);
+});
+
+test("requests snapshot resync for the golden sequence gap", () => {
+  const golden = fixture("gap.json");
+  const state = createStudyStreamState(restore(golden.initial_cursor));
+  const application = applyEvent(state, golden.events[0]!);
+
+  expect(application.status).toBe("resync");
+  expect(application.state).toBe(state);
+  expect(application.state.cursor).toBe(1);
+});
+
+test("requests snapshot resync for the golden stream reset", () => {
+  const golden = fixture("stream_reset.json");
+  const state = createStudyStreamState(restore(golden.initial_cursor));
+  const application = applyEvent(state, golden.events[0]!);
+
+  expect(application.status).toBe("resync");
+  expect(application.state).toBe(state);
+});
+
+test("replaces only the synced run's partial chat and appends contiguous deltas", () => {
+  const golden = fixture("sync_barrier.json");
+  let state = createStudyStreamState(restore(golden.initial_cursor));
+
+  for (const event of golden.events) {
+    const application = applyEvent(state, event);
+    expect(application.status).toBe("applied");
+    state = application.state;
+  }
+
+  expect(state.cursor).toBe(4);
+  expect(state.partial_chat).toEqual({
+    run_id: "22222222-2222-4222-8222-222222222222",
+    text: "Buffered delta",
+    through_offset: 3,
+  });
+});
