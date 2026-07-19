@@ -1,3 +1,5 @@
+import { sanitizeIllustrationSvg } from "@/lib/svg";
+
 import type { CanvasBlock } from "../types";
 import { optionalString } from "./payload";
 
@@ -30,14 +32,26 @@ export function IllustrationBlock({ block }: IllustrationBlockProps) {
       </section>
     );
   }
+
+  const svg = optionalString(block.payload, "svg");
+  const altText = optionalString(block.payload, "alt_text");
   return (
     <figure className="rounded-lg border border-edge bg-surface px-5 py-5">
-      <div
-        aria-label={optionalString(block.payload, "alt_text")}
-        className="flex h-44 items-center justify-center rounded-md bg-bg-elev text-sm text-fg-muted"
-      >
-        Illustration placeholder
-      </div>
+      {svg ? (
+        <div
+          role="img"
+          aria-label={altText}
+          className="[&_svg]:h-auto [&_svg]:w-full flex justify-center overflow-hidden rounded-md bg-bg-elev"
+          dangerouslySetInnerHTML={{ __html: sanitizeIllustrationSvg(svg) }}
+        />
+      ) : (
+        <div
+          aria-label={altText}
+          className="flex h-44 items-center justify-center rounded-md bg-bg-elev text-sm text-fg-muted"
+        >
+          Illustration unavailable
+        </div>
+      )}
       <figcaption className="mt-3">
         <h3 className="font-medium text-fg">
           {optionalString(block.payload, "title")}
