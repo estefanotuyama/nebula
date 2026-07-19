@@ -65,7 +65,7 @@ Frontend `frontend/src/`: `lib/stream/` (**the only SSE code in the app**), `fea
 - **Dependencies:** uv-managed, locked. A new dependency requires a one-line justification in the commit body.
 - **Migrations:** autogenerate → hand-review → never edit after commit; one head at all times. `alembic/versions/` excluded from ruff.
 - Typing: full annotations; pyright must pass; `# type: ignore` requires a reason on the same line.
-- Frontend: `@/` imports; **token-only colors** (the design tokens in `globals.css` are canonical — carried from v1, do not restyle); CSS-first responsive, mobile-first utilities; no CSS files beyond `globals.css`; `rem` units, `dvh` for full-height.
+- Frontend: `@/` imports; **token-only colors** (the design tokens in `globals.css` are canonical; token names are frozen, values are governed by `docs/design/UX.md` — the normative design authority for all user-facing UI); CSS-first responsive, mobile-first utilities; no CSS files beyond `globals.css`; `rem` units, `dvh` for full-height.
 - Module hygiene (soft): a module past ~400 lines or a component past ~80 lines of JSX should propose a split.
 - **Language:** code, identifiers, comments, commits, docs, UI chrome — English. The content the agent teaches the learner — the learner's language. Never mix these up.
 - Commits: conventional (`feat:`, `fix:`, `chore:`, …), no Co-Authored-By.
