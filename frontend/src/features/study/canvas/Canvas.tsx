@@ -1,5 +1,5 @@
 import { motion } from "framer-motion";
-import { useRef } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { BlockRenderer } from "./BlockRenderer";
 import type {
@@ -32,35 +32,59 @@ export function Canvas({
       aria-label="Lesson canvas"
       className="space-y-6 px-6 py-8 lg:px-10"
     >
-      {blocks.map((block) => (
-        <motion.div
-          layout="position"
-          key={block.id}
-          transition={{ duration: 0.24, ease: "easeOut" }}
-        >
+      {blocks.map((block) => {
+        const revisionKey = `${block.id}-${block.revision}`;
+        return (
           <motion.div
-            animate={{ opacity: 1, y: 0 }}
-            initial={
-              initialBlockRevisions.current.has(`${block.id}-${block.revision}`)
-                ? false
-                : { opacity: 0, y: 12 }
-            }
-            key={`${block.id}-${block.revision}`}
+            layout="position"
+            key={block.id}
             transition={{ duration: 0.24, ease: "easeOut" }}
           >
-            <BlockRenderer
-              block={block}
-              interaction={interactions.find(
-                (candidate) =>
-                  candidate.block_id === block.id && candidate.block_revision === block.revision,
-              )}
-              onPinBlock={onPinBlock}
-              onSubmitInteraction={onSubmitInteraction}
-              onAcceptPlan={onAcceptPlan}
-            />
+            <BlockEntrance
+              animateIn={!initialBlockRevisions.current.has(revisionKey)}
+              key={revisionKey}
+            >
+              <BlockRenderer
+                block={block}
+                interaction={interactions.find(
+                  (candidate) =>
+                    candidate.block_id === block.id && candidate.block_revision === block.revision,
+                )}
+                onPinBlock={onPinBlock}
+                onSubmitInteraction={onSubmitInteraction}
+                onAcceptPlan={onAcceptPlan}
+              />
+            </BlockEntrance>
           </motion.div>
-        </motion.div>
-      ))}
+        );
+      })}
     </section>
+  );
+}
+
+// The entrance is CSS-driven, never a Motion tween: the resting opacity/transform is the default
+// inline style, so a block stays visible even when no animation frame ever runs (hidden tab, where
+// rAF is suspended). A timer — not requestAnimationFrame — clears the one-off entrance offset.
+function BlockEntrance({ animateIn, children }: { animateIn: boolean; children: ReactNode }) {
+  const [entering, setEntering] = useState(animateIn);
+
+  useEffect(() => {
+    if (!entering) {
+      return;
+    }
+    const timer = window.setTimeout(() => setEntering(false), 20);
+    return () => window.clearTimeout(timer);
+  }, [entering]);
+
+  return (
+    <div
+      className="transition-[opacity,transform] duration-[240ms] ease-out"
+      style={{
+        opacity: entering ? 0 : 1,
+        transform: entering ? "translateY(12px)" : "translateY(0)",
+      }}
+    >
+      {children}
+    </div>
   );
 }
