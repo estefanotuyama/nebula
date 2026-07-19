@@ -63,7 +63,14 @@ class KeyPoint(Schema):
 class KeyPointsBlock(BlockBase):
     type: Literal["key_points"] = "key_points"
     title: NonEmptyText | None = None
-    items: tuple[KeyPoint, ...] = Field(min_length=1, max_length=7)
+    items: tuple[KeyPoint, ...]
+
+    @field_validator("items")
+    @classmethod
+    def validate_item_count(cls, items: tuple[KeyPoint, ...]) -> tuple[KeyPoint, ...]:
+        if not 1 <= len(items) <= 7:
+            raise ValueError("key_points must contain between one and seven items")
+        return items
 
 
 class CodeBlock(BlockBase):
@@ -89,14 +96,28 @@ Block = Annotated[
 
 class AppendOperation(Schema):
     op: Literal["append"] = "append"
-    blocks: tuple[Block, ...] = Field(min_length=1, max_length=3)
+    blocks: tuple[Block, ...]
+
+    @field_validator("blocks")
+    @classmethod
+    def validate_block_count(cls, blocks: tuple[Block, ...]) -> tuple[Block, ...]:
+        if not 1 <= len(blocks) <= 3:
+            raise ValueError("append must contain between one and three blocks")
+        return blocks
 
 
 class InsertAfterOperation(Schema):
     op: Literal["insert_after"] = "insert_after"
     block_id: UUID
     expected_revision: int = Field(ge=1)
-    blocks: tuple[Block, ...] = Field(min_length=1, max_length=3)
+    blocks: tuple[Block, ...]
+
+    @field_validator("blocks")
+    @classmethod
+    def validate_block_count(cls, blocks: tuple[Block, ...]) -> tuple[Block, ...]:
+        if not 1 <= len(blocks) <= 3:
+            raise ValueError("insert_after must contain between one and three blocks")
+        return blocks
 
 
 class ReplaceOperation(Schema):
@@ -119,10 +140,12 @@ class PatchCommand(Schema):
     run_id: UUID | None = None
     origin: PatchOrigin
     expected_canvas_version: int = Field(ge=0)
-    operations: tuple[PatchOperation, ...] = Field(min_length=1)
+    operations: tuple[PatchOperation, ...]
 
     @model_validator(mode="after")
     def limit_patch_size(self) -> "PatchCommand":
+        if not self.operations:
+            raise ValueError("a patch must contain at least one operation")
         block_count = sum(
             1 if isinstance(operation, ReplaceOperation) else len(operation.blocks)
             for operation in self.operations

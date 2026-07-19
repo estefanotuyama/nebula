@@ -1,18 +1,25 @@
 import asyncio
 from datetime import UTC, datetime
 from typing import Literal, cast
-from uuid import NAMESPACE_URL, UUID, uuid4, uuid5
+from uuid import UUID, uuid4
 
 import logfire
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.canvas.schemas import AppendOperation, PatchCommand
+from app.agents.deps import AgentServices, CancellationToken
+from app.agents.tutor.prompts import TUTOR_SYSTEM_PROMPT
+from app.canvas.schemas import PatchCommand, PatchResult
 from app.canvas.service import apply_patch
 from app.core.exceptions import CancellationRequestedError, ConflictError
 from app.core.wake_channel import StudyWakeChannel
 from app.runs.commands import CancelledRun, CreatedStudy, RunCommands, SubmittedTurn
-from app.runs.executor import RunExecutionContext, RunExecutor, TextDelta
+from app.runs.executor import (
+    RunExecutionContext,
+    RunExecutionResult,
+    RunExecutor,
+    RunShutdownRequestedError,
+)
 from app.runs.live_chat import LiveChatHub
 from app.runs.models import Run, RunEvent
 from app.runs.schemas import SendMessageCommand
@@ -25,8 +32,27 @@ from app.runs.support import (
 )
 from app.runs.tasks import RunControl
 from app.studies.models import Study, StudyMessage
+from app.studies.projection import build_study_projection
 
 TerminalMode = Literal["completed", "failed", "cancelled", "interrupted"]
+
+
+class LifecycleCanvasPatchService:
+    def __init__(self, session_factory: async_sessionmaker[AsyncSession]) -> None:
+        self._session_factory = session_factory
+
+    async def apply_patch(
+        self,
+        command: PatchCommand,
+        *,
+        event_emitter: StudyWakeChannel,
+    ) -> PatchResult:
+        async with self._session_factory() as session:
+            return await apply_patch(
+                command,
+                session=session,
+                wake_channel=event_emitter,
+            )
 
 
 class RunLifecycle:
@@ -40,6 +66,9 @@ class RunLifecycle:
         self._session_factory = session_factory
         self._wake_channel = wake_channel
         self._live_chat = live_chat
+        self._agent_services = AgentServices(
+            canvas=LifecycleCanvasPatchService(session_factory),
+        )
         self._commands = RunCommands(
             session_factory=session_factory,
             wake_channel=wake_channel,
@@ -75,48 +104,31 @@ class RunLifecycle:
             return None
 
         await self._live_chat.start(context.study_id, run_id)
-        text_parts: list[str] = []
-        canvas_version = context.canvas_version
-        batch_index = 0
         try:
-            async for output in executor.stream(context):
-                if control.shutdown_requested.is_set():
-                    return await self._finish_run(run_id, mode="interrupted", assistant_text="")
-                if control.cancel_requested.is_set():
-                    return await self._finish_run(run_id, mode="cancelled", assistant_text="")
-                if isinstance(output, TextDelta):
-                    text_parts.append(output.text)
-                    await self._live_chat.append(run_id, output.text)
-                    continue
-
-                batch_index += 1
-                command = PatchCommand(
-                    command_id=uuid5(NAMESPACE_URL, f"nebula:{run_id}:canvas-batch:{batch_index}"),
-                    study_id=context.study_id,
-                    run_id=run_id,
-                    origin="composer",
-                    expected_canvas_version=canvas_version,
-                    operations=(AppendOperation(blocks=output.blocks),),
-                )
-                async with self._session_factory() as session:
-                    result = await apply_patch(
-                        command,
-                        session=session,
-                        wake_channel=self._wake_channel,
-                    )
-                canvas_version = result.canvas_version
-
             if control.shutdown_requested.is_set():
                 return await self._finish_run(run_id, mode="interrupted", assistant_text="")
             if control.cancel_requested.is_set():
                 return await self._finish_run(run_id, mode="cancelled", assistant_text="")
+            result = await executor.execute(
+                context,
+                services=self._agent_services,
+                event_emitter=self._wake_channel,
+                cancellation=CancellationToken(
+                    cancel_requested=control.cancel_requested,
+                    shutdown_requested=control.shutdown_requested,
+                ),
+                text_sink=lambda text: self._live_chat.append(run_id, text),
+            )
             return await self._finish_run(
                 run_id,
                 mode="completed",
-                assistant_text="".join(text_parts),
+                assistant_text=result.assistant_text,
+                execution_result=result,
             )
         except asyncio.CancelledError:
             raise
+        except RunShutdownRequestedError:
+            return await self._finish_run(run_id, mode="interrupted", assistant_text="")
         except CancellationRequestedError:
             return await self._finish_run(run_id, mode="cancelled", assistant_text="")
         except ConflictError as exc:
@@ -198,27 +210,17 @@ class RunLifecycle:
 
     async def _execution_context(self, run_id: UUID) -> RunExecutionContext | None:
         async with self._session_factory() as session:
-            row = (
-                await session.execute(
-                    select(Run, Study.canvas_version, StudyMessage.content)
-                    .join(Study, Study.id == Run.study_id)
-                    .join(
-                        StudyMessage,
-                        (StudyMessage.run_id == Run.id) & (StudyMessage.role == "user"),
-                    )
-                    .where(Run.id == run_id)
-                )
-            ).one_or_none()
-            if row is None:
-                return None
-            run, canvas_version, content = row
-            if run.status not in {"running", "cancel_requested"}:
+            projection = await build_study_projection(
+                session,
+                run_id=run_id,
+                system_prompt=TUTOR_SYSTEM_PROMPT,
+            )
+            if projection is None:
                 return None
             return RunExecutionContext(
-                run_id=run.id,
-                study_id=run.study_id,
-                user_message=content,
-                canvas_version=canvas_version,
+                run_id=run_id,
+                study_id=projection.snapshot.study_id,
+                projection=projection,
             )
 
     async def _finish_run(
@@ -227,6 +229,7 @@ class RunLifecycle:
         *,
         mode: TerminalMode,
         assistant_text: str,
+        execution_result: RunExecutionResult | None = None,
         error_detail: str | None = None,
     ) -> UUID | None:
         promoted_run_id: UUID | None = None
@@ -261,7 +264,10 @@ class RunLifecycle:
                     created_at=now,
                 )
                 run.status = "completed"
-                run.model_messages = [{"role": "assistant", "content": assistant_text}]
+                if execution_result is None:
+                    raise RuntimeError("A completed run requires its model messages and usage")
+                run.model_messages = execution_result.model_messages
+                run.usage = execution_result.usage
                 events.append(
                     RunEvent(
                         study_id=study.id,

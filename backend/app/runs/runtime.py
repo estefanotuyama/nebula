@@ -4,7 +4,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.config import Settings
 from app.core.wake_channel import InMemoryStudyEventBus
-from app.runs.executor import FakeRunExecutor, RunExecutor, UnavailableRunExecutor
+from app.runs.executor import FakeRunExecutor, PydanticRunExecutor, RunExecutor
 from app.runs.lifecycle import RunLifecycle
 from app.runs.live_chat import LiveChatHub
 from app.runs.recovery import startup_sweep
@@ -116,4 +116,4 @@ def assert_single_worker(settings: Settings) -> None:
 def _configured_executor(settings: Settings) -> RunExecutor:
     if settings.fake_model:
         return FakeRunExecutor(delay_seconds=settings.fake_model_delta_delay_seconds)
-    return UnavailableRunExecutor()
+    return PydanticRunExecutor(settings=settings)
