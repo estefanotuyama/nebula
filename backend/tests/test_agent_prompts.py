@@ -4,8 +4,16 @@ from app.agents.composer.agent import composer_agent
 from app.agents.composer.prompts import COMPOSER_SYSTEM_PROMPT
 from app.agents.composer.schemas import ComposeBrief
 from app.agents.deps import AppDeps
+from app.agents.doctrine.projections import (
+    COMPOSER_SURVIVING_TAGS,
+    COMPOSER_TEACHING_TIER,
+    TUTOR_OPERATIONAL_TIER,
+    TUTOR_SURVIVING_TAGS,
+)
+from app.agents.doctrine.rules import RULES_BY_TAG
 from app.agents.tutor.agent import tutor_agent
 from app.agents.tutor.prompts import TUTOR_SYSTEM_PROMPT
+from app.agents.tutor.schemas import InspectCanvasArgs, ReviseCanvasArgs
 from app.canvas.schemas import PatchCommand
 
 REQUIRED_SECTIONS = (
@@ -25,20 +33,34 @@ REQUIRED_SECTIONS = (
 
 def test_tutor_prompt_snapshot_and_structure() -> None:
     assert _digest(TUTOR_SYSTEM_PROMPT) == (
-        "6996093c4a5428f87f34ed556dc568734de321389a52af8ea67ad1b11cc1cf12"
+        "3cf5c201ab76723342c24b4cc746b4285f56c93d70c5e7a4a789d99c93cade6a"
     )
     _assert_prompt_contract(TUTOR_SYSTEM_PROMPT, token_budget=2_000)
 
 
 def test_composer_prompt_snapshot_and_structure() -> None:
     assert _digest(COMPOSER_SYSTEM_PROMPT) == (
-        "aa5257e295eae9fe40b8606b2493652c2dfa39a39c010612569f7d97babd7138"
+        "39ab37ec4e0af0f7acefee749d8225929af7139c3a6f2b32f44e6377c10576e3"
     )
-    _assert_prompt_contract(COMPOSER_SYSTEM_PROMPT, token_budget=2_000)
+    _assert_prompt_contract(COMPOSER_SYSTEM_PROMPT, token_budget=8_000)
+
+
+def test_doctrine_projections_preserve_their_tagged_rules() -> None:
+    assert set(TUTOR_SURVIVING_TAGS) <= RULES_BY_TAG.keys()
+    assert set(COMPOSER_SURVIVING_TAGS) <= RULES_BY_TAG.keys()
+    assert all(tag in TUTOR_OPERATIONAL_TIER for tag in TUTOR_SURVIVING_TAGS)
+    assert all(tag in COMPOSER_TEACHING_TIER for tag in COMPOSER_SURVIVING_TAGS)
+    assert 600 <= _estimated_tokens(TUTOR_OPERATIONAL_TIER) <= 900
+    assert 4_500 <= _estimated_tokens(COMPOSER_TEACHING_TIER) <= 6_000
 
 
 def test_patch_tool_models_are_strict_safe() -> None:
-    schemas = (PatchCommand.model_json_schema(), ComposeBrief.model_json_schema())
+    schemas = (
+        PatchCommand.model_json_schema(),
+        ComposeBrief.model_json_schema(),
+        InspectCanvasArgs.model_json_schema(),
+        ReviseCanvasArgs.model_json_schema(),
+    )
 
     assert all(not _contains_array_bound(schema) for schema in schemas)
 
@@ -56,7 +78,7 @@ def _assert_prompt_contract(prompt: str, *, token_budget: int) -> None:
     assert positions == sorted(positions)
     assert "pt-BR" in prompt
     assert "{{" not in prompt
-    assert (len(prompt) + 3) // 4 <= token_budget
+    assert _estimated_tokens(prompt) <= token_budget
 
 
 def _contains_array_bound(value: object) -> bool:
@@ -71,3 +93,7 @@ def _contains_array_bound(value: object) -> bool:
 
 def _digest(prompt: str) -> str:
     return hashlib.sha256(prompt.encode()).hexdigest()
+
+
+def _estimated_tokens(value: str) -> int:
+    return (len(value) + 3) // 4
