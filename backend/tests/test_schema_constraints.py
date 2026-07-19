@@ -199,6 +199,39 @@ async def test_one_active_run_per_study(db_session: AsyncSession) -> None:
     await assert_commit_rejected(db_session)
 
 
+async def test_study_creation_idempotency_key_is_partial_unique(db_session: AsyncSession) -> None:
+    user = await create_user(db_session)
+    user_id = user.id
+    await create_study(db_session, user_id)
+    await create_study(db_session, user_id)
+    await db_session.commit()
+
+    request_id = uuid4()
+    db_session.add(
+        Study(
+            user_id=user_id,
+            client_request_id=request_id,
+            title="Idempotent study",
+            language="en",
+            canvas_version=0,
+            last_activity_at=datetime.now(UTC),
+        )
+    )
+    await db_session.commit()
+
+    db_session.add(
+        Study(
+            user_id=user_id,
+            client_request_id=request_id,
+            title="Duplicate request",
+            language="en",
+            canvas_version=0,
+            last_activity_at=datetime.now(UTC),
+        )
+    )
+    await assert_commit_rejected(db_session)
+
+
 async def test_one_accepted_plan_per_topic(db_session: AsyncSession) -> None:
     user = await create_user(db_session)
     topic = await create_topic(db_session, user.id)

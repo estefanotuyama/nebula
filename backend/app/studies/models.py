@@ -35,6 +35,12 @@ class Study(UUIDPrimaryKeyMixin, CreatedAtMixin, UpdatedAtMixin, Base):
         Index("ix_studies_topic_id", "topic_id"),
         Index("ix_studies_plan_item_id", "plan_item_id"),
         Index(
+            "ix_studies_client_request_id",
+            "client_request_id",
+            unique=True,
+            postgresql_where=text("client_request_id IS NOT NULL"),
+        ),
+        Index(
             "ix_studies_user_id_last_activity_at_standalone",
             "user_id",
             text("last_activity_at DESC"),
@@ -61,6 +67,7 @@ class Study(UUIDPrimaryKeyMixin, CreatedAtMixin, UpdatedAtMixin, Base):
             use_alter=True,
         ),
     )
+    client_request_id: Mapped[UUID | None] = mapped_column(PG_UUID(as_uuid=True))
     title: Mapped[str] = mapped_column(Text, nullable=False)
     language: Mapped[str] = mapped_column(Text, nullable=False)
     canvas_version: Mapped[int] = mapped_column(Integer, nullable=False)
