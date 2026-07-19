@@ -9,7 +9,14 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.agents.models import ModelBinding
 from app.agents.planner.schemas import PlanPageRange
 from app.canvas.models import CanvasBlock
-from app.canvas.schemas import PatchCommand, PatchOperation, PatchOrigin, PatchResult
+from app.canvas.schemas import (
+    IllustrationBlock,
+    PatchCommand,
+    PatchOperation,
+    PatchOrigin,
+    PatchResult,
+    QueueIllustrationResult,
+)
 from app.core.wake_channel import StudyWakeChannel
 from app.memory.schemas import MemoryBasis, MemoryKind, MemoryMutationReceipt, MemoryScope
 from app.plans.schemas import CoverageReceipt, CoverageState
@@ -145,6 +152,20 @@ class CanvasInspectionService(Protocol):
     async def inspect(self, *, study_id: UUID, block_ids: tuple[UUID, ...]) -> tuple[CanvasBlock, ...]: ...
 
 
+class IllustrationQueueService(Protocol):
+    async def queue_illustration(
+        self,
+        *,
+        command_id: UUID,
+        study_id: UUID,
+        run_id: UUID | None,
+        expected_canvas_version: int,
+        placeholder: IllustrationBlock,
+        request: dict[str, object],
+        event_emitter: StudyWakeChannel,
+    ) -> QueueIllustrationResult: ...
+
+
 class LearnerMemoryService(Protocol):
     async def remember_note(
         self,
@@ -187,6 +208,7 @@ class PlanCoverageService(Protocol):
 class AgentServices:
     canvas: CanvasPatchService
     canvas_inspector: CanvasInspectionService
+    illustrations: IllustrationQueueService
     memory: LearnerMemoryService
     coverage: PlanCoverageService
     plans: PlanService
@@ -246,6 +268,35 @@ class AppDeps:
     composition_placement: Literal["append", "revise"] | None = None
     composition_scope: tuple[UUID, ...] = ()
     launched_run_ids: list[UUID] = field(default_factory=list)
+    launched_job_ids: list[UUID] = field(default_factory=list)
+
+    async def queue_illustration(
+        self,
+        placeholder: IllustrationBlock,
+        request: dict[str, object],
+        *,
+        tool_call_id: str | None,
+    ) -> QueueIllustrationResult:
+        async with self.canvas._lock:
+            self.canvas._call_sequence += 1
+            call_identity = tool_call_id or f"call-{self.canvas._call_sequence}"
+            command_id = uuid5(NAMESPACE_URL, f"nebula:{self.run_id}:queue_illustration:{call_identity}")
+            result = await self.services.illustrations.queue_illustration(
+                command_id=command_id,
+                study_id=self.study.study_id,
+                run_id=self.run_id,
+                expected_canvas_version=self.canvas.expected_canvas_version,
+                placeholder=placeholder,
+                request=request,
+                event_emitter=self.event_emitter,
+            )
+            self.canvas.expected_canvas_version = max(
+                self.canvas.expected_canvas_version,
+                result.canvas_version,
+            )
+            if result.job_id not in self.launched_job_ids:
+                self.launched_job_ids.append(result.job_id)
+            return result
 
     async def commit_patch(
         self,

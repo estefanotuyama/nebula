@@ -70,8 +70,11 @@ The canvas is a flat ordered list with stable block identity. Heading blocks del
     + """
 </decisions>
 <tools>
-Use apply_canvas_patch for each ready batch. Continue until the segment is complete or a returned
-state conflict prevents honest progress.
+Use apply_canvas_patch for each ready batch of directly authored blocks. Route an intuition metaphor to
+queue_illustration, which drops a pending placeholder and draws asynchronously; always supply its
+mandatory pre-authored fallback block so a failed drawing still teaches the idea. Reserve it for "how does
+this work" intuition, not reference structure, which stays a flow block. Continue until the segment is
+complete or a returned state conflict prevents honest progress.
 </tools>
 <conversation>
 - Write educational block content in the audience language. For Brazilian Portuguese, use pt-BR

@@ -426,6 +426,8 @@ class IllustrationBlock(BlockBase):
     title: NonEmptyText
     alt_text: NonEmptyText
     description: NonEmptyText
+    # Filled only by the sanitized job swap (§A6). apply_patch rejects any non-job patch that carries it.
+    svg: NonEmptyText | None = None
 
 
 Block = Annotated[
@@ -492,6 +494,11 @@ PatchOperation = Annotated[
 PatchOrigin = Literal["composer", "tutor_quick", "job", "plan_projection"]
 
 
+class JobCompletion(Schema):
+    job_id: UUID
+    outcome: Literal["succeeded", "degraded"]
+
+
 class PatchCommand(Schema):
     command_id: UUID
     study_id: UUID
@@ -499,6 +506,8 @@ class PatchCommand(Schema):
     origin: PatchOrigin
     expected_canvas_version: int = Field(ge=0)
     operations: tuple[PatchOperation, ...]
+    # Present only for origin='job': the illustration swap resolves the placeholder and its outcome (§4.3).
+    job_completion: JobCompletion | None = None
 
     @model_validator(mode="after")
     def limit_patch_size(self) -> "PatchCommand":
@@ -510,6 +519,17 @@ class PatchCommand(Schema):
         )
         if block_count > 3:
             raise ValueError("a patch may affect at most three blocks")
+        return self
+
+    @model_validator(mode="after")
+    def validate_job_completion(self) -> "PatchCommand":
+        if self.origin == "job":
+            if self.job_completion is None:
+                raise ValueError("job patches must carry a job_completion")
+            if len(self.operations) != 1 or not isinstance(self.operations[0], ReplaceOperation):
+                raise ValueError("job patches must replace exactly one placeholder block")
+        elif self.job_completion is not None:
+            raise ValueError("job_completion is only valid for job-origin patches")
         return self
 
 
@@ -530,3 +550,13 @@ class PatchResult(Schema):
     canvas_version: int = Field(ge=1)
     event_seq: int = Field(ge=1)
     blocks: tuple[CommittedBlock, ...]
+
+
+class QueueIllustrationResult(Schema):
+    command_id: UUID
+    study_id: UUID
+    job_id: UUID
+    block_id: UUID
+    block_revision: int = Field(ge=1)
+    canvas_version: int = Field(ge=1)
+    event_seq: int = Field(ge=1)

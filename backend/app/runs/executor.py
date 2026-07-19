@@ -54,6 +54,7 @@ class RunExecutionResult:
     model_messages: list[dict[str, object]]
     usage: dict[str, object]
     start_run_ids: tuple[UUID, ...] = ()
+    launched_job_ids: tuple[UUID, ...] = ()
 
 
 class RunShutdownRequestedError(Exception):
@@ -152,6 +153,7 @@ class PydanticRunExecutor:
             model_messages=model_messages,
             usage=cast(dict[str, object], asdict(result_event.result.usage)),
             start_run_ids=tuple(deps.launched_run_ids),
+            launched_job_ids=tuple(deps.launched_job_ids),
         )
 
     def _model_bindings(self) -> AgentModelBindings:
@@ -170,7 +172,7 @@ class PydanticRunExecutor:
 
 class FakeRunExecutor(PydanticRunExecutor):
     def __init__(self, *, delay_seconds: float = 0.02) -> None:
-        super().__init__(bindings=_fake_model_bindings(delay_seconds))
+        super().__init__(bindings=fake_model_bindings(delay_seconds))
 
 
 def _text_fragment(event: object) -> str | None:
@@ -181,7 +183,7 @@ def _text_fragment(event: object) -> str | None:
     return None
 
 
-def _fake_model_bindings(delay_seconds: float) -> AgentModelBindings:
+def fake_model_bindings(delay_seconds: float) -> AgentModelBindings:
     async def tutor_stream(
         messages: list[ModelMessage],
         _: AgentInfo,
@@ -263,9 +265,14 @@ def _fake_model_bindings(delay_seconds: float) -> AgentModelBindings:
             yield "Your first lesson is ready."
             return
         if _tool_return_count(messages, "compose_canvas") == 0:
+            objective = "Build a clear mental model from foundations to application."
+            if "illustrate" in prompt:
+                objective = "Illustrate the core intuition for the learner."
+                if "broken" in prompt or "degrade" in prompt:
+                    objective = "Illustrate force_degrade: the intuition drawing must fail sanitization."
             brief = {
                 "schema_version": 1,
-                "objective": "Build a clear mental model from foundations to application.",
+                "objective": objective,
                 "depth": "standard",
                 "audience": {
                     "level": "beginner",
@@ -294,6 +301,52 @@ def _fake_model_bindings(delay_seconds: float) -> AgentModelBindings:
             yield fragment
 
     def composer_function(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        brief = (_current_user_prompt(messages) or "").casefold()
+        if "illustrate" in brief:
+            if _tool_return_count(messages, "queue_illustration") == 0:
+                intuition = (
+                    "force_degrade metaphor" if "force_degrade" in brief else "A ball rolling downhill."
+                )
+                return ModelResponse(
+                    parts=[
+                        ToolCallPart(
+                            tool_name="queue_illustration",
+                            tool_call_id="fake-queue-illustration",
+                            args={
+                                "request": {
+                                    "schema_version": 1,
+                                    "title": "The core intuition",
+                                    "alt_text": "An intuition diagram of the core idea.",
+                                    "description": "A visual metaphor for the mechanism.",
+                                    "intuition": intuition,
+                                    "audience": {"level": "beginner", "language": "en"},
+                                    "constraints": [],
+                                },
+                                "fallback": {
+                                    "type": "text",
+                                    "content": "The mechanism settles like a ball into its lowest point.",
+                                    "style": "default",
+                                },
+                            },
+                        )
+                    ]
+                )
+            output_tool = info.output_tools[0].name
+            return ModelResponse(
+                parts=[
+                    ToolCallPart(
+                        tool_name=output_tool,
+                        tool_call_id="fake-completion",
+                        args={
+                            "schema_version": 1,
+                            "claimed_status": "completed",
+                            "claimed_block_ids": [],
+                            "claimed_failures": [],
+                            "addressed_objectives": ["Convey the core intuition visually."],
+                        },
+                    )
+                ]
+            )
         patch_returns = _tool_return_count(messages, "apply_canvas_patch")
         if patch_returns == 0:
             return ModelResponse(
@@ -420,14 +473,52 @@ def _fake_model_bindings(delay_seconds: float) -> AgentModelBindings:
             ]
         )
 
+    def illustrator_function(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        request = " ".join(
+            part.content
+            for message in messages
+            if isinstance(message, ModelRequest)
+            for part in message.parts
+            if isinstance(part, UserPromptPart) and isinstance(part.content, str)
+        ).casefold()
+        svg = _FAKE_INVALID_SVG if "force_degrade" in request else _FAKE_VALID_SVG
+        output_tool = info.output_tools[0].name
+        return ModelResponse(
+            parts=[
+                ToolCallPart(
+                    tool_name=output_tool,
+                    tool_call_id="fake-illustration",
+                    args={"schema_version": 1, "svg": svg},
+                )
+            ]
+        )
+
     tutor_model = FunctionModel(stream_function=tutor_stream, model_name="fake-tutor")
     composer_model = FunctionModel(composer_function, model_name="fake-composer")
     planner_model = FunctionModel(planner_function, model_name="fake-planner")
+    illustrator_model = FunctionModel(illustrator_function, model_name="fake-illustrator")
     return AgentModelBindings(
         tutor=ModelBinding(model=tutor_model, settings={"thinking": False}),
         composer=ModelBinding(model=composer_model, settings={"thinking": "low"}),
         planner=ModelBinding(model=planner_model, settings={"thinking": "xhigh"}),
+        illustrator=ModelBinding(model=illustrator_model, settings={"thinking": "high"}),
     )
+
+
+_FAKE_VALID_SVG = (
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 120" role="img">'
+    "<title>The core intuition</title><desc>A ball settling into the lowest point of a curve.</desc>"
+    '<path class="ill-stroke" fill="none" d="M10 20 Q110 140 210 20"/>'
+    '<circle class="ill-fill-a ill-stroke-a" cx="110" cy="86" r="10"/>'
+    '<text class="ill-text" x="70" y="112">Lowest point</text></svg>'
+)
+
+# Rejected on every attempt (color literal is not a theme class), so retries exhaust into a degrade.
+_FAKE_INVALID_SVG = (
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img">'
+    "<title>t</title><desc>d</desc>"
+    '<rect fill="#ff0000" x="0" y="0" width="50" height="50"/></svg>'
+)
 
 
 def _tool_return_count(messages: list[ModelMessage], tool_name: str) -> int:

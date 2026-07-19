@@ -4,11 +4,19 @@ from app.agents.composer.prompts import COMPOSER_SYSTEM_PROMPT
 from app.agents.composer.schemas import (
     BlockReceipt,
     ComposerCompletion,
+    IllustrationQueueReceipt,
     PatchConflict,
     PatchReceipt,
+    QueueIllustrationArgs,
 )
 from app.agents.deps import AppDeps
-from app.canvas.schemas import AppendOperation, PatchOperation, PatchResult, ReplaceOperation
+from app.canvas.schemas import (
+    AppendOperation,
+    IllustrationBlock,
+    PatchOperation,
+    PatchResult,
+    ReplaceOperation,
+)
 from app.core.exceptions import (
     BadRequestError,
     CancellationRequestedError,
@@ -81,6 +89,49 @@ async def apply_canvas_patch(
             detail=exc.detail,
         )
     return _patch_receipt(result)
+
+
+@composer_agent.tool(strict=True, sequential=True)
+async def queue_illustration(
+    ctx: RunContext[AppDeps],
+    request: QueueIllustrationArgs,
+) -> IllustrationQueueReceipt | PatchConflict:
+    """Queue one intuition illustration and drop a pending placeholder onto the canvas.
+
+    Use for a visual metaphor that prose cannot quickly establish, never for a reference diagram
+    (use a flow block for structure). The drawing is produced asynchronously behind the placeholder;
+    supply a self-contained request and a mandatory pre-authored fallback block that teaches the same
+    idea if the drawing fails. The placeholder appears immediately; the swap arrives later on the canvas.
+    """
+    placeholder = IllustrationBlock(
+        title=request.request.title,
+        alt_text=request.request.alt_text,
+        description=request.request.description,
+    )
+    job_request: dict[str, object] = {
+        "request": request.request.model_dump(mode="json"),
+        "fallback": request.fallback.model_dump(mode="json"),
+    }
+    try:
+        result = await ctx.deps.queue_illustration(
+            placeholder,
+            job_request,
+            tool_call_id=ctx.tool_call_id,
+        )
+    except CancellationRequestedError:
+        raise
+    except BadRequestError as exc:
+        ctx.deps.record_failure(origin="job", code=exc.code, message=exc.message, detail=exc.detail)
+        raise ModelRetry(f"The illustration request was rejected: {exc.message}") from exc
+    except (ConflictError, NotFoundError) as exc:
+        ctx.deps.record_failure(origin="job", code=exc.code, message=exc.message, detail=exc.detail)
+        return PatchConflict(code=exc.code, message=exc.message, detail=exc.detail)
+    return IllustrationQueueReceipt(
+        job_id=result.job_id,
+        block_id=result.block_id,
+        canvas_version=result.canvas_version,
+        event_seq=result.event_seq,
+    )
 
 
 def _patch_receipt(result: PatchResult) -> PatchReceipt:

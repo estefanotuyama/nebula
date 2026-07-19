@@ -1,4 +1,5 @@
 import asyncio
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Literal, cast
 from uuid import UUID, uuid4
@@ -9,8 +10,8 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.agents.deps import AgentServices, CancellationToken
 from app.agents.tutor.prompts import TUTOR_SYSTEM_PROMPT
-from app.canvas.schemas import PatchCommand, PatchResult
-from app.canvas.service import CanvasInspectorService, apply_patch
+from app.canvas.schemas import IllustrationBlock, PatchCommand, PatchResult, QueueIllustrationResult
+from app.canvas.service import CanvasInspectorService, apply_patch, queue_illustration
 from app.core.exceptions import CancellationRequestedError, ConflictError
 from app.core.wake_channel import StudyWakeChannel
 from app.memory.schemas import MemoryUndoReceipt
@@ -51,6 +52,12 @@ from app.studies.projection import build_study_projection
 TerminalMode = Literal["completed", "failed", "cancelled", "interrupted"]
 
 
+@dataclass(frozen=True)
+class RunFollowups:
+    run_ids: tuple[UUID, ...] = ()
+    job_ids: tuple[UUID, ...] = ()
+
+
 class LifecycleCanvasPatchService:
     def __init__(self, session_factory: async_sessionmaker[AsyncSession]) -> None:
         self._session_factory = session_factory
@@ -64,6 +71,34 @@ class LifecycleCanvasPatchService:
         async with self._session_factory() as session:
             return await apply_patch(
                 command,
+                session=session,
+                wake_channel=event_emitter,
+            )
+
+
+class LifecycleIllustrationService:
+    def __init__(self, session_factory: async_sessionmaker[AsyncSession]) -> None:
+        self._session_factory = session_factory
+
+    async def queue_illustration(
+        self,
+        *,
+        command_id: UUID,
+        study_id: UUID,
+        run_id: UUID | None,
+        expected_canvas_version: int,
+        placeholder: IllustrationBlock,
+        request: dict[str, object],
+        event_emitter: StudyWakeChannel,
+    ) -> QueueIllustrationResult:
+        async with self._session_factory() as session:
+            return await queue_illustration(
+                command_id=command_id,
+                study_id=study_id,
+                run_id=run_id,
+                expected_canvas_version=expected_canvas_version,
+                placeholder=placeholder,
+                request=request,
                 session=session,
                 wake_channel=event_emitter,
             )
@@ -84,6 +119,7 @@ class RunLifecycle:
         self._agent_services = AgentServices(
             canvas=LifecycleCanvasPatchService(session_factory),
             canvas_inspector=CanvasInspectorService(session_factory),
+            illustrations=LifecycleIllustrationService(session_factory),
             memory=self._memory,
             coverage=CoverageService(session_factory=session_factory, wake_channel=wake_channel),
             plans=PlanService(session_factory=session_factory, wake_channel=wake_channel),
@@ -168,17 +204,19 @@ class RunLifecycle:
         run_id: UUID,
         control: RunControl,
         executor: RunExecutor,
-    ) -> tuple[UUID, ...]:
+    ) -> RunFollowups:
         context = await self._execution_context(run_id)
         if context is None:
-            return ()
+            return RunFollowups()
 
         await self._live_chat.start(context.study_id, run_id)
         try:
             if control.shutdown_requested.is_set():
-                return _started_runs(await self._finish_run(run_id, mode="interrupted", assistant_text=""))
+                promoted = await self._finish_run(run_id, mode="interrupted", assistant_text="")
+                return RunFollowups(run_ids=_started_runs(promoted))
             if control.cancel_requested.is_set():
-                return _started_runs(await self._finish_run(run_id, mode="cancelled", assistant_text=""))
+                promoted = await self._finish_run(run_id, mode="cancelled", assistant_text="")
+                return RunFollowups(run_ids=_started_runs(promoted))
             result = await executor.execute(
                 context,
                 services=self._agent_services,
@@ -195,32 +233,29 @@ class RunLifecycle:
                 assistant_text=result.assistant_text,
                 execution_result=result,
             )
-            return (*result.start_run_ids, *_started_runs(promoted))
+            return RunFollowups(
+                run_ids=(*result.start_run_ids, *_started_runs(promoted)),
+                job_ids=result.launched_job_ids,
+            )
         except asyncio.CancelledError:
             raise
         except RunShutdownRequestedError:
-            return _started_runs(await self._finish_run(run_id, mode="interrupted", assistant_text=""))
+            promoted = await self._finish_run(run_id, mode="interrupted", assistant_text="")
+            return RunFollowups(run_ids=_started_runs(promoted))
         except CancellationRequestedError:
-            return _started_runs(await self._finish_run(run_id, mode="cancelled", assistant_text=""))
+            promoted = await self._finish_run(run_id, mode="cancelled", assistant_text="")
+            return RunFollowups(run_ids=_started_runs(promoted))
         except ConflictError as exc:
-            return _started_runs(
-                await self._finish_run(
-                    run_id,
-                    mode="failed",
-                    assistant_text="",
-                    error_detail=exc.message,
-                )
+            promoted = await self._finish_run(
+                run_id, mode="failed", assistant_text="", error_detail=exc.message
             )
+            return RunFollowups(run_ids=_started_runs(promoted))
         except Exception as exc:
             logfire.error("Run execution failed", run_id=str(run_id), exception=exc)
-            return _started_runs(
-                await self._finish_run(
-                    run_id,
-                    mode="failed",
-                    assistant_text="",
-                    error_detail="The run could not be completed.",
-                )
+            promoted = await self._finish_run(
+                run_id, mode="failed", assistant_text="", error_detail="The run could not be completed."
             )
+            return RunFollowups(run_ids=_started_runs(promoted))
         finally:
             await self._live_chat.finish(run_id)
 

@@ -1,4 +1,5 @@
 from collections import defaultdict
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, cast
 from uuid import UUID, uuid4
@@ -6,21 +7,28 @@ from uuid import UUID, uuid4
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.canvas.models import IllustrationJob
+from app.canvas.models import CanvasBlock, IllustrationJob
 from app.core.wake_channel import StudyWakeChannel
 from app.runs.models import InteractionEvent, Run, RunEvent
 from app.sources.models import Source
 from app.studies.models import Study
 
 
+@dataclass(frozen=True)
+class SweepResult:
+    runs: tuple[UUID, ...] = ()
+    jobs: tuple[UUID, ...] = ()
+
+
 async def startup_sweep(
     *,
     session_factory: async_sessionmaker[AsyncSession],
     wake_channel: StudyWakeChannel,
-) -> tuple[UUID, ...]:
+) -> SweepResult:
     now = datetime.now(UTC)
     changed_studies: set[UUID] = set()
     promoted: list[UUID] = []
+    promoted_jobs: list[UUID] = []
 
     async with session_factory() as session, session.begin():
         runs = tuple(
@@ -60,7 +68,7 @@ async def startup_sweep(
             for source in sources:
                 source.status = "failed"
                 source.error_code = "interrupted"
-            return ()
+            return SweepResult()
 
         locked_studies = tuple(
             (
@@ -195,19 +203,31 @@ async def startup_sweep(
             promoted.append(run.id)
             add_event(study_id, run.id, "run.started", _run_payload(run, status="running"))
 
-        for job in jobs:
-            job.status = "interrupted"
-            job.completed_at = now
-            add_event(
-                job.study_id,
-                None,
-                "canvas.job",
-                {
-                    "job_id": str(job.id),
-                    "block_id": str(job.block_id),
-                    "status": "interrupted",
-                },
-            )
+        if jobs:
+            job_blocks = {
+                block.id: block
+                for block in (
+                    await session.scalars(
+                        select(CanvasBlock).where(CanvasBlock.id.in_({job.block_id for job in jobs}))
+                    )
+                ).all()
+            }
+            for job in jobs:
+                block = job_blocks.get(job.block_id)
+                still_pending = (
+                    block is not None
+                    and block.type == "illustration"
+                    and block.status == "pending"
+                    and block.revision == job.expected_block_revision
+                )
+                if still_pending:
+                    # §4.5: a pending placeholder is re-dispatched idempotently, never left stuck.
+                    job.status = "queued"
+                    job.started_at = None
+                    promoted_jobs.append(job.id)
+                else:
+                    job.status = "interrupted"
+                    job.completed_at = now
 
         for source in sources:
             source.status = "failed"
@@ -226,7 +246,7 @@ async def startup_sweep(
 
     for study_id in changed_studies:
         await wake_channel.poke(study_id)
-    return tuple(promoted)
+    return SweepResult(runs=tuple(promoted), jobs=tuple(promoted_jobs))
 
 
 def _run_payload(run: Run, *, status: str) -> dict[str, Any]:

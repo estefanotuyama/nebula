@@ -2,11 +2,14 @@ from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.agents.models import build_agent_model_bindings
 from app.core.config import Settings
 from app.core.wake_channel import InMemoryStudyEventBus
+from app.illustration.executor import IllustrationExecutor, PydanticIllustrationExecutor
+from app.illustration.service import IllustrationJobService
 from app.memory.schemas import MemoryUndoReceipt
 from app.plans.schemas import AdoptionReceipt, LessonLaunch, TopicStudyReceipt
-from app.runs.executor import FakeRunExecutor, PydanticRunExecutor, RunExecutor
+from app.runs.executor import FakeRunExecutor, PydanticRunExecutor, RunExecutor, fake_model_bindings
 from app.runs.lifecycle import RunLifecycle
 from app.runs.live_chat import LiveChatHub
 from app.runs.recovery import startup_sweep
@@ -30,6 +33,7 @@ class RunRuntime:
         session_factory: async_sessionmaker[AsyncSession],
         settings: Settings,
         executor: RunExecutor | None = None,
+        illustration_executor: IllustrationExecutor | None = None,
         event_bus: InMemoryStudyEventBus | None = None,
         live_chat: LiveChatHub | None = None,
     ) -> None:
@@ -42,9 +46,19 @@ class RunRuntime:
             wake_channel=self.event_bus,
             live_chat=self.live_chat,
         )
+        self.illustrations = IllustrationJobService(
+            session_factory=session_factory,
+            wake_channel=self.event_bus,
+            executor=illustration_executor or _configured_illustration_executor(settings),
+        )
         self.tasks = TaskRegistry(
             self._execute,
             self.lifecycle.interrupt_runs,
+            shutdown_grace_seconds=settings.run_shutdown_grace_seconds,
+        )
+        self.jobs = TaskRegistry(
+            self._execute_job,
+            self.illustrations.interrupt_jobs,
             shutdown_grace_seconds=settings.run_shutdown_grace_seconds,
         )
         self.streamer = StudyEventStreamer(
@@ -154,19 +168,28 @@ class RunRuntime:
         )
 
     async def startup(self) -> None:
-        promoted = await startup_sweep(
+        sweep = await startup_sweep(
             session_factory=self.session_factory,
             wake_channel=self.event_bus,
         )
-        for run_id in promoted:
+        for run_id in sweep.runs:
             self.tasks.start(run_id)
+        for job_id in sweep.jobs:
+            self.jobs.start(job_id)
 
     async def shutdown(self) -> None:
         await self.tasks.shutdown()
+        await self.jobs.shutdown()
 
     async def _execute(self, run_id: UUID, control: RunControl) -> None:
-        for next_run_id in await self.lifecycle.execute_run(run_id, control, self.executor):
+        followups = await self.lifecycle.execute_run(run_id, control, self.executor)
+        for next_run_id in followups.run_ids:
             self.tasks.start(next_run_id)
+        for job_id in followups.job_ids:
+            self.jobs.start(job_id)
+
+    async def _execute_job(self, job_id: UUID, control: RunControl) -> None:
+        await self.illustrations.run_job(job_id, control)
 
 
 def assert_single_worker(settings: Settings) -> None:
@@ -178,3 +201,12 @@ def _configured_executor(settings: Settings) -> RunExecutor:
     if settings.fake_model:
         return FakeRunExecutor(delay_seconds=settings.fake_model_delta_delay_seconds)
     return PydanticRunExecutor(settings=settings)
+
+
+def _configured_illustration_executor(settings: Settings) -> IllustrationExecutor:
+    bindings = (
+        fake_model_bindings(settings.fake_model_delta_delay_seconds)
+        if settings.fake_model
+        else build_agent_model_bindings(settings)
+    )
+    return PydanticIllustrationExecutor(binding=bindings.illustrator)

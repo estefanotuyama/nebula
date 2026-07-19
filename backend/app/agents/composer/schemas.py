@@ -3,7 +3,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
-from app.canvas.schemas import SourceRef
+from app.agents.illustrator.schemas import IllustrationRequest
+from app.canvas.schemas import Block, SourceRef
 
 NonEmptyText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 
@@ -98,6 +99,25 @@ class PatchConflict(Schema):
     message: str
     detail: object | None
     retryable: Literal[False] = False
+
+
+class QueueIllustrationArgs(Schema):
+    request: IllustrationRequest
+    fallback: Block
+
+    @model_validator(mode="after")
+    def validate_fallback(self) -> "QueueIllustrationArgs":
+        if self.fallback.type == "illustration":
+            raise ValueError("the pre-authored fallback must not itself be an illustration")
+        return self
+
+
+class IllustrationQueueReceipt(Schema):
+    kind: Literal["illustration_queued"] = "illustration_queued"
+    job_id: UUID
+    block_id: UUID
+    canvas_version: int = Field(ge=1)
+    event_seq: int = Field(ge=1)
 
 
 class CompositionFailure(Schema):

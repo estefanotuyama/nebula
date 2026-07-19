@@ -1,19 +1,22 @@
 from collections.abc import Iterable
+from datetime import UTC, datetime
 from typing import Any, cast
 from uuid import UUID, uuid4
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.canvas.models import CanvasBlock
+from app.canvas.models import CanvasBlock, IllustrationJob
 from app.canvas.models import PatchReceipt as PatchReceiptRow
 from app.canvas.schemas import (
     AppendOperation,
     Block,
     CommittedBlock,
+    IllustrationBlock,
     InsertAfterOperation,
     PatchCommand,
     PatchResult,
+    QueueIllustrationResult,
     ReplaceOperation,
     SourceRef,
 )
@@ -84,7 +87,9 @@ async def apply_patch(
             _reject_cancelled_run(run)
             await _validate_quick_block_cap(session, command)
 
-            if study.canvas_version != command.expected_canvas_version:
+            # A job swap guards on its block revision (§4.3), not the canvas version: unrelated blocks
+            # may have advanced the version while the placeholder waited, and that must not reject it.
+            if command.origin != "job" and study.canvas_version != command.expected_canvas_version:
                 raise ConflictError(
                     "expected_canvas_version is stale",
                     detail={
@@ -103,7 +108,14 @@ async def apply_patch(
                     )
                 ).all()
             )
+            job = await _load_and_validate_job(session, command, blocks)
             committed, event_operations = _apply_operations(command, blocks)
+            job_event = None
+            if job is not None:
+                job_event = _finalize_job(command, job, committed)
+                # Rebuild the replace payload after the outcome status is set so the canvas.patch
+                # event carries the real degraded/active status, not the interim active from _replace_row.
+                event_operations = [{"op": "replace", "block": _event_block(committed[0])}]
             canvas_version = study.canvas_version + 1
             event_seq = await _next_event_seq(session, study.id)
             study.canvas_version = canvas_version
@@ -121,18 +133,134 @@ async def apply_patch(
                 "origin": command.origin,
                 "operations": event_operations,
             }
+            rows: list[object] = [
+                *committed,
+                PatchReceiptRow(
+                    command_id=command.command_id,
+                    study_id=study.id,
+                    receipt=result.model_dump(mode="json"),
+                ),
+                RunEvent(
+                    study_id=study.id,
+                    event_seq=event_seq,
+                    run_id=command.run_id,
+                    kind="canvas.patch",
+                    payload=event_payload,
+                ),
+            ]
+            if job_event is not None:
+                # §4.4 canvas.job rides the same commit as its swap so restore and replay agree.
+                rows.append(
+                    RunEvent(
+                        study_id=study.id,
+                        event_seq=event_seq + 1,
+                        run_id=command.run_id,
+                        kind="canvas.job",
+                        payload=job_event,
+                    )
+                )
+            session.add_all(rows)
+            should_poke = True
+
+    if should_poke:
+        await wake_channel.poke(command.study_id)
+    return result
+
+
+async def queue_illustration(
+    *,
+    command_id: UUID,
+    study_id: UUID,
+    run_id: UUID | None,
+    expected_canvas_version: int,
+    placeholder: IllustrationBlock,
+    request: dict[str, Any],
+    session: AsyncSession,
+    wake_channel: StudyWakeChannel,
+) -> QueueIllustrationResult:
+    """Append a pending illustration placeholder and enqueue its job in one transaction (§3)."""
+    if placeholder.svg is not None:
+        raise BadRequestError("an illustration placeholder must not carry svg markup")
+    should_poke = False
+    async with session.begin():
+        study = await session.scalar(select(Study).where(Study.id == study_id).with_for_update())
+        if study is None:
+            raise NotFoundError("Study", str(study_id))
+        stored_row = await session.get(PatchReceiptRow, command_id)
+        if stored_row is not None:
+            if stored_row.study_id != study_id:
+                raise ConflictError("command_id is already used by another study")
+            result = QueueIllustrationResult.model_validate(stored_row.receipt)
+        else:
+            if run_id is not None:
+                run = await session.scalar(select(Run).where(Run.id == run_id, Run.study_id == study_id))
+                if run is None:
+                    raise NotFoundError("Run", str(run_id))
+                _reject_cancelled_run(run)
+            if study.canvas_version != expected_canvas_version:
+                raise ConflictError(
+                    "expected_canvas_version is stale",
+                    detail={"expected": expected_canvas_version, "actual": study.canvas_version},
+                )
+            position = cast(
+                int,
+                await session.scalar(
+                    select(func.count()).select_from(CanvasBlock).where(CanvasBlock.study_id == study_id)
+                ),
+            )
+            block = CanvasBlock(
+                id=uuid4(),
+                study_id=study_id,
+                position=position,
+                type="illustration",
+                revision=1,
+                status="pending",
+                semantic_label=_semantic_label(placeholder),
+                payload=_block_payload(placeholder),
+                source_refs=_source_ref_payload(placeholder.source_refs),
+                created_by_run_id=run_id,
+            )
+            job = IllustrationJob(
+                id=uuid4(),
+                study_id=study_id,
+                block_id=block.id,
+                expected_block_revision=1,
+                status="queued",
+                request=request,
+                attempts=0,
+            )
+            canvas_version = study.canvas_version + 1
+            event_seq = await _next_event_seq(session, study_id)
+            study.canvas_version = canvas_version
+            result = QueueIllustrationResult(
+                command_id=command_id,
+                study_id=study_id,
+                job_id=job.id,
+                block_id=block.id,
+                block_revision=1,
+                canvas_version=canvas_version,
+                event_seq=event_seq,
+            )
+            event_payload = {
+                "command_id": str(command_id),
+                "canvas_version": canvas_version,
+                "origin": "composer",
+                "operations": [{"op": "append", "blocks": [_event_block(block)]}],
+            }
+            session.add(block)
+            await session.flush()
             session.add_all(
                 [
-                    *committed,
+                    job,
                     PatchReceiptRow(
-                        command_id=command.command_id,
-                        study_id=study.id,
+                        command_id=command_id,
+                        study_id=study_id,
                         receipt=result.model_dump(mode="json"),
                     ),
                     RunEvent(
-                        study_id=study.id,
+                        study_id=study_id,
                         event_seq=event_seq,
-                        run_id=command.run_id,
+                        run_id=run_id,
                         kind="canvas.patch",
                         payload=event_payload,
                     ),
@@ -141,11 +269,65 @@ async def apply_patch(
             should_poke = True
 
     if should_poke:
-        await wake_channel.poke(command.study_id)
+        await wake_channel.poke(study_id)
     return result
 
 
+async def _load_and_validate_job(
+    session: AsyncSession,
+    command: PatchCommand,
+    blocks: list[CanvasBlock],
+) -> IllustrationJob | None:
+    if command.origin != "job":
+        return None
+    assert command.job_completion is not None
+    operation = command.operations[0]
+    assert isinstance(operation, ReplaceOperation)
+    job = await session.get(IllustrationJob, command.job_completion.job_id)
+    if job is None:
+        raise NotFoundError("Illustration job", str(command.job_completion.job_id))
+    if job.study_id != command.study_id or job.block_id != operation.block_id:
+        raise ConflictError("job does not target this study block")
+    if job.status not in {"queued", "running"}:
+        raise ConflictError("illustration job is already terminal")
+    if job.expected_block_revision != operation.expected_revision:
+        raise ConflictError(
+            "expected_block_revision is stale",
+            detail={"expected": operation.expected_revision, "actual": job.expected_block_revision},
+        )
+    target = next((block for block in blocks if block.id == operation.block_id), None)
+    if target is None:
+        raise NotFoundError("Canvas block", str(operation.block_id))
+    if target.type != "illustration" or target.status != "pending":
+        raise ConflictError("illustration job target is no longer a pending placeholder")
+    return job
+
+
+def _finalize_job(
+    command: PatchCommand,
+    job: IllustrationJob,
+    committed: list[CanvasBlock],
+) -> dict[str, object]:
+    assert command.job_completion is not None
+    block = committed[0]
+    succeeded = command.job_completion.outcome == "succeeded"
+    block.status = "active" if succeeded else "degraded"
+    block.degraded_from = None if succeeded else "illustration"
+    job.status = "succeeded" if succeeded else "failed"
+    job.completed_at = datetime.now(UTC)
+    return {
+        "job_id": str(job.id),
+        "block_id": str(block.id),
+        "status": block.status,
+        "degraded_from": block.degraded_from,
+    }
+
+
 def _validate_static_origin_rules(command: PatchCommand) -> None:
+    if command.origin != "job":
+        for block in _draft_blocks(command):
+            if isinstance(block, IllustrationBlock) and block.svg is not None:
+                raise BadRequestError("illustration svg may only be set by the sanitized job swap")
     if command.origin != "tutor_quick":
         return
     if command.run_id is None:

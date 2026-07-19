@@ -30,7 +30,8 @@ Two apps. Backend `backend/app/`, domain-first (spec §4.1):
 
 - `core/` — config (pydantic-settings; **per-role model config**), database, exceptions, study event bus, logfire
 - `agents/` — tutor/ composer/ planner/ illustrator/ + compactor.py + doctrine/ (tagged rules + compiled prompt projections; prompts are build artifacts with tests)
-- `canvas/` — block schemas (discriminated union), the patch engine, validators. **`canvas/service.py` is the ONLY writer of `canvas_blocks`.**
+- `canvas/` — block schemas (discriminated union), the patch engine, validators, the §A6 SVG allowlist sanitizer. **`canvas/service.py` is the ONLY writer of `canvas_blocks`.**
+- `illustration/` — the async SVG job runner + Illustrator executor (illustration-specific, no generic job framework)
 - `studies/` — Study CRUD, the `StudyRestore` read model, the context-projection builder
 - `runs/` — run loop, runs + run_events, the SSE endpoint, signal consumption
 - `topics/` `plans/` `memory/` `sources/` — per spec §4.1
