@@ -2,6 +2,7 @@ import { useCallback, useMemo, useReducer, useRef, useState, type ReactNode } fr
 import { useQueryClient } from "@tanstack/react-query";
 
 import {
+  acceptPlan as acceptPlanRequest,
   getStudyRestore,
   sendStudyMessage,
   submitStudyInteraction,
@@ -16,8 +17,7 @@ import {
 } from "@/lib/stream/state";
 import { useStudyStream } from "@/lib/stream/useStudyStream";
 
-import type { StudyRestore } from "./types";
-import type { SendMessageCommand, SubmitInteractionCommand } from "./types";
+import type { AdoptionReceipt, SendMessageCommand, StudyRestore, SubmitInteractionCommand } from "./types";
 import { StudyContext, type MemoryUndoToast, type StudyContextValue } from "./studyContext";
 
 type StudyProviderProps = {
@@ -53,6 +53,12 @@ export function StudyProvider({ initial, children }: StudyProviderProps) {
       dispatch({ state: application.state });
       if (application.status === "applied" && updatesLibrary(event)) {
         void queryClient.invalidateQueries({ queryKey: ["library"] });
+      }
+      if (application.status === "applied" && updatesTopic(event) && application.state.topic !== null) {
+        void queryClient.invalidateQueries({ queryKey: ["topic", application.state.topic.id] });
+      }
+      if (application.status === "applied" && refreshesStudyRestore(event)) {
+        resyncRef.current("stream_reset");
       }
       const toast = memoryUndoToast(event);
       if (application.status === "applied" && toast !== null) {
@@ -111,6 +117,19 @@ export function StudyProvider({ initial, children }: StudyProviderProps) {
     [initial.id],
   );
 
+  const acceptPlan = useCallback(
+    async (planId: string, version: number): Promise<AdoptionReceipt> => {
+      const receipt = await acceptPlanRequest(planId, version);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["library"] }),
+        queryClient.invalidateQueries({ queryKey: ["topic", receipt.topic_id] }),
+        queryClient.invalidateQueries({ queryKey: ["study", initial.id] }),
+      ]);
+      return receipt;
+    },
+    [initial.id, queryClient],
+  );
+
   const undoMemory = useCallback(async () => {
     if (memoryUndo === null) {
       return;
@@ -134,16 +153,25 @@ export function StudyProvider({ initial, children }: StudyProviderProps) {
       clearPinnedBlock: () => setPinnedBlockId(null),
       sendMessage,
       submitInteraction,
+      acceptPlan,
       undoMemory,
     }),
-    [memoryUndo, pinnedBlock, resyncError, sendMessage, state, submitInteraction, undoMemory],
+    [acceptPlan, memoryUndo, pinnedBlock, resyncError, sendMessage, state, submitInteraction, undoMemory],
   );
 
   return <StudyContext.Provider value={value}>{children}</StudyContext.Provider>;
 }
 
 function updatesLibrary(event: StudyStreamEvent): boolean {
-  return event.kind === "study.updated" || event.kind === "topic.updated" || event.kind === "coverage.updated";
+  return event.kind === "study.updated" || updatesTopic(event);
+}
+
+function updatesTopic(event: StudyStreamEvent): boolean {
+  return event.kind === "topic.updated" || event.kind === "plan.updated" || event.kind === "coverage.updated";
+}
+
+function refreshesStudyRestore(event: StudyStreamEvent): boolean {
+  return event.kind === "topic.updated" || event.kind === "coverage.updated";
 }
 
 function memoryUndoToast(event: StudyStreamEvent): MemoryUndoToast | null {

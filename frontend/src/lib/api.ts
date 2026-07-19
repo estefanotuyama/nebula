@@ -1,10 +1,14 @@
 import type {
+  AdoptionReceipt,
   InteractionReceipt,
+  LessonLaunch,
   LibraryResponse,
   MemoryUndoReceipt,
   SendMessageCommand,
   StudyRestore,
   SubmitInteractionCommand,
+  TopicDashboard,
+  TopicStudyReceipt,
 } from "@/features/study/types";
 
 async function requestJson<T>(input: RequestInfo | URL, init?: RequestInit): Promise<T> {
@@ -27,6 +31,38 @@ export function getLibrary(): Promise<LibraryResponse> {
 
 export function getStudyRestore(studyId: string): Promise<StudyRestore> {
   return requestJson<StudyRestore>(`/studies/${studyId}`);
+}
+
+export function getTopic(topicId: string): Promise<TopicDashboard> {
+  return requestJson<TopicDashboard>(`/topics/${topicId}`);
+}
+
+export function acceptPlan(planId: string, version: number): Promise<AdoptionReceipt> {
+  return requestJson<AdoptionReceipt>(`/plans/${planId}/accept`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ version }),
+  });
+}
+
+export function startTopicLesson(
+  topicId: string,
+  planItemId: string | null,
+  clientRequestId: string,
+): Promise<LessonLaunch> {
+  return requestJson<LessonLaunch>(`/topics/${topicId}/lessons`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ plan_item_id: planItemId, client_request_id: clientRequestId }),
+  });
+}
+
+export function createTopicStudy(topicId: string, clientRequestId: string): Promise<TopicStudyReceipt> {
+  return requestJson<TopicStudyReceipt>(`/topics/${topicId}/studies`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ client_request_id: clientRequestId }),
+  });
 }
 
 export function createStudy(message: string): Promise<StudyRestore> {

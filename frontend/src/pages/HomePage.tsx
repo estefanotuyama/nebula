@@ -63,9 +63,15 @@ export function HomePage() {
                 <h3 className="text-sm font-medium text-fg-muted">Topics</h3>
                 <ul className="mt-2 space-y-2">
                   {library.data.topics.map((topic) => (
-                    <li className="rounded-lg bg-surface px-4 py-3" key={topic.id}>
-                      <p>{topic.name}</p>
-                      <p className="mt-1 text-sm text-fg-muted">{topic.goal}</p>
+                    <li key={topic.id}>
+                      <button
+                        className="w-full rounded-lg bg-surface px-4 py-3 text-left transition-colors hover:bg-surface-2"
+                        onClick={() => navigate(`/topics/${topic.id}`)}
+                        type="button"
+                      >
+                        <p>{topic.name}</p>
+                        <p className="mt-1 text-sm text-fg-muted">{topic.goal}</p>
+                      </button>
                     </li>
                   ))}
                 </ul>

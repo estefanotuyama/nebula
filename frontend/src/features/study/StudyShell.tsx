@@ -1,4 +1,3 @@
-import { motion } from "framer-motion";
 import {
   useEffect,
   useRef,
@@ -9,6 +8,9 @@ import {
 import { Canvas } from "./canvas/Canvas";
 import { ChatPanel } from "./ChatPanel";
 import { useStudy } from "./studyContext";
+import { TopicStrip } from "./TopicStrip";
+import { startTopicLesson } from "@/lib/api";
+import { navigate } from "@/lib/navigation";
 
 type StudyPhase = "loading" | "chat_only" | "split";
 
@@ -38,6 +40,7 @@ export function StudyShell() {
     memoryUndo,
     sendMessage,
     submitInteraction,
+    acceptPlan,
     undoMemory,
   } = useStudy();
   const openedWithBlocks = useRef(state.blocks.length > 0);
@@ -45,17 +48,44 @@ export function StudyShell() {
     openedWithBlocks.current ? "split" : "chat_only",
   );
   const [animateSplit, setAnimateSplit] = useState(false);
+  const [railEntering, setRailEntering] = useState(false);
+  const [isResizing, setIsResizing] = useState(false);
   const [railWidth, setRailWidth] = useState(readStoredRailWidth);
   const layoutRef = useRef<HTMLDivElement>(null);
   const resizeCleanupRef = useRef<(() => void) | null>(null);
+  const contentHeight = state.topic === null ? "h-full" : "mt-16 h-[calc(100dvh-4rem)]";
+
+  const acceptVisiblePlan = async (planId: string, version: number) => {
+    const receipt = await acceptPlan(planId, version);
+    navigate(`/topics/${receipt.topic_id}`);
+  };
+
+  const activateChip = async (chip: { kind: string; target_id: string }) => {
+    if (chip.kind !== "start_first_lesson") {
+      return;
+    }
+    const launch = await startTopicLesson(chip.target_id, null, crypto.randomUUID());
+    navigate(launch.route);
+  };
 
   useEffect(() => {
     if (phase !== "chat_only" || state.blocks.length === 0) {
       return;
     }
     setAnimateSplit(true);
+    setRailEntering(true);
     setPhase("split");
   }, [phase, state.blocks.length]);
+
+  // The entrance is CSS-driven: the inline style always holds the resting width, so the split
+  // layout stays correct even when no animation frame ever runs (hidden tab, reduced motion).
+  useEffect(() => {
+    if (!railEntering) {
+      return;
+    }
+    const timer = window.setTimeout(() => setRailEntering(false), 50);
+    return () => window.clearTimeout(timer);
+  }, [railEntering]);
 
   useEffect(() => {
     window.localStorage.setItem(RAIL_STORAGE_KEY, String(railWidth));
@@ -82,12 +112,14 @@ export function StudyShell() {
     const onPointerMove = (moveEvent: globalThis.PointerEvent) =>
       updateRailWidth(moveEvent.clientX);
     const onPointerUp = () => {
+      setIsResizing(false);
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("pointerup", onPointerUp);
       resizeCleanupRef.current = null;
     };
     resizeCleanupRef.current?.();
     resizeCleanupRef.current = onPointerUp;
+    setIsResizing(true);
     updateRailWidth(event.clientX);
     window.addEventListener("pointermove", onPointerMove);
     window.addEventListener("pointerup", onPointerUp);
@@ -118,9 +150,11 @@ export function StudyShell() {
           </button>
         </aside>
       )}
+      {state.topic === null ? null : <TopicStrip topic={state.topic} />}
       {phase === "chat_only" ? (
-        <div className="mx-auto flex h-full min-h-0 w-full max-w-3xl">
+        <div className={`mx-auto flex min-h-0 w-full max-w-3xl ${contentHeight}`}>
           <ChatPanel
+            onActionChip={activateChip}
             onClearPinnedBlock={clearPinnedBlock}
             onSendMessage={sendMessage}
             pinnedBlock={pinnedBlock}
@@ -128,53 +162,54 @@ export function StudyShell() {
           />
         </div>
       ) : (
-        <motion.div
-          animate={{
-            gridTemplateColumns: `${railWidth}% 1rem minmax(0, 1fr)`,
-            opacity: 1,
-          }}
-          className="grid h-full min-h-0 overflow-hidden"
+        <div
+          className={`flex min-h-0 overflow-hidden transition-opacity duration-[450ms] ease-out ${contentHeight}`}
           data-animate={animateSplit ? "enter" : "none"}
-          initial={
-            openedWithBlocks.current
-              ? false
-              : {
-                  gridTemplateColumns: "100% 0rem minmax(0, 0fr)",
-                  opacity: 0.96,
-                }
-          }
           ref={layoutRef}
-          transition={{ duration: 0.45, ease: "easeOut" }}
+          style={{ opacity: railEntering ? 0.96 : 1 }}
         >
-          <ChatPanel
-            onClearPinnedBlock={clearPinnedBlock}
-            onSendMessage={sendMessage}
-            pinnedBlock={pinnedBlock}
-            state={state}
-          />
+          <div
+            className={`flex min-h-0 min-w-0 shrink-0 ${
+              isResizing ? "" : "transition-[width] duration-[450ms] ease-out"
+            }`}
+            style={{ width: railEntering ? "100%" : `${railWidth}%` }}
+          >
+            <ChatPanel
+              onActionChip={activateChip}
+              onClearPinnedBlock={clearPinnedBlock}
+              onSendMessage={sendMessage}
+              pinnedBlock={pinnedBlock}
+              state={state}
+            />
+          </div>
           <button
             aria-label="Resize chat rail"
-            className="cursor-col-resize bg-edge-faint transition-colors hover:bg-brand-line"
+            className="w-4 shrink-0 cursor-col-resize bg-edge-faint transition-colors hover:bg-brand-line"
             onPointerDown={startResize}
             role="separator"
             type="button"
           />
-          <div className="min-h-0 min-w-0 overflow-y-auto bg-bg">
+          <div className="min-h-0 min-w-0 flex-1 overflow-y-auto bg-bg">
             <Canvas
               blocks={state.blocks}
               interactions={state.interactions}
               onPinBlock={pinBlock}
               onSubmitInteraction={submitInteraction}
+              onAcceptPlan={acceptVisiblePlan}
             />
           </div>
-        </motion.div>
+        </div>
       )}
     </main>
   );
 }
 
 function readStoredRailWidth(): number {
-  const value = Number(window.localStorage.getItem(RAIL_STORAGE_KEY));
+  const stored = window.localStorage.getItem(RAIL_STORAGE_KEY);
+  if (stored === null || stored.trim() === "") {
+    return DEFAULT_RAIL_WIDTH;
+  }
+  const value = Number(stored);
   return Number.isFinite(value) ? clampRailWidth(value) : DEFAULT_RAIL_WIDTH;
 }
 

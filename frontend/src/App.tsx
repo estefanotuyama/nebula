@@ -3,10 +3,15 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 import { HomePage } from "@/pages/HomePage";
 import { StudyPage } from "@/pages/StudyPage";
+import { TopicPage } from "@/pages/TopicPage";
 
 function routeFor(pathname: string) {
-  const match = pathname.match(/^\/studies\/([^/]+)$/);
-  return match === null ? { name: "home" as const } : { name: "study" as const, studyId: match[1] };
+  const study = pathname.match(/^\/studies\/([^/]+)$/);
+  if (study !== null) {
+    return { name: "study" as const, studyId: study[1] };
+  }
+  const topic = pathname.match(/^\/topics\/([^/]+)$/);
+  return topic === null ? { name: "home" as const } : { name: "topic" as const, topicId: topic[1] };
 }
 
 export default function App() {
@@ -21,7 +26,9 @@ export default function App() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      {route.name === "study" ? <StudyPage studyId={route.studyId} /> : <HomePage />}
+      {route.name === "study" ? <StudyPage studyId={route.studyId} /> : null}
+      {route.name === "topic" ? <TopicPage topicId={route.topicId} /> : null}
+      {route.name === "home" ? <HomePage /> : null}
     </QueryClientProvider>
   );
 }

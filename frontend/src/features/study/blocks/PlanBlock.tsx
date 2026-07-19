@@ -1,19 +1,57 @@
+import { useState } from "react";
+
 import type { CanvasBlock } from "../types";
 import { optionalString, records } from "./payload";
 
 type PlanBlockProps = {
   block: CanvasBlock;
+  onAcceptPlan?: (planId: string, version: number) => Promise<void>;
 };
 
-export function PlanBlock({ block }: PlanBlockProps) {
+export function PlanBlock({ block, onAcceptPlan }: PlanBlockProps) {
+  const [isAccepting, setIsAccepting] = useState(false);
+  const [acceptError, setAcceptError] = useState<string | null>(null);
+  const planId = optionalString(block.payload, "plan_id");
+  const version = optionalNumber(block.payload, "version");
+  const canAccept = block.payload.status === "validated" && planId !== undefined && version !== undefined;
+
+  const accept = async () => {
+    if (!canAccept || onAcceptPlan === undefined || isAccepting) {
+      return;
+    }
+    setIsAccepting(true);
+    setAcceptError(null);
+    try {
+      await onAcceptPlan(planId, version);
+    } catch {
+      setAcceptError("The plan could not be accepted. Please try again.");
+    } finally {
+      setIsAccepting(false);
+    }
+  };
+
   return (
     <section className="rounded-lg border border-edge bg-surface px-5 py-4">
-      <p className="text-xs font-medium uppercase tracking-wide text-brand">
-        Learning plan
-      </p>
-      <h3 className="mt-2 font-heading text-2xl text-fg">
-        {optionalString(block.payload, "title")}
-      </h3>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p className="text-xs font-medium uppercase tracking-wide text-brand">
+            Learning plan
+          </p>
+          <h3 className="mt-2 font-heading text-2xl text-fg">
+            {optionalString(block.payload, "title")}
+          </h3>
+        </div>
+        {canAccept && onAcceptPlan !== undefined ? (
+          <button
+            className="rounded-md bg-brand px-3 py-2 text-sm font-medium text-bg-deep disabled:cursor-not-allowed disabled:opacity-60"
+            disabled={isAccepting}
+            onClick={() => void accept()}
+            type="button"
+          >
+            {isAccepting ? "Accepting…" : "Accept plan"}
+          </button>
+        ) : null}
+      </div>
       <ol className="mt-4 space-y-3">
         {records(block.payload.items).map((item, index) => (
           <li
@@ -29,7 +67,7 @@ export function PlanBlock({ block }: PlanBlockProps) {
                   {optionalString(item, "title")}
                 </h4>
                 <span className="text-xs text-fg-muted">
-                  {optionalString(item, "status")?.replace("_", " ")}
+                  {statusLabel(optionalString(item, "status"))}
                 </span>
               </div>
               <p className="mt-1 text-sm text-fg-secondary">
@@ -39,6 +77,44 @@ export function PlanBlock({ block }: PlanBlockProps) {
           </li>
         ))}
       </ol>
+      {records(block.payload.changes).length === 0 ? null : (
+        <section aria-label="What changed" className="mt-5 border-t border-edge pt-4">
+          <h4 className="text-sm font-medium text-fg">What changed</h4>
+          <ul className="mt-2 space-y-1 text-sm text-fg-secondary">
+            {records(block.payload.changes).map((change, index) => (
+              <li key={`${optionalString(change, "kind")}-${optionalString(change, "title")}-${index}`}>
+                {changeLabel(optionalString(change, "kind"))}: {optionalString(change, "title")}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {acceptError === null ? null : <p className="mt-3 text-sm text-warning" role="alert">{acceptError}</p>}
     </section>
   );
+}
+
+function optionalNumber(payload: Record<string, unknown>, key: string): number | undefined {
+  const value = payload[key];
+  return typeof value === "number" ? value : undefined;
+}
+
+function statusLabel(status: string | undefined): string {
+  if (status === "in_progress") {
+    return "In progress";
+  }
+  if (status === "covered") {
+    return "Covered";
+  }
+  return "Not started";
+}
+
+function changeLabel(kind: string | undefined): string {
+  if (kind === "added") {
+    return "Added";
+  }
+  if (kind === "removed") {
+    return "Removed";
+  }
+  return "Updated";
 }

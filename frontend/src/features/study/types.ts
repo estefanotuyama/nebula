@@ -100,6 +100,10 @@ export type TopicStripView = {
   id: string;
   name: string;
   goal: string;
+  current_plan_item_id: string | null;
+  current_item_title: string | null;
+  covered_item_count: number;
+  plan_item_count: number;
 };
 
 export type SourceStatusView = {
@@ -144,6 +148,70 @@ export type LibraryStudy = {
 export type LibraryResponse = {
   topics: LibraryTopic[];
   studies: LibraryStudy[];
+};
+
+export type PlanItemState = "not_started" | "in_progress" | "covered";
+
+export type TopicPlanItem = {
+  id: string;
+  item_key: string;
+  title: string;
+  objective: string;
+  prerequisites: string[];
+  page_ranges: { source_id: string; start_page: number; end_page: number }[];
+  state: PlanItemState;
+  study_id: string | null;
+};
+
+export type TopicPlan = {
+  id: string;
+  version: number;
+  title: string;
+  overview: string;
+  items: TopicPlanItem[];
+};
+
+export type TopicStudy = {
+  id: string;
+  title: string;
+  language: string;
+  plan_item_id: string | null;
+  last_activity_at: string;
+};
+
+export type TopicDashboard = {
+  id: string;
+  name: string;
+  goal: string;
+  accepted_plan: TopicPlan | null;
+  next_plan_item_id: string | null;
+  studies: TopicStudy[];
+};
+
+export type AdoptionReceipt = {
+  kind: "adoption_receipt";
+  plan_id: string;
+  version: number;
+  topic_id: string;
+  study_id: string;
+  plan_item_id: string | null;
+  event_seq: number;
+};
+
+export type LessonLaunch = {
+  kind: "lesson_launch";
+  topic_id: string;
+  study_id: string;
+  plan_item_id: string | null;
+  run_id: string;
+  route: string;
+};
+
+export type TopicStudyReceipt = {
+  kind: "topic_study_receipt";
+  topic_id: string;
+  study_id: string;
+  route: string;
 };
 
 export type MemoryUndoReceipt = {

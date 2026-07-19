@@ -2,13 +2,14 @@ import { useState, type FormEvent } from "react";
 
 import type { StudyStreamState } from "@/lib/stream/state";
 
-import type { CanvasBlock, SendMessageCommand } from "./types";
+import type { ActionChipView, CanvasBlock, SendMessageCommand } from "./types";
 
 type ChatPanelProps = {
   state: StudyStreamState;
   pinnedBlock: CanvasBlock | null;
   onClearPinnedBlock: () => void;
   onSendMessage: (command: SendMessageCommand) => Promise<void>;
+  onActionChip: (chip: ActionChipView) => Promise<void>;
 };
 
 export function ChatPanel({
@@ -16,6 +17,7 @@ export function ChatPanel({
   pinnedBlock,
   onClearPinnedBlock,
   onSendMessage,
+  onActionChip,
 }: ChatPanelProps) {
   const [content, setContent] = useState("");
   const [isSending, setIsSending] = useState(false);
@@ -66,6 +68,16 @@ export function ChatPanel({
         {state.active_run !== null && state.partial_chat === null ? (
           <p className="text-sm text-fg-muted">The Tutor is thinking…</p>
         ) : null}
+        {state.action_chips.map((chip) => (
+          <button
+            className="rounded-md border border-brand-line bg-brand-soft px-3 py-2 text-sm font-medium text-brand hover:bg-surface-2"
+            key={`${chip.kind}-${chip.target_id}`}
+            onClick={() => void onActionChip(chip)}
+            type="button"
+          >
+            {chip.label}
+          </button>
+        ))}
       </div>
       <form className="border-t border-edge p-4" onSubmit={submit}>
         {pinnedBlock === null ? null : (
@@ -84,6 +96,7 @@ export function ChatPanel({
         {sendError === null ? null : <p role="alert" className="mb-2 text-sm text-warning">{sendError}</p>}
         <label className="sr-only" htmlFor="study-message">Message the Tutor</label>
         <textarea
+          autoFocus={state.messages.length === 0}
           className="min-h-20 w-full resize-y rounded-md border border-edge bg-bg px-3 py-2 text-fg outline-none placeholder:text-fg-muted focus:border-brand-line"
           disabled={isSending}
           id="study-message"

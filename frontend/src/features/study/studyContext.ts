@@ -3,6 +3,7 @@ import { createContext, useContext } from "react";
 import type { StudyStreamState } from "@/lib/stream/state";
 
 import type {
+  AdoptionReceipt,
   CanvasBlock,
   SendMessageCommand,
   SubmitInteractionCommand,
@@ -22,6 +23,7 @@ export type StudyContextValue = {
   clearPinnedBlock: () => void;
   sendMessage: (command: SendMessageCommand) => Promise<void>;
   submitInteraction: (command: SubmitInteractionCommand) => Promise<void>;
+  acceptPlan: (planId: string, version: number) => Promise<AdoptionReceipt>;
   undoMemory: () => Promise<void>;
 };
 

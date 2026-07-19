@@ -30,6 +30,7 @@ type BlockRendererProps = {
   interaction?: InteractionProjection;
   onPinBlock?: (blockId: string) => void;
   onSubmitInteraction?: (command: SubmitInteractionCommand) => Promise<void>;
+  onAcceptPlan?: (planId: string, version: number) => Promise<void>;
 };
 
 const blockRenderers: Record<string, ComponentType<BlockRendererProps>> = {
@@ -60,6 +61,7 @@ export const BlockRenderer = memo(
     interaction,
     onPinBlock,
     onSubmitInteraction,
+    onAcceptPlan,
   }: BlockRendererProps) {
     if (block.status === "pending") {
       if (block.type === "illustration") {
@@ -114,6 +116,7 @@ export const BlockRenderer = memo(
           interaction={interaction}
           onPinBlock={onPinBlock}
           onSubmitInteraction={onSubmitInteraction}
+          onAcceptPlan={onAcceptPlan}
         />
       </div>
     );
@@ -124,5 +127,6 @@ export const BlockRenderer = memo(
     previous.interaction?.event_id === next.interaction?.event_id &&
     previous.interaction?.state === next.interaction?.state &&
     previous.onPinBlock === next.onPinBlock &&
-    previous.onSubmitInteraction === next.onSubmitInteraction,
+    previous.onSubmitInteraction === next.onSubmitInteraction &&
+    previous.onAcceptPlan === next.onAcceptPlan,
 );

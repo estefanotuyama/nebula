@@ -9,6 +9,10 @@ function bypassHtmlNavigation(request: IncomingMessage): string | undefined {
   return request.headers.accept?.includes("text/html") ? (request.url ?? "/") : undefined;
 }
 
+// Every top-level API prefix the backend mounts. The bypass keeps HTML document
+// navigations (e.g. an SPA reload of /studies/{id} or /topics/{id}) served by Vite.
+const apiPrefixes = ["/library", "/memory", "/plans", "/runs", "/studies", "/topics"];
+
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   resolve: {
@@ -17,9 +21,11 @@ export default defineConfig({
     },
   },
   server: {
-    proxy: {
-      "/library": { target: "http://localhost:8031", bypass: bypassHtmlNavigation },
-      "/studies": { target: "http://localhost:8031", bypass: bypassHtmlNavigation },
-    },
+    proxy: Object.fromEntries(
+      apiPrefixes.map((prefix) => [
+        prefix,
+        { target: "http://localhost:8031", bypass: bypassHtmlNavigation },
+      ]),
+    ),
   },
 });

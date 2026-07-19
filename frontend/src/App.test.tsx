@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 
-import type { StudyRestore } from "@/features/study/types";
+import type { StudyRestore, TopicDashboard } from "@/features/study/types";
 
 import App from "./App";
 import { server } from "./test/server";
@@ -38,6 +38,50 @@ const bootstrap: StudyRestore = {
   topic: null,
   sources: [],
   stream_cursor: 2,
+};
+
+const topicDashboard: TopicDashboard = {
+  id: "topic-1",
+  name: "Databases",
+  goal: "Understand transactions",
+  accepted_plan: {
+    id: "plan-1",
+    version: 1,
+    title: "Transaction foundations",
+    overview: "Build foundations before applying them.",
+    items: [
+      {
+        id: "item-1",
+        item_key: "foundation",
+        title: "Foundation",
+        objective: "Explain transaction boundaries.",
+        prerequisites: [],
+        page_ranges: [],
+        state: "in_progress",
+        study_id: "study-1",
+      },
+      {
+        id: "item-2",
+        item_key: "application",
+        title: "Application",
+        objective: "Apply transaction boundaries safely.",
+        prerequisites: ["foundation"],
+        page_ranges: [],
+        state: "not_started",
+        study_id: null,
+      },
+    ],
+  },
+  next_plan_item_id: "item-1",
+  studies: [
+    {
+      id: "study-1",
+      title: "Planning study",
+      language: "en",
+      plan_item_id: "item-1",
+      last_activity_at: "2026-07-19T12:00:00+00:00",
+    },
+  ],
 };
 
 test("creates a study from Home and opens the bootstrap shell", async () => {
@@ -193,3 +237,99 @@ test("shows an Undo toast for a durable memory update", async () => {
   await waitFor(() => expect(undoneEventId).toBe(41));
   expect(screen.queryByRole("button", { name: "Undo" })).not.toBeInTheDocument();
 });
+
+test("accepts a visible plan and opens its Topic dashboard", async () => {
+  let accepted: Record<string, unknown> | undefined;
+  const plannedBootstrap: StudyRestore = {
+    ...bootstrap,
+    blocks: [
+      {
+        id: "plan-block",
+        position: 0,
+        type: "plan",
+        revision: 1,
+        status: "active",
+        semantic_label: "Transaction foundations",
+        payload: {
+          plan_id: "plan-1",
+          version: 1,
+          status: "validated",
+          title: "Transaction foundations",
+          items: [
+            {
+              item_key: "foundation",
+              title: "Foundation",
+              objective: "Explain transaction boundaries.",
+              status: "not_started",
+            },
+          ],
+        },
+        source_refs: [],
+        degraded_from: null,
+      },
+    ],
+  };
+  server.use(
+    http.get("/studies/study-1/events", () => streamResponse()),
+    http.post("/plans/plan-1/accept", async ({ request }) => {
+      accepted = await request.json() as Record<string, unknown>;
+      return HttpResponse.json({
+        kind: "adoption_receipt",
+        plan_id: "plan-1",
+        version: 1,
+        topic_id: "topic-1",
+        study_id: "study-1",
+        plan_item_id: null,
+        event_seq: 2,
+      });
+    }),
+    http.get("/topics/topic-1", () => HttpResponse.json(topicDashboard)),
+  );
+  window.history.replaceState({ bootstrap: plannedBootstrap }, "", "/studies/study-1");
+  render(<App />);
+
+  fireEvent.click(await screen.findByRole("button", { name: "Accept plan" }));
+
+  await waitFor(() => expect(accepted).toEqual({ version: 1 }));
+  expect(await screen.findByRole("heading", { name: "Databases" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Continue: Foundation" })).toBeInTheDocument();
+});
+
+test("renders the durable topic strip and action chip after a Study reload", async () => {
+  const topicBootstrap: StudyRestore = {
+    ...bootstrap,
+    action_chips: [{ kind: "start_first_lesson", label: "Start first lesson", target_id: "topic-1" }],
+    topic: {
+      id: "topic-1",
+      name: "Databases",
+      goal: "Understand transactions",
+      current_plan_item_id: "item-1",
+      current_item_title: "Foundation",
+      covered_item_count: 0,
+      plan_item_count: 2,
+    },
+  };
+  server.use(
+    http.get("/studies/study-1/events", () => streamResponse()),
+    http.get("/topics/topic-1", () => HttpResponse.json(topicDashboard)),
+  );
+  window.history.replaceState({ bootstrap: topicBootstrap }, "", "/studies/study-1");
+  const firstRender = render(<App />);
+
+  expect(await screen.findByRole("button", { name: "Start first lesson" })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Open topic plan: Databases" }));
+  expect(await screen.findByLabelText("Topic plan")).toBeInTheDocument();
+  expect(await screen.findByRole("button", { name: "Open study" })).toBeInTheDocument();
+  firstRender.unmount();
+
+  window.history.replaceState({ bootstrap: topicBootstrap }, "", "/studies/study-1");
+  render(<App />);
+  expect(await screen.findByRole("button", { name: "Start first lesson" })).toBeInTheDocument();
+});
+
+function streamResponse(): HttpResponse<string> {
+  return new HttpResponse(
+    'event: heartbeat\ndata: {"protocol_version":2,"kind":"heartbeat","payload":{}}\n\n',
+    { headers: { "Content-Type": "text/event-stream" } },
+  );
+}

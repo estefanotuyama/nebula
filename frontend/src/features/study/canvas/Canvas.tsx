@@ -13,6 +13,7 @@ type CanvasProps = {
   interactions: InteractionProjection[];
   onPinBlock: (blockId: string) => void;
   onSubmitInteraction: (command: SubmitInteractionCommand) => Promise<void>;
+  onAcceptPlan: (planId: string, version: number) => Promise<void>;
 };
 
 export function Canvas({
@@ -20,6 +21,7 @@ export function Canvas({
   interactions,
   onPinBlock,
   onSubmitInteraction,
+  onAcceptPlan,
 }: CanvasProps) {
   const initialBlockRevisions = useRef(
     new Set(blocks.map((block) => `${block.id}-${block.revision}`)),
@@ -54,6 +56,7 @@ export function Canvas({
               )}
               onPinBlock={onPinBlock}
               onSubmitInteraction={onSubmitInteraction}
+              onAcceptPlan={onAcceptPlan}
             />
           </motion.div>
         </motion.div>
