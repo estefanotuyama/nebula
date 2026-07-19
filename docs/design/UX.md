@@ -1,0 +1,212 @@
+# Nebula v2 — UX & visual design (normative)
+
+**Status: normative.** This document is the design authority for every user-facing screen, the same role `docs/PROMPTING.md` plays for prompt surfaces. Implementation work orders point here; browser QA verifies against the checklists here. On conflict with existing code, this document wins. On conflict with `NEBULA_V2_SPEC.md` (interaction semantics, protocol, data), the spec wins — this document styles the spec's behavior, it never changes it.
+
+Defined 2026-07-19 by Estéfano + driver, screen by screen. Decisions are logged at the bottom.
+
+## 0. Design references and stance
+
+Two references, used for different things:
+
+- **Linear** — restraint. Monochrome chrome, hairline borders, dense quiet lists, icons over text buttons, one accent-weight action per view, nothing decorative. When in doubt, pick the quieter option.
+- **Claude (claude.ai)** — the composer pattern (one surface, actions docked inside) and the "serif is the voice" idea: serif for editorial moments, sans for all chrome.
+
+The test for every element: *would Linear ship this?* If it has a border it doesn't need, a color that isn't carrying meaning, or a text label where an icon is conventional, the answer is no.
+
+## 1. Design language
+
+### 1.1 Color: monochrome chrome, color only in content
+
+The single biggest change from the current build: **the periwinkle-blue brand accent is removed from all chrome.** Buttons, links, focus rings, selection states, chips, and highlights are monochrome (white/grey ramp). Color appears in exactly two places:
+
+1. **Canvas content** — the study accent ramps (mint, apricot, periwinkle, lilac, rose, gold, cyan) on canvas blocks, unchanged.
+2. **Semantic states** — `correct` (green) and `warning` (amber) for quiz results, errors, and failed states; `info` (soft blue) for content-level info callouts only, never chrome.
+
+Token changes in `globals.css` (values only — token *names* are frozen, this is the "v5 Monochrome" revision of the skin):
+
+| Token | New value | Note |
+| --- | --- | --- |
+| `--nebula-accent` | `#f6f7f9` (= `--fg`) | chrome accent is now white |
+| `--nebula-accent-strong` | `#ffffff` | |
+| `--nebula-accent-soft` | `rgba(246, 247, 249, 0.08)` | quiet tint for chips/hover |
+| `--nebula-accent-glow` | `rgba(246, 247, 249, 0.22)` | hairline emphasis |
+| `--info` | `#7aa5e0` (literal, decoupled from accent) | content-level info only |
+| `--info-soft` | `rgba(122, 165, 224, 0.14)` (literal) | |
+
+Everything else (surfaces, fg ramp, edges, correct/warning, study accents) is unchanged. `--color-ring` follows `--nebula-accent` and becomes a white focus ring — correct.
+
+Rule of thumb after this change: if an element is interactive chrome, its resting color is `fg-muted` or `fg-secondary`, its hover/active color is `fg`, and its emphasis mechanism is surface (`surface-2`) or the filled-white primary treatment — never hue.
+
+### 1.2 Typography
+
+- **Sans (`--font-ui`)** — all chrome: sidebar, buttons, chat messages, labels, lists, captions.
+- **Serif (`--font-editorial`)** — editorial moments only: the home greeting, the topic page title, canvas block headings (existing), and the study canvas empty-state title. Never in the sidebar, buttons, or chat.
+- **Newsreader must actually be bundled.** It is currently only a font-stack name falling through to Georgia. Add self-hosted Fontsource packages (`@fontsource/newsreader`, weights 400 and 500) imported in `globals.css`. No external font requests.
+- Scale: page titles serif 30–36px; section labels 11px uppercase tracked `fg-faint`; body/UI 14px; captions/metadata 12–13px `fg-muted`. Two weights only: 400 and 500.
+
+### 1.3 Controls
+
+- **Primary button** — filled `bg-fg text-bg-deep`, radius 8px, height 32px (36px for hero contexts), weight 500. **At most one per view.** Disabled: `bg-surface-3 text-fg-faint`.
+- **Secondary button** — hairline `border-edge`, `text-fg-secondary`, transparent bg; hover `bg-surface text-fg`.
+- **Ghost / icon button** — no border, no bg, `text-fg-muted`; hover `bg-surface-2 text-fg`. Icon buttons are 28×28px hit targets with 16px icons. **No boxes around lone icons** (the boxed `+` is exactly what we're removing).
+- **Destructive** — ghost; hover `text-warning`. Never a filled red button in this product.
+- **Icons** — `lucide-react` (new dependency; justification: replaces ad-hoc text glyphs `+`/`×`/"Delete"/"Close" with a consistent 16px outline set). Default 16px, `fg-muted` resting, `fg` on hover. Icon-only buttons keep their current `aria-label`s.
+- **Text buttons like "Delete", "Close", "×" are banned in chrome** — use icons with aria-labels (trash, x, plus, panel-left, chevron-right, arrow-up, paperclip/plus).
+- **Focus** — `focus-visible` only: 1px ring in `edge-strong` (the white accent ring via `--color-ring` is acceptable; no blue).
+
+### 1.4 Surfaces, borders, radius, motion
+
+- Elevation by surface steps (`bg` → `bg-elev` → `surface` → `surface-2`), not shadows. Shadows only on true overlays (flyout, overlay sidebar, toasts).
+- Borders: `edge-faint` for structure (card outlines, dividers), `edge` for interactive boundaries (composer), `edge-strong` for focus/drag states only.
+- Radius: 8px controls, 12px cards, 14px composer.
+- Motion: hover/color transitions 150ms ease-out; entrance = opacity + 2px rise, ≤250ms; **no layout morph animations** (the chat→split morph is removed, §7). Resting layout must never depend on an animation frame (established rule).
+
+### 1.5 UI copy
+
+- Sentence case everywhere. No terminal punctuation on labels/buttons. Verb-first buttons ("New study", "Start lesson"). No "please", no exclamation marks, no em-dashes in UI copy.
+- Empty states are invitations, one line, optionally + one action. Never "Nothing here yet."
+- Errors: what happened, then what to do, one sentence ("Your message could not be sent. Try again.").
+
+## 2. App frame (new)
+
+Every screen renders inside an `AppShell`: a left **sidebar** plus the page content. This replaces the current shell-less pages and absorbs the library UI from Home.
+
+### 2.1 Sidebar anatomy (top to bottom)
+
+Width 240px, `bg-bg-elev`, right hairline `edge-faint`, internal padding 12px, sans throughout.
+
+1. **Header row** — wordmark `Nebula` (serif, 16px, `fg`), clickable → `/` (this *is* the Home button; no other Home affordance exists anywhere). Right: collapse icon button (panel-left icon, ghost).
+2. **New study** — one row: plus icon + "New study", `text-fg`, weight 500, hover `bg-surface-2`. Navigates to `/` and focuses the composer. The only elevated-treatment item in the rail; still monochrome.
+3. **Recents** — section label, then up to 12 studies from `GET /library` ordered by `last_activity_at` desc. Row: 13px, `text-fg-muted`, single line truncated, radius 7px. Hover: `bg-surface-2 text-fg` + trash icon fades in at right. Active route: `bg-surface-2 text-fg` persistent. Click → `/studies/{id}`.
+4. **Topics** — same row pattern → `/topics/{id}`. Hover-trash likewise.
+
+Empty states: Recents empty → one caption line "Your studies will appear here" under the label. Topics empty → section hidden entirely.
+
+**Delete** = hover trash icon, one click, immediate delete + the existing bottom-right **undo toast** (8s, unchanged behavior, restyled per §1). No confirmation dialogs. The delete/undo/restore logic moves from `HomePage` to the shell level since the sidebar is app-wide.
+
+### 2.2 Sidebar behavior by route
+
+- **Home, Topic** — docked: sidebar occupies layout width, content flows beside it. Collapsing hides it completely; a ghost panel-left toggle stays fixed top-left of the viewport. Collapsed state persists (`localStorage: nebula.sidebar.collapsed`).
+- **Study** — never docked (the canvas needs the width). The study top bar's toggle opens the sidebar as an **overlay**: fixed left, full height, `shadow-lg`, above content. Click-outside or Esc closes it. Same component, same contents.
+
+## 3. Shared component: Composer
+
+One component (`components/Composer.tsx`), used on Home and in the study chat rail. Replaces both current input clusters (Home's input+`+`+Begin row; ChatPanel's textarea+"Attach source"+"Send").
+
+Anatomy, one bordered surface (`bg-surface`, `border-edge`, radius 14px, padding 12px):
+
+1. **Chip row** (only when chips exist) — small pills (`bg-surface-2`, radius full, 12px text):
+   - Pending attachment (Home): file icon + filename + x icon to remove.
+   - Source status (Study): "Preparing {file}…" (`fg-muted`) / "{file} · {n} pages ready" (`fg`) / "{file} could not be read" (`text-warning`). Monochrome — no blue ready-state.
+   - Pinned block reference (Study): "Referencing: {label}" + x icon. Quiet tint `bg-surface-2`, not accent-soft.
+2. **Textarea** — transparent, borderless, auto-growing 1→8 lines, placeholder `fg-muted`. Enter submits; Shift+Enter inserts newline. Autofocus per current rules (Home always; Study when no messages).
+3. **Action row** — left: attach = ghost plus icon button, **no box**; opens the same file input (.pdf/.pptx). Right: send = 28px filled button (`bg-fg`, arrow-up icon in `bg-deep`), disabled (`bg-surface-3 text-fg-faint`) until content is non-empty or (Home) a file is attached. Busy: disabled + subtle pulse; no text swap.
+
+Errors render as one `text-warning` line below the composer (`role="alert"`).
+
+Placeholders: Home "Ask a question or name a topic". Study "Ask a question or continue the lesson".
+
+## 4. Screen: Home
+
+Purpose: start a study. Nothing else.
+
+- AppShell with docked sidebar. Main area contains **only** the greeting and the composer, horizontally centered, vertically centered at ~45% viewport height.
+- Greeting: serif, 32–36px, `fg`, centered: **"What would you like to learn?"**
+- Composer below (max-width 576px, full-width within), 20–24px gap.
+- The library section is deleted from this page (it lives in the sidebar). The undo toast remains (shell-level).
+- Create-study error: one warning line under the composer.
+- No suggestion chips, no secondary content. If the page feels empty, that is the design.
+
+QA checklist: greeting copy exact; Enter submits, Shift+Enter newline; attach → chip appears in composer with working remove; send disabled when empty and no file; success navigates to the study with bootstrap state; sidebar shows the new study in Recents on return.
+
+## 5. Screen: Topic (dashboard)
+
+Purpose: everything about one topic at a glance — Linear project-overview pattern. Replaces the current single-column page. No "Home" button (sidebar wordmark covers it).
+
+Layout: AppShell docked; content `max-w-5xl` centered, `px-8 py-10`.
+
+1. **Header** — left: "Topic" kicker removed (redundant); topic name serif 30–34px; goal line below, `fg-secondary`, max 2 lines. Right (top-aligned): secondary button "New study"; **primary** button "Continue: {next item title}" only when an accepted plan has a next item (this is the view's one primary; truncate the title to keep the button ≤ ~28ch).
+2. **Progress strip** — only when an accepted plan exists: 2px bar full-width (`bg-surface-3` track, `bg-fg` fill = covered/total) with right-aligned caption "{covered} of {total} covered" (13px `fg-muted`).
+3. **Content grid** — `grid-cols-[5fr_3fr]` gap 16px, stacking to one column under `lg`:
+   - **Learning plan card** (left) — card = `bg-surface`, `border-edge-faint`, radius 12px. Card header: label "Learning plan" (11px uppercase `fg-faint`), plan title (14px `fg`, 500), overview (13px `fg-muted`, 2-line clamp). Below, plan item rows separated by `edge-faint` hairlines; each row: **status icon** + title (14px `fg`) + objective (13px `fg-muted`, 1-line truncate) + chevron-right on hover. Whole row clickable: has study → open it; else → start lesson. The next item carries a small "Next" tag (11px, `bg-surface-2 text-fg-muted`, radius full). Busy row: `fg-muted` "Starting…" caption; row-level errors as one warning line under the card.
+   - **Studies card** (right) — header: label "Studies" + count. Rows: title (14px `fg`) + "Last active {date}" (12px `fg-muted`), hairline-separated, hover `bg-surface-2` + chevron. Empty: "No studies yet."
+4. **Status icons** (monochrome, 14px, used here and in the plan flyout): not started = outline circle (`edge-strong`); in progress = half-filled circle (`fg`); covered = filled circle with check (`fg-muted` fill, `bg-deep` check).
+5. **No plan yet** — the plan card renders an invitation instead of rows: "No plan yet" (14px `fg`, 500) + "Start a study to shape this topic's learning path." + secondary button "Start a study" (existing create-topic-study mutation).
+
+Loading: 3 skeleton rows per card (`bg-surface-2` pulse). Error: quiet inline warning line, page never blanks.
+
+QA checklist: primary button appears only with a next item and launches/opens correctly; progress bar math matches coverage; plan rows route correctly for both started and unstarted items; empty-plan invitation works; delete of this topic from the sidebar while on the page navigates home.
+
+## 6. Plan flyout (study screen companion)
+
+The existing right-side flyout (`TopicStrip` aside) is kept, restyled: opened from the study top bar (§7). Width `max-w-md`, `bg-bg-elev`, left hairline, `shadow-lg`. Header: topic name (serif 20px) + x icon button. First row: "Open topic dashboard" as a quiet link row (`fg-secondary` + arrow-up-right icon, hover `fg`). Plan items: same status icons + title rows as §5, current item marked with the "Next" tag treatment (`bg-surface-2`), **not** an accent tint. "Open study" links become chevron rows. Esc and click-outside close it.
+
+## 7. Screen: Study
+
+Purpose: the product. Canvas is the star; chat is the companion rail.
+
+### 7.1 Structure
+
+```
+┌──────────────────────────────────────────────┐
+│ top bar (h-12)                               │
+├──────────────────────────────┬─┬─────────────┤
+│                              │ │             │
+│  CANVAS (flex-1, left)       │d│ CHAT RAIL   │
+│  blocks column, max-w-3xl    │i│ (right,     │
+│  centered, scrolls           │v│ 25–50%,     │
+│                              │ │ persisted)  │
+│                              │ │ composer ⌄  │
+└──────────────────────────────┴─┴─────────────┘
+```
+
+- **Canvas left, chat right** (swapped from current). The rail width preference keeps its storage key and 25–50% clamp, now applied to the right rail.
+- **The two-phase `chat_only` → `split` morph is removed.** The study screen always renders the split layout; before any blocks exist the canvas shows its empty state (§7.4). `StudyPhase`/`data-phase` and the entrance-width animation machinery go away.
+- **Divider** — 1px visual line (`edge-faint`), 8px invisible hit area, `cursor-col-resize`; hover/drag: line becomes `edge-strong`. (Currently a 16px bar — too heavy.)
+
+### 7.2 Top bar
+
+Height 48px, `bg-bg`, bottom hairline `edge-faint`, px-16px. Replaces both the TopicStrip banner and the in-rail "TUTOR / {title}" header.
+
+- Left: sidebar toggle (ghost panel-left icon) + breadcrumb: topic name (`fg-muted`, hover `fg`, → topic page) + `/` separator (`fg-ghost`) + study title (`fg`, 14px, 500, truncate). Standalone study: title only.
+- Right: coverage caption "{covered}/{total} covered" (13px `fg-muted`) — **rendered only when the topic has an accepted plan with items** (`plan_item_count > 0`; "0/0 covered" must never appear). Clicking it opens the plan flyout. When there is no plan but there is a topic, a ghost list icon opens the flyout instead.
+
+### 7.3 Chat rail
+
+`bg-bg-elev`, no internal header. Top-to-bottom: messages scroll region → composer.
+
+- **User messages** — right-aligned bubble, `bg-surface-2`, radius 12px, max-width 85%.
+- **Tutor messages** — no bubble, plain `fg-secondary` text, `whitespace-pre-wrap`, max-width 92%. One voice needs no avatar and no label.
+- **Thinking state** — "Thinking…" 13px `fg-muted` with a gentle opacity pulse (CSS), shown while a run is active with no partial text.
+- **Action chips** — monochrome: `border-edge bg-surface text-fg`, hover `bg-surface-2`. No accent tint.
+- **Composer** — shared component (§3). The separate source-chip strip above the form is removed; source and pinned-reference chips live in the composer chip row.
+
+### 7.4 Canvas
+
+- Blocks column `max-w-3xl` centered, `px-8 py-10`, `bg-bg`. Block entrance stays CSS-driven (fade + rise ≤250ms).
+- **Empty state** (no blocks yet), centered vertically: study title (serif, 24px, `fg`) + one caption (14px `fg-muted`):
+  - Run active (e.g. a lesson launched from the topic page): "Your tutor is preparing the lesson…" with the same quiet pulse.
+  - No run: "Send a message to begin. The canvas fills as the lesson unfolds."
+  - If a source is still parsing, append its status chip beneath the caption.
+  This is what fixes the "thrown into an empty screen" feeling: the user sees the stage and knows what will happen. Lessons launched from a topic already auto-start their first run (backend behavior, unchanged) — the empty state's active-run variant covers the TTFT window.
+- Toasts (memory undo bottom-right, compaction notice top-center) keep their placements; links inside them are `fg` underlined on hover, not accent-colored.
+
+QA checklist: fresh lesson from topic → split layout immediately, "preparing" state, first blocks stream into the left canvas; free study → "send a message" state; rail resize persists across reload; breadcrumb routes; coverage caption absent on plan-less studies; flyout opens from coverage; mid-composition reload still recovers (existing seam behavior, untouched); pinned-block chip appears in composer and clears.
+
+## 8. States and feedback (all screens)
+
+- **Loading** — skeleton rows/shapes (`bg-surface-2`, pulse), never bare "Loading…" text on Home/Topic/sidebar. Study initial load may keep a minimal quiet text state (it is sub-second locally).
+- **Errors** — inline, quiet, one warning line near the failed thing. The page never blanks; retry is a normal control.
+- **Empty** — one invitation line (+ one action where natural). Defined per surface above.
+- **Keyboard** — Enter/Shift+Enter in composers; Esc closes flyout and overlay sidebar; focus-visible rings per §1.3. Existing aria-labels are kept wherever the element survives.
+- **Small screens** — out of scope for this pass. Do not regress current behavior; the sidebar simply defaults to collapsed/overlay under `lg`.
+
+## 9. Decision log
+
+- 2026-07-19 — **Monochrome chrome.** Periwinkle accent removed from all chrome; accent tokens revalued to the white ramp; `--info` decoupled (content-only blue). Color = canvas content + semantic states only. (Linear reference; user judgment call: "blue feels off, maybe just white".)
+- 2026-07-19 — **Library moves to a collapsible sidebar** (wordmark = home, New study, Recents, Topics, hover-trash + undo toast). Home becomes greeting + composer only.
+- 2026-07-19 — **Unified composer** shared by Home and Study; boxed buttons and text buttons ("Begin", "Attach source", "Send") replaced by in-surface icon actions.
+- 2026-07-19 — **Home greeting copy: "What would you like to learn?"** ("understand" was argued as the more differentiated word and declined in favor of the plainer question; revisit only if the copy round for the public site reopens it.)
+- 2026-07-19 — **Topic page becomes a dashboard** (Linear project-overview pattern): header + progress strip + plan card with monochrome status icons + studies card. "Home"/"lost buttons" removed in favor of the sidebar.
+- 2026-07-19 — **Study layout: canvas left, chat right; always split.** The chat-only→split morph is deleted; a canvas empty state ("preparing" / "send a message") replaces it. Top bar with breadcrumb + coverage replaces TopicStrip banner and in-rail header; "0/0 covered" banned.
+- 2026-07-19 — **Newsreader bundled via Fontsource; lucide-react adopted** for icons (both new deps, justified in §1).
