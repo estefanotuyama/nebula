@@ -59,6 +59,7 @@ TerminalMode = Literal["completed", "failed", "cancelled", "interrupted"]
 class RunFollowups:
     run_ids: tuple[UUID, ...] = ()
     job_ids: tuple[UUID, ...] = ()
+    compact_study_id: UUID | None = None
 
 
 class LifecycleCanvasPatchService:
@@ -293,6 +294,7 @@ class RunLifecycle:
             return RunFollowups(
                 run_ids=(*result.start_run_ids, *_started_runs(promoted)),
                 job_ids=result.launched_job_ids,
+                compact_study_id=context.study_id,
             )
         except asyncio.CancelledError:
             raise

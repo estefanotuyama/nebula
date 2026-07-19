@@ -2,7 +2,9 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, File, Form, Request, UploadFile, status
+from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.database import get_db
 from app.core.dependencies import current_user
 from app.core.exceptions import BadRequestError
 from app.core.models import User
@@ -14,10 +16,12 @@ from app.runs.schemas import (
     SubmitInteractionCommand,
 )
 from app.sources.schemas import SourceUploadReceipt
-from app.studies.schemas import StudyRestore
+from app.studies.schemas import SoftDeleteReceipt, StudyRestore
+from app.studies.service import set_study_deleted
 
 router = APIRouter(prefix="/studies", tags=["studies"])
 CurrentUser = Annotated[User, Depends(current_user)]
+DatabaseSession = Annotated[AsyncSession, Depends(get_db)]
 
 
 def _runtime(request: Request) -> RunRuntime:
@@ -91,6 +95,18 @@ async def send_message(
         study_id=study_id,
         command=command,
     )
+
+
+@router.delete("/{study_id}", response_model=SoftDeleteReceipt)
+async def delete_study(user: CurrentUser, session: DatabaseSession, study_id: UUID) -> SoftDeleteReceipt:
+    await set_study_deleted(session=session, user_id=user.id, study_id=study_id, deleted=True)
+    return SoftDeleteReceipt(id=study_id, deleted=True)
+
+
+@router.post("/{study_id}/restore", response_model=SoftDeleteReceipt)
+async def undelete_study(user: CurrentUser, session: DatabaseSession, study_id: UUID) -> SoftDeleteReceipt:
+    await set_study_deleted(session=session, user_id=user.id, study_id=study_id, deleted=False)
+    return SoftDeleteReceipt(id=study_id, deleted=False)
 
 
 @router.post("/{study_id}/interactions", response_model=InteractionReceipt)

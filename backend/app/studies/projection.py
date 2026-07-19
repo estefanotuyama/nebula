@@ -147,7 +147,12 @@ async def build_study_projection(
         interaction_signals=interaction_signals,
         pinned_block=pinned_block,
     )
-    selected_turns = await _recent_turns(session, study_id=study.id, run_seq=run.run_seq)
+    selected_turns = await _recent_turns(
+        session,
+        study_id=study.id,
+        run_seq=run.run_seq,
+        summary_through_run_seq=study.summary_through_run_seq,
+    )
     projection = _projection_from_parts(
         snapshot=snapshot,
         system_prompt=system_prompt,
@@ -330,11 +335,42 @@ async def _source_manifest(session: AsyncSession, study: Study) -> tuple[SourceM
     )
 
 
+async def recent_tail_run_tokens(
+    session: AsyncSession,
+    *,
+    study_id: UUID,
+    summary_through_run_seq: int | None,
+) -> tuple[tuple[int, int], ...]:
+    """Return (run_seq, token estimate) per completed post-summary run, oldest first.
+
+    §4.5 compaction trigger: the projection tail is what actually grows, so its own
+    character-based estimate — not whole-run provider usage — is the trigger signal.
+    """
+    rows = (
+        await session.execute(
+            select(Run.run_seq, Run.model_messages, Run.schema_version)
+            .where(
+                Run.study_id == study_id,
+                Run.run_seq > (summary_through_run_seq or 0),
+                Run.status == "completed",
+            )
+            .order_by(Run.run_seq)
+        )
+    ).all()
+    estimates: list[tuple[int, int]] = []
+    for seq, payload, schema_version in rows:
+        if schema_version != 1:
+            raise RuntimeError(f"Unsupported run model_messages schema version: {schema_version}")
+        estimates.append((cast(int, seq), _estimate_tokens(json.dumps(payload, separators=(",", ":")))))
+    return tuple(estimates)
+
+
 async def _recent_turns(
     session: AsyncSession,
     *,
     study_id: UUID,
     run_seq: int,
+    summary_through_run_seq: int | None,
 ) -> list[list[dict[str, object]]]:
     rows = (
         await session.execute(
@@ -342,6 +378,7 @@ async def _recent_turns(
             .where(
                 Run.study_id == study_id,
                 Run.run_seq < run_seq,
+                Run.run_seq > (summary_through_run_seq or 0),
                 Run.status == "completed",
             )
             .order_by(Run.run_seq.desc())

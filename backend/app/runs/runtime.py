@@ -24,6 +24,12 @@ from app.runs.tasks import RunControl, TaskRegistry
 from app.sources.ingestion import SourceIngestionService
 from app.sources.schemas import SourceUploadReceipt
 from app.sources.storage import AssetStorage
+from app.studies.compaction import (
+    CompactionService,
+    CompactorExecutor,
+    FakeCompactorExecutor,
+    PydanticCompactorExecutor,
+)
 from app.studies.schemas import StudyRestore
 from app.studies.service import ensure_study_access, get_study_restore
 
@@ -36,6 +42,7 @@ class RunRuntime:
         settings: Settings,
         executor: RunExecutor | None = None,
         illustration_executor: IllustrationExecutor | None = None,
+        compactor_executor: CompactorExecutor | None = None,
         event_bus: InMemoryStudyEventBus | None = None,
         live_chat: LiveChatHub | None = None,
     ) -> None:
@@ -56,6 +63,12 @@ class RunRuntime:
             session_factory=session_factory,
             wake_channel=self.event_bus,
             executor=illustration_executor or _configured_illustration_executor(settings),
+        )
+        self.compaction = CompactionService(
+            session_factory=session_factory,
+            wake_channel=self.event_bus,
+            executor=compactor_executor or _configured_compactor_executor(settings),
+            threshold=settings.compaction_token_threshold,
         )
         self.source_ingestion = SourceIngestionService(
             session_factory=session_factory,
@@ -247,6 +260,8 @@ class RunRuntime:
             self.tasks.start(next_run_id)
         for job_id in followups.job_ids:
             self.jobs.start(job_id)
+        if followups.compact_study_id is not None:
+            await self.compaction.maybe_compact(followups.compact_study_id)
 
     async def _execute_job(self, job_id: UUID, control: RunControl) -> None:
         await self.illustrations.run_job(job_id, control)
@@ -266,6 +281,12 @@ def _configured_executor(settings: Settings) -> RunExecutor:
     if settings.fake_model:
         return FakeRunExecutor(delay_seconds=settings.fake_model_delta_delay_seconds)
     return PydanticRunExecutor(settings=settings)
+
+
+def _configured_compactor_executor(settings: Settings) -> CompactorExecutor:
+    if settings.fake_model:
+        return FakeCompactorExecutor()
+    return PydanticCompactorExecutor(settings=settings)
 
 
 def _configured_illustration_executor(settings: Settings) -> IllustrationExecutor:

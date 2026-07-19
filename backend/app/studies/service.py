@@ -1,3 +1,4 @@
+from datetime import UTC, datetime
 from typing import Literal, cast
 from uuid import UUID
 
@@ -44,6 +45,22 @@ async def ensure_study_access(
         )
     if exists is None:
         raise NotFoundError("Study", str(study_id))
+
+
+async def set_study_deleted(
+    *,
+    session: AsyncSession,
+    user_id: UUID,
+    study_id: UUID,
+    deleted: bool,
+) -> None:
+    # §4.6 soft delete is shallow: only the target row's deleted_at moves; children are never cascaded.
+    study = await session.scalar(
+        select(Study).where(Study.id == study_id, Study.user_id == user_id).with_for_update()
+    )
+    if study is None:
+        raise NotFoundError("Study", str(study_id))
+    study.deleted_at = datetime.now(UTC) if deleted else None
 
 
 async def get_study_restore(

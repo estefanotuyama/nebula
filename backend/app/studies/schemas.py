@@ -100,3 +100,8 @@ class StudyRestore(Schema):
     topic: TopicStripView | None
     sources: tuple[SourceStatusView, ...]
     stream_cursor: int = Field(ge=0)
+
+
+class SoftDeleteReceipt(Schema):
+    id: UUID
+    deleted: bool
