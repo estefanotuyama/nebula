@@ -5,6 +5,7 @@ import type {
   LibraryResponse,
   MemoryUndoReceipt,
   SendMessageCommand,
+  SourceUploadReceipt,
   StudyRestore,
   SubmitInteractionCommand,
   TopicDashboard,
@@ -20,9 +21,24 @@ async function requestJson<T>(input: RequestInfo | URL, init?: RequestInit): Pro
     },
   });
   if (!response.ok) {
-    throw new Error(`Request failed with ${response.status}`);
+    throw new Error(await problemMessage(response));
   }
   return (await response.json()) as T;
+}
+
+async function problemMessage(response: Response): Promise<string> {
+  try {
+    const body: unknown = await response.json();
+    if (body && typeof body === "object" && "message" in body) {
+      const message = (body as { message: unknown }).message;
+      if (typeof message === "string") {
+        return message;
+      }
+    }
+  } catch {
+    // fall through to the status-only message
+  }
+  return `Request failed with ${response.status}`;
 }
 
 export function getLibrary(): Promise<LibraryResponse> {
@@ -65,10 +81,24 @@ export function createTopicStudy(topicId: string, clientRequestId: string): Prom
   });
 }
 
-export function createStudy(message: string): Promise<StudyRestore> {
+export function createStudy(message: string, file?: File | null): Promise<StudyRestore> {
   const formData = new FormData();
-  formData.append("message", message);
+  if (message.trim() !== "") {
+    formData.append("message", message);
+  }
+  if (file) {
+    formData.append("file", file);
+  }
   return requestJson<StudyRestore>("/studies", {
+    method: "POST",
+    body: formData,
+  });
+}
+
+export function attachStudySource(studyId: string, file: File): Promise<SourceUploadReceipt> {
+  const formData = new FormData();
+  formData.append("file", file);
+  return requestJson<SourceUploadReceipt>(`/studies/${studyId}/sources`, {
     method: "POST",
     body: formData,
   });

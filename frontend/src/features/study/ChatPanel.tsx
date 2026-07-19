@@ -1,8 +1,33 @@
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 
+import { attachStudySource } from "@/lib/api";
 import type { StudyStreamState } from "@/lib/stream/state";
 
-import type { ActionChipView, CanvasBlock, SendMessageCommand } from "./types";
+import type { ActionChipView, CanvasBlock, SendMessageCommand, SourceStatusView } from "./types";
+
+function sourceLabel(source: SourceStatusView): string {
+  switch (source.status) {
+    case "uploaded":
+    case "parsing":
+      return `Preparing ${source.filename}…`;
+    case "ready":
+      return source.page_count === null
+        ? `${source.filename} · ready`
+        : `${source.filename} · ${source.page_count} pages ready`;
+    case "failed":
+      return `${source.filename} could not be read`;
+  }
+}
+
+function sourceChipClass(status: SourceStatusView["status"]): string {
+  if (status === "ready") {
+    return "border-brand-line bg-brand-soft text-brand";
+  }
+  if (status === "failed") {
+    return "border-edge bg-surface text-warning";
+  }
+  return "border-edge bg-surface text-fg-muted";
+}
 
 type ChatPanelProps = {
   state: StudyStreamState;
@@ -22,6 +47,27 @@ export function ChatPanel({
   const [content, setContent] = useState("");
   const [isSending, setIsSending] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
+  const [attachError, setAttachError] = useState<string | null>(null);
+  const [isAttaching, setIsAttaching] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
+
+  const attach = async (file: File | undefined) => {
+    if (fileInput.current) {
+      fileInput.current.value = "";
+    }
+    if (!file || isAttaching) {
+      return;
+    }
+    setIsAttaching(true);
+    setAttachError(null);
+    try {
+      await attachStudySource(state.id, file);
+    } catch (error) {
+      setAttachError(error instanceof Error ? error.message : "The source could not be attached.");
+    } finally {
+      setIsAttaching(false);
+    }
+  };
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -79,6 +125,18 @@ export function ChatPanel({
           </button>
         ))}
       </div>
+      {state.sources.length === 0 ? null : (
+        <ul aria-label="Attached sources" className="flex flex-wrap gap-2 border-t border-edge px-4 pt-3">
+          {state.sources.map((source) => (
+            <li
+              className={`rounded-full border px-3 py-1 text-xs ${sourceChipClass(source.status)}`}
+              key={source.id}
+            >
+              {sourceLabel(source)}
+            </li>
+          ))}
+        </ul>
+      )}
       <form className="border-t border-edge p-4" onSubmit={submit}>
         {pinnedBlock === null ? null : (
           <div className="mb-3 flex items-center justify-between gap-3 rounded-md bg-brand-soft px-3 py-2 text-sm text-fg-secondary">
@@ -94,6 +152,7 @@ export function ChatPanel({
           </div>
         )}
         {sendError === null ? null : <p role="alert" className="mb-2 text-sm text-warning">{sendError}</p>}
+        {attachError === null ? null : <p role="alert" className="mb-2 text-sm text-warning">{attachError}</p>}
         <label className="sr-only" htmlFor="study-message">Message the Tutor</label>
         <textarea
           autoFocus={state.messages.length === 0}
@@ -104,7 +163,24 @@ export function ChatPanel({
           placeholder="Ask a question or continue the lesson…"
           value={content}
         />
-        <div className="mt-2 flex justify-end">
+        <div className="mt-2 flex items-center justify-between">
+          <input
+            accept=".pdf,.pptx,application/pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation"
+            aria-label="Attach a slide deck or PDF"
+            className="hidden"
+            onChange={(event) => void attach(event.target.files?.[0])}
+            ref={fileInput}
+            type="file"
+          />
+          <button
+            aria-label="Attach a source"
+            className="rounded-md border border-edge px-3 py-2 text-sm text-fg-muted hover:text-fg disabled:cursor-not-allowed disabled:opacity-60"
+            disabled={isAttaching}
+            onClick={() => fileInput.current?.click()}
+            type="button"
+          >
+            {isAttaching ? "Attaching…" : "Attach source"}
+          </button>
           <button
             className="rounded-md bg-brand px-4 py-2 text-sm font-medium text-brand-fg disabled:cursor-not-allowed disabled:opacity-60"
             disabled={isSending || !content.trim()}

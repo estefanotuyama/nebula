@@ -114,6 +114,13 @@ export type SourceStatusView = {
   page_count: number | null;
 };
 
+export type SourceUploadReceipt = {
+  source_id: string;
+  study_id: string;
+  filename: string;
+  status: "uploaded" | "parsing" | "ready" | "failed";
+};
+
 export type StudyRestore = {
   id: string;
   title: string;

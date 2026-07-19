@@ -3,6 +3,7 @@ import type {
   InteractionProjection,
   JsonRecord,
   RunView,
+  SourceStatusView,
   StudyMessage,
   StudyRestore,
 } from "@/features/study/types";
@@ -67,6 +68,8 @@ function applyPayload(state: StudyStreamState, event: StudyStreamEvent): StudySt
       return applyInteractionRecorded(state, event.payload);
     case "study.updated":
       return applyStudyUpdate(state, event.payload);
+    case "source.status":
+      return applySourceStatus(state, event.payload);
     case "stream.reset":
       throw new Error("stream reset requires a fresh restore");
     case "error":
@@ -76,7 +79,6 @@ function applyPayload(state: StudyStreamState, event: StudyStreamEvent): StudySt
     case "coverage.updated":
     case "memory.updated":
     case "study.compacted":
-    case "source.status":
     case "topic.updated":
       return state;
   }
@@ -233,6 +235,29 @@ function applyCanvasJob(state: StudyStreamState, payload: JsonRecord): StudyStre
 function applyStudyUpdate(state: StudyStreamState, payload: JsonRecord): StudyStreamState {
   const title = optionalString(payload, "title");
   return title === undefined ? state : { ...state, title };
+}
+
+function applySourceStatus(state: StudyStreamState, payload: JsonRecord): StudyStreamState {
+  const source: SourceStatusView = {
+    id: requiredString(payload, "source_id"),
+    filename: requiredString(payload, "filename"),
+    status: requiredSourceStatus(payload, "status"),
+    error_code: optionalString(payload, "error_code") ?? null,
+    page_count: optionalNumber(payload, "page_count") ?? null,
+  };
+  const known = state.sources.some((current) => current.id === source.id);
+  const sources = known
+    ? state.sources.map((current) => (current.id === source.id ? source : current))
+    : [...state.sources, source];
+  return { ...state, sources };
+}
+
+function requiredSourceStatus(payload: JsonRecord, key: string): SourceStatusView["status"] {
+  const value = requiredString(payload, key);
+  if (value === "uploaded" || value === "parsing" || value === "ready" || value === "failed") {
+    return value;
+  }
+  throw new Error("invalid source status");
 }
 
 function interactionFromPayload(payload: JsonRecord): InteractionProjection {

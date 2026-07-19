@@ -106,6 +106,37 @@ test("replaces only the synced run's partial chat and appends contiguous deltas"
   });
 });
 
+test("upserts sources as source.status events arrive", () => {
+  let state = createStudyStreamState(restore(0));
+
+  const uploaded = applyEvent(state, {
+    protocol_version: 2,
+    event_seq: 1,
+    kind: "source.status",
+    payload: { source_id: "src-1", filename: "deck.pptx", status: "parsing", error_code: null, page_count: null },
+  } as StudyStreamEvent);
+  expect(uploaded.status).toBe("applied");
+  state = uploaded.state;
+  expect(state.sources).toHaveLength(1);
+  expect(state.sources[0]?.status).toBe("parsing");
+
+  const ready = applyEvent(state, {
+    protocol_version: 2,
+    event_seq: 2,
+    kind: "source.status",
+    payload: { source_id: "src-1", filename: "deck.pptx", status: "ready", error_code: null, page_count: 3 },
+  } as StudyStreamEvent);
+  state = ready.state;
+  expect(state.sources).toHaveLength(1);
+  expect(state.sources[0]).toEqual({
+    id: "src-1",
+    filename: "deck.pptx",
+    status: "ready",
+    error_code: null,
+    page_count: 3,
+  });
+});
+
 test("applies the golden interaction projection only at its current block revision", () => {
   const golden = fixture("interaction.json");
   const initial = restore(golden.initial_cursor);
