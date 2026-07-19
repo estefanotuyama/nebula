@@ -4,12 +4,12 @@ from pytest import MonkeyPatch
 from app.core.config import ModelRole, Settings
 
 
-class TestSettings(Settings):
+class NoEnvSettings(Settings):
     model_config = SettingsConfigDict(env_file=None)
 
 
 def test_default_model_configuration() -> None:
-    settings = TestSettings()
+    settings = NoEnvSettings()
 
     expected = {
         ModelRole.TUTOR: (
@@ -55,6 +55,14 @@ def test_default_model_configuration() -> None:
 def test_tutor_effort_is_env_overridable(monkeypatch: MonkeyPatch) -> None:
     monkeypatch.setenv("TUTOR__SETTINGS", '{"effort":"low"}')
 
-    settings = TestSettings()
+    settings = NoEnvSettings()
 
     assert settings.tutor.settings == {"effort": "low"}
+
+
+def test_fake_model_mode_is_env_selectable(monkeypatch: MonkeyPatch) -> None:
+    monkeypatch.setenv("FAKE_MODEL", "1")
+
+    settings = NoEnvSettings()
+
+    assert settings.fake_model is True

@@ -1,0 +1,282 @@
+import asyncio
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from datetime import UTC, datetime
+from uuid import UUID
+
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from app.core.models import User
+from app.core.wake_channel import InMemoryStudyEventBus, StudyWakeSubscription
+from app.plans.models import Plan
+from app.runs.events import ChatDeltaEvent, ChatSyncEvent, DurableEvent, StreamResetEvent
+from app.runs.live_chat import LiveChatHub
+from app.runs.models import Run, RunEvent
+from app.runs.stream import StudyEventStreamer
+from app.studies.models import Study, StudyMessage
+from app.studies.service import get_study_restore
+from app.topics.models import Topic
+
+
+class GatedEventBus:
+    def __init__(self) -> None:
+        self._bus = InMemoryStudyEventBus()
+        self.subscribed = asyncio.Event()
+        self.release = asyncio.Event()
+
+    @asynccontextmanager
+    async def subscribe(self, study_id: UUID) -> AsyncIterator[StudyWakeSubscription]:
+        async with self._bus.subscribe(study_id) as subscription:
+            self.subscribed.set()
+            await self.release.wait()
+            yield subscription
+
+    async def poke(self, study_id: UUID) -> None:
+        await self._bus.poke(study_id)
+
+
+def session_factory(db_session: AsyncSession) -> async_sessionmaker[AsyncSession]:
+    bind = db_session.bind
+    assert bind is not None
+    return async_sessionmaker(bind, expire_on_commit=False)
+
+
+async def seed_study(
+    session: AsyncSession,
+    *,
+    active: bool = False,
+    first_event_seq: int = 1,
+) -> tuple[UUID, UUID, UUID]:
+    now = datetime.now(UTC)
+    user = User()
+    session.add(user)
+    await session.flush()
+    study = Study(
+        user_id=user.id,
+        title="Streaming",
+        language="en",
+        canvas_version=0,
+        last_activity_at=now,
+    )
+    session.add(study)
+    await session.flush()
+    run = Run(
+        study_id=study.id,
+        run_seq=1,
+        trigger="message",
+        status="running" if active else "completed",
+        model_messages=[],
+        schema_version=1,
+        started_at=now,
+        completed_at=None if active else now,
+    )
+    session.add(run)
+    await session.flush()
+    session.add(
+        StudyMessage(
+            study_id=study.id,
+            seq=1,
+            run_id=run.id,
+            role="user",
+            content="Teach me streaming",
+        )
+    )
+    session.add(
+        RunEvent(
+            study_id=study.id,
+            event_seq=first_event_seq,
+            run_id=run.id,
+            kind="run.started",
+            payload={"run_id": str(run.id), "trigger": "message", "status": "running"},
+        )
+    )
+    user_id = user.id
+    study_id = study.id
+    run_id = run.id
+    await session.commit()
+    return user_id, study_id, run_id
+
+
+def streamer(
+    factory: async_sessionmaker[AsyncSession],
+    bus: InMemoryStudyEventBus | GatedEventBus,
+    hub: LiveChatHub,
+) -> StudyEventStreamer:
+    return StudyEventStreamer(
+        session_factory=factory,
+        event_bus=bus,
+        live_chat=hub,
+        heartbeat_seconds=60,
+    )
+
+
+async def test_reconnect_replays_exactly_after_cursor_across_runs(db_session: AsyncSession) -> None:
+    _, study_id, first_run_id = await seed_study(db_session)
+    factory = session_factory(db_session)
+    async with factory() as session, session.begin():
+        second_run = Run(
+            study_id=study_id,
+            run_seq=2,
+            trigger="message",
+            status="completed",
+            model_messages=[],
+            schema_version=1,
+        )
+        session.add(second_run)
+        await session.flush()
+        second_run_id = second_run.id
+        session.add_all(
+            [
+                RunEvent(
+                    study_id=study_id,
+                    event_seq=2,
+                    run_id=first_run_id,
+                    kind="run.completed",
+                    payload={"run_id": str(first_run_id), "status": "completed"},
+                ),
+                RunEvent(
+                    study_id=study_id,
+                    event_seq=3,
+                    run_id=second_run_id,
+                    kind="run.started",
+                    payload={"run_id": str(second_run_id), "status": "running"},
+                ),
+                RunEvent(
+                    study_id=study_id,
+                    event_seq=4,
+                    run_id=second_run_id,
+                    kind="run.completed",
+                    payload={"run_id": str(second_run_id), "status": "completed"},
+                ),
+            ]
+        )
+
+    window = await streamer(factory, InMemoryStudyEventBus(), LiveChatHub()).replay(study_id, 1)
+
+    assert [event.event_seq for event in window.events] == [2, 3, 4]
+    assert [event.payload["run_id"] for event in window.events] == [
+        str(first_run_id),
+        str(second_run_id),
+        str(second_run_id),
+    ]
+
+
+async def test_snapshot_stream_handoff_captures_commit_between_subscribe_and_replay(
+    db_session: AsyncSession,
+) -> None:
+    user_id, study_id, run_id = await seed_study(db_session)
+    factory = session_factory(db_session)
+    hub = LiveChatHub()
+    restore = await get_study_restore(
+        session_factory=factory,
+        live_chat=hub,
+        user_id=user_id,
+        study_id=study_id,
+    )
+    bus = GatedEventBus()
+    event_stream = streamer(factory, bus, hub).events(study_id, restore.stream_cursor)
+    next_event = asyncio.ensure_future(anext(event_stream))
+    await bus.subscribed.wait()
+
+    async with factory() as session, session.begin():
+        session.add(
+            RunEvent(
+                study_id=study_id,
+                event_seq=restore.stream_cursor + 1,
+                run_id=run_id,
+                kind="run.completed",
+                payload={"run_id": str(run_id), "status": "completed"},
+            )
+        )
+    bus.release.set()
+
+    event = await next_event
+    assert isinstance(event, DurableEvent)
+    assert event.event_seq == restore.stream_cursor + 1
+    await event_stream.aclose()
+
+
+async def test_sync_barrier_precedes_buffered_live_deltas(db_session: AsyncSession) -> None:
+    _, study_id, run_id = await seed_study(db_session, active=True)
+    factory = session_factory(db_session)
+    hub = LiveChatHub()
+    await hub.start(study_id, run_id)
+    await hub.append(run_id, "First")
+    await hub.append(run_id, " second")
+    event_stream = streamer(factory, InMemoryStudyEventBus(), hub).events(study_id, 0)
+
+    durable = await anext(event_stream)
+    sync = await anext(event_stream)
+    await hub.append(run_id, " third")
+    delta = await anext(event_stream)
+
+    assert isinstance(durable, DurableEvent)
+    assert isinstance(sync, ChatSyncEvent)
+    assert sync.payload.text == "First second"
+    assert sync.payload.through_offset == 2
+    assert isinstance(delta, ChatDeltaEvent)
+    assert delta.payload.offset == 3
+    assert delta.payload.text == " third"
+    await event_stream.aclose()
+
+
+async def test_restore_derives_action_chips_from_accepted_plan_state(
+    db_session: AsyncSession,
+) -> None:
+    user_id, study_id, _ = await seed_study(db_session)
+    factory = session_factory(db_session)
+    async with factory() as session, session.begin():
+        topic = Topic(user_id=user_id, name="Transactions", goal="Master transactions")
+        session.add(topic)
+        await session.flush()
+        topic_id = topic.id
+        study = await session.get(Study, study_id)
+        assert study is not None
+        study.topic_id = topic_id
+        session.add(
+            Plan(
+                origin_study_id=study_id,
+                topic_id=topic_id,
+                status="accepted",
+                latest_version=1,
+            )
+        )
+
+    restore = await get_study_restore(
+        session_factory=factory,
+        live_chat=LiveChatHub(),
+        user_id=user_id,
+        study_id=study_id,
+    )
+
+    assert restore.action_chips[0].kind == "start_first_lesson"
+    assert restore.action_chips[0].target_id == topic_id
+
+
+async def test_commit_without_wake_is_healed_by_reconnect(db_session: AsyncSession) -> None:
+    _, study_id, run_id = await seed_study(db_session)
+    factory = session_factory(db_session)
+    async with factory() as session, session.begin():
+        session.add(
+            RunEvent(
+                study_id=study_id,
+                event_seq=2,
+                run_id=run_id,
+                kind="run.completed",
+                payload={"run_id": str(run_id), "status": "completed"},
+            )
+        )
+
+    window = await streamer(factory, InMemoryStudyEventBus(), LiveChatHub()).replay(study_id, 1)
+    assert [event.event_seq for event in window.events] == [2]
+
+
+async def test_cursor_below_retention_emits_stream_reset(db_session: AsyncSession) -> None:
+    _, study_id, _ = await seed_study(db_session, first_event_seq=5)
+    factory = session_factory(db_session)
+    event_stream = streamer(factory, InMemoryStudyEventBus(), LiveChatHub()).events(study_id, 0)
+
+    event = await anext(event_stream)
+    assert isinstance(event, StreamResetEvent)
+    assert event.payload.minimum_cursor == 4
+    await event_stream.aclose()

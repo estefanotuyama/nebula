@@ -1,0 +1,13 @@
+{
+  "initial_cursor": 0,
+  "events": [
+    {
+      "protocol_version": 2,
+      "kind": "stream.reset",
+      "payload": {
+        "reason": "cursor_below_retention",
+        "minimum_cursor": 4
+      }
+    }
+  ]
+}

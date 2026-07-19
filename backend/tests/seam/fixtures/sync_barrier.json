@@ -1,0 +1,33 @@
+{
+  "initial_cursor": 3,
+  "events": [
+    {
+      "protocol_version": 2,
+      "event_seq": 4,
+      "kind": "run.started",
+      "payload": {
+        "run_id": "22222222-2222-4222-8222-222222222222",
+        "trigger": "message",
+        "status": "running"
+      }
+    },
+    {
+      "protocol_version": 2,
+      "kind": "chat.sync",
+      "payload": {
+        "run_id": "22222222-2222-4222-8222-222222222222",
+        "text": "Buffered",
+        "through_offset": 2
+      }
+    },
+    {
+      "protocol_version": 2,
+      "kind": "chat.delta",
+      "payload": {
+        "run_id": "22222222-2222-4222-8222-222222222222",
+        "offset": 3,
+        "text": " delta"
+      }
+    }
+  ]
+}

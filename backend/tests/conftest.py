@@ -7,7 +7,11 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 
 from app.core.config import settings
 from app.core.database import Base, get_db
+from app.core.dependencies import current_user
+from app.core.models import User
 from app.main import app
+from app.runs.executor import FakeRunExecutor
+from app.runs.runtime import RunRuntime
 
 pydantic_ai.models.ALLOW_MODEL_REQUESTS = False
 
@@ -31,6 +35,13 @@ async def db_session() -> AsyncIterator[AsyncSession]:
 
 @pytest_asyncio.fixture
 async def client(db_session: AsyncSession) -> AsyncIterator[AsyncClient]:
+    bind = db_session.bind
+    assert bind is not None
+    session_factory = async_sessionmaker(bind, expire_on_commit=False)
+    user = User()
+    db_session.add(user)
+    await db_session.commit()
+
     async def override_get_db() -> AsyncIterator[AsyncSession]:
         try:
             yield db_session
@@ -39,8 +50,31 @@ async def client(db_session: AsyncSession) -> AsyncIterator[AsyncClient]:
             await db_session.rollback()
             raise
 
+    async def override_current_user() -> User:
+        return user
+
+    test_settings = settings.model_copy(
+        update={
+            "fake_model": True,
+            "fake_model_delta_delay_seconds": 0.0,
+            "stream_heartbeat_seconds": 0.05,
+            "run_shutdown_grace_seconds": 0.05,
+        }
+    )
+    runtime = RunRuntime(
+        session_factory=session_factory,
+        settings=test_settings,
+        executor=FakeRunExecutor(delay_seconds=0.0),
+    )
+    previous_runtime = app.state.runtime
+    app.state.runtime = runtime
     app.dependency_overrides[get_db] = override_get_db
+    app.dependency_overrides[current_user] = override_current_user
     transport = ASGITransport(app=app)
-    async with AsyncClient(transport=transport, base_url="http://test") as test_client:
-        yield test_client
-    app.dependency_overrides.clear()
+    try:
+        async with AsyncClient(transport=transport, base_url="http://test") as test_client:
+            yield test_client
+    finally:
+        await runtime.shutdown()
+        app.state.runtime = previous_runtime
+        app.dependency_overrides.clear()
