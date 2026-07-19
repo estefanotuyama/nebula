@@ -39,14 +39,14 @@ REASONING_SECTIONS = tuple(section for section in REQUIRED_SECTIONS if section n
 
 def test_tutor_prompt_snapshot_and_structure() -> None:
     assert _digest(TUTOR_SYSTEM_PROMPT) == (
-        "8e12a47274f6e00ce84fbf3add65b2ed73f260dff2fd128200ae7a640aba60b6"
+        "fdebba70de58ae3feb180ed36184111a5eec48443cd15137fa29607fe599073d"
     )
     _assert_prompt_contract(TUTOR_SYSTEM_PROMPT, token_budget=2_000)
 
 
 def test_composer_prompt_snapshot_and_structure() -> None:
     assert _digest(COMPOSER_SYSTEM_PROMPT) == (
-        "8e6b1150001136d552e8717d56371b4a055d191220f1661804114300e29018ca"
+        "0cbb81fa2c96e0232af4e38e074dff3db01b60ee4c74e300aadbae6a7e5f1be3"
     )
     _assert_prompt_contract(COMPOSER_SYSTEM_PROMPT, token_budget=8_000)
 

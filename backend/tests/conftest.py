@@ -1,3 +1,5 @@
+import shutil
+import tempfile
 from collections.abc import AsyncIterator
 
 import pydantic_ai.models
@@ -53,12 +55,14 @@ async def client(db_session: AsyncSession) -> AsyncIterator[AsyncClient]:
     async def override_current_user() -> User:
         return user
 
+    assets_dir = tempfile.mkdtemp(prefix="nebula-assets-")
     test_settings = settings.model_copy(
         update={
             "fake_model": True,
             "fake_model_delta_delay_seconds": 0.0,
             "stream_heartbeat_seconds": 0.05,
             "run_shutdown_grace_seconds": 0.05,
+            "assets_dir": assets_dir,
         }
     )
     runtime = RunRuntime(
@@ -78,3 +82,4 @@ async def client(db_session: AsyncSession) -> AsyncIterator[AsyncClient]:
         await runtime.shutdown()
         app.state.runtime = previous_runtime
         app.dependency_overrides.clear()
+        shutil.rmtree(assets_dir, ignore_errors=True)

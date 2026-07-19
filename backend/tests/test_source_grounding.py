@@ -1,0 +1,367 @@
+import asyncio
+import json
+from datetime import UTC, datetime
+from typing import Any
+from uuid import UUID, uuid4
+
+import pytest
+from pydantic_ai.messages import ModelMessage, ModelResponse, TextPart, ToolCallPart
+from pydantic_ai.models.function import AgentInfo, FunctionModel
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from app.agents.deps import (
+    AgentServices,
+    AppDeps,
+    CancellationToken,
+    CanvasRunState,
+    SourceManifestItem,
+    StudySnapshot,
+    ToolAvailability,
+)
+from app.agents.models import ModelBinding
+from app.agents.tutor.agent import tutor_agent
+from app.canvas.models import CanvasBlock
+from app.canvas.schemas import AppendOperation, PatchCommand, SourceRef, TextBlock
+from app.canvas.service import CanvasInspectorService, apply_patch
+from app.core.exceptions import BadRequestError
+from app.core.models import User
+from app.core.wake_channel import InMemoryStudyEventBus
+from app.memory.service import MemoryService
+from app.plans.service import CoverageService, PlanService
+from app.runs.commands import RunCommands
+from app.runs.lifecycle import LifecycleCanvasPatchService, LifecycleIllustrationService
+from app.runs.tasks import RunControl
+from app.sources.ingestion import SourceIngestionService
+from app.sources.service import SourceService, prepare_source
+from app.sources.storage import AssetStorage
+from app.studies.models import Study
+from tests.fixtures.decks import synthetic_pptx
+
+MAX_BYTES = 50 * 1024 * 1024
+
+
+def _factory(db_session: AsyncSession) -> async_sessionmaker[AsyncSession]:
+    bind = db_session.bind
+    assert bind is not None
+    return async_sessionmaker(bind, expire_on_commit=False)
+
+
+def _services(factory, storage, bus) -> AgentServices:
+    return AgentServices(
+        canvas=LifecycleCanvasPatchService(factory),
+        canvas_inspector=CanvasInspectorService(factory),
+        illustrations=LifecycleIllustrationService(factory),
+        memory=MemoryService(session_factory=factory, wake_channel=bus),
+        coverage=CoverageService(session_factory=factory, wake_channel=bus),
+        plans=PlanService(session_factory=factory, wake_channel=bus),
+        sources=SourceService(session_factory=factory, storage=storage, grounding_token_budget=12_000),
+    )
+
+
+def _snapshot(
+    study_id: UUID,
+    user_id: UUID,
+    source_manifest: tuple[SourceManifestItem, ...] = (),
+) -> StudySnapshot:
+    return StudySnapshot(
+        study_id=study_id,
+        user_id=user_id,
+        topic_id=None,
+        title="Grounded study",
+        language="en",
+        canvas_version=0,
+        current_date=datetime.now(UTC).date(),
+        thread_summary=None,
+        source_manifest=source_manifest,
+        user_memory=(),
+        topic_memory=(),
+        topic=None,
+        canvas_digest=(),
+        interaction_signals=(),
+        pinned_block=None,
+    )
+
+
+async def _ready_study(
+    factory: async_sessionmaker[AsyncSession],
+    storage: AssetStorage,
+    bus: InMemoryStudyEventBus,
+) -> tuple[UUID, UUID, UUID]:
+    async with factory() as session, session.begin():
+        user = User()
+        session.add(user)
+        await session.flush()
+        user_id = user.id
+    study_id = uuid4()
+    source = prepare_source(
+        storage,
+        user_id=user_id,
+        study_id=study_id,
+        filename="deck.pptx",
+        content=synthetic_pptx(),
+        max_bytes=MAX_BYTES,
+    )
+    created = await RunCommands(session_factory=factory, wake_channel=bus).create_study_with_source(
+        study_id=study_id,
+        user_id=user_id,
+        message="teach me this deck",
+        source=source,
+    )
+    run_id = await SourceIngestionService(
+        session_factory=factory,
+        storage=storage,
+        wake_channel=bus,
+        max_bytes=MAX_BYTES,
+        max_pages=300,
+        timeout_seconds=30.0,
+    ).run_ingestion(created.source_id, RunControl())
+    assert run_id is not None and run_id == created.run_id
+    return study_id, created.source_id, run_id
+
+
+async def test_grounding_pack_contains_the_ready_deck_pages(db_session: AsyncSession, tmp_path) -> None:
+    factory = _factory(db_session)
+    storage = AssetStorage(str(tmp_path))
+    bus = InMemoryStudyEventBus()
+    study_id, source_id, _run = await _ready_study(factory, storage, bus)
+
+    service = SourceService(session_factory=factory, storage=storage, grounding_token_budget=12_000)
+    slices = await service.grounding_pack(study_id=study_id)
+
+    assert {slice_.page_number for slice_ in slices} == {1, 2, 3}
+    assert all(slice_.source_id == source_id for slice_ in slices)
+    assert any("Photosynthesis" in slice_.content for slice_ in slices)
+
+    tight = SourceService(session_factory=factory, storage=storage, grounding_token_budget=1)
+    assert len(await tight.grounding_pack(study_id=study_id)) == 1
+
+
+async def test_patch_with_a_nonexistent_source_page_is_rejected(db_session: AsyncSession, tmp_path) -> None:
+    factory = _factory(db_session)
+    storage = AssetStorage(str(tmp_path))
+    bus = InMemoryStudyEventBus()
+    study_id, source_id, run_id = await _ready_study(factory, storage, bus)
+
+    command = PatchCommand(
+        command_id=uuid4(),
+        study_id=study_id,
+        run_id=run_id,
+        origin="composer",
+        expected_canvas_version=0,
+        operations=(
+            AppendOperation(
+                blocks=(
+                    TextBlock(
+                        content="A claim attributed to a page that does not exist.",
+                        source_refs=(SourceRef(source_id=source_id, page_number=999),),
+                    ),
+                )
+            ),
+        ),
+    )
+    async with factory() as session:
+        with pytest.raises(BadRequestError) as excinfo:
+            await apply_patch(command, session=session, wake_channel=bus)
+    assert "source reference" in excinfo.value.message
+
+
+async def test_composer_receives_grounding_and_marks_supplemental_blocks(
+    db_session: AsyncSession, tmp_path
+) -> None:
+    factory = _factory(db_session)
+    storage = AssetStorage(str(tmp_path))
+    bus = InMemoryStudyEventBus()
+    study_id, source_id, run_id = await _ready_study(factory, storage, bus)
+    seen_grounding: list[Any] = []
+
+    def tutor_fn(messages: list[ModelMessage], _: AgentInfo) -> ModelResponse:
+        from app.runs.executor import _tool_return_count
+
+        if _tool_return_count(messages, "compose_canvas") == 0:
+            brief = {
+                "schema_version": 1,
+                "objective": "Teach the uploaded deck grounded in its pages.",
+                "depth": "standard",
+                "audience": {"level": "beginner", "language": "en", "relevant_memory": []},
+                "constraints": [],
+                "style_contract": ["Ground claims in the deck."],
+                "block_count": {"minimum": 3, "maximum": 5},
+                "plan_item": None,
+                "focus_blocks": [],
+                "source_policy": "grounded",
+                "grounding": [],
+            }
+            return ModelResponse(
+                parts=[
+                    ToolCallPart(
+                        tool_name="compose_canvas",
+                        tool_call_id="compose",
+                        args={"brief": brief, "placement": "append"},
+                    )
+                ]
+            )
+        return ModelResponse(parts=[TextPart("Grounded in your deck.")])
+
+    def composer_fn(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        from app.runs.executor import _brief_grounding, _current_user_prompt, _tool_return_count
+
+        grounding = _brief_grounding(_current_user_prompt(messages) or "")
+        if _tool_return_count(messages, "apply_canvas_patch") == 0:
+            seen_grounding.append(grounding)
+            ref = grounding[0]["source_ref"]
+            return ModelResponse(
+                parts=[
+                    ToolCallPart(
+                        tool_name="apply_canvas_patch",
+                        tool_call_id="patch",
+                        args={
+                            "operations": [
+                                {
+                                    "op": "append",
+                                    "blocks": [
+                                        {
+                                            "type": "text",
+                                            "content": "Straight from the slides.",
+                                            "style": "default",
+                                            "source_refs": [ref],
+                                        },
+                                        {
+                                            "type": "callout",
+                                            "variant": "tip",
+                                            "title": "Beyond the deck",
+                                            "content": "Supplemental knowledge, carrying no source refs.",
+                                        },
+                                    ],
+                                }
+                            ]
+                        },
+                    )
+                ]
+            )
+        return ModelResponse(
+            parts=[
+                ToolCallPart(
+                    tool_name=info.output_tools[0].name,
+                    tool_call_id="done",
+                    args={
+                        "schema_version": 1,
+                        "claimed_status": "completed",
+                        "claimed_block_ids": [],
+                        "claimed_failures": [],
+                        "addressed_objectives": ["Teach the deck."],
+                    },
+                )
+            ]
+        )
+
+    deps = AppDeps(
+        study=_snapshot(study_id, (await _owner(factory, study_id))),
+        services=_services(factory, storage, bus),
+        run_id=run_id,
+        cancellation=CancellationToken(asyncio.Event(), asyncio.Event()),
+        event_emitter=bus,
+        composer_model=ModelBinding(model=FunctionModel(composer_fn), settings={"thinking": "low"}),
+        planner_model=ModelBinding(model=FunctionModel(composer_fn), settings={"thinking": "xhigh"}),
+        canvas=CanvasRunState(expected_canvas_version=0),
+        tool_availability=ToolAvailability(has_topic=False, has_source=True),
+    )
+
+    await tutor_agent.run("Teach me this deck.", deps=deps, model=FunctionModel(tutor_fn))
+
+    assert seen_grounding and {page["source_ref"]["page_number"] for page in seen_grounding[0]} == {1, 2, 3}
+    async with factory() as session:
+        blocks = (
+            await session.scalars(
+                select(CanvasBlock).where(CanvasBlock.study_id == study_id).order_by(CanvasBlock.position)
+            )
+        ).all()
+    grounded = [block for block in blocks if block.source_refs]
+    supplemental = [block for block in blocks if block.type == "callout" and not block.source_refs]
+    assert grounded
+    refs = grounded[0].source_refs
+    assert refs and refs[0]["source_id"] == str(source_id)
+    assert supplemental
+
+
+async def test_planner_brief_carries_the_deck_grounding(db_session: AsyncSession, tmp_path) -> None:
+    factory = _factory(db_session)
+    storage = AssetStorage(str(tmp_path))
+    bus = InMemoryStudyEventBus()
+    study_id, source_id, run_id = await _ready_study(factory, storage, bus)
+    seen_grounding: list[Any] = []
+
+    def tutor_fn(messages: list[ModelMessage], _: AgentInfo) -> ModelResponse:
+        from app.runs.executor import _tool_return_count
+
+        if _tool_return_count(messages, "draft_plan") == 0:
+            return ModelResponse(
+                parts=[
+                    ToolCallPart(
+                        tool_name="draft_plan",
+                        tool_call_id="draft",
+                        args={
+                            "request": {
+                                "goal": "Master the deck",
+                                "constraints": [],
+                                "source_ids": [str(source_id)],
+                            }
+                        },
+                    )
+                ]
+            )
+        return ModelResponse(parts=[TextPart("Here is your plan.")])
+
+    def planner_fn(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        from app.runs.executor import _current_user_prompt
+
+        brief = json.loads(_current_user_prompt(messages) or "{}")
+        seen_grounding.append(brief.get("grounding", []))
+        return ModelResponse(
+            parts=[
+                ToolCallPart(
+                    tool_name=info.output_tools[0].name,
+                    tool_call_id="plan",
+                    args={
+                        "schema_version": 1,
+                        "title": "Deck path",
+                        "overview": "Follow the deck from foundations onward.",
+                        "items": [
+                            {
+                                "item_key": "foundations",
+                                "title": "Foundations",
+                                "objective": "Cover the opening slides.",
+                                "prerequisites": [],
+                                "page_ranges": [
+                                    {"source_id": str(source_id), "start_page": 1, "end_page": 2}
+                                ],
+                            }
+                        ],
+                    },
+                )
+            ]
+        )
+
+    manifest = (SourceManifestItem(id=source_id, filename="deck.pptx", status="ready", page_count=3),)
+    deps = AppDeps(
+        study=_snapshot(study_id, (await _owner(factory, study_id)), manifest),
+        services=_services(factory, storage, bus),
+        run_id=run_id,
+        cancellation=CancellationToken(asyncio.Event(), asyncio.Event()),
+        event_emitter=bus,
+        composer_model=ModelBinding(model=FunctionModel(planner_fn), settings={"thinking": "low"}),
+        planner_model=ModelBinding(model=FunctionModel(planner_fn), settings={"thinking": "xhigh"}),
+        canvas=CanvasRunState(expected_canvas_version=0),
+        tool_availability=ToolAvailability(has_topic=False, has_source=True),
+    )
+
+    await tutor_agent.run("Draft a plan from my deck.", deps=deps, model=FunctionModel(tutor_fn))
+
+    assert seen_grounding and {page["page_number"] for page in seen_grounding[0]} == {1, 2, 3}
+
+
+async def _owner(factory: async_sessionmaker[AsyncSession], study_id: UUID) -> UUID:
+    async with factory() as session:
+        owner = await session.scalar(select(Study.user_id).where(Study.id == study_id))
+    assert owner is not None
+    return owner

@@ -41,7 +41,7 @@ async def test_create_restore_message_and_cancel_contracts(client: AsyncClient) 
     assert cancelled.json()["run_id"] == run_id
 
 
-async def test_create_requires_input_and_rejects_uploads_until_source_phase(
+async def test_create_requires_input_and_rejects_unsupported_uploads(
     client: AsyncClient,
 ) -> None:
     empty = await client.post("/studies", files={})
@@ -55,8 +55,7 @@ async def test_create_requires_input_and_rejects_uploads_until_source_phase(
         "code": "bad_request",
         "message": "at least one of message or file is required",
     }
+    # The upload is sniffed by content, never by its client-supplied name (§4.7).
     assert upload.status_code == 400
-    assert upload.json() == {
-        "code": "bad_request",
-        "message": "Source uploads are not available until Phase 11",
-    }
+    assert upload.json()["code"] == "bad_request"
+    assert upload.json()["detail"] == {"reason": "unsupported_mime"}
