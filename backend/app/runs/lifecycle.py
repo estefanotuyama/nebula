@@ -24,6 +24,7 @@ from app.runs.commands import (
     SubmittedInteraction,
     SubmittedTurn,
 )
+from app.runs.events import ToolActivityPayload
 from app.runs.executor import (
     RunExecutionContext,
     RunExecutionResult,
@@ -284,6 +285,8 @@ class RunLifecycle:
                     shutdown_requested=control.shutdown_requested,
                 ),
                 text_sink=lambda text: self._live_chat.append(run_id, text),
+                tool_activity_sink=lambda tool_name: self._append_tool_activity(run_id, tool_name),
+                phase_sink=lambda phase: self._live_chat.set_phase(run_id, phase),
             )
             promoted = await self._finish_run(
                 run_id,
@@ -317,6 +320,29 @@ class RunLifecycle:
             return RunFollowups(run_ids=_started_runs(promoted))
         finally:
             await self._live_chat.finish(run_id)
+
+    async def _append_tool_activity(self, run_id: UUID, tool_name: str) -> None:
+        study_id: UUID | None = None
+        async with self._session_factory() as session, session.begin():
+            run = await session.get(Run, run_id)
+            if run is None or run.status not in {"running", "cancel_requested"}:
+                return
+            study = await session.scalar(select(Study).where(Study.id == run.study_id).with_for_update())
+            if study is None:
+                return
+            study_id = study.id
+            payload = ToolActivityPayload(run_id=run.id, tool_name=tool_name)
+            session.add(
+                RunEvent(
+                    study_id=study.id,
+                    event_seq=await next_event_seq(session, study.id),
+                    run_id=run.id,
+                    kind="tool.activity",
+                    payload=payload.model_dump(mode="json"),
+                )
+            )
+        if study_id is not None:
+            await self._wake_channel.poke(study_id)
 
     async def interrupt_runs(self, run_ids: set[UUID]) -> None:
         if not run_ids:

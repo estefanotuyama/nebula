@@ -19,8 +19,9 @@ def event(event_seq: int, kind: str, payload: dict[str, Any]) -> dict[str, Any]:
 def fixtures() -> dict[str, dict[str, Any]]:
     replay = [
         event(1, "run.started", {"run_id": RUN_ONE, "trigger": "message", "status": "running"}),
+        event(2, "tool.activity", {"run_id": RUN_ONE, "tool_name": "compose_canvas"}),
         event(
-            2,
+            3,
             "chat.message",
             {
                 "id": MESSAGE_ONE,
@@ -32,16 +33,31 @@ def fixtures() -> dict[str, dict[str, Any]]:
                 "created_at": "2026-07-19T12:00:00+00:00",
             },
         ),
-        event(3, "run.completed", {"run_id": RUN_ONE, "trigger": "message", "status": "completed"}),
-        event(4, "run.started", {"run_id": RUN_TWO, "trigger": "message", "status": "running"}),
-        event(5, "run.completed", {"run_id": RUN_TWO, "trigger": "message", "status": "completed"}),
+        event(4, "run.completed", {"run_id": RUN_ONE, "trigger": "message", "status": "completed"}),
+        event(5, "run.started", {"run_id": RUN_TWO, "trigger": "message", "status": "running"}),
+        event(6, "run.completed", {"run_id": RUN_TWO, "trigger": "message", "status": "completed"}),
     ]
     sync = [
-        event(4, "run.started", {"run_id": RUN_TWO, "trigger": "message", "status": "running"}),
+        event(5, "run.started", {"run_id": RUN_TWO, "trigger": "message", "status": "running"}),
         {
             "protocol_version": 2,
             "kind": "chat.sync",
-            "payload": {"run_id": RUN_TWO, "text": "Buffered", "through_offset": 2},
+            "payload": {
+                "run_id": RUN_TWO,
+                "text": "Buffered",
+                "through_offset": 2,
+                "phase": "awaiting",
+            },
+        },
+        {
+            "protocol_version": 2,
+            "kind": "run.phase",
+            "payload": {"run_id": RUN_TWO, "phase": "thinking"},
+        },
+        {
+            "protocol_version": 2,
+            "kind": "run.phase",
+            "payload": {"run_id": RUN_TWO, "phase": "responding"},
         },
         {
             "protocol_version": 2,
@@ -51,9 +67,9 @@ def fixtures() -> dict[str, dict[str, Any]]:
     ]
     return {
         "replay.json": {"initial_cursor": 0, "events": replay},
-        "duplicate.json": {"initial_cursor": 3, "events": [replay[2], replay[3]]},
+        "duplicate.json": {"initial_cursor": 4, "events": [replay[3], replay[4]]},
         "gap.json": {"initial_cursor": 1, "events": [replay[2]]},
-        "sync_barrier.json": {"initial_cursor": 3, "events": sync},
+        "sync_barrier.json": {"initial_cursor": 4, "events": sync},
         "stream_reset.json": {
             "initial_cursor": 0,
             "events": [

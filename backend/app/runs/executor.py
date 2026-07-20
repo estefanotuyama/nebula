@@ -8,10 +8,13 @@ from uuid import UUID, uuid4
 import logfire
 from pydantic_ai import (
     AgentRunResultEvent,
+    FunctionToolCallEvent,
     PartDeltaEvent,
     PartStartEvent,
     TextPart,
     TextPartDelta,
+    ThinkingPart,
+    ThinkingPartDelta,
     UsageLimits,
 )
 from pydantic_ai.messages import (
@@ -37,9 +40,12 @@ from app.agents.tutor.agent import tutor_agent
 from app.core.config import Settings
 from app.core.exceptions import CancellationRequestedError
 from app.core.wake_channel import StudyWakeChannel
+from app.runs.events import RunPhase
 from app.studies.projection import StudyProjection
 
 TextSink = Callable[[str], Awaitable[object]]
+ToolActivitySink = Callable[[str], Awaitable[object]]
+RunPhaseSink = Callable[[RunPhase], Awaitable[object]]
 
 
 @dataclass(frozen=True)
@@ -71,6 +77,8 @@ class RunExecutor(Protocol):
         event_emitter: StudyWakeChannel,
         cancellation: CancellationToken,
         text_sink: TextSink,
+        tool_activity_sink: ToolActivitySink,
+        phase_sink: RunPhaseSink,
     ) -> RunExecutionResult: ...
 
 
@@ -94,6 +102,8 @@ class PydanticRunExecutor:
         event_emitter: StudyWakeChannel,
         cancellation: CancellationToken,
         text_sink: TextSink,
+        tool_activity_sink: ToolActivitySink,
+        phase_sink: RunPhaseSink,
     ) -> RunExecutionResult:
         self._raise_if_cancelled(cancellation)
         bindings = self._model_bindings()
@@ -115,7 +125,16 @@ class PydanticRunExecutor:
         )
         usage_limits = UsageLimits()
         text_parts: list[str] = []
+        phase: RunPhase = "awaiting"
         result_event: AgentRunResultEvent[str] | None = None
+
+        async def set_phase(next_phase: RunPhase) -> None:
+            nonlocal phase
+            if next_phase == phase:
+                return
+            phase = next_phase
+            await phase_sink(next_phase)
+
         with logfire.span(
             "execute tutor run",
             study_id=str(context.study_id),
@@ -137,8 +156,14 @@ class PydanticRunExecutor:
             ) as events:
                 async for event in events:
                     self._raise_if_cancelled(cancellation)
+                    if _is_thinking_event(event):
+                        await set_phase("thinking")
+                    if isinstance(event, FunctionToolCallEvent) and event.part.tool_name != "inspect_canvas":
+                        await tool_activity_sink(event.part.tool_name)
+                        await set_phase("tool")
                     fragment = _text_fragment(event)
                     if fragment:
+                        await set_phase("responding")
                         text_parts.append(fragment)
                         await text_sink(fragment)
                     if isinstance(event, AgentRunResultEvent):
@@ -182,6 +207,12 @@ def _text_fragment(event: object) -> str | None:
     if isinstance(event, PartDeltaEvent) and isinstance(event.delta, TextPartDelta):
         return event.delta.content_delta
     return None
+
+
+def _is_thinking_event(event: object) -> bool:
+    return (isinstance(event, PartStartEvent) and isinstance(event.part, ThinkingPart)) or (
+        isinstance(event, PartDeltaEvent) and isinstance(event.delta, ThinkingPartDelta)
+    )
 
 
 def fake_model_bindings(delay_seconds: float) -> AgentModelBindings:

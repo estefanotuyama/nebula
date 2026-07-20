@@ -7,11 +7,13 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.runs.models import RunEvent
 
 PROTOCOL_VERSION = 2
+RunPhase = Literal["awaiting", "thinking", "tool", "responding"]
 
 ReplayableEventKind = Literal[
     "run.started",
     "run.completed",
     "run.failed",
+    "tool.activity",
     "chat.message",
     "canvas.patch",
     "canvas.job",
@@ -37,6 +39,11 @@ class DurableEvent(EventSchema):
     payload: dict[str, object]
 
 
+class ToolActivityPayload(EventSchema):
+    run_id: UUID
+    tool_name: str = Field(min_length=1)
+
+
 class ChatDeltaPayload(EventSchema):
     run_id: UUID
     offset: int = Field(ge=1)
@@ -53,12 +60,24 @@ class ChatSyncPayload(EventSchema):
     run_id: UUID
     text: str
     through_offset: int = Field(ge=0)
+    phase: RunPhase
 
 
 class ChatSyncEvent(EventSchema):
     protocol_version: Literal[2] = PROTOCOL_VERSION
     kind: Literal["chat.sync"] = "chat.sync"
     payload: ChatSyncPayload
+
+
+class RunPhasePayload(EventSchema):
+    run_id: UUID
+    phase: RunPhase
+
+
+class RunPhaseEvent(EventSchema):
+    protocol_version: Literal[2] = PROTOCOL_VERSION
+    kind: Literal["run.phase"] = "run.phase"
+    payload: RunPhasePayload
 
 
 class HeartbeatEvent(EventSchema):
@@ -91,7 +110,13 @@ class StreamErrorEvent(EventSchema):
 
 
 StudyStreamEvent = Annotated[
-    DurableEvent | ChatDeltaEvent | ChatSyncEvent | HeartbeatEvent | StreamResetEvent | StreamErrorEvent,
+    DurableEvent
+    | ChatDeltaEvent
+    | ChatSyncEvent
+    | RunPhaseEvent
+    | HeartbeatEvent
+    | StreamResetEvent
+    | StreamErrorEvent,
     Field(discriminator="kind"),
 ]
 

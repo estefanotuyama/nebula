@@ -12,6 +12,7 @@ from pydantic_ai.messages import (
 )
 from pydantic_ai.models.function import (
     AgentInfo,
+    DeltaThinkingPart,
     DeltaToolCall,
     FunctionDef,
     FunctionModel,
@@ -51,6 +52,50 @@ async def seed_user(db_session: AsyncSession) -> UUID:
     user_id = user.id
     await db_session.commit()
     return user_id
+
+
+async def test_tutor_reasoning_stream_sets_phase_without_exposing_content(
+    db_session: AsyncSession,
+) -> None:
+    user_id = await seed_user(db_session)
+    factory = session_factory(db_session)
+    live_chat = LiveChatHub()
+    lifecycle = RunLifecycle(
+        session_factory=factory,
+        wake_channel=InMemoryStudyEventBus(),
+        live_chat=live_chat,
+    )
+    created = await lifecycle.create_study(user_id=user_id, message="Explain mutexes")
+    reasoning_yielded = asyncio.Event()
+    release_response = asyncio.Event()
+
+    async def tutor_stream(messages: list[ModelMessage], _: AgentInfo):
+        del messages
+        yield {0: DeltaThinkingPart(content="Private chain of thought")}
+        reasoning_yielded.set()
+        await release_response.wait()
+        yield "Visible answer"
+
+    executor = PydanticRunExecutor(bindings=_bindings(tutor_stream=tutor_stream))
+    execution = asyncio.create_task(lifecycle.execute_run(created.run_id, RunControl(), executor))
+    try:
+        await asyncio.wait_for(reasoning_yielded.wait(), timeout=2)
+        snapshot = live_chat.snapshot(created.run_id)
+        assert snapshot.phase == "thinking"
+        assert snapshot.text == ""
+    finally:
+        release_response.set()
+        await execution
+
+    async with factory() as session:
+        assistant = await session.scalar(
+            select(StudyMessage).where(
+                StudyMessage.run_id == created.run_id,
+                StudyMessage.role == "assistant",
+            )
+        )
+    assert assistant is not None
+    assert assistant.content == "Visible answer"
 
 
 async def test_tutor_delegates_two_patches_and_persists_receipt_truth_and_nested_usage(
@@ -196,6 +241,12 @@ async def test_composer_commits_and_streams_a_mixed_segment_with_a_server_sample
                 RunEvent.kind == "canvas.patch",
             )
         )
+        activity_event = await session.scalar(
+            select(RunEvent).where(
+                RunEvent.study_id == created.study_id,
+                RunEvent.kind == "tool.activity",
+            )
+        )
 
     assert [block.type for block in blocks] == ["heading", "text", "chart"]
     assert blocks[2].payload["series"] == [
@@ -206,6 +257,11 @@ async def test_composer_commits_and_streams_a_mixed_segment_with_a_server_sample
             "domain": {"start": 0.0, "end": 2.0, "samples": 3},
         }
     ]
+    assert activity_event is not None
+    assert activity_event.payload == {
+        "run_id": str(created.run_id),
+        "tool_name": "compose_canvas",
+    }
     assert patch_event is not None
     operations = patch_event.payload["operations"]
     assert isinstance(operations, list)

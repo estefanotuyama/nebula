@@ -14,6 +14,15 @@
     {
       "protocol_version": 2,
       "event_seq": 2,
+      "kind": "tool.activity",
+      "payload": {
+        "run_id": "11111111-1111-4111-8111-111111111111",
+        "tool_name": "compose_canvas"
+      }
+    },
+    {
+      "protocol_version": 2,
+      "event_seq": 3,
       "kind": "chat.message",
       "payload": {
         "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
@@ -27,7 +36,7 @@
     },
     {
       "protocol_version": 2,
-      "event_seq": 3,
+      "event_seq": 4,
       "kind": "run.completed",
       "payload": {
         "run_id": "11111111-1111-4111-8111-111111111111",
@@ -37,7 +46,7 @@
     },
     {
       "protocol_version": 2,
-      "event_seq": 4,
+      "event_seq": 5,
       "kind": "run.started",
       "payload": {
         "run_id": "22222222-2222-4222-8222-222222222222",
@@ -47,7 +56,7 @@
     },
     {
       "protocol_version": 2,
-      "event_seq": 5,
+      "event_seq": 6,
       "kind": "run.completed",
       "payload": {
         "run_id": "22222222-2222-4222-8222-222222222222",

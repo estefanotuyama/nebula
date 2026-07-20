@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.core.models import User
 from app.core.wake_channel import InMemoryStudyEventBus, StudyWakeSubscription
 from app.plans.models import Plan
-from app.runs.events import ChatDeltaEvent, ChatSyncEvent, DurableEvent, StreamResetEvent
+from app.runs.events import ChatDeltaEvent, ChatSyncEvent, DurableEvent, RunPhaseEvent, StreamResetEvent
 from app.runs.live_chat import LiveChatHub
 from app.runs.models import Run, RunEvent
 from app.runs.stream import StudyEventStreamer
@@ -214,9 +214,31 @@ async def test_sync_barrier_precedes_buffered_live_deltas(db_session: AsyncSessi
     assert isinstance(sync, ChatSyncEvent)
     assert sync.payload.text == "First second"
     assert sync.payload.through_offset == 2
+    assert sync.payload.phase == "awaiting"
     assert isinstance(delta, ChatDeltaEvent)
     assert delta.payload.offset == 3
     assert delta.payload.text == " third"
+    await event_stream.aclose()
+
+
+async def test_live_run_phase_streams_without_entering_the_durable_cursor(
+    db_session: AsyncSession,
+) -> None:
+    _, study_id, run_id = await seed_study(db_session, active=True)
+    factory = session_factory(db_session)
+    hub = LiveChatHub()
+    await hub.start(study_id, run_id)
+    event_stream = streamer(factory, InMemoryStudyEventBus(), hub).events(study_id, 0)
+
+    await anext(event_stream)
+    await anext(event_stream)
+    await hub.set_phase(run_id, "thinking")
+    phase = await anext(event_stream)
+
+    assert isinstance(phase, RunPhaseEvent)
+    assert phase.payload.run_id == run_id
+    assert phase.payload.phase == "thinking"
+    assert not hasattr(phase, "event_seq")
     await event_stream.aclose()
 
 
@@ -251,6 +273,56 @@ async def test_restore_derives_action_chips_from_accepted_plan_state(
 
     assert restore.action_chips[0].kind == "start_first_lesson"
     assert restore.action_chips[0].target_id == topic_id
+
+
+async def test_restore_groups_persisted_tool_activity_by_run(
+    db_session: AsyncSession,
+) -> None:
+    user_id, study_id, run_id = await seed_study(db_session)
+    factory = session_factory(db_session)
+    async with factory() as session, session.begin():
+        session.add(
+            StudyMessage(
+                study_id=study_id,
+                seq=2,
+                run_id=run_id,
+                role="assistant",
+                content="A durable answer",
+            )
+        )
+        session.add_all(
+            [
+                RunEvent(
+                    study_id=study_id,
+                    event_seq=2,
+                    run_id=run_id,
+                    kind="tool.activity",
+                    payload={"run_id": str(run_id), "tool_name": "compose_canvas"},
+                ),
+                RunEvent(
+                    study_id=study_id,
+                    event_seq=3,
+                    run_id=run_id,
+                    kind="tool.activity",
+                    payload={"run_id": str(run_id), "tool_name": "mark_coverage"},
+                ),
+            ]
+        )
+
+    restore = await get_study_restore(
+        session_factory=factory,
+        live_chat=LiveChatHub(),
+        user_id=user_id,
+        study_id=study_id,
+    )
+
+    assert len(restore.tool_activity) == 1
+    assert restore.tool_activity[0].run_id == run_id
+    assert [step.tool_name for step in restore.tool_activity[0].steps] == [
+        "compose_canvas",
+        "mark_coverage",
+    ]
+    assert [step.event_seq for step in restore.tool_activity[0].steps] == [2, 3]
 
 
 async def test_commit_without_wake_is_healed_by_reconnect(db_session: AsyncSession) -> None:

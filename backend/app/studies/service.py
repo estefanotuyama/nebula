@@ -9,6 +9,7 @@ from app.canvas.models import CanvasBlock, IllustrationJob
 from app.core.exceptions import NotFoundError
 from app.plans.models import Plan, PlanItemCoverage, PlanVersion
 from app.plans.schemas import PlanSnapshot
+from app.runs.events import ToolActivityPayload
 from app.runs.interactions import interaction_state
 from app.runs.live_chat import LiveChatHub
 from app.runs.models import InteractionEvent, Run, RunEvent
@@ -20,10 +21,12 @@ from app.studies.schemas import (
     InteractionProjection,
     PartialChatView,
     PendingJobView,
+    RunToolActivityView,
     RunView,
     SourceStatusView,
     StudyMessageView,
     StudyRestore,
+    ToolActivityStepView,
     TopicStripView,
 )
 from app.topics.models import Topic
@@ -131,6 +134,15 @@ async def get_study_restore(
         )
         active_run = _run_view(active_row) if active_row is not None else None
         queued_runs = tuple(_run_view(row) for row in run_rows if row.status == "queued")
+        activity_rows = tuple(
+            (
+                await session.scalars(
+                    select(RunEvent)
+                    .where(RunEvent.study_id == study_id, RunEvent.kind == "tool.activity")
+                    .order_by(RunEvent.event_seq)
+                )
+            ).all()
+        )
         jobs = tuple(
             _job_view(row)
             for row in (
@@ -174,6 +186,7 @@ async def get_study_restore(
                 run_id=active_row.id,
                 text=snapshot.text,
                 through_offset=snapshot.through_offset,
+                phase=snapshot.phase,
             )
 
         return StudyRestore(
@@ -187,6 +200,7 @@ async def get_study_restore(
             active_run=active_run,
             queued_runs=queued_runs,
             partial_chat=partial_chat,
+            tool_activity=_tool_activity_views(activity_rows),
             pending_jobs=jobs,
             action_chips=action_chips,
             topic=topic,
@@ -228,6 +242,22 @@ def _interaction_view(row: InteractionEvent) -> InteractionProjection:
         block_revision=row.block_revision,
         kind=row.kind,
         state=interaction_state(row),
+    )
+
+
+def _tool_activity_views(rows: tuple[RunEvent, ...]) -> tuple[RunToolActivityView, ...]:
+    steps_by_run: dict[UUID, list[ToolActivityStepView]] = {}
+    for row in rows:
+        if row.run_id is None:
+            continue
+        payload = ToolActivityPayload.model_validate(row.payload)
+        if payload.run_id != row.run_id:
+            raise RuntimeError("tool activity payload does not match its run")
+        steps_by_run.setdefault(row.run_id, []).append(
+            ToolActivityStepView(event_seq=row.event_seq, tool_name=payload.tool_name)
+        )
+    return tuple(
+        RunToolActivityView(run_id=run_id, steps=tuple(steps)) for run_id, steps in steps_by_run.items()
     )
 
 

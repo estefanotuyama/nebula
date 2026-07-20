@@ -4,6 +4,8 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from uuid import UUID
 
+from app.runs.events import RunPhase
+
 
 @dataclass(frozen=True)
 class ChatFragment:
@@ -17,6 +19,7 @@ class ChatSnapshot:
     text: str
     through_offset: int
     fragments: tuple[ChatFragment, ...]
+    phase: RunPhase
 
 
 @dataclass
@@ -24,6 +27,7 @@ class _RunChatState:
     run_id: UUID
     text: str = ""
     fragments: list[ChatFragment] = field(default_factory=list)
+    phase: RunPhase = "awaiting"
 
 
 class LiveChatSubscription:
@@ -65,6 +69,13 @@ class LiveChatHub:
         self._notify(self._study_by_run[run_id])
         return fragment
 
+    async def set_phase(self, run_id: UUID, phase: RunPhase) -> None:
+        state = self._states[run_id]
+        if state.phase == phase:
+            return
+        state.phase = phase
+        self._notify(self._study_by_run[run_id])
+
     async def finish(self, run_id: UUID) -> None:
         study_id = self._study_by_run.pop(run_id, None)
         self._states.pop(run_id, None)
@@ -74,12 +85,19 @@ class LiveChatHub:
     def snapshot(self, run_id: UUID) -> ChatSnapshot:
         state = self._states.get(run_id)
         if state is None:
-            return ChatSnapshot(run_id=run_id, text="", through_offset=0, fragments=())
+            return ChatSnapshot(
+                run_id=run_id,
+                text="",
+                through_offset=0,
+                fragments=(),
+                phase="awaiting",
+            )
         return ChatSnapshot(
             run_id=run_id,
             text=state.text,
             through_offset=len(state.fragments),
             fragments=tuple(state.fragments),
+            phase=state.phase,
         )
 
     def _notify(self, study_id: UUID) -> None:

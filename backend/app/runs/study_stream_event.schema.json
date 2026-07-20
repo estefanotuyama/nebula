@@ -84,6 +84,16 @@
     "ChatSyncPayload": {
       "additionalProperties": false,
       "properties": {
+        "phase": {
+          "enum": [
+            "awaiting",
+            "thinking",
+            "tool",
+            "responding"
+          ],
+          "title": "Phase",
+          "type": "string"
+        },
         "run_id": {
           "format": "uuid",
           "title": "Run Id",
@@ -102,7 +112,8 @@
       "required": [
         "run_id",
         "text",
-        "through_offset"
+        "through_offset",
+        "phase"
       ],
       "title": "ChatSyncPayload",
       "type": "object"
@@ -120,6 +131,7 @@
             "run.started",
             "run.completed",
             "run.failed",
+            "tool.activity",
             "chat.message",
             "canvas.patch",
             "canvas.job",
@@ -183,6 +195,59 @@
         "payload"
       ],
       "title": "HeartbeatEvent",
+      "type": "object"
+    },
+    "RunPhaseEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "run.phase",
+          "default": "run.phase",
+          "title": "Kind",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/RunPhasePayload"
+        },
+        "protocol_version": {
+          "const": 2,
+          "default": 2,
+          "title": "Protocol Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "protocol_version",
+        "kind",
+        "payload"
+      ],
+      "title": "RunPhaseEvent",
+      "type": "object"
+    },
+    "RunPhasePayload": {
+      "additionalProperties": false,
+      "properties": {
+        "phase": {
+          "enum": [
+            "awaiting",
+            "thinking",
+            "tool",
+            "responding"
+          ],
+          "title": "Phase",
+          "type": "string"
+        },
+        "run_id": {
+          "format": "uuid",
+          "title": "Run Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "run_id",
+        "phase"
+      ],
+      "title": "RunPhasePayload",
       "type": "object"
     },
     "StreamErrorEvent": {
@@ -300,11 +365,13 @@
       "plan.updated": "#/$defs/DurableEvent",
       "run.completed": "#/$defs/DurableEvent",
       "run.failed": "#/$defs/DurableEvent",
+      "run.phase": "#/$defs/RunPhaseEvent",
       "run.started": "#/$defs/DurableEvent",
       "source.status": "#/$defs/DurableEvent",
       "stream.reset": "#/$defs/StreamResetEvent",
       "study.compacted": "#/$defs/DurableEvent",
       "study.updated": "#/$defs/DurableEvent",
+      "tool.activity": "#/$defs/DurableEvent",
       "topic.updated": "#/$defs/DurableEvent"
     },
     "propertyName": "kind"
@@ -318,6 +385,9 @@
     },
     {
       "$ref": "#/$defs/ChatSyncEvent"
+    },
+    {
+      "$ref": "#/$defs/RunPhaseEvent"
     },
     {
       "$ref": "#/$defs/HeartbeatEvent"

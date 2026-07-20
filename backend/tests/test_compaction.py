@@ -21,7 +21,13 @@ from app.agents.deps import AgentServices, CancellationToken
 from app.agents.tutor.prompts import TUTOR_SYSTEM_PROMPT
 from app.core.models import User
 from app.core.wake_channel import InMemoryStudyEventBus, StudyWakeChannel
-from app.runs.executor import RunExecutionContext, RunExecutionResult, TextSink
+from app.runs.executor import (
+    RunExecutionContext,
+    RunExecutionResult,
+    RunPhaseSink,
+    TextSink,
+    ToolActivitySink,
+)
 from app.runs.lifecycle import RunLifecycle
 from app.runs.live_chat import LiveChatHub
 from app.runs.models import Run, RunEvent
@@ -237,8 +243,10 @@ class _TextOnlyExecutor:
         event_emitter: StudyWakeChannel,
         cancellation: CancellationToken,
         text_sink: TextSink,
+        tool_activity_sink: ToolActivitySink,
+        phase_sink: RunPhaseSink,
     ) -> RunExecutionResult:
-        del context, services, event_emitter, cancellation
+        del context, services, event_emitter, cancellation, tool_activity_sink, phase_sink
         await text_sink("done")
         return RunExecutionResult(assistant_text="done", model_messages=[], usage={})
 

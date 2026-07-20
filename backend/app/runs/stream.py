@@ -15,6 +15,9 @@ from app.runs.events import (
     ChatSyncPayload,
     DurableEvent,
     HeartbeatEvent,
+    RunPhase,
+    RunPhaseEvent,
+    RunPhasePayload,
     StreamResetEvent,
     StreamResetPayload,
     StudyStreamEvent,
@@ -85,16 +88,19 @@ class StudyEventStreamer:
 
             live_run_id: UUID | None = None
             live_offset = 0
+            live_phase: RunPhase | None = None
             active_run_id = await self._active_run_id(study_id, through_event_seq=high_water)
             if active_run_id is not None:
                 snapshot = self._live_chat.snapshot(active_run_id)
                 live_run_id = active_run_id
                 live_offset = snapshot.through_offset
+                live_phase = snapshot.phase
                 yield ChatSyncEvent(
                     payload=ChatSyncPayload(
                         run_id=active_run_id,
                         text=snapshot.text,
                         through_offset=snapshot.through_offset,
+                        phase=snapshot.phase,
                     )
                 )
 
@@ -111,18 +117,29 @@ class StudyEventStreamer:
                 if active_run_id != live_run_id:
                     live_run_id = active_run_id
                     live_offset = 0
+                    live_phase = None
                     if active_run_id is not None:
                         snapshot = self._live_chat.snapshot(active_run_id)
                         live_offset = snapshot.through_offset
+                        live_phase = snapshot.phase
                         yield ChatSyncEvent(
                             payload=ChatSyncPayload(
                                 run_id=active_run_id,
                                 text=snapshot.text,
                                 through_offset=snapshot.through_offset,
+                                phase=snapshot.phase,
                             )
                         )
                 elif active_run_id is not None:
                     snapshot = self._live_chat.snapshot(active_run_id)
+                    if snapshot.phase != live_phase:
+                        live_phase = snapshot.phase
+                        yield RunPhaseEvent(
+                            payload=RunPhasePayload(
+                                run_id=active_run_id,
+                                phase=snapshot.phase,
+                            )
+                        )
                     for fragment in snapshot.fragments:
                         if fragment.offset <= live_offset:
                             continue

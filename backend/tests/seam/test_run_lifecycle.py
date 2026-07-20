@@ -21,7 +21,9 @@ from app.runs.executor import (
     FakeRunExecutor,
     RunExecutionContext,
     RunExecutionResult,
+    RunPhaseSink,
     TextSink,
+    ToolActivitySink,
     fake_model_bindings,
 )
 from app.runs.lifecycle import RunLifecycle
@@ -56,8 +58,10 @@ class TextOnlyExecutor:
         event_emitter: StudyWakeChannel,
         cancellation: CancellationToken,
         text_sink: TextSink,
+        tool_activity_sink: ToolActivitySink,
+        phase_sink: RunPhaseSink,
     ) -> RunExecutionResult:
-        del context, services, event_emitter, cancellation
+        del context, services, event_emitter, cancellation, tool_activity_sink, phase_sink
         await text_sink("Atomic answer")
         return RunExecutionResult(
             assistant_text="Atomic answer",
@@ -241,12 +245,17 @@ async def test_fake_model_agents_commit_starter_patches_and_terminal_state(
         assert [event.kind for event in events] == [
             "chat.message",
             "run.started",
+            "tool.activity",
             "canvas.patch",
             "canvas.patch",
             "chat.message",
             "run.completed",
         ]
-        assert [event.event_seq for event in events] == [1, 2, 3, 4, 5, 6]
+        assert events[2].payload == {
+            "run_id": str(created.run_id),
+            "tool_name": "compose_canvas",
+        }
+        assert [event.event_seq for event in events] == [1, 2, 3, 4, 5, 6, 7]
 
 
 async def test_cancellation_lock_allows_pre_cancel_patch_and_rejects_post_cancel_patch(

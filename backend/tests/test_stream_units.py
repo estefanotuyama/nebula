@@ -36,6 +36,7 @@ async def test_live_chat_offsets_are_monotonic_and_snapshots_are_run_scoped() ->
     assert (first.offset, second.offset) == (1, 2)
     assert snapshot.text == "Alpha beta"
     assert snapshot.through_offset == 2
+    assert snapshot.phase == "awaiting"
     assert tuple(fragment.text for fragment in snapshot.fragments) == ("Alpha", " beta")
 
     await hub.finish(run_id)

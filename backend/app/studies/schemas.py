@@ -51,6 +51,17 @@ class PartialChatView(Schema):
     run_id: UUID
     text: str
     through_offset: int = Field(ge=0)
+    phase: Literal["awaiting", "thinking", "tool", "responding"]
+
+
+class ToolActivityStepView(Schema):
+    event_seq: int = Field(ge=1)
+    tool_name: str
+
+
+class RunToolActivityView(Schema):
+    run_id: UUID
+    steps: tuple[ToolActivityStepView, ...]
 
 
 class PendingJobView(Schema):
@@ -95,6 +106,7 @@ class StudyRestore(Schema):
     active_run: RunView | None
     queued_runs: tuple[RunView, ...]
     partial_chat: PartialChatView | None
+    tool_activity: tuple[RunToolActivityView, ...]
     pending_jobs: tuple[PendingJobView, ...]
     action_chips: tuple[ActionChipView, ...]
     topic: TopicStripView | None
