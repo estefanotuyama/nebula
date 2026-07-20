@@ -518,7 +518,6 @@ def fake_model_bindings(delay_seconds: float) -> AgentModelBindings:
                             {
                                 "code": "invented_claim",
                                 "message": "This model claim must not become application truth.",
-                                "detail": None,
                             }
                         ],
                         "addressed_objectives": ["Build a clear mental model."],

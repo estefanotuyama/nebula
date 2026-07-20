@@ -136,9 +136,16 @@ class CompositionReport(Schema):
     addressed_objectives: tuple[str, ...]
 
 
+class ClaimedCompositionFailure(Schema):
+    # Advisory claim the app discards; omits detail because the strict output schema cannot carry a
+    # free-form object. The receipts-derived CompositionReport.failures carries the real detail.
+    code: str
+    message: str
+
+
 class ComposerCompletion(Schema):
     schema_version: Literal[1]
     claimed_status: Literal["completed", "partial", "failed"]
     claimed_block_ids: tuple[UUID, ...]
-    claimed_failures: tuple[CompositionFailure, ...]
+    claimed_failures: tuple[ClaimedCompositionFailure, ...]
     addressed_objectives: tuple[NonEmptyText, ...]
