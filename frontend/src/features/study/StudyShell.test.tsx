@@ -41,6 +41,7 @@ function streamState(blocks: CanvasBlock[], overrides: Partial<StudyStreamState>
     topic: null,
     sources: [],
     cursor: 0,
+    run_error: null,
     ...overrides,
   };
 }

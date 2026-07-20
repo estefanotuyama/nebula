@@ -2,6 +2,7 @@ import type {
   CanvasBlock,
   InteractionProjection,
   JsonRecord,
+  RunError,
   RunPhase,
   RunToolActivity,
   RunView,
@@ -14,6 +15,7 @@ import type { StudyStreamEvent } from "./events.generated";
 
 export type StudyStreamState = Omit<StudyRestore, "stream_cursor"> & {
   cursor: number;
+  run_error: RunError | null;
 };
 
 export type EventApplication =
@@ -29,6 +31,7 @@ export function createStudyStreamState(restore: StudyRestore): StudyStreamState 
       steps: [...activity.steps],
     })),
     cursor: restore.stream_cursor,
+    run_error: null,
   };
 }
 
@@ -72,10 +75,15 @@ function applyPayload(state: StudyStreamState, event: StudyStreamEvent): StudySt
     case "chat.message":
       return applyChatMessage(state, event.payload);
     case "run.started":
-      return { ...state, active_run: runFromPayload(event.payload, state.active_run) };
+      return {
+        ...state,
+        active_run: runFromPayload(event.payload, state.active_run),
+        run_error: null,
+      };
     case "run.completed":
-    case "run.failed":
       return clearCompletedRun(state, event.payload);
+    case "run.failed":
+      return applyRunFailed(state, event.payload);
     case "canvas.patch":
       return applyCanvasPatch(state, event.payload);
     case "canvas.job":
@@ -213,6 +221,18 @@ function clearCompletedRun(state: StudyStreamState, payload: JsonRecord): StudyS
     ...state,
     active_run: state.active_run?.id === runId ? null : state.active_run,
     partial_chat: state.partial_chat?.run_id === runId ? null : state.partial_chat,
+  };
+}
+
+function applyRunFailed(state: StudyStreamState, payload: JsonRecord): StudyStreamState {
+  const error = isRecord(payload.error) ? payload.error : null;
+  return {
+    ...clearCompletedRun(state, payload),
+    run_error: {
+      run_id: requiredString(payload, "run_id"),
+      code: (error && optionalString(error, "code")) || "run_execution_failed",
+      message: (error && optionalString(error, "message")) || "The run could not be completed.",
+    },
   };
 }
 

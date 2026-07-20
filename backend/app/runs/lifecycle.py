@@ -313,7 +313,7 @@ class RunLifecycle:
             )
             return RunFollowups(run_ids=_started_runs(promoted))
         except Exception as exc:
-            logfire.error("Run execution failed", run_id=str(run_id), exception=exc)
+            logfire.error("Run execution failed", run_id=str(run_id), _exc_info=exc)
             promoted = await self._finish_run(
                 run_id, mode="failed", assistant_text="", error_detail="The run could not be completed."
             )

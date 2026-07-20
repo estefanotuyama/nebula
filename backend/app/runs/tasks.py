@@ -79,4 +79,4 @@ class TaskRegistry:
             return
         exception = task.exception()
         if exception is not None:
-            logfire.error("Detached run task failed", run_id=str(run_id), exception=exception)
+            logfire.error("Detached run task failed", run_id=str(run_id), _exc_info=exception)

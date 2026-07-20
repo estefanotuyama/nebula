@@ -135,6 +135,15 @@ export function ChatPanel({
             )}
           </div>
         )}
+        {state.run_error === null ? null : (
+          <div
+            className="max-w-[92%] space-y-1 rounded-lg bg-warning-soft px-3 py-2 text-sm text-warning"
+            role="alert"
+          >
+            <p>This turn failed. {state.run_error.message}</p>
+            <p className="font-mono text-xs text-fg-muted">{state.run_error.code}</p>
+          </div>
+        )}
         {state.action_chips.map((chip) => (
           <button
             className="rounded-lg border border-edge bg-surface px-3 py-2 text-sm text-fg transition-colors hover:bg-surface-2"

@@ -114,6 +114,45 @@ test("tracks private thinking separately from awaiting and visible text", () => 
   expect(state.partial_chat?.text).toBe("Visible");
 });
 
+test("surfaces a failed run and clears the error when the next run starts", () => {
+  const initial = restore(1);
+  initial.active_run = { id: "run-1", run_seq: 1, trigger: "message", status: "running", started_at: null };
+  let state = createStudyStreamState(initial);
+
+  const failed = applyEvent(state, {
+    protocol_version: 2,
+    event_seq: 2,
+    kind: "run.failed",
+    payload: {
+      run_id: "run-1",
+      run_seq: 1,
+      trigger: "message",
+      status: "failed",
+      error: { code: "run_execution_failed", message: "The run could not be completed.", retryable: true },
+    },
+  } as StudyStreamEvent);
+
+  expect(failed.status).toBe("applied");
+  state = failed.state;
+  expect(state.active_run).toBeNull();
+  expect(state.run_error).toEqual({
+    run_id: "run-1",
+    code: "run_execution_failed",
+    message: "The run could not be completed.",
+  });
+
+  const restarted = applyEvent(state, {
+    protocol_version: 2,
+    event_seq: 3,
+    kind: "run.started",
+    payload: { run_id: "run-2", run_seq: 2, trigger: "message", status: "running" },
+  } as StudyStreamEvent);
+
+  expect(restarted.status).toBe("applied");
+  expect(restarted.state.run_error).toBeNull();
+  expect(restarted.state.active_run?.id).toBe("run-2");
+});
+
 test("drops the golden duplicate event before applying the next event", () => {
   const golden = fixture("duplicate.json");
   let state = createStudyStreamState(restore(golden.initial_cursor));

@@ -38,7 +38,7 @@ async def study_events(
         except asyncio.CancelledError:
             raise
         except Exception as exc:
-            logfire.error("Study event stream failed", study_id=str(study_id), exception=exc)
+            logfire.error("Study event stream failed", study_id=str(study_id), _exc_info=exc)
             yield encode_sse(
                 StreamErrorEvent(
                     payload=StreamErrorPayload(

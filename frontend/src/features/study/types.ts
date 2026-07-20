@@ -84,6 +84,12 @@ export type PartialChatView = {
   phase: RunPhase;
 };
 
+export type RunError = {
+  run_id: string;
+  code: string;
+  message: string;
+};
+
 export type RunPhase = "awaiting" | "thinking" | "tool" | "responding";
 
 export type ToolActivityStep = {
