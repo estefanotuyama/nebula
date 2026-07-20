@@ -1,10 +1,14 @@
+import contextlib
 import hashlib
+from typing import Any, cast
 
-from app.agents.compactor import COMPACTOR_SYSTEM_PROMPT
+from pydantic_ai.models.function import AgentInfo, FunctionModel
+from pydantic_ai.tools import ToolDefinition
+
+from app.agents.compactor import COMPACTOR_SYSTEM_PROMPT, compactor_agent
 from app.agents.composer.agent import composer_agent
 from app.agents.composer.prompts import COMPOSER_SYSTEM_PROMPT
-from app.agents.composer.schemas import ComposeBrief, QueueIllustrationArgs
-from app.agents.deps import AppDeps
+from app.agents.deps import AppDeps, ToolAvailability
 from app.agents.doctrine.projections import (
     COMPOSER_SURVIVING_TAGS,
     COMPOSER_TEACHING_TIER,
@@ -16,11 +20,8 @@ from app.agents.illustrator.agent import illustrator_agent
 from app.agents.illustrator.prompts import ILLUSTRATOR_SYSTEM_PROMPT
 from app.agents.planner.agent import planner_agent
 from app.agents.planner.prompts import PLANNER_SYSTEM_PROMPT
-from app.agents.planner.schemas import PlanBrief, PlanDraft
 from app.agents.tutor.agent import tutor_agent
 from app.agents.tutor.prompts import TUTOR_SYSTEM_PROMPT
-from app.agents.tutor.schemas import AdoptPlanArgs, DraftPlanArgs, InspectCanvasArgs, ReviseCanvasArgs
-from app.canvas.schemas import PatchCommand
 
 REQUIRED_SECTIONS = (
     "role",
@@ -104,20 +105,67 @@ def test_doctrine_projections_preserve_their_tagged_rules() -> None:
     assert 4_500 <= _estimated_tokens(COMPOSER_TEACHING_TIER) <= 6_000
 
 
-def test_patch_tool_models_are_strict_safe() -> None:
-    schemas = (
-        PatchCommand.model_json_schema(),
-        ComposeBrief.model_json_schema(),
-        PlanBrief.model_json_schema(),
-        PlanDraft.model_json_schema(),
-        AdoptPlanArgs.model_json_schema(),
-        DraftPlanArgs.model_json_schema(),
-        InspectCanvasArgs.model_json_schema(),
-        ReviseCanvasArgs.model_json_schema(),
-        QueueIllustrationArgs.model_json_schema(),
-    )
+class _StopProbe(Exception):
+    """Abort a probe run once the tool surface has been captured."""
 
-    assert all(not _contains_array_bound(schema) for schema in schemas)
+
+def _provider_tool_defs(agent: Any, deps: Any) -> list[ToolDefinition]:
+    captured: list[AgentInfo] = []
+
+    def capture(_messages: Any, info: AgentInfo) -> Any:
+        captured.append(info)
+        raise _StopProbe
+
+    with contextlib.suppress(_StopProbe):
+        agent.run_sync("probe", deps=deps, model=FunctionModel(capture))
+    assert len(captured) == 1, f"{agent.name}: expected exactly one model call before capture"
+    return [*captured[0].function_tools, *captured[0].output_tools]
+
+
+def _typeless_union_members(schema: object) -> list[object]:
+    """Union/allOf members that OpenAI/Gemini strict mode rejects: no 'type' and no '$ref'."""
+    hits: list[object] = []
+    if isinstance(schema, dict):
+        for keyword in ("anyOf", "oneOf", "allOf"):
+            for member in schema.get(keyword, []):
+                if isinstance(member, dict) and "type" not in member and "$ref" not in member:
+                    hits.append(member)
+        for value in schema.values():
+            hits += _typeless_union_members(value)
+    elif isinstance(schema, list):
+        for item in schema:
+            hits += _typeless_union_members(item)
+    return hits
+
+
+def test_provider_tool_schemas_are_strict_safe() -> None:
+    # AppDeps is inspected for its tool surface only; no tool runs before _StopProbe, so the tutor
+    # needs just tool_availability (its FilteredToolset reads it at enumeration) and the composer none.
+    tutor_deps = cast(AppDeps, cast(Any, AppDeps).__new__(AppDeps))
+    object.__setattr__(tutor_deps, "tool_availability", ToolAvailability(has_topic=True, has_source=True))
+    composer_deps = cast(AppDeps, cast(Any, AppDeps).__new__(AppDeps))
+
+    surfaces = {
+        "tutor": _provider_tool_defs(tutor_agent, tutor_deps),
+        "composer": _provider_tool_defs(composer_agent, composer_deps),
+        "planner": _provider_tool_defs(planner_agent, None),
+        "illustrator": _provider_tool_defs(illustrator_agent, None),
+        "compactor": _provider_tool_defs(compactor_agent, None),
+    }
+
+    # Guard against silently losing output-tool coverage (the gap that let the bug ship).
+    composer_tools = {tool.name for tool in surfaces["composer"]}
+    assert "composition_complete" in composer_tools
+
+    for agent_name, tools in surfaces.items():
+        for tool in tools:
+            schema = tool.parameters_json_schema
+            assert not _typeless_union_members(schema), (
+                f"{agent_name}.{tool.name}: typeless strict union member in {schema}"
+            )
+            assert not _contains_array_bound(schema), (
+                f"{agent_name}.{tool.name}: array bound rejected under strict mode"
+            )
 
 
 def test_agents_are_stateless_module_singletons_with_typed_deps() -> None:
