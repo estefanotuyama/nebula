@@ -5,7 +5,15 @@ import { Composer, type ComposerChip } from "@/components/Composer";
 import { attachStudySource } from "@/lib/api";
 import type { StudyStreamState } from "@/lib/stream/state";
 
-import type { ActionChipView, CanvasBlock, SendMessageCommand, SourceStatusView } from "./types";
+import { AwaitingIndicator, ThinkingIndicator, ToolActivityTrace } from "./ToolActivityTrace";
+import type {
+  ActionChipView,
+  CanvasBlock,
+  RunToolActivity,
+  SendMessageCommand,
+  SourceStatusView,
+  ToolActivityStep,
+} from "./types";
 
 function sourceLabel(source: SourceStatusView): string {
   switch (source.status) {
@@ -87,30 +95,46 @@ export function ChatPanel({
           },
         ]),
   ];
+  const activeRunId = state.active_run?.id ?? null;
+  const activeSteps = activityForRun(state.tool_activity, activeRunId);
+  const activePartial = state.partial_chat?.run_id === activeRunId ? state.partial_chat : null;
+  const activePhase = activePartial?.phase ?? "awaiting";
+  const partialText = activePartial?.text ?? "";
+  const showActiveTurn =
+    activeRunId !== null &&
+    !state.messages.some((message) => message.role === "assistant" && message.run_id === activeRunId);
 
   return (
     <section aria-label="Tutor conversation" className="flex min-h-0 flex-1 flex-col bg-bg-elev">
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-6">
-        {state.messages.map((message) => (
-          <article
-            className={
-              message.role === "user"
-                ? "ml-auto max-w-[85%] rounded-xl bg-surface-2 px-4 py-2.5 text-fg"
-                : "max-w-[92%] text-fg-secondary"
-            }
-            key={message.id}
-          >
-            <p className="whitespace-pre-wrap leading-relaxed">{message.content}</p>
-          </article>
-        ))}
-        {state.partial_chat === null ? null : (
-          <article className="max-w-[92%] text-fg-secondary">
-            <p className="whitespace-pre-wrap leading-relaxed">{state.partial_chat.text}</p>
-          </article>
+        {state.messages.map((message) =>
+          message.role === "user" ? (
+            <article
+              className="ml-auto max-w-[85%] rounded-xl bg-surface-2 px-4 py-2.5 text-fg"
+              key={message.id}
+            >
+              <p className="whitespace-pre-wrap leading-relaxed">{message.content}</p>
+            </article>
+          ) : (
+            <TutorTurn
+              key={message.id}
+              content={message.content}
+              steps={activityForRun(state.tool_activity, message.run_id)}
+            />
+          ),
         )}
-        {state.active_run !== null && state.partial_chat === null ? (
-          <p className="animate-pulse text-[13px] text-fg-muted">Thinking…</p>
-        ) : null}
+        {!showActiveTurn ? null : (
+          <div className="max-w-[92%] space-y-2 text-fg-secondary">
+            <ToolActivityTrace steps={activeSteps} active={activePhase === "tool"} />
+            {activePhase === "thinking" ? <ThinkingIndicator /> : null}
+            {activePhase === "awaiting" && activeSteps.length === 0 && partialText === "" ? (
+              <AwaitingIndicator />
+            ) : null}
+            {partialText === "" ? null : (
+              <p className="whitespace-pre-wrap leading-relaxed">{partialText}</p>
+            )}
+          </div>
+        )}
         {state.action_chips.map((chip) => (
           <button
             className="rounded-lg border border-edge bg-surface px-3 py-2 text-sm text-fg transition-colors hover:bg-surface-2"
@@ -135,4 +159,20 @@ export function ChatPanel({
       </div>
     </section>
   );
+}
+
+function TutorTurn({ content, steps }: { content: string; steps: ToolActivityStep[] }) {
+  return (
+    <article className="max-w-[92%] space-y-2 text-fg-secondary">
+      <ToolActivityTrace steps={steps} active={false} />
+      <p className="whitespace-pre-wrap leading-relaxed">{content}</p>
+    </article>
+  );
+}
+
+function activityForRun(activity: RunToolActivity[], runId: string | null): ToolActivityStep[] {
+  if (runId === null) {
+    return [];
+  }
+  return activity.find((item) => item.run_id === runId)?.steps ?? [];
 }

@@ -32,6 +32,7 @@ function restore(cursor: number): StudyRestore {
     active_run: null,
     queued_runs: [],
     partial_chat: null,
+    tool_activity: [],
     pending_jobs: [],
     action_chips: [],
     topic: null,
@@ -50,10 +51,67 @@ test("replays the golden durable event sequence", () => {
     state = application.state;
   }
 
-  expect(state.cursor).toBe(5);
+  expect(state.cursor).toBe(6);
   expect(state.messages).toHaveLength(1);
   expect(state.messages[0]?.content).toBe("First answer");
   expect(state.active_run).toBeNull();
+  expect(state.tool_activity[0]).toEqual({
+    run_id: "11111111-1111-4111-8111-111111111111",
+    steps: [{ event_seq: 2, tool_name: "compose_canvas" }],
+  });
+});
+
+test("groups durable tool activity by run", () => {
+  let state = createStudyStreamState(restore(0));
+  state = applyEvent(state, {
+    protocol_version: 2,
+    event_seq: 1,
+    kind: "run.started",
+    payload: { run_id: "run-1", trigger: "message", status: "running" },
+  } as StudyStreamEvent).state;
+
+  const application = applyEvent(state, {
+    protocol_version: 2,
+    event_seq: 2,
+    kind: "tool.activity",
+    payload: { run_id: "run-1", tool_name: "compose_canvas" },
+  } as StudyStreamEvent);
+
+  expect(application.status).toBe("applied");
+  expect(application.state.tool_activity).toEqual([
+    {
+      run_id: "run-1",
+      steps: [{ event_seq: 2, tool_name: "compose_canvas" }],
+    },
+  ]);
+});
+
+test("tracks private thinking separately from awaiting and visible text", () => {
+  const initial = restore(0);
+  initial.active_run = {
+    id: "run-1",
+    run_seq: 1,
+    trigger: "message",
+    status: "running",
+    started_at: null,
+  };
+  let state = createStudyStreamState(initial);
+
+  state = applyEvent(state, {
+    protocol_version: 2,
+    kind: "run.phase",
+    payload: { run_id: "run-1", phase: "thinking" },
+  }).state;
+  expect(state.partial_chat?.phase).toBe("thinking");
+  expect(state.partial_chat?.text).toBe("");
+
+  state = applyEvent(state, {
+    protocol_version: 2,
+    kind: "chat.delta",
+    payload: { run_id: "run-1", offset: 1, text: "Visible" },
+  }).state;
+  expect(state.partial_chat?.phase).toBe("responding");
+  expect(state.partial_chat?.text).toBe("Visible");
 });
 
 test("drops the golden duplicate event before applying the next event", () => {
@@ -66,7 +124,7 @@ test("drops the golden duplicate event before applying the next event", () => {
 
   expect(duplicate.status).toBe("dropped");
   expect(next.status).toBe("applied");
-  expect(next.state.cursor).toBe(4);
+  expect(next.state.cursor).toBe(5);
 });
 
 test("requests snapshot resync for the golden sequence gap", () => {
@@ -121,11 +179,12 @@ test("replaces only the synced run's partial chat and appends contiguous deltas"
     state = application.state;
   }
 
-  expect(state.cursor).toBe(4);
+  expect(state.cursor).toBe(5);
   expect(state.partial_chat).toEqual({
     run_id: "22222222-2222-4222-8222-222222222222",
     text: "Buffered delta",
     through_offset: 3,
+    phase: "responding",
   });
 });
 
@@ -186,6 +245,24 @@ test("applies study.compacted as a replayable no-op that only advances the curso
   expect(application.state.cursor).toBe(5);
   // Invariant 6 is UI-level: the visible transcript is never touched by compaction.
   expect(application.state.messages).toEqual(state.messages);
+});
+
+test("applies memory.updated as a replayable no-op that advances the cursor", () => {
+  const state = createStudyStreamState(restore(2));
+  const application = applyEvent(state, {
+    protocol_version: 2,
+    event_seq: 3,
+    kind: "memory.updated",
+    payload: {
+      action: "upsert",
+      undo_event_id: 41,
+      undoable: true,
+      note: { observation: "Prefer concrete examples." },
+    },
+  } as StudyStreamEvent);
+
+  expect(application.status).toBe("applied");
+  expect(application.state.cursor).toBe(3);
 });
 
 test("applies the golden interaction projection only at its current block revision", () => {

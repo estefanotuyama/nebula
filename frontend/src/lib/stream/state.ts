@@ -2,6 +2,8 @@ import type {
   CanvasBlock,
   InteractionProjection,
   JsonRecord,
+  RunPhase,
+  RunToolActivity,
   RunView,
   SourceStatusView,
   StudyMessage,
@@ -22,6 +24,10 @@ export function createStudyStreamState(restore: StudyRestore): StudyStreamState 
   return {
     ...restore,
     blocks: [...restore.blocks].sort((left, right) => left.position - right.position),
+    tool_activity: restore.tool_activity.map((activity) => ({
+      ...activity,
+      steps: [...activity.steps],
+    })),
     cursor: restore.stream_cursor,
   };
 }
@@ -52,7 +58,17 @@ function applyPayload(state: StudyStreamState, event: StudyStreamEvent): StudySt
     case "chat.delta":
       return applyChatDelta(state, event.payload.run_id, event.payload.offset, event.payload.text);
     case "chat.sync":
-      return applyChatSync(state, event.payload.run_id, event.payload.text, event.payload.through_offset);
+      return applyChatSync(
+        state,
+        event.payload.run_id,
+        event.payload.text,
+        event.payload.through_offset,
+        event.payload.phase,
+      );
+    case "run.phase":
+      return applyRunPhase(state, event.payload.run_id, event.payload.phase);
+    case "tool.activity":
+      return applyToolActivity(state, event.payload, event.event_seq);
     case "chat.message":
       return applyChatMessage(state, event.payload);
     case "run.started":
@@ -106,6 +122,7 @@ function applyChatDelta(
       run_id: runId,
       text: `${partial.text}${text}`,
       through_offset: offset,
+      phase: "responding",
     },
   };
 }
@@ -115,6 +132,7 @@ function applyChatSync(
   runId: string,
   text: string,
   throughOffset: number,
+  phase: RunPhase,
 ): StudyStreamState {
   if (state.partial_chat !== null && state.partial_chat.run_id !== runId) {
     return state;
@@ -125,7 +143,55 @@ function applyChatSync(
       run_id: runId,
       text,
       through_offset: throughOffset,
+      phase: requiredRunPhase(phase),
     },
+  };
+}
+
+function applyRunPhase(
+  state: StudyStreamState,
+  runId: string,
+  phase: RunPhase,
+): StudyStreamState {
+  if (state.active_run?.id !== runId) {
+    throw new Error("run phase does not match the active run");
+  }
+  if (state.partial_chat !== null && state.partial_chat.run_id !== runId) {
+    throw new Error("run phase does not match the partial chat");
+  }
+  return {
+    ...state,
+    partial_chat: {
+      run_id: runId,
+      text: state.partial_chat?.text ?? "",
+      through_offset: state.partial_chat?.through_offset ?? 0,
+      phase: requiredRunPhase(phase),
+    },
+  };
+}
+
+function applyToolActivity(
+  state: StudyStreamState,
+  payload: JsonRecord,
+  eventSeq: number,
+): StudyStreamState {
+  const runId = requiredString(payload, "run_id");
+  if (state.active_run?.id !== runId) {
+    throw new Error("tool activity does not match the active run");
+  }
+  const step = {
+    event_seq: eventSeq,
+    tool_name: requiredString(payload, "tool_name"),
+  };
+  const existing = state.tool_activity.find((activity) => activity.run_id === runId);
+  const activity: RunToolActivity = existing
+    ? { ...existing, steps: [...existing.steps, step] }
+    : { run_id: runId, steps: [step] };
+  return {
+    ...state,
+    tool_activity: existing
+      ? state.tool_activity.map((current) => (current.run_id === runId ? activity : current))
+      : [...state.tool_activity, activity],
   };
 }
 
@@ -258,6 +324,13 @@ function requiredSourceStatus(payload: JsonRecord, key: string): SourceStatusVie
     return value;
   }
   throw new Error("invalid source status");
+}
+
+function requiredRunPhase(value: unknown): RunPhase {
+  if (value === "awaiting" || value === "thinking" || value === "tool" || value === "responding") {
+    return value;
+  }
+  throw new Error("invalid run phase");
 }
 
 function interactionFromPayload(payload: JsonRecord): InteractionProjection {

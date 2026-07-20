@@ -81,6 +81,19 @@ export type PartialChatView = {
   run_id: string;
   text: string;
   through_offset: number;
+  phase: RunPhase;
+};
+
+export type RunPhase = "awaiting" | "thinking" | "tool" | "responding";
+
+export type ToolActivityStep = {
+  event_seq: number;
+  tool_name: string;
+};
+
+export type RunToolActivity = {
+  run_id: string;
+  steps: ToolActivityStep[];
 };
 
 export type PendingJobView = {
@@ -132,6 +145,7 @@ export type StudyRestore = {
   active_run: RunView | null;
   queued_runs: RunView[];
   partial_chat: PartialChatView | null;
+  tool_activity: RunToolActivity[];
   pending_jobs: PendingJobView[];
   action_chips: ActionChipView[];
   topic: TopicStripView | null;

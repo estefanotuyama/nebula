@@ -35,6 +35,7 @@ function streamState(blocks: CanvasBlock[], overrides: Partial<StudyStreamState>
     active_run: null,
     queued_runs: [],
     partial_chat: null,
+    tool_activity: [],
     pending_jobs: [],
     action_chips: [],
     topic: null,
@@ -155,6 +156,61 @@ test("shows the preparing empty state when a run is active before any blocks", (
     ),
   );
   expect(screen.getByText("Your tutor is preparing the lesson…")).toBeInTheDocument();
+  expect(screen.getByRole("status", { name: "Waiting for tutor" })).toBeInTheDocument();
+});
+
+test("shows explicit reasoning without conflating it with the initial wait", () => {
+  render(
+    shell(
+      streamState([], {
+        active_run: {
+          id: "run-1",
+          run_seq: 1,
+          trigger: "message",
+          status: "running",
+          started_at: null,
+        },
+        partial_chat: {
+          run_id: "run-1",
+          text: "",
+          through_offset: 0,
+          phase: "thinking",
+        },
+      }),
+    ),
+  );
+
+  expect(screen.getByText("Thinking")).toBeInTheDocument();
+  expect(screen.queryByRole("status", { name: "Waiting for tutor" })).not.toBeInTheDocument();
+});
+
+test("binds restored tool activity to its assistant turn", () => {
+  render(
+    shell(
+      streamState([textBlock()], {
+        messages: [
+          {
+            id: "message-1",
+            seq: 1,
+            run_id: "run-1",
+            role: "assistant",
+            content: "Here is the lesson.",
+            pinned_block_id: null,
+            created_at: "2026-07-19T12:00:00Z",
+          },
+        ],
+        tool_activity: [
+          {
+            run_id: "run-1",
+            steps: [{ event_seq: 2, tool_name: "compose_canvas" }],
+          },
+        ],
+      }),
+    ),
+  );
+
+  expect(screen.getByText("Built the canvas")).toBeInTheDocument();
+  expect(screen.getByText("Here is the lesson.")).toBeInTheDocument();
 });
 
 test("renders the compaction notice when the study has been condensed", () => {

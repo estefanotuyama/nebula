@@ -33,6 +33,7 @@ const bootstrap: StudyRestore = {
   },
   queued_runs: [],
   partial_chat: null,
+  tool_activity: [],
   pending_jobs: [],
   action_chips: [],
   topic: null,

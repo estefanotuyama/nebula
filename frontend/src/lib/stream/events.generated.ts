@@ -5,11 +5,15 @@ export type ChatDeltaPayload = { "run_id": string; "offset": number; "text": str
 
 export type ChatSyncEvent = { "protocol_version": 2; "kind": "chat.sync"; "payload": ChatSyncPayload };
 
-export type ChatSyncPayload = { "run_id": string; "text": string; "through_offset": number };
+export type ChatSyncPayload = { "run_id": string; "text": string; "through_offset": number; "phase": "awaiting" | "thinking" | "tool" | "responding" };
 
-export type DurableEvent = { "protocol_version": 2; "event_seq": number; "kind": "run.started" | "run.completed" | "run.failed" | "chat.message" | "canvas.patch" | "canvas.job" | "interaction.recorded" | "plan.updated" | "coverage.updated" | "memory.updated" | "study.updated" | "study.compacted" | "source.status" | "topic.updated"; "payload": Record<string, unknown> };
+export type DurableEvent = { "protocol_version": 2; "event_seq": number; "kind": "run.started" | "run.completed" | "run.failed" | "tool.activity" | "chat.message" | "canvas.patch" | "canvas.job" | "interaction.recorded" | "plan.updated" | "coverage.updated" | "memory.updated" | "study.updated" | "study.compacted" | "source.status" | "topic.updated"; "payload": Record<string, unknown> };
 
 export type HeartbeatEvent = { "protocol_version": 2; "kind": "heartbeat"; "payload": Record<string, unknown> };
+
+export type RunPhaseEvent = { "protocol_version": 2; "kind": "run.phase"; "payload": RunPhasePayload };
+
+export type RunPhasePayload = { "run_id": string; "phase": "awaiting" | "thinking" | "tool" | "responding" };
 
 export type StreamErrorEvent = { "protocol_version": 2; "kind": "error"; "payload": StreamErrorPayload };
 
@@ -32,9 +36,11 @@ export type StudyStreamEvent =
   | (Omit<DurableEvent, "kind"> & { kind: "plan.updated" })
   | (Omit<DurableEvent, "kind"> & { kind: "run.completed" })
   | (Omit<DurableEvent, "kind"> & { kind: "run.failed" })
+  | (Omit<RunPhaseEvent, "kind"> & { kind: "run.phase" })
   | (Omit<DurableEvent, "kind"> & { kind: "run.started" })
   | (Omit<DurableEvent, "kind"> & { kind: "source.status" })
   | (Omit<StreamResetEvent, "kind"> & { kind: "stream.reset" })
   | (Omit<DurableEvent, "kind"> & { kind: "study.compacted" })
   | (Omit<DurableEvent, "kind"> & { kind: "study.updated" })
+  | (Omit<DurableEvent, "kind"> & { kind: "tool.activity" })
   | (Omit<DurableEvent, "kind"> & { kind: "topic.updated" });
