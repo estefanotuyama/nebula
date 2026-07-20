@@ -177,7 +177,9 @@ Height 48px, `bg-bg`, bottom hairline `edge-faint`, px-16px. Replaces both the T
 
 - **User messages** — right-aligned bubble, `bg-surface-2`, radius 12px, max-width 85%.
 - **Tutor messages** — no bubble, plain `fg-secondary` text, `whitespace-pre-wrap`, max-width 92%. One voice needs no avatar and no label.
-- **Thinking state** — "Thinking…" 13px `fg-muted` with a gentle opacity pulse (CSS), shown while a run is active with no partial text.
+- **Tool activity** — learner-visible Tutor tool calls appear above that turn's text as a borderless 13px `fg-muted` row. One call uses contextual active/completed copy; consecutive calls use a generic "{N} steps" header and an expandable, indented icon timeline. The active trace opens automatically and collapses when complete unless the learner toggled it.
+- **Thinking state** — a 6px pulsing `fg-muted` dot + "Thinking" at 13px, shown only while the model stream explicitly reports private reasoning. Reasoning content is never rendered.
+- **Awaiting state** — three small, staggered pulsing dots shown only while a run is active, no output has arrived, and the model is not explicitly reasoning. They disappear on the first reasoning, activity, or text signal.
 - **Action chips** — monochrome: `border-edge bg-surface text-fg`, hover `bg-surface-2`. No accent tint.
 - **Composer** — shared component (§3). The separate source-chip strip above the form is removed; source and pinned-reference chips live in the composer chip row.
 
@@ -210,3 +212,4 @@ QA checklist: fresh lesson from topic → split layout immediately, "preparing" 
 - 2026-07-19 — **Topic page becomes a dashboard** (Linear project-overview pattern): header + progress strip + plan card with monochrome status icons + studies card. "Home"/"lost buttons" removed in favor of the sidebar.
 - 2026-07-19 — **Study layout: canvas left, chat right; always split.** The chat-only→split morph is deleted; a canvas empty state ("preparing" / "send a message") replaces it. Top bar with breadcrumb + coverage replaces TopicStrip banner and in-rail header; "0/0 covered" banned.
 - 2026-07-19 — **Newsreader bundled via Fontsource; lucide-react adopted** for icons (both new deps, justified in §1).
+- 2026-07-19 — **Tutor progress becomes explicit.** Durable tool activity is restored on its assistant turn; contextual single-call labels and generic expandable multi-step traces use monochrome chrome. Private reasoning uses a quiet "Thinking" dot, while the pre-output wait uses three dots so the two states are not conflated.
