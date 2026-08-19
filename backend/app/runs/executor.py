@@ -1,7 +1,7 @@
 import asyncio
 import json
 from collections.abc import Awaitable, Callable
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from typing import Protocol, cast
 from uuid import UUID, uuid4
 
@@ -27,6 +27,8 @@ from pydantic_ai.messages import (
     UserPromptPart,
 )
 from pydantic_ai.models.function import AgentInfo, DeltaToolCall, FunctionModel
+from pydantic_ai.usage import RunUsage
+from pydantic_core import to_json
 
 from app.agents.deps import (
     AgentServices,
@@ -53,6 +55,14 @@ class RunExecutionContext:
     run_id: UUID
     study_id: UUID
     projection: StudyProjection
+
+
+def _usage_payload(usage: RunUsage) -> dict[str, object]:
+    # RunUsage is a third-party dataclass, so its field types are not ours to hold still: 2.32 added
+    # `cost` as a Decimal, which asdict() copies verbatim into a JSONB column that json.dumps cannot
+    # encode, failing the run at _finish_run *after* the model already answered. Serializing through
+    # pydantic keeps the payload JSON-native across whatever fields the library adds next.
+    return cast(dict[str, object], json.loads(to_json(usage)))
 
 
 @dataclass(frozen=True)
@@ -177,7 +187,7 @@ class PydanticRunExecutor:
         return RunExecutionResult(
             assistant_text="".join(text_parts),
             model_messages=model_messages,
-            usage=cast(dict[str, object], asdict(result_event.result.usage)),
+            usage=_usage_payload(result_event.result.usage),
             start_run_ids=tuple(deps.launched_run_ids),
             launched_job_ids=tuple(deps.launched_job_ids),
         )

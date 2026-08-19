@@ -1,11 +1,15 @@
 import asyncio
+import json
+from decimal import Decimal
 from uuid import UUID, uuid4
 
 import pytest
+from pydantic_ai.usage import RunUsage
 
 from app.core.config import Settings
 from app.core.wake_channel import InMemoryStudyEventBus
 from app.runs.events import ChatDeltaEvent, ChatDeltaPayload, DurableEvent, encode_sse
+from app.runs.executor import _usage_payload
 from app.runs.live_chat import LiveChatHub
 from app.runs.runtime import assert_single_worker
 from app.runs.tasks import RunControl, TaskRegistry
@@ -80,3 +84,24 @@ def test_single_worker_enforcement() -> None:
 
     with pytest.raises(RuntimeError, match="WEB_CONCURRENCY=1"):
         assert_single_worker(Settings(web_concurrency=2))
+
+
+def test_usage_payload_is_json_native_when_the_provider_reports_a_cost() -> None:
+    # RunUsage is a third-party dataclass, so its field types are not ours to hold still: pydantic-ai
+    # 2.32 added `cost` as a Decimal, which dataclasses.asdict preserves verbatim and the JSONB
+    # serializer then dies on, failing the whole run at _finish_run. Only real providers populate it
+    # (genai-prices has nothing to price a FunctionModel with), so every scripted test sees cost=None
+    # and this is invisible until a real key is used.
+    usage = RunUsage(
+        input_tokens=3632,
+        cache_write_tokens=3629,
+        output_tokens=12,
+        cost=Decimal("0.00042"),
+    )
+
+    payload = _usage_payload(usage)
+
+    # json.dumps is what SQLAlchemy calls for a JSONB column, so this is the persistence boundary.
+    json.dumps(payload)
+    assert payload["cost"] == "0.00042"
+    assert payload["input_tokens"] == 3632
