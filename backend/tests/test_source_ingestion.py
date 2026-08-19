@@ -1,7 +1,7 @@
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
-from sqlalchemy import select
+from sqlalchemy import event, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.models import User
@@ -110,6 +110,51 @@ async def test_ingestion_records_pages_assets_and_ready_status(db_session: Async
         assert all(page.token_count > 0 for page in pages if page.text)
         assert len(assets) == 1 and assets[0].mime == "image/png"
         assert [payload["status"] for payload in statuses] == ["parsing", "ready"]
+
+
+async def test_ingestion_start_locks_the_study_before_allocating_event_seq(
+    db_session: AsyncSession, tmp_path
+) -> None:
+    # Uploading a deck mid-lesson runs ingestion beside an active run. next_event_seq is a plain
+    # max(event_seq)+1, so the studies row lock is the only thing serializing two writers; without
+    # it the parsing event can allocate a seq a concurrent canvas patch has already taken, and the
+    # loser of the unique index either strands the deck or fails the run.
+    #
+    # Asserting on statement order rather than on a race: the run_events insert takes a foreign-key
+    # KEY SHARE lock on the studies row, so a concurrent writer blocks at the insert either way and
+    # a timing test cannot tell the two apart. What actually differs is whether the seq was read
+    # before or after the lock was taken.
+    bind = db_session.bind
+    assert bind is not None
+    statements: list[str] = []
+
+    def record(conn, cursor, statement, parameters, context, executemany) -> None:
+        statements.append(" ".join(statement.split()).lower())
+
+    factory = _factory(db_session)
+    storage = AssetStorage(str(tmp_path))
+    bus = InMemoryStudyEventBus()
+    user_id = await _user(factory)
+    _study_id, source_id, _run_id = await _create_source_first_study(
+        factory, storage, bus, user_id, message=None
+    )
+
+    event.listen(bind.sync_engine, "before_cursor_execute", record)
+    try:
+        await _ingestion(factory, storage, bus).run_ingestion(source_id, RunControl())
+    finally:
+        event.remove(bind.sync_engine, "before_cursor_execute", record)
+
+    first_seq_read = next(index for index, sql in enumerate(statements) if "max(run_events.event_seq)" in sql)
+    study_locks = [
+        index for index, sql in enumerate(statements) if "from studies" in sql and "for update" in sql
+    ]
+
+    assert study_locks, "ingestion never locked the studies row"
+    assert study_locks[0] < first_seq_read, (
+        "event_seq was allocated before the studies row was locked, so a concurrent "
+        "run_events writer can be handed the same sequence number"
+    )
 
 
 async def test_source_first_run_promotes_once_on_ready(db_session: AsyncSession, tmp_path) -> None:
