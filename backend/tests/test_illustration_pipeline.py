@@ -95,6 +95,7 @@ async def _enqueue(
     study_id: UUID,
     run_id: UUID | None,
     bus: InMemoryStudyEventBus,
+    request: dict[str, object] | None = None,
 ) -> tuple[UUID, UUID]:
     async with factory() as session:
         result = await queue_illustration(
@@ -107,7 +108,7 @@ async def _enqueue(
                 alt_text="An intuition diagram.",
                 description="A visual metaphor.",
             ),
-            request=_job_request(),
+            request=_job_request() if request is None else request,
             session=session,
             wake_channel=bus,
         )
@@ -244,6 +245,36 @@ async def test_repeated_failure_feeds_errors_back_then_degrades(db_session: Asyn
         # The swap event itself reports the degraded status, not the interim active.
         assert swap_patch is not None
         assert swap_patch.payload["operations"][0]["block"]["status"] == "degraded"
+
+
+async def test_degraded_fallback_with_unresolvable_source_refs_resolves_the_placeholder(
+    db_session: AsyncSession,
+) -> None:
+    # The composer is told to cite the deck on every grounded block, so a hallucinated page number on
+    # the mandatory illustration fallback is a realistic miss. Nothing validates those refs until the
+    # swap, and a BadRequestError escaping here would leave the placeholder pending forever while the
+    # startup sweep re-dispatched -- and re-paid for -- the job on every restart.
+    factory = _factory(db_session)
+    async with factory() as session:
+        study_id, run_id = await _seed_study_and_run(session)
+    bus = InMemoryStudyEventBus()
+    request = _job_request()
+    fallback = request["fallback"]
+    assert isinstance(fallback, dict)
+    fallback["source_refs"] = [{"source_id": str(uuid4()), "page_number": 1}]
+    job_id, block_id = await _enqueue(factory, study_id=study_id, run_id=run_id, bus=bus, request=request)
+
+    await _service(factory, bus, [INVALID_SVG], []).run_job(job_id, RunControl())
+
+    async with factory() as session:
+        block = await session.get(CanvasBlock, block_id)
+        job = await session.get(IllustrationJob, job_id)
+        assert block is not None
+        assert block.status == "degraded", "placeholder never resolved"
+        assert block.payload.get("content", "").startswith("The mechanism settles")
+        assert block.payload.get("source_refs", []) == []
+        # Terminal, so the startup sweep cannot re-dispatch this job.
+        assert job is not None and job.status == "failed"
 
 
 async def test_stale_job_cannot_clobber_a_revised_block(db_session: AsyncSession) -> None:
