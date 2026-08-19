@@ -573,7 +573,7 @@ Why DeepSeek does not hold Tutor/Composer *by default*: those are the two latenc
 
 **Decided 2026-07-18.** Reference study (~1.5h): 40 Tutor turns averaging ~18k input tokens at ~80% cache-hit, 6 composed segments (~8k in / ~3k blocks out each), 2 illustrations, 1 compaction (~30k in), amortized planning (0.5 calls) and source digest (0.3 sources). Estimates carry ±50%; the first weeks of `runs.usage` data recalibrate them.
 
-**⚑ Stale as of 2026-08-19.** Every figure below predates the §6.1 roster refresh and the ~80% Luna price cut, so the real bill is materially lower than the table says — Tutor and Composer, ~90% of it, dropped from $1/$6 to $0.20/$1.20 per M. Deliberately **not** re-estimated here: Checkpoint A produces the first real `runs.usage` numbers, and a measured figure is worth more than a second guess. Recalibrate from that data, not from this paragraph.
+**⚑ Superseded by measurement, 2026-08-19 (Checkpoint A).** The table below is the July estimate and predates both the §6.1 roster refresh and the ~80% Luna price cut; treat it as history. **Real numbers from the first live study turn:** one full teaching turn (6 requests, 3 tool calls, canvas composition) cost **$0.00903** at a **74% cache-hit rate** (45,611 of 61,782 input tokens — close to the 80% this model assumed), which extrapolates to roughly **$0.10–0.40 per reference study** against the ≤$1.00 p50 budget line. Cost is not a constraint on this product at single-user scale, and the budget line is not at risk. Keep recalibrating from `runs.usage`, which now persists a per-run `cost` from genai-prices directly, rather than from the estimates below.
 
 | Config | $/study | Notes |
 | --- | --- | --- |
