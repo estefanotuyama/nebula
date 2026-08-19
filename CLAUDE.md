@@ -4,6 +4,12 @@ Conversational learning product: an agent (the Tutor) teaches on a live canvas b
 
 **`NEBULA_V2_SPEC.md` is the constitution.** This file tells you how to work in the repo; the spec defines what the product is. On any conflict, the spec wins — stop and report, don't improvise. The build is phased: `docs/build/BUILD_PLAN.md` tracks state; your work order is `docs/build/phase-NN-*.md`.
 
+## The core rule: strive for simplicity
+
+**Before choosing an approach, ask explicitly: what is the simplest thing that still fully accomplishes the goal?** Then justify every step away from that answer. This governs reasoning, not just output — overengineering is decided when the approach is picked, long before the first line is written.
+
+Measure simplicity in moving parts and concepts, not lines of code. Prefer the boring, direct solution; add indirection, abstraction, or configurability only when a concrete present requirement forces it. If a solution feels clever, treat that as a warning rather than a win. If it has grown complicated, stop and try to delete half of it. Every convention below is an application of this rule.
+
 ## Commands
 
 | Task | Command |
