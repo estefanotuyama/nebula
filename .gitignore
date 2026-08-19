@@ -70,3 +70,6 @@ backend/.ruff_cache/
 backend/.pyright/
 frontend/.vite/
 .radio
+
+# Local working notes: plans, status, durable context. Never committed.
+notes/
