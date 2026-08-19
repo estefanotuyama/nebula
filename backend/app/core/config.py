@@ -36,7 +36,6 @@ class Settings(BaseSettings):
     openai_api_key: str = ""
     google_api_key: str = ""
     deepseek_api_key: str = ""
-    zai_api_key: str = ""
     compaction_token_threshold: int = 20_000
     assets_dir: str = "var/assets"
     source_max_bytes: int = 50 * 1024 * 1024
@@ -50,34 +49,34 @@ class Settings(BaseSettings):
     web_concurrency: int = 1
     tutor: RoleModelConfig = RoleModelConfig(
         model="openai:gpt-5.6-luna",
-        settings={"thinking": False},
-        fallback=("google:gemini-3.5-flash",),
+        settings={"thinking": "medium"},
+        fallback=("google:gemini-3.7-flash",),
     )
     composer: RoleModelConfig = RoleModelConfig(
         model="openai:gpt-5.6-luna",
-        settings={"thinking": "low"},
-        fallback=("google:gemini-3.5-flash",),
+        settings={"thinking": "medium"},
+        fallback=("google:gemini-3.7-flash",),
     )
     planner: RoleModelConfig = RoleModelConfig(
-        model="deepseek:deepseek-v4-pro",
-        settings={"thinking": "xhigh"},
-        fallback=("google:gemini-3.5-flash",),
+        model="deepseek:deepseek-v4-flash",
+        settings={"thinking": "high"},
+        fallback=("google:gemini-3.7-flash",),
     )
     illustrator: RoleModelConfig = RoleModelConfig(
-        model="zai:glm-5.2",
+        model="deepseek:deepseek-v4-flash",
         settings={"thinking": "high"},
-        fallback=("google:gemini-3.5-flash",),
+        fallback=("openai:gpt-5.6-luna",),
     )
     compactor: RoleModelConfig = RoleModelConfig(
-        model="deepseek:deepseek-v4-flash",
+        model="openai:gpt-5.6-luna",
         # §6.1: thinking off, unified shape (False) so the FallbackModel chain passes it as-is.
         settings={"thinking": False},
-        fallback=("openai:gpt-5.4-nano",),
+        fallback=("google:gemini-3.5-flash-lite",),
     )
     source_digest: RoleModelConfig = RoleModelConfig(
-        model="deepseek:deepseek-v4-flash",
-        settings={"thinking": "off"},
-        fallback=("google:gemini-3.1-flash-lite",),
+        model="google:gemini-3.5-flash-lite",
+        settings={"thinking": False},
+        fallback=("openai:gpt-5.6-luna",),
     )
 
     @property
