@@ -69,6 +69,9 @@ class SourceIngestionService:
                 return None
             content = self._storage.read_original(source.storage_key)
             study_id = source.study_id
+            # §4.4: the studies row is the serialization point for next_event_seq. Every run_events
+            # writer takes it before emitting, or two writers can allocate the same event_seq.
+            await session.scalar(select(Study).where(Study.id == study_id).with_for_update())
             source.status = "parsing"
             await self._emit_status(session, study_id, source)
         await self._wake_channel.poke(study_id)
