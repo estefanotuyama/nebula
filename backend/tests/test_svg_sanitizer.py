@@ -1,3 +1,5 @@
+import time
+
 import pytest
 
 from app.canvas.sanitizer import (
@@ -95,6 +97,35 @@ def test_rejects_excessive_path_commands() -> None:
     path = "M0 0" + "".join(f" L{index} {index}" for index in range(400))
     with pytest.raises(SanitizationError, match="path-command"):
         sanitize_svg(_svg(f'<path class="ill-stroke" fill="none" d="{path}"/>'), namespace=NS)
+
+
+def test_rejects_unparsable_path_data_in_linear_time() -> None:
+    # Every numeric validator shares the _NUMBER pattern, so an ambiguous quantifier in it makes all
+    # of them backtrack exponentially on input that fails to match. These run synchronously on the
+    # event loop of a WEB_CONCURRENCY=1 process, so that is a total denial of service rather than a
+    # slow parse. Path data is the worst case and therefore the guard for the shared root cause; a
+    # trailing unit suffix is the realistic trigger, since models emit "50%" routinely.
+    # Measured with the ambiguous pattern: 6 segments took 3.5s, 7 took 31.8s, growing ~9x each.
+    value = "M10 20 " + " ".join("L13 17" for _ in range(6)) + " 50%"
+
+    started = time.perf_counter()
+    with pytest.raises(SanitizationError):
+        sanitize_svg(_svg(f'<path class="ill-stroke" d="{value}"/>'), namespace=NS)
+    elapsed = time.perf_counter() - started
+
+    assert elapsed < 1.0, f"path validation backtracked for {elapsed:.1f}s"
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        '<polyline class="ill-stroke" points="10 20 30 40 50%"/>',
+        '<path class="ill-stroke" d="M0 0 L1 1" transform="translate(10 20 50%)"/>',
+    ],
+)
+def test_rejects_unparsable_numeric_lists(body: str) -> None:
+    with pytest.raises(SanitizationError):
+        sanitize_svg(_svg(body), namespace=NS)
 
 
 def test_id_namespacing_isolates_two_illustrations_on_one_canvas() -> None:

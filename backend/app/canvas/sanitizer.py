@@ -53,7 +53,11 @@ ALLOWED_ELEMENTS = frozenset(
     }
 )
 
-_NUMBER = r"[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?"
+# Possessive quantifiers are load-bearing, not style: every composite below repeats _NUMBER, and an
+# ambiguous digit run (\d+\.?\d* can split one run many ways) makes a *failing* match explore those
+# splits exponentially. Sanitization is synchronous on the event loop of a WEB_CONCURRENCY=1 process,
+# so that is a server-wide hang. Possessive matching leaves exactly one way to consume a number.
+_NUMBER = r"[-+]?(?:\d++(?:\.\d*+)?|\.\d++)(?:[eE][-+]?\d++)?"
 _NUMBER_UNIT_RE = re.compile(rf"^{_NUMBER}(?:px|%)?$")
 _NUMBER_RE = re.compile(rf"^{_NUMBER}$")
 _NUMBER_LIST_RE = re.compile(rf"^(?:{_NUMBER})(?:[\s,]+{_NUMBER})*$")
