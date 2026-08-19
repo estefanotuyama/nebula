@@ -16,33 +16,33 @@ def test_default_model_configuration() -> None:
     expected = {
         ModelRole.TUTOR: (
             "openai:gpt-5.6-luna",
-            {"thinking": False},
-            ("google:gemini-3.5-flash",),
+            {"thinking": "medium"},
+            ("google:gemini-3.7-flash",),
         ),
         ModelRole.COMPOSER: (
             "openai:gpt-5.6-luna",
-            {"thinking": "low"},
-            ("google:gemini-3.5-flash",),
+            {"thinking": "medium"},
+            ("google:gemini-3.7-flash",),
         ),
         ModelRole.PLANNER: (
-            "deepseek:deepseek-v4-pro",
-            {"thinking": "xhigh"},
-            ("google:gemini-3.5-flash",),
+            "deepseek:deepseek-v4-flash",
+            {"thinking": "high"},
+            ("google:gemini-3.7-flash",),
         ),
         ModelRole.ILLUSTRATOR: (
-            "zai:glm-5.2",
+            "deepseek:deepseek-v4-flash",
             {"thinking": "high"},
-            ("google:gemini-3.5-flash",),
+            ("openai:gpt-5.6-luna",),
         ),
         ModelRole.COMPACTOR: (
-            "deepseek:deepseek-v4-flash",
+            "openai:gpt-5.6-luna",
             {"thinking": False},
-            ("openai:gpt-5.4-nano",),
+            ("google:gemini-3.5-flash-lite",),
         ),
         ModelRole.SOURCE_DIGEST: (
-            "deepseek:deepseek-v4-flash",
-            {"thinking": "off"},
-            ("google:gemini-3.1-flash-lite",),
+            "google:gemini-3.5-flash-lite",
+            {"thinking": False},
+            ("openai:gpt-5.6-luna",),
         ),
     }
 
@@ -75,7 +75,6 @@ def test_agent_roles_use_fallback_models_with_unified_settings() -> None:
         openai_api_key="test",
         google_api_key="test",
         deepseek_api_key="test",
-        zai_api_key="test",
     )
 
     bindings = build_agent_model_bindings(settings)
@@ -86,26 +85,26 @@ def test_agent_roles_use_fallback_models_with_unified_settings() -> None:
     assert isinstance(bindings.illustrator.model, FallbackModel)
     assert [model.model_name for model in bindings.tutor.model.models] == [
         "gpt-5.6-luna",
-        "gemini-3.5-flash",
+        "gemini-3.7-flash",
     ]
     assert [model.model_name for model in bindings.illustrator.model.models] == [
-        "glm-5.2",
-        "gemini-3.5-flash",
+        "deepseek-v4-flash",
+        "gpt-5.6-luna",
     ]
-    assert bindings.tutor.settings == {"thinking": False}
-    assert bindings.composer.settings == {"thinking": "low"}
-    assert bindings.planner.settings == {"thinking": "xhigh"}
+    assert bindings.tutor.settings == {"thinking": "medium"}
+    assert bindings.composer.settings == {"thinking": "medium"}
+    assert bindings.planner.settings == {"thinking": "high"}
     assert bindings.illustrator.settings == {"thinking": "high"}
 
 
 def test_compactor_binding_uses_unified_off_settings() -> None:
-    settings = NoEnvSettings(deepseek_api_key="test", openai_api_key="test")
+    settings = NoEnvSettings(openai_api_key="test", google_api_key="test")
 
     binding = build_compactor_binding(settings)
 
     assert isinstance(binding.model, FallbackModel)
     assert [model.model_name for model in binding.model.models] == [
-        "deepseek-v4-flash",
-        "gpt-5.4-nano",
+        "gpt-5.6-luna",
+        "gemini-3.5-flash-lite",
     ]
     assert binding.settings == {"thinking": False}

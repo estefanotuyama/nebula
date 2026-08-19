@@ -7,7 +7,6 @@ from pydantic_ai.providers import Provider, infer_provider
 from pydantic_ai.providers.deepseek import DeepSeekProvider
 from pydantic_ai.providers.google import GoogleProvider
 from pydantic_ai.providers.openai import OpenAIProvider
-from pydantic_ai.providers.zai import ZaiProvider
 from pydantic_ai.settings import ModelSettings, ThinkingLevel
 
 from app.core.config import RoleModelConfig, Settings
@@ -66,11 +65,6 @@ def _configured_model(model_id: str, settings: Settings) -> Model:
             return cast(
                 Provider[object],
                 DeepSeekProvider(api_key=settings.deepseek_api_key or None),
-            )
-        if provider_name == "zai":
-            return cast(
-                Provider[object],
-                ZaiProvider(api_key=settings.zai_api_key),
             )
         return cast(Provider[object], infer_provider(provider_name))
 
