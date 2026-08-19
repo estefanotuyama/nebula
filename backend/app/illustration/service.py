@@ -17,7 +17,7 @@ from app.canvas.schemas import (
     ReplaceOperation,
 )
 from app.canvas.service import apply_patch
-from app.core.exceptions import ConflictError, NotFoundError
+from app.core.exceptions import BadRequestError, ConflictError, NotFoundError
 from app.core.wake_channel import StudyWakeChannel
 from app.illustration.executor import IllustrationExecutor, IllustrationSuccess
 from app.runs.tasks import RunControl
@@ -134,6 +134,40 @@ class IllustrationJobService:
             try:
                 await apply_patch(command, session=session, wake_channel=self._wake_channel)
             except (ConflictError, NotFoundError) as exc:
+                await self._fail_stale(job_id, exc.code)
+            except BadRequestError as exc:
+                await self._swap_without_source_refs(job_id, command, exc.code)
+
+    async def _swap_without_source_refs(
+        self,
+        job_id: UUID,
+        command: PatchCommand,
+        error_code: str,
+    ) -> None:
+        # A fallback block carries source_refs the composer chose, and nothing validates them until
+        # this swap. Letting the error escape leaves the placeholder pending forever, and the startup
+        # sweep re-dispatches any still-pending placeholder, so the job would be retried -- and paid
+        # for -- on every restart. Resolving the block without the refs costs a citation, not a run.
+        operation = command.operations[0]
+        assert isinstance(operation, ReplaceOperation)
+        retry = command.model_copy(
+            update={
+                "operations": (
+                    operation.model_copy(
+                        update={"block": operation.block.model_copy(update={"source_refs": ()})}
+                    ),
+                )
+            }
+        )
+        logfire.warn(
+            "illustration fallback dropped unresolvable source refs",
+            job_id=str(job_id),
+            error_code=error_code,
+        )
+        async with self._session_factory() as session:
+            try:
+                await apply_patch(retry, session=session, wake_channel=self._wake_channel)
+            except (ConflictError, NotFoundError, BadRequestError) as exc:
                 await self._fail_stale(job_id, exc.code)
 
     async def _fail_stale(self, job_id: UUID, error_code: str) -> None:
