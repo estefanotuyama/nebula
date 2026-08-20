@@ -91,7 +91,21 @@ function chatRail(): HTMLElement {
   return rail;
 }
 
-test("renders the split layout with the canvas left of the chat rail", () => {
+// jsdom does no layout: the split row measures as zero-width, and PointerEvent does not exist.
+// A stubbed rect plus a MouseEvent carrying clientX is enough for the handler under test.
+function stubSplitWidth(width: number): void {
+  const layout = chatRail().parentElement;
+  if (!(layout instanceof HTMLElement)) {
+    throw new Error("split row missing");
+  }
+  layout.getBoundingClientRect = () => new DOMRect(0, 0, width, 800);
+}
+
+function pointerAt(type: string, clientX: number): MouseEvent {
+  return new MouseEvent(type, { bubbles: true, clientX });
+}
+
+test("renders the split layout with the chat rail left of the canvas", () => {
   render(shell(streamState([textBlock()])));
 
   const study = screen.getByRole("main", { name: "Study" });
@@ -100,7 +114,39 @@ test("renders the split layout with the canvas left of the chat rail", () => {
 
   const canvas = screen.getByRole("region", { name: "Lesson canvas" });
   const rail = screen.getByRole("region", { name: "Tutor conversation" });
-  expect(canvas.compareDocumentPosition(rail) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(rail.compareDocumentPosition(canvas) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
+test("dragging the divider toward the canvas widens the chat rail", async () => {
+  try {
+    render(shell(streamState([textBlock()])));
+    stubSplitWidth(1000);
+    const divider = screen.getByRole("separator", { name: "Resize chat rail" });
+
+    fireEvent(divider, pointerAt("pointerdown", 450));
+    await waitFor(() => {
+      expect(chatRail().style.width).toBe("45%");
+    });
+
+    fireEvent(window, pointerAt("pointermove", 480));
+    await waitFor(() => {
+      expect(chatRail().style.width).toBe("48%");
+    });
+
+    fireEvent(window, pointerAt("pointermove", 300));
+    await waitFor(() => {
+      expect(chatRail().style.width).toBe("30%");
+    });
+
+    fireEvent(window, pointerAt("pointerup", 300));
+  } finally {
+    window.localStorage.removeItem("nebula.study.rail-width");
+  }
+});
+
+test("floors the chat rail at the width its composer needs", () => {
+  render(shell(streamState([textBlock()])));
+  expect(chatRail()).toHaveClass("min-w-[min(21.25rem,50%)]");
 });
 
 test("study opened with blocks rests at the persisted rail width", async () => {

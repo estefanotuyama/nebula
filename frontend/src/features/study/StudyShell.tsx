@@ -82,9 +82,9 @@ export function StudyShell() {
       return;
     }
     const bounds = layout.getBoundingClientRect();
-    // The rail lives on the right, so its width is measured from the pointer to the right edge.
+    // The rail lives on the left, so its width is measured from the left edge to the pointer.
     const updateRailWidth = (clientX: number) => {
-      setRailWidth(clampRailWidth(((bounds.right - clientX) / bounds.width) * 100));
+      setRailWidth(clampRailWidth(((clientX - bounds.left) / bounds.width) * 100));
     };
     const onPointerMove = (moveEvent: globalThis.PointerEvent) => updateRailWidth(moveEvent.clientX);
     const onPointerUp = () => {
@@ -112,6 +112,34 @@ export function StudyShell() {
         topic={state.topic}
       />
       <div className="flex min-h-0 flex-1" ref={layoutRef}>
+        {/* Below ~340px the composer's attach and send buttons plus a pinned-block chip run out of
+            room, and <main> clips rather than scrolls. The floor is capped at 50% -- clampRailWidth's
+            own ceiling -- so it can never starve the canvas on a window too narrow for both. */}
+        <aside
+          className="flex min-h-0 min-w-[min(21.25rem,50%)] shrink-0"
+          style={{ width: `${railWidth}%` }}
+        >
+          <ChatPanel
+            onActionChip={activateChip}
+            onClearPinnedBlock={clearPinnedBlock}
+            onSendMessage={sendMessage}
+            pinnedBlock={pinnedBlock}
+            state={state}
+          />
+        </aside>
+        <button
+          aria-label="Resize chat rail"
+          className="group relative w-2 shrink-0 cursor-col-resize"
+          onPointerDown={startResize}
+          role="separator"
+          type="button"
+        >
+          <span
+            className={`absolute inset-y-0 left-1/2 w-px -translate-x-1/2 ${
+              isResizing ? "bg-edge-strong" : "bg-edge-faint group-hover:bg-edge-strong"
+            }`}
+          />
+        </button>
         <div className="min-h-0 min-w-0 flex-1 overflow-y-auto bg-bg">
           {state.blocks.length === 0 ? (
             <CanvasEmptyState
@@ -129,28 +157,6 @@ export function StudyShell() {
             />
           )}
         </div>
-        <button
-          aria-label="Resize chat rail"
-          className="group relative w-2 shrink-0 cursor-col-resize"
-          onPointerDown={startResize}
-          role="separator"
-          type="button"
-        >
-          <span
-            className={`absolute inset-y-0 left-1/2 w-px -translate-x-1/2 ${
-              isResizing ? "bg-edge-strong" : "bg-edge-faint group-hover:bg-edge-strong"
-            }`}
-          />
-        </button>
-        <aside className="flex min-h-0 min-w-0 shrink-0" style={{ width: `${railWidth}%` }}>
-          <ChatPanel
-            onActionChip={activateChip}
-            onClearPinnedBlock={clearPinnedBlock}
-            onSendMessage={sendMessage}
-            pinnedBlock={pinnedBlock}
-            state={state}
-          />
-        </aside>
       </div>
 
       {state.topic === null ? null : (

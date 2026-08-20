@@ -150,17 +150,17 @@ Purpose: the product. Canvas is the star; chat is the companion rail.
 ```
 ┌──────────────────────────────────────────────┐
 │ top bar (h-12)                               │
-├──────────────────────────────┬─┬─────────────┤
-│                              │ │             │
-│  CANVAS (flex-1, left)       │d│ CHAT RAIL   │
-│  blocks column, max-w-3xl    │i│ (right,     │
-│  centered, scrolls           │v│ 25–50%,     │
-│                              │ │ persisted)  │
-│                              │ │ composer ⌄  │
-└──────────────────────────────┴─┴─────────────┘
+├─────────────┬─┬──────────────────────────────┤
+│             │ │                              │
+│ CHAT RAIL   │d│  CANVAS (flex-1, right)      │
+│ (left,      │i│  blocks column, max-w-3xl    │
+│ 25–50%,     │v│  centered, scrolls           │
+│ persisted)  │ │                              │
+│ composer ⌄  │ │                              │
+└─────────────┴─┴──────────────────────────────┘
 ```
 
-- **Canvas left, chat right** (swapped from current). The rail width preference keeps its storage key and 25–50% clamp, now applied to the right rail.
+- **Chat left, canvas right.** The rail width preference keeps its storage key and 25–50% clamp, now applied to the left rail and measured from the left edge. The rail also carries a **340px floor**, capped at 50% so a narrow window can never starve the canvas: below 340px the composer's attach and send buttons and any pinned-block chip have no room and clip, because `<main>` clips rather than scrolls.
 - **The two-phase `chat_only` → `split` morph is removed.** The study screen always renders the split layout; before any blocks exist the canvas shows its empty state (§7.4). `StudyPhase`/`data-phase` and the entrance-width animation machinery go away.
 - **Divider** — 1px visual line (`edge-faint`), 8px invisible hit area, `cursor-col-resize`; hover/drag: line becomes `edge-strong`. (Currently a 16px bar — too heavy.)
 
@@ -193,7 +193,7 @@ Height 48px, `bg-bg`, bottom hairline `edge-faint`, px-16px. Replaces both the T
   This is what fixes the "thrown into an empty screen" feeling: the user sees the stage and knows what will happen. Lessons launched from a topic already auto-start their first run (backend behavior, unchanged) — the empty state's active-run variant covers the TTFT window.
 - Toasts (memory undo bottom-right, compaction notice top-center) keep their placements; links inside them are `fg` underlined on hover, not accent-colored.
 
-QA checklist: fresh lesson from topic → split layout immediately, "preparing" state, first blocks stream into the left canvas; free study → "send a message" state; rail resize persists across reload; breadcrumb routes; coverage caption absent on plan-less studies; flyout opens from coverage; mid-composition reload still recovers (existing seam behavior, untouched); pinned-block chip appears in composer and clears.
+QA checklist: fresh lesson from topic → split layout immediately, "preparing" state, first blocks stream into the right canvas; free study → "send a message" state; rail resize persists across reload; breadcrumb routes; coverage caption absent on plan-less studies; flyout opens from coverage; mid-composition reload still recovers (existing seam behavior, untouched); pinned-block chip appears in composer and clears.
 
 ## 8. States and feedback (all screens)
 
@@ -213,3 +213,4 @@ QA checklist: fresh lesson from topic → split layout immediately, "preparing" 
 - 2026-07-19 — **Study layout: canvas left, chat right; always split.** The chat-only→split morph is deleted; a canvas empty state ("preparing" / "send a message") replaces it. Top bar with breadcrumb + coverage replaces TopicStrip banner and in-rail header; "0/0 covered" banned.
 - 2026-07-19 — **Newsreader bundled via Fontsource; lucide-react adopted** for icons (both new deps, justified in §1).
 - 2026-07-19 — **Tutor progress becomes explicit.** Durable tool activity is restored on its assistant turn; contextual single-call labels and generic expandable multi-step traces use monochrome chrome. Private reasoning uses a quiet "Thinking" dot, while the pre-output wait uses three dots so the two states are not conflated.
+- 2026-08-20 — **Study layout swapped: chat left, canvas right.** Reverses the sides decided on 2026-07-19 ("chat on the left is the better standard"). The drag math inverts with the panes: rail width is now measured from the left edge to the pointer. The stored `nebula.study.rail-width` still means "chat rail width %", so there is no migration; the 35/65 default and the 25–50% clamp are unchanged. A 340px floor is added under the rail, capped at 50% of the split so it cannot squeeze the canvas on a narrow window.
