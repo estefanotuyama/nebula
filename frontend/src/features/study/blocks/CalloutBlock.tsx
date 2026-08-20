@@ -1,3 +1,5 @@
+import { InlineMarkdown } from "@/components/Markdown";
+
 import type { CanvasBlock } from "../types";
 
 type CalloutBlockProps = {
@@ -12,7 +14,7 @@ export function CalloutBlock({ block }: CalloutBlockProps) {
   return (
     <aside className="rounded-lg border border-edge bg-surface px-5 py-4" data-variant={variant}>
       {title === undefined ? null : <h3 className="mb-2 font-medium text-fg">{title}</h3>}
-      <p className="leading-relaxed text-fg-secondary">{content}</p>
+      <InlineMarkdown className="leading-relaxed text-fg-secondary">{content ?? ""}</InlineMarkdown>
     </aside>
   );
 }

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { FileText, Link2 } from "lucide-react";
 
 import { Composer, type ComposerChip } from "@/components/Composer";
+import { ChatMarkdown } from "@/components/Markdown";
 import { attachStudySource } from "@/lib/api";
 import type { StudyStreamState } from "@/lib/stream/state";
 
@@ -113,7 +114,7 @@ export function ChatPanel({
               className="ml-auto max-w-[85%] rounded-xl bg-surface-2 px-4 py-2.5 text-fg"
               key={message.id}
             >
-              <p className="whitespace-pre-wrap leading-relaxed">{message.content}</p>
+              <ChatMarkdown>{message.content}</ChatMarkdown>
             </article>
           ) : (
             <TutorTurn
@@ -131,7 +132,7 @@ export function ChatPanel({
               <AwaitingIndicator />
             ) : null}
             {partialText === "" ? null : (
-              <p className="whitespace-pre-wrap leading-relaxed">{partialText}</p>
+              <ChatMarkdown>{partialText}</ChatMarkdown>
             )}
           </div>
         )}
@@ -174,7 +175,7 @@ function TutorTurn({ content, steps }: { content: string; steps: ToolActivitySte
   return (
     <article className="max-w-[92%] space-y-2 text-fg-secondary">
       <ToolActivityTrace steps={steps} active={false} />
-      <p className="whitespace-pre-wrap leading-relaxed">{content}</p>
+      <ChatMarkdown>{content}</ChatMarkdown>
     </article>
   );
 }

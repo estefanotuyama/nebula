@@ -1,3 +1,5 @@
+import { InlineMarkdown } from "@/components/Markdown";
+
 import type { CanvasBlock } from "../types";
 
 type TextBlockProps = {
@@ -8,7 +10,13 @@ export function TextBlock({ block }: TextBlockProps) {
   const content = readString(block.payload, "content");
   const isLead = block.payload.style === "lead";
 
-  return <p className={isLead ? "text-lg leading-relaxed text-fg-secondary" : "leading-relaxed text-fg-secondary"}>{content}</p>;
+  return (
+    <InlineMarkdown
+      className={isLead ? "text-lg leading-relaxed text-fg-secondary" : "leading-relaxed text-fg-secondary"}
+    >
+      {content}
+    </InlineMarkdown>
+  );
 }
 
 function readString(payload: Record<string, unknown>, key: string): string {

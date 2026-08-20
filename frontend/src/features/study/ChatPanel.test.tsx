@@ -1,0 +1,147 @@
+import { render, screen } from "@testing-library/react";
+
+import type { StudyStreamState } from "@/lib/stream/state";
+
+import { ChatPanel } from "./ChatPanel";
+import type { StudyMessage } from "./types";
+
+function message(role: "user" | "assistant", content: string): StudyMessage {
+  return {
+    id: `${role}-1`,
+    seq: 1,
+    run_id: role === "assistant" ? "run-1" : null,
+    role,
+    content,
+    pinned_block_id: null,
+    created_at: "2026-08-20T10:00:00Z",
+  };
+}
+
+function streamState(overrides: Partial<StudyStreamState> = {}): StudyStreamState {
+  return {
+    id: "study-1",
+    title: "Transactions",
+    language: "en",
+    canvas_version: 0,
+    messages: [],
+    blocks: [],
+    interactions: [],
+    active_run: null,
+    queued_runs: [],
+    partial_chat: null,
+    tool_activity: [],
+    pending_jobs: [],
+    action_chips: [],
+    topic: null,
+    sources: [],
+    cursor: 0,
+    run_error: null,
+    ...overrides,
+  };
+}
+
+function panel(state: StudyStreamState) {
+  return (
+    <ChatPanel
+      state={state}
+      pinnedBlock={null}
+      onClearPinnedBlock={() => undefined}
+      onSendMessage={() => Promise.resolve()}
+      onActionChip={() => Promise.resolve()}
+    />
+  );
+}
+
+test("renders a fenced code block inside its own scroll box", () => {
+  render(panel(streamState({ messages: [message("assistant", "Try this:\n\n```sql\nSELECT 1;\n```")] })));
+
+  const code = screen.getByText("SELECT 1;");
+  expect(code.tagName).toBe("CODE");
+  expect(code.closest("pre")).toHaveClass("overflow-x-auto");
+});
+
+test("renders a GFM table inside its own scroll box", () => {
+  const table = "| Level | Reads |\n| --- | --- |\n| Serializable | stable |";
+  render(panel(streamState({ messages: [message("assistant", table)] })));
+
+  expect(screen.getByRole("cell", { name: "Serializable" })).toBeInTheDocument();
+  expect(screen.getByRole("table").parentElement).toHaveClass("overflow-x-auto");
+});
+
+test("renders a streaming partial with unterminated emphasis as plain text", () => {
+  const { container } = render(
+    panel(
+      streamState({
+        active_run: {
+          id: "run-1",
+          run_seq: 1,
+          trigger: "message",
+          status: "running",
+          started_at: null,
+        },
+        partial_chat: {
+          run_id: "run-1",
+          text: "A transaction is **atomic",
+          through_offset: 25,
+          phase: "responding",
+        },
+      }),
+    ),
+  );
+
+  expect(screen.getByText("A transaction is **atomic")).toBeInTheDocument();
+  expect(container.querySelector("strong")).toBeNull();
+});
+
+test("renders plain chat prose unchanged and keeps its paragraphs apart", () => {
+  render(panel(streamState({ messages: [message("user", "First paragraph.\n\nSecond paragraph.")] })));
+
+  const first = screen.getByText("First paragraph.");
+  const second = screen.getByText("Second paragraph.");
+  expect(first.tagName).toBe("P");
+  expect(first).toHaveClass("whitespace-pre-wrap", "leading-relaxed");
+  expect(first.parentElement).toBe(second.parentElement);
+  expect(first.parentElement).toHaveClass("space-y-3");
+});
+
+test("never loads a remote image from model-authored markdown", () => {
+  const { container } = render(
+    panel(
+      streamState({
+        messages: [message("assistant", "See ![beacon](https://example.invalid/track.png) here.")],
+      }),
+    ),
+  );
+
+  // The URL must not reach the DOM at all: no <img> to fetch it, and no attribute carrying it.
+  expect(screen.queryByRole("img")).toBeNull();
+  expect(container.innerHTML).not.toContain("example.invalid");
+});
+
+test("never turns model-authored html into elements", () => {
+  const { container } = render(
+    panel(
+      streamState({
+        messages: [
+          message("assistant", 'Never run <img src=x onerror="alert(1)"> from a deck.<script></script>'),
+        ],
+      }),
+    ),
+  );
+
+  expect(screen.queryByRole("img")).toBeNull();
+  expect(container.querySelector("script")).toBeNull();
+  expect(container).toHaveTextContent("Never run");
+});
+
+test("keeps wide chat content from widening the rail", () => {
+  const token = "supercalifragilistic".repeat(6);
+  const line = "x".repeat(200);
+  render(panel(streamState({ messages: [message("assistant", `${token}\n\n\`\`\`\n${line}\n\`\`\``)] })));
+
+  expect(screen.getByText(token).parentElement).toHaveClass("wrap-anywhere");
+  expect(screen.getByText(line).closest("pre")).toHaveClass("overflow-x-auto");
+  expect(screen.getByRole("region", { name: "Tutor conversation" }).className).not.toMatch(
+    /overflow-x/,
+  );
+});
