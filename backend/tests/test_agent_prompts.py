@@ -24,6 +24,7 @@ from app.agents.planner.agent import planner_agent
 from app.agents.planner.prompts import PLANNER_SYSTEM_PROMPT
 from app.agents.tutor.agent import tutor_agent
 from app.agents.tutor.prompts import TUTOR_SYSTEM_PROMPT
+from app.core.config import settings
 
 PROMPTING_STANDARD = (Path(__file__).parents[2] / "docs" / "PROMPTING.md").read_text()
 
@@ -47,12 +48,14 @@ COMPACTOR_SECTIONS = tuple(section for section in REQUIRED_SECTIONS if section !
 
 def test_tutor_prompt_snapshot_and_structure() -> None:
     assert _digest(TUTOR_SYSTEM_PROMPT) == (
-        "c82d6fec021548c894233a5145dd686c65a8d2087927e679bb59f34f50bf1590"
+        "286d37bcdeae6ab7e7c83f14f394675ebb9880aaf8338a2c56758b9836740ca3"
     )
     # Raised from 2 000 by decisions 1-2 and the thread-summary evidence line, which bought the
-    # snapshot's three behavioral fields their first owner (C1). Spec §3's "~1.5-2k" is an
-    # approximation; 2.5k would be drift, not an overage, and is a spec conversation instead.
-    _assert_prompt_contract(TUTOR_SYSTEM_PROMPT, token_budget=2_200)
+    # snapshot's three behavioral fields their first owner (C1), then to 2 250 by the <tools>
+    # source_policy clause, which bought the field that decides whether the learner's own deck
+    # reaches the lesson its first owner too. Spec §3's "~1.5-2k" is an approximation; 2.5k would be
+    # drift, not an overage, and is a spec conversation instead.
+    _assert_prompt_contract(TUTOR_SYSTEM_PROMPT, token_budget=2_250)
 
 
 def test_composer_prompt_snapshot_and_structure() -> None:
@@ -132,23 +135,68 @@ def test_the_one_owner_table_names_an_owner_for_the_behavioral_snapshot_fields()
 
 def test_composer_definition_of_done_covers_both_brief_modes() -> None:
     success = COMPOSER_SYSTEM_PROMPT.split("<success>")[1].split("</success>")[0]
-    # The revise brief caps the envelope at 1-3 and apply_canvas_patch rejects appending (C2).
+    # The revise brief's envelope is exactly its focus set and apply_canvas_patch rejects appending.
     assert "revise" in success
     assert "mode" in success
     assert "three-to-eight" in success
 
 
-def test_compose_brief_tells_the_model_what_its_mode_means() -> None:
-    tutor_deps = cast(AppDeps, cast(Any, AppDeps).__new__(AppDeps))
-    object.__setattr__(tutor_deps, "tool_availability", ToolAvailability(has_topic=True, has_source=True))
-    compose = next(
-        tool for tool in _provider_tool_defs(tutor_agent, tutor_deps) if tool.name == "compose_canvas"
-    )
+def test_compose_canvas_cannot_express_a_revise_brief() -> None:
+    """compose_canvas appends and the Composer's gate rejects every replace under an append, so a
+    revise brief here is a run that can only end failed. The schema is where that becomes impossible."""
+    compose = _tutor_tool("compose_canvas")
 
-    schema = json.dumps(compose.parameters_json_schema)
-    assert "revise rewrites the brief's focus blocks in place" in schema
+    assert "revise" not in json.dumps(compose.parameters_json_schema), (
+        "offering a revise mode here offers a run the Composer's append gate can only end failed"
+    )
     # The docstring must stop promising a brief field that does not exist (C4).
     assert "neighborhood" not in (compose.description or "")
+
+
+def test_the_brief_tells_the_model_what_its_evidence_and_shape_fields_mean() -> None:
+    """source_policy decides whether the learner's own deck reaches the lesson at all. A field with
+    no description is a field the Tutor fills in by guessing."""
+    brief = _tutor_tool("compose_canvas").parameters_json_schema["properties"]
+
+    for field in ("source_policy", "depth", "style_contract", "plan_item"):
+        assert brief[field].get("description"), f"{field} reaches the model with no semantics at all"
+    assert "strict_sources" in brief["source_policy"]["description"]
+
+
+def test_the_tutor_prompt_says_who_chooses_whether_the_deck_reaches_the_lesson() -> None:
+    tools = TUTOR_SYSTEM_PROMPT.split("<tools>")[1].split("</tools>")[0]
+
+    assert "source_policy" in tools
+    assert all(value in tools for value in ("grounded", "strict_sources", "general_knowledge"))
+    assert "pages already reach the Composer" not in TUTOR_SYSTEM_PROMPT, (
+        "the pages reach the Composer only under a policy the Tutor picks; stating it as a fact is false"
+    )
+
+
+def test_no_prompt_advertises_an_insert_no_agent_can_reach() -> None:
+    """InsertAfterOperation is implemented and unit-tested, and no agent path can produce one."""
+    assert "insert" not in TUTOR_SYSTEM_PROMPT
+    patch = _composer_tool("apply_canvas_patch")
+    assert "insert" not in (patch.description or "")
+
+
+def test_the_prompting_standard_describes_the_roster_and_tools_that_ship() -> None:
+    for stale in ("compose_section", "update_memory"):
+        assert stale not in PROMPTING_STANDARD, f"{stale} is not a tool any agent exposes"
+    assert settings.tutor.settings["thinking"] == "medium"
+    assert settings.composer.settings["thinking"] == "medium"
+    assert "models with reasoning off" not in PROMPTING_STANDARD
+
+
+def _tutor_tool(name: str) -> ToolDefinition:
+    deps = cast(AppDeps, cast(Any, AppDeps).__new__(AppDeps))
+    object.__setattr__(deps, "tool_availability", ToolAvailability(has_topic=True, has_source=True))
+    return next(tool for tool in _provider_tool_defs(tutor_agent, deps) if tool.name == name)
+
+
+def _composer_tool(name: str) -> ToolDefinition:
+    deps = cast(AppDeps, cast(Any, AppDeps).__new__(AppDeps))
+    return next(tool for tool in _provider_tool_defs(composer_agent, deps) if tool.name == name)
 
 
 def test_doctrine_projections_preserve_their_tagged_rules() -> None:

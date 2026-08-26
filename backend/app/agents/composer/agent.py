@@ -25,6 +25,7 @@ from app.core.exceptions import (
     CancellationRequestedError,
     ConflictError,
     NotFoundError,
+    rejected_items,
 )
 
 composer_agent = Agent[AppDeps, ComposerCompletion](
@@ -50,9 +51,11 @@ async def apply_canvas_patch(
 ) -> PatchReceipt | PatchConflict:
     """Commit one ready canvas batch.
 
-    Use it for one coherent group, not drafts. Pass ordered append/insert/replace operations affecting
-    at most three blocks. Expect committed ids and versions or a non-retryable state error. Every target
-    id, revision, and source reference must come from the brief's canvas scope.
+    Use it for one coherent group, not drafts. Under a compose brief pass append operations; under a
+    revise brief pass replace operations, one per focus block, each carrying that block's id and its
+    revision from the brief. The two never mix, and one call affects at most three blocks. Expect
+    committed ids and versions or a non-retryable state error. Every target id, revision, and source
+    reference must come from the brief's canvas scope.
     """
     if ctx.deps.composition_placement == "append" and any(
         not isinstance(operation, AppendOperation) for operation in operations
@@ -78,7 +81,7 @@ async def apply_canvas_patch(
             message=exc.message,
             detail=exc.detail,
         )
-        raise ModelRetry(f"Canvas validation rejected the patch: {exc.message}") from exc
+        raise ModelRetry(f"Canvas validation rejected the patch: {exc.message}{rejected_items(exc)}") from exc
     except (ConflictError, NotFoundError) as exc:
         ctx.deps.record_failure(
             origin="composer",
@@ -155,7 +158,9 @@ async def queue_illustration(
         raise
     except BadRequestError as exc:
         ctx.deps.record_failure(origin="job", code=exc.code, message=exc.message, detail=exc.detail)
-        raise ModelRetry(f"The illustration request was rejected: {exc.message}") from exc
+        raise ModelRetry(
+            f"The illustration request was rejected: {exc.message}{rejected_items(exc)}"
+        ) from exc
     except (ConflictError, NotFoundError) as exc:
         ctx.deps.record_failure(origin="job", code=exc.code, message=exc.message, detail=exc.detail)
         return PatchConflict(code=exc.code, message=exc.message, detail=exc.detail)

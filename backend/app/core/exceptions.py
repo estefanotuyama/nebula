@@ -1,3 +1,4 @@
+import json
 from typing import ClassVar
 
 from fastapi import Request
@@ -44,6 +45,13 @@ class StaleBlockRevisionError(ConflictError):
 
 class InteractionAlreadyRecordedError(ConflictError):
     code = "interaction_already_recorded"
+
+
+def rejected_items(exc: DomainError) -> str:
+    """Render a rejection's structured detail as a clause a model can act on."""
+    # PROMPTING.md §6 asks every rejection to name its offender. The HTTP handler below renders the
+    # same field for a browser; this renders it for the model that has to fix the payload.
+    return "" if exc.detail is None else f" Rejected: {json.dumps(exc.detail, default=str)}"
 
 
 async def domain_error_handler(_: Request, exc: Exception) -> JSONResponse:

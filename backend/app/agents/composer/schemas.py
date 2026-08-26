@@ -66,14 +66,35 @@ class ComposeBrief(Schema):
         ),
     )
     objective: NonEmptyText
-    depth: Literal["quick", "standard", "deep"]
+    depth: Literal["quick", "standard", "deep"] = Field(
+        description=(
+            "How far the segment develops the objective: quick answers it, standard teaches it, "
+            "deep adds mechanism, edge cases, and transfer."
+        )
+    )
     audience: AudienceFrame
     constraints: tuple[NonEmptyText, ...]
-    style_contract: tuple[NonEmptyText, ...]
+    style_contract: tuple[NonEmptyText, ...] = Field(
+        description=(
+            "Presentation commitments the segment must honor, such as a register, a notation, or a "
+            "pace the learner has asked for. Leave it empty when none apply."
+        )
+    )
     block_count: BlockCountEnvelope
-    plan_item: PlanItemContext | None
+    plan_item: PlanItemContext | None = Field(
+        description=(
+            "The adopted plan item this segment teaches, or null when the segment answers the "
+            "conversation rather than a plan item."
+        )
+    )
     focus_blocks: tuple[FocusBlock, ...]
-    source_policy: Literal["general_knowledge", "grounded", "strict_sources"]
+    source_policy: Literal["general_knowledge", "grounded", "strict_sources"] = Field(
+        description=(
+            "Whether the learner's sources reach the Composer at all: general_knowledge sends no "
+            "pages, grounded sends them and allows supplemental general knowledge, strict_sources "
+            "sends them and forbids anything they do not support."
+        )
+    )
     grounding: tuple[GroundingPage, ...]
 
     @model_validator(mode="after")
@@ -83,6 +104,13 @@ class ComposeBrief(Schema):
         if self.mode == "revise" and not self.focus_blocks:
             raise ValueError("revisions require at least one focus block")
         return self
+
+
+class NewSegmentBrief(ComposeBrief):
+    # compose_canvas only appends, and apply_canvas_patch rejects every replace under an append
+    # placement: a revise brief here is a run that can only end failed. Revisions reach the Composer
+    # through revise_canvas, which builds their brief itself.
+    mode: Literal["compose"] = "compose"  # type: ignore -- the narrowing is the point
 
 
 class BlockReceipt(Schema):

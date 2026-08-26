@@ -98,9 +98,12 @@ async def seed_turn(
     db_session.add(run)
     await db_session.flush()
     if content is not None:
-        # Read the clock Postgres stamps plan_versions with, so the ordering under test is the
-        # test's own construction rather than the host/container clock agreeing to the millisecond.
-        spoken_at = await db_session.scalar(select(func.clock_timestamp()))
+        # The application clock, which is what runs/commands.py stamps a real learner message with.
+        # This used to read Postgres's clock to dodge a host/container disagreement -- but that
+        # disagreement was the bug, not the environment: plan_versions were the only row in this
+        # comparison left to a server default. Mirroring production is what makes the ordering here
+        # mean anything.
+        spoken_at = datetime.now(UTC)
         db_session.add(
             StudyMessage(
                 study_id=study_id,

@@ -197,7 +197,7 @@ async def test_composer_receives_grounding_and_marks_supplemental_blocks(
                     ToolCallPart(
                         tool_name="compose_canvas",
                         tool_call_id="compose",
-                        args={"brief": brief, "placement": "append"},
+                        args={"brief": brief},
                     )
                 ]
             )

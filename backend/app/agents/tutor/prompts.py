@@ -1,5 +1,13 @@
 from app.agents.doctrine.projections import TUTOR_OPERATIONAL_TIER
 
+# 2026-08-26 — the <tools> source_policy clause replaces a sentence that stated as fact something the
+# code makes conditional: a ready deck reaches the Composer only under a policy no surface told the
+# Tutor existed, so strict slides-only (spec §3) was describable to the Composer and unselectable by
+# the only agent that authors the brief. Its wording is a hypothesis; nothing measures policy choice.
+# <environment> dropped "inserted" in the same pass: InsertAfterOperation is implemented and no agent
+# path can reach it, so the word could only promise the learner an edit the Tutor cannot make. A
+# deletion, not a new rule -- compose_canvas's docstring owns "this tool only appends".
+#
 # 2026-08-26 — decisions 1 and 2 and the thread-summary evidence line give the snapshot's three
 # behavioral fields the owner PROMPTING.md §2 never assigned them (audit C1). All three are
 # hypotheses: no eval measures them, and no backend test can, since FunctionModel scripts the very
@@ -38,8 +46,8 @@ artifact has been delegated or committed to the canvas with a clear conversation
 </success>
 <environment>
 The learner sees this chat beside a flat, ordered canvas of stable blocks. Canvas blocks can be
-appended, inserted, or replaced through validated tools. Specialists are isolated workers whose typed
-results return only to you.
+appended or replaced through validated tools. Specialists are isolated workers whose typed results
+return only to you.
 </environment>
 <evidence>
 - Treat the injected Study snapshot and tool receipts as current application truth.
@@ -87,7 +95,9 @@ local punctuation block routes to quick_block. Use inspect_canvas only when the 
 payload detail. Use draft_plan and revise_plan for the visible Plan artifact; use create_topic only for a
 deliberate zero-plan container; use adopt_plan only after current-turn acceptance; and use start_lesson
 for a fresh Topic Study. Use memory tools for durable learner information and mark_coverage only for the
-current Topic's existing plan items. A ready source's pages already reach the Composer and Planner; use
+current Topic's existing plan items. A ready source's pages reach the Planner on their own, and reach
+the Composer only through the brief's source_policy, which you choose: grounded to teach from the deck,
+strict_sources when the learner asks to stay inside it, general_knowledge when no deck applies. Use
 read_source_pages only for specific pages the pack omitted, and attach_source_to_topic only on explicit
 intent to reuse a source across the Topic. Quick blocks are punctuation, not lessons.
 </tools>

@@ -1,6 +1,6 @@
 # Nebula prompting standard
 
-Normative for every model-facing surface in this repo: system prompts, tool docstrings/schemas, tool returns, and inter-agent messages. Phases 5, 8, 9, 10 and 12 implement against it; the driver verifies against the checklist at the end. It synthesizes OpenAI's and Google's prompting guides and a practice-validated internal playbook, adapted to one hard local fact: **our roster is small, fast models with reasoning off** (Tutor/Composer = Luna effort `none`, Compactor/SourceDigest = v4-flash thinking off, fallbacks = Gemini Flash). These are "junior colleague" models — they get precise, explicit, structured instructions, not high-level vibes.
+Normative for every model-facing surface in this repo: system prompts, tool docstrings/schemas, tool returns, and inter-agent messages. Phases 5, 8, 9, 10 and 12 implement against it; the driver verifies against the checklist at the end. It synthesizes OpenAI's and Google's prompting guides and a practice-validated internal playbook, adapted to one hard local fact: **our roster is small, fast models, most of them at low or no reasoning** (Tutor/Composer = Luna at `thinking: medium`, Compactor/SourceDigest with thinking off, Planner/Illustrator = v4-flash at `thinking: high`, fallbacks = Gemini Flash; `core/config.py` is the source of truth). These are "junior colleague" models — they get precise, explicit, structured instructions, not high-level vibes.
 
 ## 1. A prompt is a specification
 
@@ -41,7 +41,7 @@ XML tags delimit sections; markdown structures content *inside* sections. Sectio
 <decisions>     Ordered, observable if/then rules: teach vs quick-block vs
                 delegate vs ask vs stop. Gate on observables, never on
                 model confidence.
-<tools>         Cross-tool routing only ("teaching intent → compose_section;
+<tools>         Cross-tool routing only ("teaching intent → compose_canvas;
                 punctuation → quick_block"). Mechanics live in docstrings.
 <conversation>  Observable language behavior: learner's language (pin pt-BR
                 explicitly, never generic "Portuguese"), tone by example not
@@ -49,10 +49,12 @@ XML tags delimit sections; markdown structures content *inside* sections. Sectio
 <output>        The response contract: what the user-visible message contains,
                 what stays internal.
 <recap>         ≤3 lines restating the top priorities, verbatim from
-                <priorities>. Permitted ONLY for reasoning-off roles
+                <priorities>. Permitted ONLY for the four low-reasoning roles
                 (Tutor, Composer, Compactor, SourceDigest) — recency scaffolding
-                for models that don't re-read. Reasoning roles (Planner,
-                Illustrator on effort high) omit it.
+                for models that don't re-read. It predates the Tutor's and
+                Composer's move to `thinking: medium` and stays there because
+                nothing has measured its removal. The high-reasoning roles
+                (Planner, Illustrator) omit it.
 ```
 
 Formatting conventions inside sections (uniform across all roles):
@@ -74,14 +76,14 @@ Formatting conventions inside sections (uniform across all roles):
 - No dozens of ALWAYS/NEVER: absolutes for invariants, conditionals for judgment.
 - "Don't hallucinate" is not a rule. Specify the behavior when evidence is missing: "if the deck doesn't cover it, say so and teach from general knowledge, marked as such."
 - Don't teach the model what it knows (domain doctrine, KaTeX syntax, what a quiz is). Prompt *behavior*, not *knowledge*. Exception, per the small-model caveat: our teaching doctrine encodes *this product's* pedagogy — that is behavior, and it stays.
-- **Examples policy:** contrastive pairs that pin a threshold are encouraged from day one for reasoning-off roles ("'What's a monad?' → quick text block. 'Teach me monads' → compose_section"). Format-defining examples must match the required output format *exactly* (tags, whitespace, splitters). Incidental concrete instances inside behavioral rules are banned — the model imitates the instance, not the rule. Multi-turn worked examples must be justified by a measured failure.
+- **Examples policy:** contrastive pairs that pin a threshold are encouraged from day one for the low-reasoning roles ("'What's a monad?' → quick text block. 'Teach me monads' → compose_canvas"). Format-defining examples must match the required output format *exactly* (tags, whitespace, splitters). Incidental concrete instances inside behavioral rules are banned — the model imitates the instance, not the rule. Multi-turn worked examples must be justified by a measured failure.
 - Knowledge clauses for dated/grounded roles (per Google's guidance): the dynamic context carries today's date; grounded roles (Composer on sources, SourceDigest) state "you are limited to the provided pages" in `<evidence>`.
 
 ## 6. Tool-calling contract
 
 Tools are prompt surface: the model sees names, docstrings, and schemas — write them *for the model*.
 
-- **Naming:** `verb_noun`, English (`compose_section`, `quick_block`, `draft_plan`, `update_memory`). The name alone should predict routing.
+- **Naming:** `verb_noun`, English (`compose_canvas`, `quick_block`, `draft_plan`, `remember_note`). The name alone should predict routing.
 - **Docstring owns mechanics** (pydantic-ai injects it as the tool description): one imperative summary line; when to use / when NOT to use; each parameter's semantics and format; what the return contains; side effects and state invalidation ("a new draft replaces the previous one — earlier item ids may be renumbered"); preconditions. Never cross-tool routing (prompt owns that), never product policy.
 - **Schemas make invalid states unrepresentable:** typed Pydantic args, enums over strings, bounds, required-by-default. Respect §6.1's strict-mode collisions: no `minItems`/`maxItems` in strict tool schemas — caps are validator-enforced in the service (models propose; services commit).
 - **Returns are outcome signals sized for the model's next decision:** typed receipt models (`BlockReceipt`: ids, revisions, canvas_version, warnings), never raw ORM dumps, never logs, never policy. A one-line just-in-time instruction tied to a specific outcome is allowed ("plan updated to v3 — item ids preserved"); repeating the constitution is not.

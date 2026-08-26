@@ -81,8 +81,17 @@ class MarkCoverageArgs(TutorSchema):
     evidence: NonEmptyText
 
 
-class ReviseCanvasArgs(InspectCanvasArgs):
+class ReviseCanvasArgs(TutorSchema):
+    block_ids: tuple[UUID, ...]
     instruction: NonEmptyText
+
+    @model_validator(mode="after")
+    def cap_block_ids(self) -> "ReviseCanvasArgs":
+        # One revision is one composition, and a composition's block-count envelope tops out at eight
+        # (BlockCountEnvelope). A ninth id would ask the Composer for a rewrite it may not commit.
+        if not 1 <= len(self.block_ids) <= 8:
+            raise ValueError("revise_canvas accepts one to eight block ids")
+        return self
 
 
 class DraftPlanArgs(TutorSchema):

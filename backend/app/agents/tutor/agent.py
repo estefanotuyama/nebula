@@ -14,6 +14,7 @@ from app.agents.composer.schemas import (
     CompositionFailure,
     CompositionReport,
     GroundingPage,
+    NewSegmentBrief,
     PatchConflict,
 )
 from app.agents.deps import AppDeps, CanvasDigestEntry
@@ -50,6 +51,7 @@ from app.core.exceptions import (
     CancellationRequestedError,
     ConflictError,
     NotFoundError,
+    rejected_items,
 )
 from app.memory.schemas import MemoryMutationReceipt
 from app.plans.schemas import (
@@ -105,15 +107,15 @@ tutor_agent = Agent[AppDeps, str](
 @tutor_toolset.tool(strict=True, sequential=True)
 async def compose_canvas(
     ctx: RunContext[AppDeps],
-    brief: ComposeBrief,
-    placement: Literal["append"],
+    brief: NewSegmentBrief,
 ) -> CompositionReport:
     """Delegate one append-only teaching segment.
 
-    Provide a self-contained brief with the audience, objective, grounding, constraints, style contract,
-    and three-to-eight-block envelope. Set placement to append; the Composer reads the surrounding canvas
-    itself, so do not narrate it into the brief. Returns a receipts-derived report after accepted batches
-    are visible.
+    Provide a self-contained brief with the audience, objective, depth, source policy, constraints,
+    style contract, and three-to-eight-block envelope. This tool only appends; an existing block is
+    rewritten through revise_canvas instead. The Composer reads the surrounding canvas itself, so do
+    not narrate it into the brief, and the application attaches the source pages the policy calls for.
+    Returns a receipts-derived report after accepted batches are visible.
     """
     return await _compose(ctx, brief, placement="append", scope=())
 
@@ -125,8 +127,10 @@ async def revise_canvas(
 ) -> CompositionReport | CanvasInspectionError:
     """Delegate an id-preserving revision of selected canvas blocks.
 
-    Pass at most ten block ids and a precise revision instruction. The service reads their full payloads
-    before composition and returns a receipts-derived report or a non-retryable state error.
+    Pass one to eight block ids and a precise revision instruction. Every id passed is rewritten, so
+    pass only the blocks the instruction is about; nothing is appended and no other block is touched.
+    The service reads their full payloads before composition and returns a receipts-derived report, or
+    a non-retryable state error. A report that comes back partial names the blocks it left unchanged.
     """
     try:
         blocks = await ctx.deps.services.canvas_inspector.inspect(
@@ -166,7 +170,9 @@ async def revise_canvas(
             },
             "constraints": ("Preserve the requested block identities.",),
             "style_contract": (),
-            "block_count": {"minimum": 1, "maximum": min(3, len(focus_blocks))},
+            # Every focus block is rewritten: the ids the Tutor passed are the revision. An envelope
+            # narrower than the focus set would ask the Composer for a rewrite and then forbid it.
+            "block_count": {"minimum": len(focus_blocks), "maximum": len(focus_blocks)},
             "plan_item": None,
             "focus_blocks": focus_blocks,
             # A citation may only survive a rewrite if the Composer can read the page behind it:
@@ -232,6 +238,19 @@ async def _compose(
     )
     block_ids = tuple(block.id for patch in committed for block in patch.result.blocks)
     if committed:
+        # "completed" would otherwise mean "at least one patch landed", so a revision that rewrote
+        # three of six blocks and stopped would report success for a lesson still half in its old voice.
+        committed_ids = set(block_ids)
+        unrevised = tuple(str(block_id) for block_id in scope if block_id not in committed_ids)
+        if unrevised:
+            failures = (
+                *failures,
+                CompositionFailure(
+                    code="incomplete_revision",
+                    message="The revision did not rewrite every requested block.",
+                    detail={"block_ids": list(unrevised)},
+                ),
+            )
         status: Literal["completed", "partial", "failed"] = "partial" if failures else "completed"
         canvas_version = committed[-1].result.canvas_version
     else:
@@ -279,7 +298,9 @@ async def quick_block(
             message=exc.message,
             detail=exc.detail,
         )
-        raise ModelRetry(f"Canvas validation rejected the quick block: {exc.message}") from exc
+        raise ModelRetry(
+            f"Canvas validation rejected the quick block: {exc.message}{rejected_items(exc)}"
+        ) from exc
     except (ConflictError, NotFoundError) as exc:
         ctx.deps.record_failure(
             origin="tutor_quick",

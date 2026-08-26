@@ -335,7 +335,7 @@ def fake_model_bindings(delay_seconds: float) -> AgentModelBindings:
             yield {
                 0: DeltaToolCall(
                     name="compose_canvas",
-                    json_args=json.dumps({"brief": brief, "placement": "append"}),
+                    json_args=json.dumps({"brief": brief}),
                     tool_call_id="fake-compose",
                 )
             }

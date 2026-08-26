@@ -2,12 +2,15 @@ import asyncio
 import json
 from datetime import UTC, datetime
 from typing import Any
-from uuid import UUID
+from uuid import UUID, uuid4
 
+import pytest
+from pydantic import ValidationError
 from pydantic_ai.messages import (
     ModelMessage,
     ModelRequest,
     ModelResponse,
+    RetryPromptPart,
     TextPart,
     ToolCallPart,
     ToolReturnPart,
@@ -15,7 +18,7 @@ from pydantic_ai.messages import (
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.agents.composer.schemas import CanvasNeighborhood
+from app.agents.composer.schemas import CanvasNeighborhood, CompositionReport
 from app.agents.deps import (
     AgentServices,
     AppDeps,
@@ -27,6 +30,7 @@ from app.agents.deps import (
 )
 from app.agents.models import ModelBinding
 from app.agents.tutor.agent import tutor_agent
+from app.agents.tutor.schemas import ReviseCanvasArgs
 from app.canvas.models import CanvasBlock
 from app.canvas.service import CanvasInspectorService
 from app.core.models import User
@@ -208,7 +212,7 @@ def _composer_capture(captured: list[dict[str, Any]]) -> FunctionModel:
     return FunctionModel(composer_fn)
 
 
-def _tutor_revising(block_id: UUID) -> FunctionModel:
+def _tutor_revising(*block_ids: UUID) -> FunctionModel:
     def tutor_fn(messages: list[ModelMessage], _: AgentInfo) -> ModelResponse:
         if _tool_return_count(messages, "revise_canvas") == 0:
             return ModelResponse(
@@ -218,7 +222,7 @@ def _tutor_revising(block_id: UUID) -> FunctionModel:
                         tool_call_id="revise",
                         args={
                             "revision": {
-                                "block_ids": [str(block_id)],
+                                "block_ids": [str(block_id) for block_id in block_ids],
                                 "instruction": "Say this more simply.",
                             }
                         },
@@ -369,3 +373,206 @@ async def test_a_revision_is_grounded_only_in_the_sources_it_cites(
     assert grounded_sources == {str(seed.source_id)}, (
         "a revision must be grounded in the sources its focus blocks cite, and no others"
     )
+
+
+def _tutor_composing(brief: dict[str, Any]) -> FunctionModel:
+    def tutor_fn(messages: list[ModelMessage], _: AgentInfo) -> ModelResponse:
+        if _tool_return_count(messages, "compose_canvas") == 0 and not _retry_texts(messages):
+            return ModelResponse(
+                parts=[ToolCallPart(tool_name="compose_canvas", tool_call_id="c", args={"brief": brief})]
+            )
+        return ModelResponse(parts=[TextPart("Done.")])
+
+    return FunctionModel(tutor_fn)
+
+
+def _retry_texts(messages: list[ModelMessage]) -> list[str]:
+    return [
+        str(part.content)
+        for message in messages
+        if isinstance(message, ModelRequest)
+        for part in message.parts
+        if isinstance(part, RetryPromptPart)
+    ]
+
+
+def _composer_replacing(
+    count: int, *, source_ref: dict[str, Any] | None = None
+) -> tuple[FunctionModel, list[str]]:
+    """Replace the first `count` focus blocks, optionally citing a page that does not resolve."""
+    retries: list[str] = []
+
+    def composer_fn(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        retries.extend(text for text in _retry_texts(messages) if text not in retries)
+        if _tool_return_count(messages, "apply_canvas_patch") == 0 and not retries:
+            brief = json.loads(_current_user_prompt(messages) or "{}")
+            block: dict[str, Any] = {"type": "text", "content": "Rewritten.", "style": "default"}
+            if source_ref is not None:
+                block["source_refs"] = [source_ref]
+            return ModelResponse(
+                parts=[
+                    ToolCallPart(
+                        tool_name="apply_canvas_patch",
+                        tool_call_id="patch",
+                        args={
+                            "operations": [
+                                {
+                                    "op": "replace",
+                                    "block_id": focus["block_id"],
+                                    "expected_revision": focus["revision"],
+                                    "block": block,
+                                }
+                                for focus in brief["focus_blocks"][:count]
+                            ]
+                        },
+                    )
+                ]
+            )
+        return ModelResponse(
+            parts=[ToolCallPart(tool_name=info.output_tools[0].name, tool_call_id="done", args=COMPLETION)]
+        )
+
+    return FunctionModel(composer_fn), retries
+
+
+def test_revise_canvas_refuses_more_ids_than_one_composition_can_rewrite() -> None:
+    """The envelope tops out at eight blocks, so a ninth id is a request the Composer cannot serve."""
+    with pytest.raises(ValidationError, match="revise_canvas"):
+        ReviseCanvasArgs(block_ids=tuple(uuid4() for _ in range(9)), instruction="Simplify these.")
+
+
+async def test_a_revision_asks_the_composer_to_rewrite_every_block_it_put_in_focus(
+    db_session: AsyncSession, tmp_path
+) -> None:
+    factory = _factory(db_session)
+    seed = await _seed(factory, block_count=6)
+    services = _services(factory, tmp_path)
+
+    captured: list[dict[str, Any]] = []
+    await tutor_agent.run(
+        "Simplify all six.",
+        deps=_deps(seed, services, _composer_capture(captured)),
+        model=_tutor_revising(*seed.block_ids),
+    )
+
+    assert captured
+    assert captured[0]["block_count"] == {"minimum": 6, "maximum": 6}, (
+        "six ids in must be six rewrites out; an envelope of three asks for a revision it then forbids"
+    )
+
+
+async def test_a_half_finished_revision_is_never_reported_as_completed(
+    db_session: AsyncSession, tmp_path
+) -> None:
+    factory = _factory(db_session)
+    seed = await _seed(factory, block_count=4)
+    services = _services(factory, tmp_path)
+    focus = seed.block_ids[:3]
+    reports: list[dict[str, Any]] = []
+
+    def tutor_fn(messages: list[ModelMessage], _: AgentInfo) -> ModelResponse:
+        if _tool_return_count(messages, "revise_canvas") == 0:
+            return ModelResponse(
+                parts=[
+                    ToolCallPart(
+                        tool_name="revise_canvas",
+                        tool_call_id="revise",
+                        args={
+                            "revision": {
+                                "block_ids": [str(block_id) for block_id in focus],
+                                "instruction": "Simplify all three.",
+                            }
+                        },
+                    )
+                ]
+            )
+        reports.append(_latest_report(messages))
+        return ModelResponse(parts=[TextPart("Rewritten.")])
+
+    await tutor_agent.run(
+        "Simplify the first three.",
+        deps=_deps(seed, services, _composer_replacing(1)[0]),
+        model=FunctionModel(tutor_fn),
+    )
+
+    assert reports
+    assert reports[0]["status"] == "partial", "one rewrite out of three is not a completed revision"
+    named = json.dumps(reports[0]["failures"])
+    assert all(str(block_id) in named for block_id in focus[1:]), (
+        "the report must name the blocks the revision never touched"
+    )
+
+
+async def test_a_rejected_patch_tells_the_model_which_source_ref_failed(
+    db_session: AsyncSession, tmp_path
+) -> None:
+    factory = _factory(db_session)
+    seed = await _seed(factory)
+    services = _services(factory, tmp_path)
+    stranger = uuid4()
+    composer, retries = _composer_replacing(1, source_ref={"source_id": str(stranger), "page_number": 7})
+
+    await tutor_agent.run(
+        "Simplify the first block.",
+        deps=_deps(seed, services, composer),
+        model=_tutor_revising(seed.block_ids[0]),
+    )
+
+    assert retries, "an unresolvable source reference must come back as a retryable model mistake"
+    assert str(stranger) in retries[0] and "7" in retries[0], (
+        f"the retry must name the offending reference, not only the rule it broke: {retries[0]}"
+    )
+
+
+async def test_compose_canvas_cannot_be_handed_a_revise_brief(db_session: AsyncSession, tmp_path) -> None:
+    """compose_canvas only appends, and the Composer's gate rejects every replace under an append.
+    A revise brief here is a run that can only end failed, so the tool must not accept one."""
+    factory = _factory(db_session)
+    seed = await _seed(factory)
+    services = _services(factory, tmp_path)
+    captured: list[dict[str, Any]] = []
+
+    result = await tutor_agent.run(
+        "Rewrite the opening.",
+        deps=_deps(seed, services, _composer_capture(captured)),
+        model=_tutor_composing(
+            {
+                "schema_version": 1,
+                "mode": "revise",
+                "objective": "Rewrite the opening block.",
+                "depth": "standard",
+                "audience": {"level": "mixed", "language": "en", "relevant_memory": []},
+                "constraints": [],
+                "style_contract": [],
+                "block_count": {"minimum": 1, "maximum": 1},
+                "plan_item": None,
+                "focus_blocks": [
+                    {
+                        "block_id": str(seed.block_ids[0]),
+                        "type": "text",
+                        "revision": 1,
+                        "semantic_label": "Block 0",
+                        "payload": {"content": "Original block 0."},
+                        "source_refs": [],
+                    }
+                ],
+                "source_policy": "general_knowledge",
+                "grounding": [],
+            }
+        ),
+    )
+
+    assert not captured, "a revise brief must never reach the Composer through the append-only tool"
+    retries = _retry_texts(result.all_messages())
+    assert retries and "mode" in retries[0], f"the refusal must name the field that is wrong: {retries}"
+
+
+def _latest_report(messages: list[ModelMessage]) -> dict[str, Any]:
+    for message in reversed(messages):
+        if not isinstance(message, ModelRequest):
+            continue
+        for part in reversed(message.parts):
+            if isinstance(part, ToolReturnPart) and part.tool_name == "revise_canvas":
+                assert isinstance(part.content, CompositionReport)
+                return part.content.model_dump(mode="json")
+    raise AssertionError("revise_canvas never returned")

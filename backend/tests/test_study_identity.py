@@ -315,7 +315,7 @@ def _tutor_composing_once():
                     ToolCallPart(
                         tool_name="compose_canvas",
                         tool_call_id="compose",
-                        args={"brief": _brief(), "placement": "append"},
+                        args={"brief": _brief()},
                     )
                 ]
             )
@@ -365,7 +365,7 @@ def _bindings(*, heading: str) -> AgentModelBindings:
             yield {
                 0: DeltaToolCall(
                     name="compose_canvas",
-                    json_args=json.dumps({"brief": _brief(), "placement": "append"}),
+                    json_args=json.dumps({"brief": _brief()}),
                     tool_call_id="compose",
                 )
             }

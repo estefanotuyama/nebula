@@ -169,7 +169,7 @@ async def test_composer_commits_and_streams_a_mixed_segment_with_a_server_sample
             yield {
                 0: DeltaToolCall(
                     name="compose_canvas",
-                    json_args=json.dumps({"brief": _compose_brief(), "placement": "append"}),
+                    json_args=json.dumps({"brief": _compose_brief()}),
                     tool_call_id="mixed-compose",
                 )
             }
@@ -347,12 +347,7 @@ async def test_cancellation_after_first_composer_batch_rejects_second_at_lock(
             yield {
                 0: DeltaToolCall(
                     name="compose_canvas",
-                    json_args=json.dumps(
-                        {
-                            "brief": _compose_brief(),
-                            "placement": "append",
-                        }
-                    ),
+                    json_args=json.dumps({"brief": _compose_brief()}),
                     tool_call_id="cancel-compose",
                 )
             }
@@ -465,7 +460,7 @@ async def test_fake_model_reload_mid_composition_restores_and_replays_exactly(
             yield {
                 0: DeltaToolCall(
                     name="compose_canvas",
-                    json_args=json.dumps({"brief": _compose_brief(), "placement": "append"}),
+                    json_args=json.dumps({"brief": _compose_brief()}),
                     tool_call_id="reload-compose",
                 )
             }

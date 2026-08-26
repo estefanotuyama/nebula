@@ -234,6 +234,12 @@ class PlanService:
                     plan_id=plan.id,
                     version=version,
                     snapshot=snapshot.model_dump(mode="json"),
+                    # Stamped from the application clock, like StudyMessage, because
+                    # missing_acceptance orders the two against each other. Left to the column's
+                    # server_default they come from different clocks, and a database whose clock
+                    # leads the application's by more than the gap between a proposal and the reply
+                    # to it reads an accepted plan as never seen.
+                    created_at=datetime.now(UTC),
                 )
             )
             plan.latest_version = version
