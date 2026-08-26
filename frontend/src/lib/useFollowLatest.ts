@@ -14,16 +14,22 @@ export type FollowLatest = {
 /**
  * Watch a scrolling pane for content that lands below its fold.
  *
- * `follow` is the whole difference between the study screen's two panes (UX.md §7.3 / §7.4): a
- * transcript whose end the learner is already reading stays at the end, while a lesson is a
- * document and never moves under its reader. Both report growth past the fold, so neither pane can
- * grow off screen with nothing saying so.
+ * Both panes follow from their own bottom edge and neither follows from anywhere else: a reader
+ * standing at the end of a pane has no reading position to protect, and one who scrolled up has all
+ * of it (UX.md §7.3 / §7.4). Whoever is not at the bottom is handed **Jump to latest** instead, so
+ * neither pane can grow off screen with nothing saying so.
+ *
+ * `openAtBottom` is the whole difference between the two: the rail is a transcript, so it opens on
+ * its latest turn; the canvas is a document, so it opens at the beginning.
  *
  * Nobody who scrolled up is ever moved. The decision is made from the height the pane had *before*
  * this render, which against an unchanged `scrollTop` says exactly where the learner was standing
  * when the content arrived.
  */
-export function useFollowLatest(ref: RefObject<HTMLElement | null>, follow: boolean): FollowLatest {
+export function useFollowLatest(
+  ref: RefObject<HTMLElement | null>,
+  openAtBottom: boolean,
+): FollowLatest {
   const [hasNewBelow, setHasNewBelow] = useState(false);
   const measuredHeight = useRef(0);
 
@@ -65,7 +71,7 @@ export function useFollowLatest(ref: RefObject<HTMLElement | null>, follow: bool
     // opening rather than growing: a transcript opens on its latest turn, a document at its top,
     // and neither is news.
     if (previous === 0) {
-      if (follow) {
+      if (openAtBottom) {
         element.scrollTop = height;
       }
       return;
@@ -73,7 +79,7 @@ export function useFollowLatest(ref: RefObject<HTMLElement | null>, follow: bool
     if (height <= previous) {
       return;
     }
-    if (follow && previous - element.scrollTop - element.clientHeight <= BOTTOM_SLACK_PX) {
+    if (previous - element.scrollTop - element.clientHeight <= BOTTOM_SLACK_PX) {
       element.scrollTop = height;
       return;
     }

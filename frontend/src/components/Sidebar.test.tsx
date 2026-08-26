@@ -247,7 +247,7 @@ test("the search field narrows Recents and says when nothing matches", async () 
   );
   renderShell();
 
-  const search = await screen.findByRole("textbox", { name: "Search studies" });
+  const search = await screen.findByRole("textbox", { name: "Search the library" });
   fireEvent.change(search, { target: { value: "commit" } });
 
   expect(screen.getByText("Commit ordering")).toBeInTheDocument();
@@ -312,4 +312,35 @@ test("a study can be renamed from the row it lives on, and Escape abandons it", 
   fireEvent.blur(field);
 
   await waitFor(() => expect(renamed).toBe("Merge sort"));
+});
+
+// The field sat above both lists and filtered one of them: typing "photo" narrowed Recents while
+// every topic stayed put, with nothing saying why. Topics are rows in the same library.
+test("the library search narrows topics as well as studies", async () => {
+  server.use(
+    http.get("/library", () =>
+      HttpResponse.json({
+        topics: [
+          { id: "topic-1", name: "Algorithms", goal: "Understand sorting" },
+          { id: "topic-2", name: "Photosynthesis", goal: "Understand leaves" },
+        ],
+        studies: [
+          { id: "study-1", title: "Sorting basics", language: "en", last_activity_at: "2026-07-19T12:00:00+00:00" },
+          { id: "study-2", title: "Photosystem II", language: "en", last_activity_at: "2026-07-19T11:00:00+00:00" },
+        ],
+      }),
+    ),
+  );
+  renderShell();
+
+  const search = await screen.findByRole("textbox", { name: "Search the library" });
+  fireEvent.change(search, { target: { value: "photo" } });
+
+  expect(screen.getByText("Photosynthesis")).toBeInTheDocument();
+  expect(screen.getByText("Photosystem II")).toBeInTheDocument();
+  expect(screen.queryByText("Algorithms")).not.toBeInTheDocument();
+  expect(screen.queryByText("Sorting basics")).not.toBeInTheDocument();
+
+  fireEvent.change(search, { target: { value: "nothing like this" } });
+  expect(screen.getByText("No topics match that search")).toBeInTheDocument();
 });

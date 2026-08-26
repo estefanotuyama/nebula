@@ -1,6 +1,7 @@
 import { PhraseMarkdown } from "@/components/Markdown";
 
 import type { CanvasBlock } from "../types";
+import { BLOCK_CARD } from "./containers";
 import { optionalString, records } from "./payload";
 import { BLOCK_EYEBROW, BlockTitle } from "./typography";
 
@@ -14,7 +15,7 @@ export function AnalogyBlock({ block }: AnalogyBlockProps) {
   const breaks = optionalString(block.payload, "breaks");
 
   return (
-    <section className="rounded-lg bg-surface px-5 py-4">
+    <section className={BLOCK_CARD}>
       <p className={`${BLOCK_EYEBROW} text-brand`}>Analogy</p>
       <BlockTitle className="mt-2">{optionalString(block.payload, "title")}</BlockTitle>
       <div className="mt-4 grid grid-cols-[1fr_auto_1fr] gap-3 text-sm">

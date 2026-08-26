@@ -62,7 +62,13 @@ export function Sidebar({
     needle === ""
       ? allStudies
       : allStudies.filter((study) => study.title.toLowerCase().includes(needle));
-  const topics = library?.topics ?? [];
+  // The field sits above both lists, so it narrows both: filtering one of them left every topic in
+  // place under a query that had visibly emptied Recents, with nothing saying why.
+  const allTopics = library?.topics ?? [];
+  const topics =
+    needle === ""
+      ? allTopics
+      : allTopics.filter((topic) => topic.name.toLowerCase().includes(needle));
 
   return (
     <nav aria-label="Library" className="flex h-full w-60 shrink-0 flex-col border-r border-edge-faint bg-bg-elev p-3">
@@ -89,7 +95,7 @@ export function Sidebar({
         New study
       </button>
 
-      {allStudies.length < 2 ? null : (
+      {allStudies.length + allTopics.length < 2 ? null : (
         <div className="relative mt-3">
           <Search
             aria-hidden="true"
@@ -97,10 +103,10 @@ export function Sidebar({
             size={14}
           />
           <input
-            aria-label="Search studies"
+            aria-label="Search the library"
             className="w-full rounded-md border border-edge bg-bg py-1.5 pl-7 pr-2 text-[13px] text-fg outline-none placeholder:text-fg-muted focus-visible:ring-1 focus-visible:ring-ring"
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search studies"
+            placeholder="Search"
             type="text"
             value={query}
           />
@@ -138,21 +144,25 @@ export function Sidebar({
           )}
         </section>
 
-        {topics.length === 0 ? null : (
+        {allTopics.length === 0 ? null : (
           <section>
             <SectionLabel>Topics</SectionLabel>
-            <ul className="mt-1 space-y-0.5">
-              {topics.map((topic) => (
-                <SidebarRow
-                  active={topic.id === activeTopicId}
-                  deleteLabel={`Delete topic ${topic.name}`}
-                  key={topic.id}
-                  label={topic.name}
-                  onDelete={() => onDelete({ kind: "topic", id: topic.id, label: topic.name })}
-                  onOpen={() => go(`/topics/${topic.id}`)}
-                />
-              ))}
-            </ul>
+            {topics.length === 0 ? (
+              <p className="mt-2 px-2 text-xs text-fg-faint">No topics match that search</p>
+            ) : (
+              <ul className="mt-1 space-y-0.5">
+                {topics.map((topic) => (
+                  <SidebarRow
+                    active={topic.id === activeTopicId}
+                    deleteLabel={`Delete topic ${topic.name}`}
+                    key={topic.id}
+                    label={topic.name}
+                    onDelete={() => onDelete({ kind: "topic", id: topic.id, label: topic.name })}
+                    onOpen={() => go(`/topics/${topic.id}`)}
+                  />
+                ))}
+              </ul>
+            )}
           </section>
         )}
       </div>

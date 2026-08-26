@@ -5,6 +5,7 @@ import type { InteractionProjection, SubmitInteractionCommand } from "../types";
 import { submitStudyInteraction } from "@/lib/api";
 import { server } from "@/test/server";
 
+import { PlanBlock } from "./PlanBlock";
 import { PredictRevealBlock } from "./PredictRevealBlock";
 import { QuizBlock } from "./QuizBlock";
 
@@ -35,6 +36,34 @@ const predictionBlock = {
   payload: {
     question: "What happens next?",
     answer: "The lock releases.",
+  },
+  source_refs: [],
+  degraded_from: null,
+};
+
+const openQuizBlock = {
+  ...quizBlock,
+  id: "quiz-open",
+  payload: {
+    question: "Why does a mutex have one owner?",
+    quiz_type: "open",
+    explanation: "Ownership is what makes release meaningful.",
+  },
+};
+
+const planBlock = {
+  id: "plan-1",
+  position: 2,
+  type: "plan",
+  revision: 1,
+  status: "active" as const,
+  semantic_label: "Learning plan",
+  payload: {
+    title: "Locks, end to end",
+    status: "validated",
+    plan_id: "plan-9",
+    version: 1,
+    items: [],
   },
   source_refs: [],
   degraded_from: null,
@@ -318,4 +347,45 @@ test("a miss names the answer the block payload no longer carries", () => {
 
   expect(answerRow("Mutex")).toHaveTextContent("Correct answer");
   expect(answerRow("Semaphore")).toHaveTextContent("Your answer");
+});
+
+// jsdom has no hover, so the assertion is the declaration: both call sites carried a byte-identical
+// class string with no `hover:` and no `active:` at all. This is the highest-emphasis control the
+// canvas owns, and the secondary Check button beside it is specified down to disabled:hover:bg-transparent.
+test.each([
+  ["Reveal answer", <PredictRevealBlock block={predictionBlock} onSubmitInteraction={submit} />],
+  ["Accept plan", <PlanBlock block={planBlock} onAcceptPlan={() => Promise.resolve()} />],
+])("the %s button answers the mouse", (name, element) => {
+  render(element);
+  const button = screen.getByRole("button", { name });
+
+  expect(button.className).toMatch(/\bhover:/);
+  expect(button.className).toMatch(/\bactive:/);
+});
+
+// --nebula-accent and --fg are the same value after the monochrome collapse, so `text-brand
+// hover:text-fg` was a literal no-op -- on the only affordance an open-response quiz has.
+test("an open question offers a control, not a colour that never changes", () => {
+  render(<QuizBlock block={openQuizBlock} onPinBlock={() => undefined} />);
+  const action = screen.getByRole("button", { name: "Answer in the chat" });
+
+  expect(action.className).not.toMatch(/text-brand/);
+  expect(action.className).toMatch(/border-edge/);
+});
+
+// WCAG 1.4.11 holds the visual information *required* to identify a control to 3:1. Every other
+// bordered control in the app carries a label or an icon from the fg ramp at 15-18:1, so its hairline
+// is a boundary and stays on the edge ramp; this field carries nothing at all -- no placeholder, an
+// sr-only label -- so the box is the control, and border-edge measured 1.28:1 against its surface.
+test("the one field that is blank at rest draws its own boundary", () => {
+  render(
+    <QuizBlock
+      block={{ ...quizBlock, payload: { ...quizBlock.payload, quiz_type: "fill_blank" } }}
+      onSubmitInteraction={submit}
+    />,
+  );
+
+  const field = screen.getByLabelText("Your answer");
+  expect(field.className).toContain("border-fg-faint");
+  expect(field.className).not.toMatch(/\bborder-edge\b/);
 });

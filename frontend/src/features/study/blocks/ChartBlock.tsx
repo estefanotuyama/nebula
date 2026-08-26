@@ -14,6 +14,7 @@ import {
 } from "recharts";
 
 import type { CanvasBlock } from "../types";
+import { BLOCK_CARD } from "./containers";
 import { optionalString, records } from "./payload";
 import { BlockTitle } from "./typography";
 
@@ -60,7 +61,7 @@ export function ChartBlock({ block }: ChartBlockProps) {
   const series = chartSeries(block.payload.series);
 
   return (
-    <section className="rounded-lg border border-edge bg-surface px-4 py-4">
+    <section className={BLOCK_CARD}>
       <BlockTitle className="mb-3">{title}</BlockTitle>
       {series.length < 2 ? null : <ChartLegend series={series} />}
       <div className="h-72 min-w-0" role="img" aria-label={title ?? "Chart"}>

@@ -146,3 +146,36 @@ test("keeps flow nodes and edges out of the keyboard tab order", () => {
   expect(focusable).toHaveLength(0);
   expect(container.querySelectorAll(".react-flow__node").length).toBeGreaterThan(0);
 });
+
+// Measured at 1440x900 on the seeded catalog study, pointer over the diagram: eight wheel notches
+// took the flow's scale 0.977 -> 0.500 while the canvas pane's scrollTop stayed at 1700, and all
+// eight wheel events came back defaultPrevented -- which is why the page could not move. The dead
+// zone was 841px wide in a 928px pane. Nothing here needs zooming: planFlow picks the scale and
+// degrades to a summary when the pane cannot hold the drawing.
+test("a wheel over the diagram scrolls the lesson instead of zooming the picture", () => {
+  const { container } = render(<FlowBlock block={flowBlock()} />);
+  const pane = container.querySelector(".react-flow__pane");
+  if (pane === null) {
+    throw new Error("flow pane missing");
+  }
+
+  const wheel = new WheelEvent("wheel", { bubbles: true, cancelable: true, deltaY: 120 });
+  pane.dispatchEvent(wheel);
+
+  expect(wheel.defaultPrevented).toBe(false);
+});
+
+test("dragging across the diagram selects text instead of panning it", () => {
+  const { container } = render(<FlowBlock block={flowBlock()} />);
+
+  // xyflow marks its pane `draggable` exactly when panOnDrag is on, so the class is the pan gesture.
+  expect(container.querySelector(".react-flow__pane")).not.toHaveClass("draggable");
+});
+
+test("a picture carries no zoom controls", () => {
+  const { container } = render(<FlowBlock block={flowBlock()} />);
+
+  // With the wheel and the drag both off, a zoom button would enlarge a frame the reader cannot then
+  // pan. Three focus stops that lead nowhere, on a canvas that spends exactly one per block.
+  expect(container.querySelector(".react-flow__controls")).toBeNull();
+});

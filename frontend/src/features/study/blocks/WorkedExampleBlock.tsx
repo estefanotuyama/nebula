@@ -1,6 +1,7 @@
 import { PhraseMarkdown } from "@/components/Markdown";
 
 import type { CanvasBlock } from "../types";
+import { BLOCK_CARD } from "./containers";
 import { optionalString, records } from "./payload";
 import { BLOCK_EYEBROW, BlockTitle } from "./typography";
 
@@ -14,7 +15,7 @@ export function WorkedExampleBlock({ block }: WorkedExampleBlockProps) {
   const takeaway = optionalString(block.payload, "takeaway");
 
   return (
-    <section className="rounded-lg bg-surface px-5 py-5">
+    <section className={BLOCK_CARD}>
       <BlockTitle>{title}</BlockTitle>
       {problem === undefined ? null : (
         <p className="mt-2 leading-relaxed text-fg-secondary">

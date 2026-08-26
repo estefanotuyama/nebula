@@ -63,3 +63,22 @@ test("the study route loads into its own layout, not a debug string on a black s
     "overflow-hidden",
   );
 });
+
+// The way-out shipped; the screen around it did not. A deleted study gave a black field with one
+// 14px sentence and a small button -- no top bar, no route to the library -- while the loading state
+// three lines away renders the study's own frame. And the sentence was `text-warning`: amber is this
+// project's "the software broke", and a study the learner deleted is an expected outcome.
+test("a study that is gone keeps a frame, a heading, and the system's amber out of it", async () => {
+  server.use(
+    http.get("/studies/study-1", () => HttpResponse.json({ message: "not found" }, { status: 404 })),
+  );
+  window.history.replaceState(null, "", "/studies/study-1");
+  const { container } = renderPage();
+
+  await screen.findByRole("button", { name: "Back to home" });
+  expect(screen.getByRole("button", { name: "Open sidebar" })).toBeInTheDocument();
+  expect(
+    screen.getByRole("heading", { name: "This study could not be opened" }),
+  ).toBeInTheDocument();
+  expect(container.querySelector(".text-warning")).toBeNull();
+});

@@ -1,6 +1,7 @@
 import { PhraseMarkdown } from "@/components/Markdown";
 
 import type { CanvasBlock } from "../types";
+import { BLOCK_CARD_BLEED } from "./containers";
 import { optionalString, records } from "./payload";
 import { BlockTitle } from "./typography";
 
@@ -18,7 +19,7 @@ export function TableBlock({ block }: TableBlockProps) {
   const rows = records(block.payload.rows);
 
   return (
-    <section className="overflow-x-auto rounded-lg border border-edge bg-surface">
+    <section className={`${BLOCK_CARD_BLEED} overflow-x-auto`}>
       <BlockTitle className="px-5 pt-4">{title}</BlockTitle>
       <table className="w-full border-collapse text-left text-sm">
         <thead className="border-b border-edge bg-surface-2 text-fg">

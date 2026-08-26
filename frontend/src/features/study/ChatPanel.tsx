@@ -38,6 +38,8 @@ type ChatPanelProps = {
   onClearPinnedBlock: () => void;
   onSendMessage: (command: SendMessageCommand) => Promise<void>;
   onActionChip: (chip: ActionChipView) => Promise<void>;
+  // Undefined until the learner pins a block, so opening a study never steals the caret.
+  composerFocusSignal?: number;
 };
 
 export function ChatPanel({
@@ -46,6 +48,7 @@ export function ChatPanel({
   onClearPinnedBlock,
   onSendMessage,
   onActionChip,
+  composerFocusSignal,
 }: ChatPanelProps) {
   const [isSending, setIsSending] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
@@ -55,8 +58,8 @@ export function ChatPanel({
   const runClock = useRunClocks();
   const activeRunId = state.active_run?.id ?? null;
   const transcriptRef = useRef<HTMLDivElement>(null);
-  // The rail is a transcript, so it follows -- but only from its own bottom edge, and it hands the
-  // trip back rather than taking it for anyone who scrolled up to reread.
+  // The rail is a transcript, so it opens on its latest turn. Following from the bottom edge is the
+  // hook's own rule and is shared with the canvas.
   const follow = useFollowLatest(transcriptRef, true);
 
   const attach = async (file: File) => {
@@ -216,6 +219,7 @@ export function ChatPanel({
           autoFocus={state.messages.length === 0}
           busy={isSending}
           chips={chips}
+          focusSignal={composerFocusSignal}
           error={sendError ?? attachError ?? stopError}
           onAttach={(file) => void attach(file)}
           onStop={activeRunId === null ? undefined : () => void stop()}

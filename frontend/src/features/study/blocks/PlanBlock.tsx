@@ -3,6 +3,7 @@ import { useState } from "react";
 import { PhraseMarkdown } from "@/components/Markdown";
 
 import type { CanvasBlock } from "../types";
+import { BLOCK_CARD } from "./containers";
 import { optionalString, records } from "./payload";
 import { BLOCK_EYEBROW, BLOCK_SUBTITLE, BlockTitle } from "./typography";
 
@@ -34,7 +35,7 @@ export function PlanBlock({ block, onAcceptPlan }: PlanBlockProps) {
   };
 
   return (
-    <section className="rounded-lg border border-edge bg-surface px-5 py-4">
+    <section className={BLOCK_CARD}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className={`${BLOCK_EYEBROW} text-brand`}>Learning plan</p>
@@ -42,7 +43,7 @@ export function PlanBlock({ block, onAcceptPlan }: PlanBlockProps) {
         </div>
         {canAccept && onAcceptPlan !== undefined ? (
           <button
-            className="rounded-md bg-brand px-3 py-2 text-sm font-medium text-bg-deep disabled:cursor-not-allowed disabled:opacity-60"
+            className="rounded-md bg-brand px-3 py-2 text-sm font-medium text-bg-deep transition-colors hover:bg-brand-strong active:bg-fg-secondary disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-brand"
             disabled={isAccepting}
             onClick={() => void accept()}
             type="button"

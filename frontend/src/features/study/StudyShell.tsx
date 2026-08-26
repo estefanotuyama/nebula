@@ -1,11 +1,12 @@
 import {
+  useCallback,
   useEffect,
   useRef,
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
 } from "react";
-import { List, PanelLeft, X } from "lucide-react";
+import { FileQuestion, List, PanelLeft, X } from "lucide-react";
 
 import { useAppShell } from "@/components/appShellContext";
 import { startTopicLesson } from "@/lib/api";
@@ -72,6 +73,42 @@ export function StudyLoadingShell() {
   );
 }
 
+// The route's other non-study state. Loading renders the frame it is about to fill; this one renders
+// the frame it never will, and owes the thing the bare error page had no room for: a way back to the
+// rest of the app, on the one route that never docks the sidebar. Muted rather than amber -- a study
+// the learner deleted is an expected outcome, and UX.md 1.1 keeps amber for "the software broke".
+export function StudyUnavailable() {
+  const { openSidebar } = useAppShell();
+  return (
+    <main aria-label="Study" className="flex h-dvh flex-col overflow-hidden bg-bg">
+      <header className="flex h-12 shrink-0 items-center gap-3 border-b border-edge-faint px-4">
+        <button
+          aria-label="Open sidebar"
+          className="flex size-7 shrink-0 items-center justify-center rounded-md text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg"
+          onClick={openSidebar}
+          type="button"
+        >
+          <PanelLeft aria-hidden="true" size={16} />
+        </button>
+      </header>
+      <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-4 px-6 text-center">
+        <FileQuestion aria-hidden="true" className="text-fg-muted" size={28} />
+        <div className="space-y-1">
+          <h1 className="text-base font-medium text-fg">This study could not be opened</h1>
+          <p className="text-sm text-fg-muted">It may have been deleted.</p>
+        </div>
+        <button
+          className="rounded-md border border-edge px-3 py-1.5 text-sm text-fg-secondary transition-colors hover:bg-surface hover:text-fg focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+          onClick={() => navigate("/")}
+          type="button"
+        >
+          Back to home
+        </button>
+      </div>
+    </main>
+  );
+}
+
 export function StudyShell() {
   const {
     state,
@@ -96,10 +133,20 @@ export function StudyShell() {
   const layoutRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
   const resizeCleanupRef = useRef<(() => void) | null>(null);
-  // The canvas does not follow: a lesson is a document, and moving one under its reader mid-sentence
-  // is worse than the growth it would be chasing. It still owes an answer for that growth, which is
-  // the same control the rail hands back -- offered, never taken.
+  // A document opens at its beginning, which is the whole of what the canvas asks the hook for.
+  // Following is the hook's own rule and is the same on both panes: from the bottom edge, where the
+  // learner has no reading position to protect, and never from anywhere else.
   const canvasFollow = useFollowLatest(canvasRef, false);
+  // The composer already took a focus signal, wired to "New study" and to nothing else, so pinning
+  // a block put a chip in the composer and left the caret wherever it was.
+  const [pinFocusSignal, setPinFocusSignal] = useState<number | undefined>(undefined);
+  const pinBlockAndFocusComposer = useCallback(
+    (blockId: string) => {
+      pinBlock(blockId);
+      setPinFocusSignal((signal) => (signal ?? 0) + 1);
+    },
+    [pinBlock],
+  );
 
   const acceptVisiblePlan = async (planId: string, version: number) => {
     const receipt = await acceptPlan(planId, version);
@@ -202,6 +249,7 @@ export function StudyShell() {
           style={{ width: `${railWidth}%` }}
         >
           <ChatPanel
+            composerFocusSignal={pinFocusSignal}
             onActionChip={activateChip}
             onClearPinnedBlock={clearPinnedBlock}
             onSendMessage={sendMessage}
@@ -247,7 +295,7 @@ export function StudyShell() {
                 blocks={state.blocks}
                 interactions={state.interactions}
                 onAcceptPlan={acceptVisiblePlan}
-                onPinBlock={pinBlock}
+                onPinBlock={pinBlockAndFocusComposer}
                 onSubmitInteraction={submitInteraction}
                 showProvenance={lensOn}
                 sources={state.sources}

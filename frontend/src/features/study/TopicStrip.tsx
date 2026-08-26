@@ -1,9 +1,9 @@
 import { useEffect, useRef } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { ArrowUpRight, ChevronRight, X } from "lucide-react";
 
 import { PlanStatusIcon } from "@/components/PlanStatusIcon";
-import { getTopic } from "@/lib/api";
+import { getTopic, startTopicLesson } from "@/lib/api";
 import { useModalFocus } from "@/lib/useModalFocus";
 import { navigate } from "@/lib/navigation";
 
@@ -20,6 +20,14 @@ export function TopicStrip({ topic, open, onClose }: TopicStripProps) {
     queryKey: ["topic", topic.id],
     queryFn: () => getTopic(topic.id),
     enabled: open,
+  });
+  // UX.md §6 takes §5's rows, and §5 routes them both ways: has study -> open it, else -> start the
+  // lesson. The flyout rendered the second case as a disabled button instead, so the majority state
+  // of any plan was a dead control that also left the tab order. The capability was one call away --
+  // the same one the topic dashboard makes.
+  const launch = useMutation({
+    mutationFn: (planItemId: string) => startTopicLesson(topic.id, planItemId, crypto.randomUUID()),
+    onSuccess: (receipt) => navigate(receipt.route),
   });
   const plan = dashboard.data?.accepted_plan;
   const panel = useRef<HTMLElement>(null);
@@ -82,18 +90,19 @@ export function TopicStrip({ topic, open, onClose }: TopicStripProps) {
             <ul className="mt-4 divide-y divide-edge-faint">
               {plan.items.map((item) => {
                 const isCurrent = item.id === topic.current_plan_item_id;
-                const hasStudy = item.study_id !== null;
+                const studyId = item.study_id;
+                const starting = launch.isPending && launch.variables === item.id;
                 return (
                   <li key={item.id}>
                     <button
-                      aria-label={hasStudy ? `Open study ${item.title}` : item.title}
+                      aria-label={
+                        studyId === null ? `Start lesson ${item.title}` : `Open study ${item.title}`
+                      }
                       className="group flex w-full items-center gap-3 py-3 text-left transition-colors disabled:cursor-default"
-                      disabled={!hasStudy}
-                      onClick={() => {
-                        if (item.study_id !== null) {
-                          navigate(`/studies/${item.study_id}`);
-                        }
-                      }}
+                      disabled={starting}
+                      onClick={() =>
+                        studyId === null ? launch.mutate(item.id) : navigate(`/studies/${studyId}`)
+                      }
                       type="button"
                     >
                       <PlanStatusIcon state={item.state} />
@@ -106,20 +115,26 @@ export function TopicStrip({ topic, open, onClose }: TopicStripProps) {
                             </span>
                           ) : null}
                         </span>
+                        {starting ? (
+                          <span className="mt-0.5 block text-[13px] text-fg-muted">Starting…</span>
+                        ) : null}
                       </span>
-                      {hasStudy ? (
-                        <ChevronRight
-                          aria-hidden="true"
-                          className="shrink-0 text-fg-faint opacity-0 transition-opacity group-hover:opacity-100"
-                          size={16}
-                        />
-                      ) : null}
+                      <ChevronRight
+                        aria-hidden="true"
+                        className="shrink-0 text-fg-faint opacity-0 transition-opacity group-hover:opacity-100"
+                        size={16}
+                      />
                     </button>
                   </li>
                 );
               })}
             </ul>
           )}
+          {launch.isError ? (
+            <p className="mt-4 text-sm text-warning" role="alert">
+              The lesson could not be started. Try again.
+            </p>
+          ) : null}
         </div>
       </aside>
     </div>

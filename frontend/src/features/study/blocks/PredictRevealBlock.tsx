@@ -7,6 +7,7 @@ import type {
   InteractionProjection,
   SubmitInteractionCommand,
 } from "../types";
+import { BLOCK_CARD } from "./containers";
 import { optionalString } from "./payload";
 import { BLOCK_EYEBROW, BlockTitle } from "./typography";
 
@@ -51,7 +52,7 @@ export function PredictRevealBlock({
   };
 
   return (
-    <section className="rounded-lg bg-surface px-5 py-4">
+    <section className={BLOCK_CARD}>
       <p className={`${BLOCK_EYEBROW} text-brand`}>Predict then reveal</p>
       <BlockTitle className="mt-2">{question}</BlockTitle>
       {hint === undefined ? null : (
@@ -66,7 +67,7 @@ export function PredictRevealBlock({
         </div>
       ) : (
         <button
-          className="mt-4 rounded-md bg-brand px-3 py-2 text-sm font-medium text-bg-deep disabled:cursor-not-allowed disabled:opacity-60"
+          className="mt-4 rounded-md bg-brand px-3 py-2 text-sm font-medium text-bg-deep transition-colors hover:bg-brand-strong active:bg-fg-secondary disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-brand"
           disabled={isPending || onSubmitInteraction === undefined}
           onClick={reveal}
           type="button"

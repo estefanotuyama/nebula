@@ -5,6 +5,7 @@ import "katex/dist/katex.min.css";
 import { PhraseMarkdown } from "@/components/Markdown";
 
 import type { CanvasBlock } from "../types";
+import { BLOCK_CARD } from "./containers";
 import { optionalString, records } from "./payload";
 
 type FormulaBlockProps = {
@@ -18,13 +19,13 @@ export function FormulaBlock({ block }: FormulaBlockProps) {
   const formula = useMemo(() => renderLatex(latex, true), [latex]);
 
   return (
-    <section className="rounded-lg bg-surface px-5 py-5 text-center">
+    <section className={BLOCK_CARD}>
       <div
-        className="overflow-x-auto text-fg"
+        className="overflow-x-auto text-center text-fg"
         dangerouslySetInnerHTML={{ __html: formula }}
       />
       {description === undefined ? null : (
-        <p className="mt-3 text-sm leading-relaxed text-fg-secondary">
+        <p className="mt-3 text-center text-sm leading-relaxed text-fg-secondary">
           <PhraseMarkdown>{description}</PhraseMarkdown>
         </p>
       )}

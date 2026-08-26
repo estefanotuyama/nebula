@@ -3,7 +3,6 @@ import "@xyflow/react/dist/style.css";
 
 import {
   Background,
-  Controls,
   Handle,
   Position,
   ReactFlow,
@@ -65,6 +64,8 @@ export function FlowBlock({ block }: FlowBlockProps) {
       {plan === null || plan.kind === "summary" ? (
         <FlowSummary nodes={nodes} />
       ) : (
+        // The rule's one exception (blocks/containers.ts): this frame is filled from bg-elev, at the
+        // canvas's own step, so there is no elevation to read and the hairline is its only boundary.
         <div
           className="w-full overflow-hidden rounded-lg border border-edge bg-bg-elev"
           style={{ height: `${plan.frameHeight}px` }}
@@ -90,11 +91,20 @@ export function FlowBlock({ block }: FlowBlockProps) {
               nodesConnectable={false}
               nodesDraggable={false}
               nodesFocusable={false}
-              panOnDrag
+              // A diagram is a picture the lesson scrolls past, not a viewport the learner drives.
+              // Measured at 1440x900: eight wheel notches over an 841x638 frame in a 928px pane took
+              // the flow 0.977 -> 0.500 and left the canvas at scrollTop 1700, because xyflow calls
+              // preventDefault on every wheel it handles. preventScrolling hands the wheel back to
+              // the page; the zoom flags stop the gesture meaning anything here. Nothing needs
+              // zooming: planFlow picks the scale and degrades to a summary when it cannot.
+              panOnDrag={false}
+              preventScrolling={false}
               proOptions={{ hideAttribution: true }}
+              zoomOnDoubleClick={false}
+              zoomOnPinch={false}
+              zoomOnScroll={false}
             >
               <Background color="var(--edge-faint)" />
-              <Controls showInteractive={false} />
             </ReactFlow>
           </ReactFlowProvider>
         </div>

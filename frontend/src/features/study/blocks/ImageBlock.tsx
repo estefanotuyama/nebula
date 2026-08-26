@@ -1,6 +1,7 @@
 import { PhraseMarkdown } from "@/components/Markdown";
 
 import type { CanvasBlock } from "../types";
+import { BLOCK_CARD_BLEED } from "./containers";
 import { optionalString } from "./payload";
 
 type ImageBlockProps = {
@@ -13,7 +14,7 @@ export function ImageBlock({ block }: ImageBlockProps) {
   const explanation = optionalString(block.payload, "explanation");
 
   return (
-    <figure className="overflow-hidden rounded-lg border border-edge bg-surface">
+    <figure className={`${BLOCK_CARD_BLEED} overflow-hidden`}>
       <img
         alt={altText}
         className="max-h-[32rem] w-full object-contain"

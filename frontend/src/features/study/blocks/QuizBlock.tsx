@@ -93,19 +93,23 @@ export function QuizBlock({
         />
       ) : quizType === "open" ? (
         <button
-          className="mt-3 text-sm text-brand hover:text-fg"
+          className="mt-4 rounded-md border border-edge px-3 py-1.5 text-sm font-medium text-fg-secondary transition-colors hover:bg-surface hover:text-fg focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
           onClick={() => onPinBlock?.(block.id)}
           type="button"
         >
-          Answer this question in the chat.
+          Answer in the chat
         </button>
       ) : (
         <form onSubmit={commit}>
           {quizType === "fill_blank" ? (
             <div className="mt-4">
               <label className="sr-only" htmlFor={`quiz-answer-${block.id}`}>Your answer</label>
+              {/* The app's one control that is blank at rest, so the box is the only thing that says
+                  a control is there -- which is what WCAG 1.4.11 holds to 3:1. Hence the fg ramp
+                  (4.66:1) and not the edge ramp's 1.28:1; every other bordered control here is
+                  identified by its label at 15-18:1 and keeps border-edge (UX.md 1.3). */}
               <input
-                className="w-full rounded-md border border-edge bg-bg px-3 py-2 text-sm text-fg outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                className="w-full rounded-md border border-fg-faint bg-bg px-3 py-2 text-sm text-fg outline-none focus-visible:ring-1 focus-visible:ring-ring"
                 disabled={isPending || onSubmitInteraction === undefined}
                 id={`quiz-answer-${block.id}`}
                 onChange={(event) => setAnswer(event.target.value)}

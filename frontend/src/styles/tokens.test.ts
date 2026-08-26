@@ -52,6 +52,21 @@ test("no stroke or fill is painted from the edge ramp", () => {
   expect([...cssMarks, ...utilityMarks]).toEqual([]);
 });
 
+// Tailwind v4's Preflight sets `button { cursor: default }`, and the app overrode it in exactly one
+// place -- a <label> in QuizBlock. Measured at 1440x900: "Open sidebar", "Grounded in 1 source",
+// "Attach a source" and the coverage caption all resolved to `default`. The design leans on borderless
+// text-buttons, so for several of them the pointer is the whole affordance.
+test("a button says it is a button under the pointer", () => {
+  expect(css).toMatch(/button:not\(:disabled\)[^{]*\{[^}]*cursor:\s*pointer/);
+});
+
+// A teaching tool has to show code the learner can retype. JetBrains Mono ships programming
+// ligatures on by default, so `->` rendered as a single arrow glyph and `!=` as a struck equals --
+// verified on the seeded catalog study, whose code block printed "observe → predict → check".
+test("code renders the characters it says, not their ligatures", () => {
+  expect(css).toMatch(/font-variant-ligatures:\s*none/);
+});
+
 function sourceFiles(): string[] {
   const root = fileURLToPath(new URL("..", import.meta.url));
   const walk = (directory: string): string[] =>

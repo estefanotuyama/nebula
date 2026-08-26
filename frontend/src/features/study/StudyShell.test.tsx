@@ -353,7 +353,7 @@ test("renders the compaction notice when the study has been condensed", () => {
 // Measured in a browser at 1280x800 before the fix, on a canvas nine screens tall pinned at its
 // exact maximum scroll: one turn took its scrollHeight 6851 -> 7448 while scrollTop stayed at
 // 6098.5, so 597px of new lesson landed below the fold with nothing on screen saying so.
-test("the canvas never moves under its reader, and says when the lesson grew past the fold", () => {
+test("a reader partway through the lesson is left alone, and told the lesson grew", () => {
   const { rerender } = render(shell(streamState([textBlock()])));
   const canvas = stubScroller(canvasScroller(), 750, 6851);
   rerender(shell(streamState([textBlock()])));
@@ -362,7 +362,7 @@ test("the canvas never moves under its reader, and says when the lesson grew pas
   canvas.height = 7448;
   rerender(shell(streamState([textBlock(), groundedBlock()])));
 
-  // A lesson is a document, so it is never yanked -- not even from its own bottom edge.
+  // A lesson is a document: a reader mid-document is never yanked. See the test below for the end.
   expect(canvas.top).toBe(0);
   expect(screen.getByRole("button", { name: "Jump to latest" })).toBeInTheDocument();
 });
@@ -618,4 +618,54 @@ test("the resize separator reports its width and moves on the arrow keys", async
   } finally {
     window.localStorage.removeItem("nebula.study.rail-width");
   }
+});
+
+// The document rule protects a reading position, and at the end of the document there is none to
+// protect. Measured at 1440x900 with the canvas pinned exactly at its bottom (scrollTop 5029,
+// scrollHeight 5881, clientHeight 852): one turn took scrollHeight to 6487 and left scrollTop at
+// 5029, i.e. 606px of new teaching below the fold and a pill to go and get it, for a learner who had
+// not moved. useFollowLatest already implements the band check; the canvas switched it off outright.
+test("the canvas opens at the top of the lesson and then follows from its own bottom edge", () => {
+  const { rerender } = render(shell(streamState([textBlock()])));
+  const canvas = stubScroller(canvasScroller(), 852, 5881);
+  rerender(shell(streamState([textBlock()])));
+
+  // A document opens at its beginning; only a transcript opens at its end.
+  expect(canvas.top).toBe(0);
+
+  canvas.top = 5029;
+  canvas.height = 6487;
+  rerender(shell(streamState([textBlock(), groundedBlock()])));
+
+  expect(canvas.top).toBe(5635);
+  expect(screen.queryByRole("button", { name: "Jump to latest" })).not.toBeInTheDocument();
+});
+
+// The composer already accepts a focus signal, wired to the sidebar's "New study" and to nothing
+// else. Pinning a block puts a chip in the composer and left the caret wherever it was, so every use
+// of the canvas's one gutter action cost a second, unprompted click to start typing.
+test("pinning a block puts the caret in the composer", () => {
+  render(
+    shell(
+      streamState([textBlock()], {
+        messages: [
+          {
+            id: "message-1",
+            seq: 1,
+            run_id: "run-1",
+            role: "assistant",
+            content: "Here is the lesson.",
+            pinned_block_id: null,
+            created_at: "2026-07-19T12:00:00Z",
+          },
+        ],
+      }),
+    ),
+  );
+  const composer = screen.getByRole("textbox", { name: "Ask a question or continue the lesson" });
+  expect(composer).not.toHaveFocus();
+
+  fireEvent.click(screen.getAllByRole("button", { name: "Ask about this" })[0]);
+
+  expect(composer).toHaveFocus();
 });

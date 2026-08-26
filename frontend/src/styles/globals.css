@@ -469,12 +469,24 @@ html, body { background: var(--bg-deep); }
   body {
     @apply bg-background text-foreground font-sans;
   }
+  /* Tailwind v4's Preflight resets buttons to `cursor: default`, and this design leans on borderless
+     text-buttons -- the provenance mark, the coverage caption, the breadcrumb -- where nothing else
+     rests to say the element is a control (UX.md 1.3). Disabled keeps the reset. */
+  button:not(:disabled) {
+    cursor: pointer;
+  }
 }
 
 /* === Typography opt-in classes === */
 .serif      { font-family: var(--font-editorial); }
 .mono       { font-family: var(--font-mono); }
 .serif-nums { font-variant-numeric: lining-nums tabular-nums; }
+
+/* JetBrains Mono ships programming ligatures on, so `->` draws as one arrow glyph and `!=` as a
+   struck equals. A learner cannot retype a glyph that is not on their keyboard, so code here is
+   always the characters it claims to be. The property inherits, which is what covers the tokens a
+   highlighter nests inside <pre>. */
+code, kbd, pre, samp, .mono { font-variant-ligatures: none; }
 
 /* === Illustration SVG theme classes (§A5) ===
    The only color source for agent-drawn SVG: the sanitizer allowlists exactly these class names, so

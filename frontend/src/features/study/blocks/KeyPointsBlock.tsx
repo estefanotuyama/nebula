@@ -2,6 +2,7 @@ import { PhraseMarkdown } from "@/components/Markdown";
 
 import type { CanvasBlock } from "../types";
 
+import { BLOCK_CARD } from "./containers";
 import { BlockTitle } from "./typography";
 
 type KeyPointsBlockProps = {
@@ -13,7 +14,7 @@ export function KeyPointsBlock({ block }: KeyPointsBlockProps) {
   const items = Array.isArray(block.payload.items) ? block.payload.items.filter(isRecord) : [];
 
   return (
-    <section className="rounded-lg bg-surface px-5 py-4">
+    <section className={BLOCK_CARD}>
       <BlockTitle className="mb-3">{title}</BlockTitle>
       <ul className="space-y-2 text-fg-secondary">
         {items.map((item, index) => (

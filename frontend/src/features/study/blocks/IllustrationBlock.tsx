@@ -2,6 +2,7 @@ import { PhraseMarkdown } from "@/components/Markdown";
 import { illustrationCeiling, sanitizeIllustrationSvg } from "@/lib/svg";
 
 import type { CanvasBlock } from "../types";
+import { BLOCK_CARD, BLOCK_CARD_BLEED } from "./containers";
 import { optionalString } from "./payload";
 import { BlockTitle } from "./typography";
 
@@ -14,7 +15,7 @@ export function IllustrationBlock({ block }: IllustrationBlockProps) {
     return (
       <section
         aria-busy="true"
-        className="overflow-hidden rounded-lg bg-surface"
+        className={`${BLOCK_CARD_BLEED} overflow-hidden`}
         role="status"
       >
         <div className="h-44 animate-pulse bg-surface-2" />
@@ -32,7 +33,7 @@ export function IllustrationBlock({ block }: IllustrationBlockProps) {
   // every authored size scales with it, and at 2.14x a 16-unit label outranked the lesson's own h1.
   const ceiling = drawing === null ? null : illustrationCeiling(drawing);
   return (
-    <figure className="rounded-lg border border-edge bg-surface px-5 py-5">
+    <figure className={BLOCK_CARD}>
       {drawing === null ? (
         <div
           aria-label={altText}

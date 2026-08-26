@@ -29,6 +29,8 @@ export function CodeBlock({ block }: CodeBlockProps) {
   }, [code, language]);
 
   return (
+    // The card rule's one exception (./containers): this fill is a step *below* the canvas, so there
+    // is no elevation to read and the hairline is the only boundary the block has.
     <section className="overflow-hidden rounded-lg border border-edge bg-bg-deep">
       <div className="flex items-center justify-between border-b border-edge px-4 py-2 text-sm text-fg-muted">
         <span>{title === undefined ? "Code" : <PhraseMarkdown>{title}</PhraseMarkdown>}</span>
