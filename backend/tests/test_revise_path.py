@@ -78,7 +78,12 @@ def _factory(db_session: AsyncSession) -> async_sessionmaker[AsyncSession]:
     return async_sessionmaker(bind, expire_on_commit=False)
 
 
-def _services(factory: async_sessionmaker[AsyncSession], tmp_path: Any) -> AgentServices:
+def _services(
+    factory: async_sessionmaker[AsyncSession],
+    tmp_path: Any,
+    *,
+    grounding_token_budget: int = 12_000,
+) -> AgentServices:
     bus = InMemoryStudyEventBus()
     return AgentServices(
         canvas=LifecycleCanvasPatchService(factory),
@@ -90,7 +95,7 @@ def _services(factory: async_sessionmaker[AsyncSession], tmp_path: Any) -> Agent
         sources=SourceService(
             session_factory=factory,
             storage=AssetStorage(str(tmp_path)),
-            grounding_token_budget=12_000,
+            grounding_token_budget=grounding_token_budget,
         ),
     )
 
@@ -386,6 +391,36 @@ async def test_a_revision_is_grounded_only_in_the_sources_it_cites(
     grounded_sources = {page["source_ref"]["source_id"] for page in captured[0]["grounding"]}
     assert grounded_sources == {str(seed.source_id)}, (
         "a revision must be grounded in the sources its focus blocks cite, and no others"
+    )
+
+
+async def test_a_revision_keeps_the_cited_page_when_the_grounding_budget_truncates(
+    db_session: AsyncSession, tmp_path
+) -> None:
+    """revise_canvas asks the Composer to keep citations by grounding the rewrite. The pack truncates
+    from the tail, so a citation of page 2 is exactly the page the budget drops -- after which the
+    Composer is forbidden from keeping the citation it was asked to carry over."""
+    factory = _factory(db_session)
+    seed = await _seed(factory)
+    services = _services(factory, tmp_path, grounding_token_budget=1)
+    captured: list[dict[str, Any]] = []
+
+    await tutor_agent.run(
+        "Simplify the cited block.",
+        deps=_deps(seed, services, _composer_capture(captured)),
+        model=_tutor_revising(seed.block_ids[-1]),
+    )
+
+    assert captured
+    assert captured[0]["grounding_omitted_pages"] >= 1, (
+        "the budget must actually truncate, or this does not test the pin"
+    )
+    cited_pages = {
+        (page["source_ref"]["source_id"], page["source_ref"]["page_number"])
+        for page in captured[0]["grounding"]
+    }
+    assert (str(seed.source_id), 2) in cited_pages, (
+        "the page behind the citation must still reach the Composer after truncation"
     )
 
 

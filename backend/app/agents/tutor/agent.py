@@ -869,13 +869,18 @@ async def _ground_compose_brief(
     if brief.source_policy == "general_knowledge" or not ctx.deps.tool_availability.has_source:
         return _ungrounded(brief)
     # A revision is grounded so the Composer can read the pages behind the citations it is being
-    # asked to carry over, so narrow the pack to those sources: the budget truncates on overflow, and
-    # an unrelated deck crowding out the cited page is the one thing this grounding exists to prevent.
-    cited_sources = tuple({ref.source_id for block in brief.focus_blocks for ref in block.source_refs})
+    # asked to carry over. Narrow the pack to those sources and pin those pages the same way a
+    # Tutor-read required_page is pinned: the budget truncates on overflow, and crowding the cited
+    # page out -- by another deck or by earlier pages of the same deck -- is the one thing this
+    # grounding exists to prevent.
+    cited_pages = frozenset(
+        (ref.source_id, ref.page_number) for block in brief.focus_blocks for ref in block.source_refs
+    )
     pack = await ctx.deps.services.sources.grounding_pack(
         study_id=ctx.deps.study.study_id,
-        source_ids=cited_sources or None,
-        required_pages=frozenset((ref.source_id, ref.page_number) for ref in brief.required_pages),
+        source_ids=tuple({source_id for source_id, _ in cited_pages}) or None,
+        required_pages=cited_pages
+        | frozenset((ref.source_id, ref.page_number) for ref in brief.required_pages),
     )
     if not pack.pages:
         return _ungrounded(brief)
