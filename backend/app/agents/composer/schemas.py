@@ -4,9 +4,70 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from app.agents.illustrator.schemas import IllustrationRequest
-from app.canvas.schemas import Block, SourceRef
+from app.canvas.schemas import (
+    AnalogyBlock,
+    AppendOperation,
+    CalloutBlock,
+    ChartBlock,
+    CodeBlock,
+    ComparisonBlock,
+    FlowBlock,
+    FormulaBlock,
+    HeadingBlock,
+    KeyPointsBlock,
+    MisconceptionBlock,
+    PredictRevealBlock,
+    QuizBlock,
+    ReplaceOperation,
+    SourceRef,
+    TableBlock,
+    TextBlock,
+    TimelineBlock,
+    WorkedExampleBlock,
+)
 
 NonEmptyText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+
+# The canvas union minus the three members no composition may carry. plan is reserved to
+# origin="plan_projection" and image to a supplying path that does not exist, both rejected in
+# canvas/service.py; an illustration reaches the canvas only through queue_illustration, which builds
+# the placeholder itself -- a directly authored one commits active with svg unset and renders a
+# permanent "Illustration unavailable" with none of the fallback the spec makes mandatory.
+AuthoredBlock = Annotated[
+    HeadingBlock
+    | TextBlock
+    | CalloutBlock
+    | KeyPointsBlock
+    | TableBlock
+    | ComparisonBlock
+    | TimelineBlock
+    | ChartBlock
+    | FormulaBlock
+    | CodeBlock
+    | FlowBlock
+    | QuizBlock
+    | PredictRevealBlock
+    | WorkedExampleBlock
+    | MisconceptionBlock
+    | AnalogyBlock,
+    Field(discriminator="type"),
+]
+
+
+class ComposerAppendOperation(AppendOperation):
+    blocks: tuple[AuthoredBlock, ...]  # type: ignore -- the narrowing is the point
+
+
+class ComposerReplaceOperation(ReplaceOperation):
+    block: AuthoredBlock  # type: ignore -- the narrowing is the point
+
+
+# insert_after is left out for the same reason it left the prompts: it is implemented and no agent
+# path can reach it, so offering it can only spend a turn on a patch the placement gate rejects.
+ComposerPatchOperation = Annotated[
+    ComposerAppendOperation | ComposerReplaceOperation,
+    Field(discriminator="op"),
+]
 
 
 class Schema(BaseModel):
@@ -165,13 +226,10 @@ class PatchConflict(Schema):
 
 class QueueIllustrationArgs(Schema):
     request: IllustrationRequest
-    fallback: Block
-
-    @model_validator(mode="after")
-    def validate_fallback(self) -> "QueueIllustrationArgs":
-        if self.fallback.type == "illustration":
-            raise ValueError("the pre-authored fallback must not itself be an illustration")
-        return self
+    # The swap commits this block itself, so a type apply_patch rejects fails the swap, fails its
+    # source-ref retry, and ends as a failed job over a placeholder still marked pending -- which the
+    # startup sweep never re-dispatches, because it re-dispatches queued and running jobs only.
+    fallback: AuthoredBlock
 
 
 class IllustrationQueueReceipt(Schema):

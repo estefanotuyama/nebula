@@ -47,7 +47,7 @@ def _factory(db_session: AsyncSession) -> async_sessionmaker[AsyncSession]:
     return async_sessionmaker(bind, expire_on_commit=False)
 
 
-def _services(factory, storage, bus) -> AgentServices:
+def _services(factory, storage, bus, grounding_token_budget: int = 12_000) -> AgentServices:
     return AgentServices(
         canvas=LifecycleCanvasPatchService(factory),
         canvas_inspector=CanvasInspectorService(factory),
@@ -55,7 +55,11 @@ def _services(factory, storage, bus) -> AgentServices:
         memory=MemoryService(session_factory=factory, wake_channel=bus),
         coverage=CoverageService(session_factory=factory, wake_channel=bus),
         plans=PlanService(session_factory=factory, wake_channel=bus),
-        sources=SourceService(session_factory=factory, storage=storage, grounding_token_budget=12_000),
+        sources=SourceService(
+            session_factory=factory,
+            storage=storage,
+            grounding_token_budget=grounding_token_budget,
+        ),
     )
 
 
@@ -358,6 +362,89 @@ async def test_planner_brief_carries_the_deck_grounding(db_session: AsyncSession
     await tutor_agent.run("Draft a plan from my deck.", deps=deps, model=FunctionModel(tutor_fn))
 
     assert seen_grounding and {page["page_number"] for page in seen_grounding[0]} == {1, 2, 3}
+
+
+async def test_the_planner_brief_counts_the_pages_the_pack_dropped(
+    db_session: AsyncSession, tmp_path
+) -> None:
+    """The Composer is told how many pages the budget dropped; the Planner was told nothing, and it
+    writes the artifact that lives longest. A plan version is immutable, so a route built around "the
+    deck stops at chapter 2" survives every later lesson that reads the pages it never saw."""
+    factory = _factory(db_session)
+    storage = AssetStorage(str(tmp_path))
+    bus = InMemoryStudyEventBus()
+    study_id, source_id, run_id = await _ready_study(factory, storage, bus)
+    seen_briefs: list[dict[str, Any]] = []
+
+    def tutor_fn(messages: list[ModelMessage], _: AgentInfo) -> ModelResponse:
+        from app.runs.executor import _tool_return_count
+
+        if _tool_return_count(messages, "draft_plan") == 0:
+            return ModelResponse(
+                parts=[
+                    ToolCallPart(
+                        tool_name="draft_plan",
+                        tool_call_id="draft",
+                        args={
+                            "request": {
+                                "goal": "Master the deck",
+                                "constraints": [],
+                                "source_ids": [str(source_id)],
+                            }
+                        },
+                    )
+                ]
+            )
+        return ModelResponse(parts=[TextPart("Here is your plan.")])
+
+    def planner_fn(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        from app.runs.executor import _current_user_prompt
+
+        seen_briefs.append(json.loads(_current_user_prompt(messages) or "{}"))
+        return ModelResponse(
+            parts=[
+                ToolCallPart(
+                    tool_name=info.output_tools[0].name,
+                    tool_call_id="plan",
+                    args={
+                        "schema_version": 1,
+                        "title": "Deck path",
+                        "overview": "Follow the deck from foundations onward.",
+                        "items": [
+                            {
+                                "item_key": "foundations",
+                                "title": "Foundations",
+                                "objective": "Cover the opening slides.",
+                                "prerequisites": [],
+                                "page_ranges": [],
+                            }
+                        ],
+                    },
+                )
+            ]
+        )
+
+    manifest = (SourceManifestItem(id=source_id, filename="deck.pptx", status="ready", page_count=3),)
+    deps = AppDeps(
+        study=_snapshot(study_id, (await _owner(factory, study_id)), manifest),
+        # A budget the deck's first page already overruns, so two of its three pages never arrive.
+        services=_services(factory, storage, bus, grounding_token_budget=1),
+        run_id=run_id,
+        cancellation=CancellationToken(asyncio.Event(), asyncio.Event()),
+        event_emitter=bus,
+        composer_model=ModelBinding(model=FunctionModel(planner_fn), settings={"thinking": "low"}),
+        planner_model=ModelBinding(model=FunctionModel(planner_fn), settings={"thinking": "xhigh"}),
+        canvas=CanvasRunState(expected_canvas_version=0),
+        tool_availability=ToolAvailability(has_topic=False, has_source=True),
+    )
+
+    await tutor_agent.run("Draft a plan from my deck.", deps=deps, model=FunctionModel(tutor_fn))
+
+    assert seen_briefs, "the Planner never received a brief"
+    assert len(seen_briefs[0]["grounding"]) == 1
+    assert seen_briefs[0]["grounding_omitted_pages"] == 2, (
+        "a Planner reading a truncated deck must not read the truncation as a coverage gap"
+    )
 
 
 async def _owner(factory: async_sessionmaker[AsyncSession], study_id: UUID) -> UUID:

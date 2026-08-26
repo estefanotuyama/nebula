@@ -13,6 +13,7 @@ from app.canvas.schemas import (
     Block,
     CommittedBlock,
     IllustrationBlock,
+    ImageBlock,
     InsertAfterOperation,
     PatchCommand,
     PatchResult,
@@ -346,17 +347,25 @@ def _finalize_job(
 
 
 def _validate_static_origin_rules(command: PatchCommand) -> None:
-    if command.origin != "job":
-        for block in _draft_blocks(command):
-            if isinstance(block, IllustrationBlock) and block.svg is not None:
-                raise BadRequestError("illustration svg may only be set by the sanitized job swap")
-    # A plan block carries the plan_id and version the Accept button posts, so an authored one is a
-    # consent surface: the learner would accept the items they read while the service adopts the
-    # stored snapshot those ids actually name.
-    if command.origin != "plan_projection":
-        for block in _draft_blocks(command):
-            if isinstance(block, PlanBlock):
-                raise BadRequestError("plan blocks may only be committed by the plan projection")
+    for block in _draft_blocks(command):
+        # No path routes an ingested source asset into a brief, so every url an image block can carry
+        # is one a model invented, and the canvas renders it into <img src> with no CSP behind it --
+        # the same fetch channel the chat markdown renderer and the SVG sanitizer both close. Making
+        # the block reachable means building the supplying path first: assets carried on the brief's
+        # grounding pages, an asset id the Composer cites, and the service resolving that id to the
+        # stored path, so the url is never a model's to write.
+        if isinstance(block, ImageBlock):
+            raise BadRequestError("image blocks require a supplied source asset, which no brief carries")
+        # Guarding svg alone left the empty half open: an illustration committed outside the swap goes
+        # in active with no drawing and renders "Illustration unavailable" permanently, with none of
+        # the pre-authored fallback that queue_illustration makes mandatory (§3 illustration contract).
+        if isinstance(block, IllustrationBlock) and command.origin != "job":
+            raise BadRequestError("illustration blocks may only be committed by the sanitized job swap")
+        # A plan block carries the plan_id and version the Accept button posts, so an authored one is
+        # a consent surface: the learner would accept the items they read while the service adopts
+        # the stored snapshot those ids actually name.
+        if isinstance(block, PlanBlock) and command.origin != "plan_projection":
+            raise BadRequestError("plan blocks may only be committed by the plan projection")
     if command.origin != "tutor_quick":
         return
     if command.run_id is None:

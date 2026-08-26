@@ -331,32 +331,29 @@ async def test_startup_sweep_redispatches_a_pending_illustration_job(db_session:
         assert job is not None and job.status == "queued" and job.started_at is None
 
 
-async def test_non_job_origin_cannot_author_illustration_svg(db_session: AsyncSession) -> None:
+async def test_non_job_origin_cannot_author_an_illustration(db_session: AsyncSession) -> None:
+    """Guarding svg alone left the empty half open. A directly authored placeholder commits active
+    with no drawing, so the canvas shows "Illustration unavailable" forever -- and because it never
+    went through queue_illustration there is no job, no retry, and no pre-authored fallback."""
     factory = _factory(db_session)
     async with factory() as session:
         study_id, run_id = await _seed_study_and_run(session)
-    command = PatchCommand(
-        command_id=uuid4(),
-        study_id=study_id,
-        run_id=run_id,
-        origin="composer",
-        expected_canvas_version=0,
-        operations=(
-            AppendOperation(
-                blocks=(
-                    IllustrationBlock(
-                        title="Smuggled",
-                        alt_text="alt",
-                        description="desc",
-                        svg="<svg/>",
-                    ),
-                )
-            ),
-        ),
+    smuggled = (
+        IllustrationBlock(title="Smuggled", alt_text="alt", description="desc", svg="<svg/>"),
+        IllustrationBlock(title="Empty", alt_text="alt", description="desc"),
     )
-    async with factory() as session:
-        with pytest.raises(BadRequestError):
-            await apply_patch(command, session=session, wake_channel=InMemoryStudyEventBus())
+    for block in smuggled:
+        command = PatchCommand(
+            command_id=uuid4(),
+            study_id=study_id,
+            run_id=run_id,
+            origin="composer",
+            expected_canvas_version=0,
+            operations=(AppendOperation(blocks=(block,)),),
+        )
+        async with factory() as session:
+            with pytest.raises(BadRequestError):
+                await apply_patch(command, session=session, wake_channel=InMemoryStudyEventBus())
 
 
 async def test_queue_illustration_is_idempotent_on_command_id(db_session: AsyncSession) -> None:

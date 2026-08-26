@@ -45,8 +45,11 @@ COMPOSER_SURVIVING_TAGS = (
     "VIS-FLOW-01",
     "VIS-FORMULA-01",
     "VIS-CODE-01",
-    "VIS-IMAGE-01",
 )
+
+# VIS-IMAGE-01 stays in DOCTRINE_RULES as canonical policy and the offline eval rubric, and projects
+# into no role: it governs a block the Composer's schema cannot express and canvas/service.py
+# rejects, so compiling it would only tell the model an unauthorable block exists.
 
 
 TUTOR_OPERATIONAL_TIER = """<teaching_doctrine>
@@ -222,20 +225,13 @@ the felt mechanism of an abstract process, an illustration may be the more usefu
 VIS-ROUTING-01 — Route by the learning question. Use flow for “what is connected to what,” illustration
 for “how does this work intuitively,” chart for quantities or change, and comparison for discriminating
 alternatives. Use a table for structured facts such as parameters, properties, or vocabulary, not for a
-contrast whose dimensions need active comparison. Use an image only when supplied source material adds
-evidence or visual information that cannot be reproduced honestly in text.
+contrast whose dimensions need active comparison.
 
 VIS-TABLE-01 — A table should expose an organizing scheme, not hide prose in cells. Choose stable,
 meaningful dimensions, keep entries parallel and concise, and make the learner able to scan a row or
 column for a question they are likely to ask. If the teaching purpose is to decide between confusing
 options, prefer comparison so the contrast is explicit. Do not use a table simply because several facts
 can be arranged in a grid.
-
-VIS-IMAGE-01 — Treat source imagery as evidence. Use it only when the brief supplies the image and the
-image helps the learner inspect an object, observation, or visual context. Give an accessible description
-and explain what aspect supports the current concept. Never fabricate an image reference, infer a page
-or source location, or imply that an unavailable image proves a claim. If the image is decorative, omit
-it and spend the block budget on explanation or active work.
 
 PED-ICAP-01 — Move beyond passive reading deliberately. A learner becomes more engaged when they must
 generate a prediction, retrieve a distinction, explain a choice, apply a procedure, or repair a wrong

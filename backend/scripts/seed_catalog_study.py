@@ -6,9 +6,18 @@ from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 from pydantic import TypeAdapter
+from sqlalchemy import select
 
-from app.canvas.schemas import AppendOperation, Block, PatchCommand
-from app.canvas.service import apply_patch
+from app.canvas.schemas import (
+    AppendOperation,
+    Block,
+    IllustrationBlock,
+    JobCompletion,
+    PatchCommand,
+    PatchOrigin,
+    ReplaceOperation,
+)
+from app.canvas.service import apply_patch, queue_illustration
 from app.core.database import async_session, engine
 from app.core.dependencies import get_or_create_current_user
 from app.core.wake_channel import InMemoryStudyEventBus
@@ -267,30 +276,105 @@ async def _create_study() -> UUID:
         return study.id
 
 
+# The service reserves some block types for the origin that really produces them, so a fixture that
+# committed the whole catalog as one composer patch stopped working the moment those guards landed
+# -- silently, because no test runs a seed script. Each type is seeded under the origin that would
+# author it for real, which is also what keeps this fixture honest as a QA surface.
+BLOCK_ORIGINS: dict[str, PatchOrigin] = {"plan": "plan_projection"}
+DEFAULT_ORIGIN: PatchOrigin = "composer"
+
+# image is authorable by nobody: the block type is in the spec's canvas enum, but no path routes a
+# stored source asset into a brief, so the service refuses it from every origin rather than let a
+# model invent a url. It leaves the catalog until an asset id can be cited.
+#
+# illustration is not appendable either -- it exists only as a placeholder the queue drops and a job
+# swaps. Both are lifted out of the straight append and the illustration is seeded through that real
+# two-step below, so the renderer still has a fixture to be judged on.
+UNSEEDABLE = frozenset({"image", "illustration"})
+
+
 async def _apply_catalog(study_id: UUID) -> None:
-    blocks = tuple(BLOCK_ADAPTER.validate_python(payload) for payload in BLOCK_PAYLOADS)
-    if len({block.type for block in blocks}) != 19:
-        raise RuntimeError("catalog seed must cover exactly 19 block types")
+    blocks = [
+        block
+        for payload in BLOCK_PAYLOADS
+        if (block := BLOCK_ADAPTER.validate_python(payload)).type not in UNSEEDABLE
+    ]
+    expected = len({payload["type"] for payload in BLOCK_PAYLOADS}) - len(UNSEEDABLE)
+    if len({block.type for block in blocks}) != expected:
+        raise RuntimeError(f"catalog seed must cover exactly {expected} block types")
 
     wake_channel = InMemoryStudyEventBus()
     canvas_version = 0
-    for start in range(0, len(blocks), 3):
+    start = 0
+    while start < len(blocks):
+        origin = BLOCK_ORIGINS.get(blocks[start].type, DEFAULT_ORIGIN)
+        batch: list[Block] = []
+        while start < len(blocks) and len(batch) < 3:
+            if BLOCK_ORIGINS.get(blocks[start].type, DEFAULT_ORIGIN) != origin:
+                break
+            batch.append(blocks[start])
+            start += 1
         command = PatchCommand(
             command_id=uuid4(),
             study_id=study_id,
-            origin="composer",
+            origin=origin,
             expected_canvas_version=canvas_version,
-            operations=(AppendOperation(blocks=blocks[start : start + 3]),),
+            operations=(AppendOperation(blocks=tuple(batch)),),
         )
         async with async_session() as session:
             result = await apply_patch(command, session=session, wake_channel=wake_channel)
         canvas_version = result.canvas_version
 
 
+async def _apply_illustration(study_id: UUID) -> None:
+    """Seed the illustration the way the pipeline makes one: queue a placeholder, then swap it."""
+    payload = next(item for item in BLOCK_PAYLOADS if item["type"] == "illustration")
+    drawn = BLOCK_ADAPTER.validate_python(payload)
+    placeholder = BLOCK_ADAPTER.validate_python({**payload, "svg": None})
+    assert isinstance(placeholder, IllustrationBlock)
+    wake_channel = InMemoryStudyEventBus()
+
+    async with async_session() as session:
+        canvas_version = await session.scalar(select(Study.canvas_version).where(Study.id == study_id))
+    assert canvas_version is not None
+
+    # queue_illustration opens its own transaction, so it needs a session that has not started one.
+    async with async_session() as session:
+        queued = await queue_illustration(
+            command_id=uuid4(),
+            study_id=study_id,
+            run_id=None,
+            expected_canvas_version=canvas_version,
+            placeholder=placeholder,
+            request={"brief": "catalog fixture", "style": "diagram"},
+            session=session,
+            wake_channel=wake_channel,
+        )
+
+    command = PatchCommand(
+        command_id=uuid4(),
+        study_id=study_id,
+        run_id=None,
+        origin="job",
+        expected_canvas_version=queued.canvas_version,
+        operations=(
+            ReplaceOperation(
+                block_id=queued.block_id,
+                expected_revision=queued.block_revision,
+                block=drawn,
+            ),
+        ),
+        job_completion=JobCompletion(job_id=queued.job_id, outcome="succeeded"),
+    )
+    async with async_session() as session:
+        await apply_patch(command, session=session, wake_channel=wake_channel)
+
+
 async def seed_catalog_study() -> str:
     try:
         study_id = await _create_study()
         await _apply_catalog(study_id)
+        await _apply_illustration(study_id)
         return f"/studies/{study_id}"
     finally:
         await engine.dispose()

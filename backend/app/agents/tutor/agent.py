@@ -833,7 +833,7 @@ async def _attach_planner_grounding(ctx: RunContext[AppDeps], brief: PlanBrief) 
         )
         for slice_ in pack.pages
     )
-    return brief.model_copy(update={"grounding": grounding})
+    return brief.model_copy(update={"grounding": grounding, "grounding_omitted_pages": pack.omitted_pages})
 
 
 async def _run_planner(ctx: RunContext[AppDeps], brief: PlanBrief):

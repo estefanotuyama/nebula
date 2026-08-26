@@ -5,6 +5,7 @@ from app.agents.composer.schemas import (
     BlockReceipt,
     CanvasNeighborhood,
     ComposerCompletion,
+    ComposerPatchOperation,
     FocusBlock,
     IllustrationQueueReceipt,
     PatchConflict,
@@ -15,7 +16,6 @@ from app.agents.deps import AppDeps
 from app.canvas.schemas import (
     AppendOperation,
     IllustrationBlock,
-    PatchOperation,
     PatchResult,
     ReplaceOperation,
     SourceRef,
@@ -47,7 +47,7 @@ composer_agent = Agent[AppDeps, ComposerCompletion](
 @composer_agent.tool(strict=True, sequential=True)
 async def apply_canvas_patch(
     ctx: RunContext[AppDeps],
-    operations: tuple[PatchOperation, ...],
+    operations: tuple[ComposerPatchOperation, ...],
 ) -> PatchReceipt | PatchConflict:
     """Commit one ready canvas batch.
 

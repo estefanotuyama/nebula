@@ -95,5 +95,8 @@ class PlanBrief(PlannerSchema):
     constraints: tuple[NonEmptyText, ...]
     source_manifest: tuple[PlannerSource, ...]
     grounding: tuple[PlannerGroundingPage, ...] = ()
+    # How many pages the grounding budget dropped. Without it a truncated deck is indistinguishable
+    # from a deck that lacks the material, and the Planner bakes that reading into a permanent version.
+    grounding_omitted_pages: int = 0
     current_plan: PlanDraft | None
     feedback: NonEmptyText | None

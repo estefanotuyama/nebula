@@ -60,7 +60,7 @@ def test_tutor_prompt_snapshot_and_structure() -> None:
 
 def test_composer_prompt_snapshot_and_structure() -> None:
     assert _digest(COMPOSER_SYSTEM_PROMPT) == (
-        "30a64507440742207b71fd3dadb5685e830dd9f0e6a9e8a7a08ea81dba6b32aa"
+        "704d0041d7ed2987be47b0c3bbcae395a3ce11abf568178aeb6778f67a301588"
     )
     _assert_prompt_contract(COMPOSER_SYSTEM_PROMPT, token_budget=8_000)
 
@@ -81,7 +81,7 @@ def test_illustrator_prompt_snapshot_and_structure() -> None:
 
 def test_planner_prompt_snapshot_and_structure() -> None:
     assert _digest(PLANNER_SYSTEM_PROMPT) == (
-        "d0408209878bd9c704e8e6938c638061635c86505263e140e9f1feb57ba89ba8"
+        "1b0f7ed58fc6c56ade4f8e75d26e88bc6cf161dae008ac27f393ab16eb9d8014"
     )
     _assert_prompt_contract(
         PLANNER_SYSTEM_PROMPT,
@@ -138,7 +138,6 @@ def test_composer_definition_of_done_covers_both_brief_modes() -> None:
     # The revise brief's envelope is exactly its focus set and apply_canvas_patch rejects appending.
     assert "revise" in success
     assert "mode" in success
-    assert "three-to-eight" in success
 
 
 def test_compose_canvas_cannot_express_a_revise_brief() -> None:
@@ -186,6 +185,69 @@ def test_the_prompting_standard_describes_the_roster_and_tools_that_ship() -> No
     assert settings.tutor.settings["thinking"] == "medium"
     assert settings.composer.settings["thinking"] == "medium"
     assert "models with reasoning off" not in PROMPTING_STANDARD
+
+
+def test_the_composer_patch_schema_cannot_express_an_operation_or_block_it_may_not_commit() -> None:
+    """Three of the canvas union's members are unconditionally illegal for the Composer: insert_after
+    is reachable by no agent path, a plan block is reserved to the plan projection, and a directly
+    authored illustration commits active with no svg -- a permanent "Illustration unavailable" with
+    none of the fallback the mandatory-fallback contract promises. Offering them buys a turn spent on
+    a patch the service rejects, or a defect it accepts."""
+    schema = json.dumps(_composer_tool("apply_canvas_patch").parameters_json_schema)
+
+    assert "TextBlock" in schema, "the guard below must not pass because the tool vanished"
+    for unreachable in ("insert_after", "PlanBlock", "IllustrationBlock", "ImageBlock"):
+        assert unreachable not in schema, f"{unreachable} is offered and unconditionally rejected"
+
+
+def test_the_illustration_fallback_cannot_be_a_block_its_own_swap_will_reject() -> None:
+    """A plan-typed fallback fails apply_patch at swap time, fails the source-ref retry too, and ends
+    as a failed job over a placeholder still marked pending. The startup sweep re-dispatches only
+    queued and running jobs, so the learner keeps "Preparing an intuition illustration…" forever."""
+    schema = json.dumps(_composer_tool("queue_illustration").parameters_json_schema)
+
+    assert "TextBlock" in schema, "the fallback must still accept a real teaching block"
+    for unusable in ("PlanBlock", "IllustrationBlock", "ImageBlock"):
+        assert unusable not in schema, f"a {unusable} fallback strands the placeholder pending"
+
+
+def test_no_composer_surface_offers_the_block_with_no_supplying_path() -> None:
+    """GroundingPage carries source_ref, title and content; no path routes an ingested source asset
+    into a brief. A menu entry for image can therefore only be filled by inventing a url."""
+    assert "image" not in COMPOSER_SYSTEM_PROMPT, (
+        "doctrine forbids fabricating an image reference, and fabrication is the only way to author one"
+    )
+
+
+def test_the_composer_is_told_what_the_briefs_shape_and_policy_fields_mean() -> None:
+    """Sub-agents receive brief.model_dump_json(), and Field(description=...) does not survive it. The
+    descriptions on ComposeBrief reach the Tutor as compose_canvas's schema and never reach the
+    Composer, so the prompt is the only surface that can own them."""
+    rules = COMPOSER_SYSTEM_PROMPT.split("<decisions>")[1].split("<teaching_doctrine>")[0]
+
+    for field in ("depth", "block_count", "constraints", "style_contract", "plan_item"):
+        assert field in rules, f"{field} arrives as raw JSON with nothing saying it binds"
+    assert "general_knowledge" in rules, "revise_canvas auto-selects general_knowledge and no rule named it"
+
+
+def test_the_composers_definition_of_done_uses_the_briefs_envelope_not_a_constant() -> None:
+    """A Tutor asking for three-to-four blocks was contradicted by the definition of done in the very
+    next sentence."""
+    success = COMPOSER_SYSTEM_PROMPT.split("<success>")[1].split("</success>")[0]
+
+    assert "block_count" in success
+    assert "three-to-eight" not in success
+
+
+def test_the_planner_is_told_its_grounding_may_be_a_subset_of_the_deck() -> None:
+    """_attach_planner_grounding fills PlanBrief.grounding with page text under no owning rule, and
+    the pack truncates at a token budget. A plan snapshot is versioned and permanent, so "the deck has
+    no chapter on X" inferred from a truncation artifact outlives every lesson taught from it."""
+    evidence = PLANNER_SYSTEM_PROMPT.split("<evidence>")[1].split("</evidence>")[0]
+
+    assert "grounding" in evidence, "the brief's page text reaches the Planner under no rule at all"
+    assert "selection" in evidence, "the fix is that the pages are a subset, not that they are few"
+    assert "omitted" in evidence
 
 
 def _tutor_tool(name: str) -> ToolDefinition:
