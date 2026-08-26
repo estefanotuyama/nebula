@@ -348,3 +348,22 @@ test("a reload after the open study was deleted reaches the unavailable screen, 
   expect(await screen.findByText("This study could not be opened")).toBeInTheDocument();
   expect(restoreRequests).toBeGreaterThan(0);
 });
+
+test("a send the deleted study can never accept leaves it, instead of offering a retry", async () => {
+  server.use(
+    http.get("*/studies/study-1/events", () => streamResponse()),
+    http.post("*/studies/study-1/messages", () =>
+      HttpResponse.json({ code: "not_found", message: "Study not found" }, { status: 404 }),
+    ),
+  );
+  window.history.replaceState({ bootstrap }, "", "/studies/study-1");
+  render(<App />);
+
+  fireEvent.change(await screen.findByRole("textbox", { name: "Ask a question or continue the lesson" }), {
+    target: { value: "does this still work?" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+
+  expect(await screen.findByText("This study could not be opened")).toBeInTheDocument();
+  expect(screen.queryByRole("textbox", { name: "Ask a question or continue the lesson" })).toBeNull();
+});

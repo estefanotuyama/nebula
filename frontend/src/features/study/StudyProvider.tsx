@@ -4,6 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   acceptPlan as acceptPlanRequest,
   getStudyRestore,
+  HttpError,
   sendStudyMessage,
   submitStudyInteraction,
   undoMemoryEvent,
@@ -22,6 +23,8 @@ import { StudyContext, type MemoryUndoToast, type StudyContextValue } from "./st
 
 type StudyProviderProps = {
   initial: StudyRestore;
+  // Raised when the study this provider speaks for is gone, so the page can stop presenting it.
+  onStudyGone: () => void;
   children: ReactNode;
 };
 
@@ -36,7 +39,7 @@ function streamReducer(_: StudyStreamState, action: StreamAction): StudyStreamSt
   return action.state;
 }
 
-export function StudyProvider({ initial, children }: StudyProviderProps) {
+export function StudyProvider({ initial, onStudyGone, children }: StudyProviderProps) {
   const [state, dispatch] = useReducer(streamReducer, initial, createStudyStreamState);
   const [resyncError, setResyncError] = useState<string | null>(null);
   const [pinnedBlockId, setPinnedBlockId] = useState<string | null>(null);
@@ -109,12 +112,22 @@ export function StudyProvider({ initial, children }: StudyProviderProps) {
 
   resyncRef.current = resync;
 
+  // A 404 here is not a send that failed, it is a study that is no longer there: nothing the learner
+  // can do to this message makes it deliverable, and every other control on the page is aimed at the
+  // same missing row. The page owes them the way out it already has, not a warning line.
   const sendMessage = useCallback(
     async (command: SendMessageCommand) => {
-      await sendStudyMessage(initial.id, command);
+      try {
+        await sendStudyMessage(initial.id, command);
+      } catch (error) {
+        if (error instanceof HttpError && error.status === 404) {
+          onStudyGone();
+        }
+        throw error;
+      }
       setPinnedBlockId(null);
     },
-    [initial.id],
+    [initial.id, onStudyGone],
   );
 
   const submitInteraction = useCallback(

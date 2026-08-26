@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 
 import { getStudyRestore, isRetriableFailure } from "@/lib/api";
@@ -15,6 +15,10 @@ export function StudyPage({ studyId }: StudyPageProps) {
   // The snapshot is read once per mount, and App keys this page on the study id, so a later render
   // never loses it to the clear below.
   const [bootstrap] = useState(() => bootstrapFor(studyId));
+  // A study can also go missing under an open page. The flag is per mount, and App keys this page on
+  // the study id, so it can never outlive the study it was raised for.
+  const [gone, setGone] = useState(false);
+  const markGone = useCallback(() => setGone(true), []);
   useEffect(clearBootstrap, [studyId]);
   const restore = useQuery({
     queryKey: ["study", studyId],
@@ -24,14 +28,14 @@ export function StudyPage({ studyId }: StudyPageProps) {
   });
   const initial = bootstrap ?? restore.data;
 
-  if (restore.isError) {
+  if (restore.isError || gone) {
     return <StudyUnavailable />;
   }
   if (initial === undefined) {
     return <StudyLoadingShell />;
   }
   return (
-    <StudyProvider initial={initial} key={initial.id}>
+    <StudyProvider initial={initial} key={initial.id} onStudyGone={markGone}>
       <StudyShell />
     </StudyProvider>
   );
