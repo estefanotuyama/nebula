@@ -2,6 +2,7 @@ from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 import pytest
+from pydantic_ai.messages import SystemPromptPart
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -485,3 +486,54 @@ async def test_pinned_block_payload_is_injected_only_for_its_message_turn(
 
     assert unpinned_context is not None
     assert unpinned_context.projection.snapshot.pinned_block is None
+
+
+def _system_prompt(context: RunExecutionContext) -> str:
+    return "\n".join(
+        part.content
+        for message in context.projection.message_history
+        for part in message.parts
+        if isinstance(part, SystemPromptPart)
+    )
+
+
+async def test_a_wrong_answer_wakes_the_tutor_with_a_rule_it_can_act_on(
+    db_session: AsyncSession,
+) -> None:
+    """C1: the repair run reaches the model with no user message, so its rule cannot key on one."""
+    user_id, study_id, quiz_id, _ = await seed_study(db_session)
+    factory = session_factory(db_session)
+    lifecycle = RunLifecycle(
+        session_factory=factory,
+        wake_channel=InMemoryStudyEventBus(),
+        live_chat=LiveChatHub(),
+    )
+    submitted = await lifecycle.submit_interaction(
+        user_id=user_id,
+        study_id=study_id,
+        command=QuizAnswerCommand(
+            event_id=uuid4(),
+            block_id=quiz_id,
+            block_revision=1,
+            kind="quiz_answer",
+            payload=QuizAnswerPayload(answer="Semaphore"),
+        ),
+    )
+
+    assert submitted.start_run_id is not None, "a wrong closed answer starts its own immediate run"
+    context = await lifecycle._execution_context(submitted.start_run_id)
+    assert context is not None
+    signals = context.projection.snapshot.interaction_signals
+
+    assert context.projection.user_prompt is None
+    assert [signal.state["correct"] for signal in signals] == [False]
+
+    decisions = _system_prompt(context).split("<decisions>")[1].split("</decisions>")[0]
+    assert "interaction signal" in decisions, "the field the run delivers is named nowhere"
+    assert "correct: false" in decisions, "the repair must gate on the signal's own observable"
+    assert "no learner message" in decisions, (
+        "every other decision is keyed on the learner asking, which this run cannot satisfy"
+    )
+    assert "never a score to announce" in decisions, (
+        "spec §3 bought this machinery to avoid the unsolicited 'correct!' turn"
+    )

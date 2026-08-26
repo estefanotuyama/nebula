@@ -1,6 +1,7 @@
 import contextlib
 import hashlib
 import json
+from pathlib import Path
 from typing import Any, cast
 
 from pydantic_ai.models.function import AgentInfo, FunctionModel
@@ -24,6 +25,8 @@ from app.agents.planner.prompts import PLANNER_SYSTEM_PROMPT
 from app.agents.tutor.agent import tutor_agent
 from app.agents.tutor.prompts import TUTOR_SYSTEM_PROMPT
 
+PROMPTING_STANDARD = (Path(__file__).parents[2] / "docs" / "PROMPTING.md").read_text()
+
 REQUIRED_SECTIONS = (
     "role",
     "priorities",
@@ -44,9 +47,12 @@ COMPACTOR_SECTIONS = tuple(section for section in REQUIRED_SECTIONS if section !
 
 def test_tutor_prompt_snapshot_and_structure() -> None:
     assert _digest(TUTOR_SYSTEM_PROMPT) == (
-        "fdebba70de58ae3feb180ed36184111a5eec48443cd15137fa29607fe599073d"
+        "c82d6fec021548c894233a5145dd686c65a8d2087927e679bb59f34f50bf1590"
     )
-    _assert_prompt_contract(TUTOR_SYSTEM_PROMPT, token_budget=2_000)
+    # Raised from 2 000 by decisions 1-2 and the thread-summary evidence line, which bought the
+    # snapshot's three behavioral fields their first owner (C1). Spec §3's "~1.5-2k" is an
+    # approximation; 2.5k would be drift, not an overage, and is a spec conversation instead.
+    _assert_prompt_contract(TUTOR_SYSTEM_PROMPT, token_budget=2_200)
 
 
 def test_composer_prompt_snapshot_and_structure() -> None:
@@ -95,6 +101,33 @@ def test_compactor_prompt_snapshot_and_structure() -> None:
     # Model-assisted infrastructure (§3): no tool surface, no product identity.
     assert "<tools>" not in COMPACTOR_SYSTEM_PROMPT
     assert "Nebula" not in COMPACTOR_SYSTEM_PROMPT
+
+
+def test_a_pinned_block_the_learner_says_failed_them_routes_to_revise_canvas() -> None:
+    pin = _tutor_decision_about_pinning()
+
+    assert "revise_canvas" in pin
+    assert "instead of appending" in pin, "the failure this closes is a seventh block under the pin"
+
+
+def test_a_pinned_block_plus_a_new_question_still_routes_to_compose_canvas() -> None:
+    """The pin scopes the question; it does not force a rewrite. Rewriting instead of appending here
+    is worse than never having wired the pin at all, so the rule must carry both legs."""
+    pin = _tutor_decision_about_pinning()
+
+    assert "compose_canvas" in pin
+    assert "does not contain" in pin, "the new-question leg needs its own observable, not a mood"
+    assert "scope only" in pin, "a pin present is not by itself a reason to revise"
+    assert "both readings fit, append" in pin, "the ambiguous case needs the safe default named"
+
+
+def test_the_one_owner_table_names_an_owner_for_the_behavioral_snapshot_fields() -> None:
+    table = PROMPTING_STANDARD.split("## 2. ")[1].split("\n## ")[0]
+    owning_rows = [row for row in table.splitlines() if row.startswith("|") and "interaction_signals" in row]
+
+    assert len(owning_rows) == 1, "exactly one surface owns reacting to the snapshot's behavior fields"
+    assert all(field in owning_rows[0] for field in ("pinned_block", "thread_summary"))
+    assert "Tutor" in owning_rows[0]
 
 
 def test_composer_definition_of_done_covers_both_brief_modes() -> None:
@@ -223,6 +256,12 @@ def _contains_array_bound(value: object) -> bool:
     if isinstance(value, list):
         return any(_contains_array_bound(item) for item in value)
     return False
+
+
+def _tutor_decision_about_pinning() -> str:
+    """Decision 1 with its wrapping collapsed, so assertions read the rule and not its line breaks."""
+    decisions = TUTOR_SYSTEM_PROMPT.split("<decisions>")[1].split("</decisions>")[0]
+    return " ".join(decisions.split("\n1. ")[1].split("\n2. ")[0].split())
 
 
 def _digest(prompt: str) -> str:

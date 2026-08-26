@@ -14,6 +14,7 @@ The system prompt is the behavioral spec of a software component, not a persuasi
 | Tool docstrings + arg schemas | That tool's mechanics: when to use / not use, parameter semantics, side effects, invalidation warnings | Cross-tool routing, product policy |
 | Tool returns | Outcome signals: receipts, ids, versions, state changes, warnings, structured errors | Policy essays, prompt repetition |
 | Injected projection (dynamic) | Data true *now*: §3's injection contract (memory, digest, plan, coverage, date) | Rules of any kind |
+| Tutor system prompt, `<decisions>` | Reacting to `interaction_signals`, `pinned_block` and `thread_summary`: when a signal owns the turn, when a pin revises rather than scopes, that a summary carries no pending request | The fields' values — the projection carries those as data |
 | Code | Hard guarantees: validation, caps, ownership scoping, commit-before-emit | — |
 | Doctrine (`agents/doctrine/`) | Tagged teaching/visual rules compiled into role projections | Untagged prose nobody can trace |
 | Evals (§6.3, later) | Named traps and measured failures | — |
