@@ -155,10 +155,13 @@ export function ChatPanel({
   return (
     <section aria-label="Tutor conversation" className="flex min-h-0 min-w-0 flex-1 flex-col bg-bg-elev">
       <div className="relative flex min-h-0 flex-1 flex-col">
+        {/* Overflow is pointer-only unless this region can take focus. Common-case turns have no
+            focusable descendants (RunTrace is a button only when multi-step). WCAG 2.1.1. */}
         <div
           className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-6"
           onScroll={follow.onScroll}
           ref={transcriptRef}
+          tabIndex={0}
         >
           {!railEmpty ? null : (
             <p className="text-sm text-fg-muted">Your conversation with the tutor appears here.</p>
