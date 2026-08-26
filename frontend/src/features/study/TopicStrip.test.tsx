@@ -11,8 +11,8 @@ const topic: TopicStripView = {
   id: "topic-1",
   name: "Concurrency control",
   goal: "Understand isolation",
-  current_plan_item_id: "item-2",
-  current_item_title: "Snapshot isolation",
+  current_plan_item_id: "item-1",
+  current_item_title: "What a transaction promises",
   covered_item_count: 1,
   plan_item_count: 3,
 };
@@ -114,4 +114,17 @@ test("a lesson that could not be started says so in the flyout", async () => {
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "The lesson could not be started. Try again.",
   );
+});
+
+// `current_plan_item_id` is this study's own plan item; the topic dashboard's "Next" tag comes from
+// `next_plan_item_id`, the first item not yet covered. For most of a plan's life those are different
+// rows, so a flyout borrowing the dashboard's word points a learner scanning for what is left at the
+// lesson already open on their screen.
+test("the flyout marks where the learner is standing and never calls it next", async () => {
+  server.use(http.get("/topics/topic-1", () => HttpResponse.json(dashboard)));
+  renderFlyout();
+
+  const here = await screen.findByText("You’re here");
+  expect(here.closest("li")).toHaveTextContent("What a transaction promises");
+  expect(screen.queryByText("Next")).not.toBeInTheDocument();
 });

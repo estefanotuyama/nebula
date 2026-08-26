@@ -357,3 +357,25 @@ test("a row hands back the title its width cuts off", async () => {
     "Sorting basics",
   );
 });
+
+test("a library still loading says nothing about being empty", async () => {
+  let release: (() => void) | undefined;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  server.use(
+    http.get("/library", async () => {
+      await held;
+      return HttpResponse.json(library);
+    }),
+  );
+  renderShell();
+
+  // The claim is about a library nobody has read yet, so it is a claim the product cannot make.
+  expect(await screen.findByTestId("library-loading")).toBeInTheDocument();
+  expect(screen.queryByText("Your studies will appear here")).not.toBeInTheDocument();
+
+  release?.();
+  expect(await screen.findByText("Sorting basics")).toBeInTheDocument();
+  expect(screen.queryByTestId("library-loading")).not.toBeInTheDocument();
+});

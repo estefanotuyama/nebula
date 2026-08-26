@@ -89,6 +89,9 @@ export function TopicStrip({ topic, open, onClose }: TopicStripProps) {
           {plan === undefined || plan === null ? null : (
             <ul className="mt-4 divide-y divide-edge-faint">
               {plan.items.map((item) => {
+                // `current_plan_item_id` is this study's own item, so this tag is wayfinding, not a
+                // recommendation: the topic dashboard's "Next" tag reads `next_plan_item_id`, and the
+                // two are different rows for most of a plan's life.
                 const isCurrent = item.id === topic.current_plan_item_id;
                 const studyId = item.study_id;
                 const starting = launch.isPending && launch.variables === item.id;
@@ -111,7 +114,7 @@ export function TopicStrip({ topic, open, onClose }: TopicStripProps) {
                           <span className="truncate text-sm text-fg">{item.title}</span>
                           {isCurrent ? (
                             <span className="shrink-0 rounded-full bg-surface-2 px-1.5 py-0.5 text-[11px] text-fg-muted">
-                              Next
+                              You’re here
                             </span>
                           ) : null}
                         </span>

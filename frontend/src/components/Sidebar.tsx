@@ -116,7 +116,11 @@ export function Sidebar({
       <div className="mt-5 min-h-0 flex-1 space-y-5 overflow-y-auto">
         <section>
           <SectionLabel>Recents</SectionLabel>
-          {studies.length === 0 ? (
+          {/* Undefined is "nobody has read the library yet", which is not the same claim as "it is
+              empty" -- flattening the two told a learner with 34 studies they had none. */}
+          {library === undefined ? (
+            <LibraryLoading />
+          ) : studies.length === 0 ? (
             <p className="mt-2 px-2 text-xs text-fg-faint">
               {allStudies.length === 0 ? "Your studies will appear here" : "No studies match that search"}
             </p>
@@ -190,6 +194,18 @@ function lastActive(iso: string): string {
     return `${Math.floor(minutes / 1_440)}d`;
   }
   return new Date(iso).toLocaleDateString();
+}
+
+function LibraryLoading() {
+  return (
+    <ul className="mt-1 space-y-0.5" data-testid="library-loading">
+      {["w-8/12", "w-6/12", "w-9/12", "w-5/12"].map((width) => (
+        <li className="px-2 py-[7px]" key={width}>
+          <div className={`h-3.5 animate-pulse rounded bg-surface-2 ${width}`} />
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 function SectionLabel({ children }: { children: ReactNode }) {

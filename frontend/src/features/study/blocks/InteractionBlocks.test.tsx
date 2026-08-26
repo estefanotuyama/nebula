@@ -389,3 +389,14 @@ test("the one field that is blank at rest draws its own boundary", () => {
   expect(field.className).toContain("border-fg-faint");
   expect(field.className).not.toMatch(/\bborder-edge\b/);
 });
+
+test("a quiz names the stake before the learner spends it", () => {
+  // A second POST to the same block revision comes back 409 interaction_already_recorded, and
+  // "Check" is the affordance of a resubmittable form, so the one-shot rule has to be readable at
+  // the control that spends the attempt rather than only after it is gone.
+  render(<QuizBlock block={quizBlock} onSubmitInteraction={submit} />);
+
+  expect(screen.getByRole("button", { name: "Check" })).toHaveAccessibleDescription(
+    "You get one attempt. The answer follows either way.",
+  );
+});
