@@ -3,7 +3,7 @@ import { FileText, Link2 } from "lucide-react";
 
 import { Composer, type ComposerChip } from "@/components/Composer";
 import { ChatMarkdown } from "@/components/Markdown";
-import { attachStudySource, cancelRun } from "@/lib/api";
+import { attachStudySource, cancelRun, isRetriableFailure } from "@/lib/api";
 import type { StudyStreamState } from "@/lib/stream/state";
 import { useFollowLatest } from "@/lib/useFollowLatest";
 
@@ -83,8 +83,14 @@ export function ChatPanel({
         pinned_block_id: pinnedBlock?.id ?? null,
         client_message_id: crypto.randomUUID(),
       });
-    } catch {
-      setSendError("Your message could not be sent. Try again.");
+    } catch (error) {
+      // A server that refused this message refuses it identically the next time, so "Try again" is
+      // an instruction that cannot work. isRetriableFailure is the line the app already draws.
+      setSendError(
+        isRetriableFailure(error)
+          ? "Your message could not be sent. Try again."
+          : "Your message could not be sent. Try rewriting it.",
+      );
       throw new Error("send failed"); // signals the Composer to keep the drafted text
     } finally {
       setIsSending(false);

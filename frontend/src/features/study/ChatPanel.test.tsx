@@ -4,6 +4,7 @@ import { http, HttpResponse } from "msw";
 import { server } from "@/test/server";
 import { stubScroller } from "@/test/scroll";
 
+import { HttpError } from "@/lib/api";
 import type { StudyStreamState } from "@/lib/stream/state";
 
 import { ChatPanel } from "./ChatPanel";
@@ -48,16 +49,23 @@ function streamState(overrides: Partial<StudyStreamState> = {}): StudyStreamStat
   };
 }
 
-function panel(state: StudyStreamState) {
+function panel(state: StudyStreamState, onSendMessage: () => Promise<void> = () => Promise.resolve()) {
   return (
     <ChatPanel
       state={state}
       pinnedBlock={null}
       onClearPinnedBlock={() => undefined}
-      onSendMessage={() => Promise.resolve()}
+      onSendMessage={onSendMessage}
       onActionChip={() => Promise.resolve()}
     />
   );
+}
+
+function typeAndSend(text: string) {
+  fireEvent.change(screen.getByRole("textbox", { name: "Ask a question or continue the lesson" }), {
+    target: { value: text },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Send message" }));
 }
 
 test("renders a fenced code block inside its own scroll box", () => {
@@ -309,5 +317,25 @@ test("a stop that fails says so instead of leaving the turn looking stopped", as
 
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "The tutor could not be stopped. Try again.",
+  );
+});
+
+test("a send that failed on the way is offered the retry that can work", async () => {
+  render(panel(streamState(), () => Promise.reject(new HttpError("upstream unavailable", 503))));
+
+  typeAndSend("does this still work?");
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Your message could not be sent. Try again.",
+  );
+});
+
+test("a send the server refused is not told to send the same thing again", async () => {
+  render(panel(streamState(), () => Promise.reject(new HttpError("Invalid request", 422))));
+
+  typeAndSend("does this still work?");
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Your message could not be sent. Try rewriting it.",
   );
 });
