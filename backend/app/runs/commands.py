@@ -556,7 +556,7 @@ def _interaction_outcome(
             raise BadRequestError("open quiz answers must be sent as study messages")
         if quiz.correct_answer is None:
             raise RuntimeError("closed quiz is missing a correct answer")
-        correct = command.payload.answer == quiz.correct_answer
+        correct = command.payload.answer.strip().lower() == quiz.correct_answer.strip().lower()
         return {"answer": command.payload.answer, "correct": correct}, ("queued" if correct else "immediate")
     if block.type != "predict_reveal":
         raise BadRequestError("predict_reveal_flip requires a predict_reveal block")
