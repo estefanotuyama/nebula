@@ -182,7 +182,7 @@ test("the overlay sidebar takes focus, keeps it, and gives it back", async () =>
   expect(drawer).toContainElement(document.activeElement as HTMLElement);
 
   const first = screen.getByRole("button", { name: "Nebula" });
-  const last = screen.getByRole("button", { name: "Delete topic Algorithms" });
+  const last = screen.getByRole("button", { name: "Delete study Sorting basics" });
   last.focus();
   fireEvent.keyDown(document, { key: "Tab" });
   expect(first).toHaveFocus();
@@ -378,6 +378,44 @@ test("a library still loading says nothing about being empty", async () => {
   release?.();
   expect(await screen.findByText("Sorting basics")).toBeInTheDocument();
   expect(screen.queryByTestId("library-loading")).not.toBeInTheDocument();
+});
+
+// Measured: Topics started 2.1 screens below an uncapped Recents list, and the only retrieval
+// key was the title the model assigned. Durable structure has to come first, and a search has
+// to match the words a learner actually knows -- a topic's name and goal -- not only a heading.
+test("the library leads with topics, and search matches more than a model-assigned title", async () => {
+  server.use(
+    http.get("/library", () =>
+      HttpResponse.json({
+        topics: [{ id: "topic-1", name: "Unit 3", goal: "How photosynthesis stores energy" }],
+        studies: [
+          ...manyStudies(15),
+          {
+            id: "study-untitled",
+            title: "A clear starting point",
+            language: "en",
+            last_activity_at: "2026-07-19T10:00:00+00:00",
+          },
+        ],
+      }),
+    ),
+  );
+  renderShell();
+
+  expect(await screen.findByText("Unit 3")).toBeInTheDocument();
+  const topics = screen.getByText("Topics");
+  const recents = screen.getByText("Recents");
+  expect(topics.compareDocumentPosition(recents) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
+    Node.DOCUMENT_POSITION_FOLLOWING,
+  );
+  expect(screen.getByText("Study number 15")).toBeInTheDocument();
+
+  fireEvent.change(screen.getByRole("textbox", { name: "Search the library" }), {
+    target: { value: "photosynthesis" },
+  });
+  expect(screen.getByText("Unit 3")).toBeInTheDocument();
+  expect(screen.queryByText("A clear starting point")).not.toBeInTheDocument();
+  expect(screen.queryByText("Study number 1")).not.toBeInTheDocument();
 });
 
 test("the first tab stop bypasses the library instead of walking it", async () => {
