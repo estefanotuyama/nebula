@@ -4,6 +4,7 @@ import { PhraseMarkdown } from "@/components/Markdown";
 
 import type { CanvasBlock } from "../types";
 import { optionalString, records } from "./payload";
+import { BLOCK_EYEBROW, BLOCK_SUBTITLE, BlockTitle } from "./typography";
 
 type PlanBlockProps = {
   block: CanvasBlock;
@@ -36,12 +37,8 @@ export function PlanBlock({ block, onAcceptPlan }: PlanBlockProps) {
     <section className="rounded-lg border border-edge bg-surface px-5 py-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="text-xs font-medium uppercase tracking-wide text-brand">
-            Learning plan
-          </p>
-          <h3 className="mt-2 font-heading text-2xl text-fg">
-            <PhraseMarkdown>{optionalString(block.payload, "title")}</PhraseMarkdown>
-          </h3>
+          <p className={`${BLOCK_EYEBROW} text-brand`}>Learning plan</p>
+          <BlockTitle className="mt-2">{optionalString(block.payload, "title")}</BlockTitle>
         </div>
         {canAccept && onAcceptPlan !== undefined ? (
           <button
@@ -65,7 +62,7 @@ export function PlanBlock({ block, onAcceptPlan }: PlanBlockProps) {
             </span>
             <div>
               <div className="flex items-center gap-2">
-                <h4 className="font-medium text-fg">
+                <h4 className={BLOCK_SUBTITLE}>
                   <PhraseMarkdown>{optionalString(item, "title")}</PhraseMarkdown>
                 </h4>
                 <span className="text-xs text-fg-muted">
@@ -81,7 +78,7 @@ export function PlanBlock({ block, onAcceptPlan }: PlanBlockProps) {
       </ol>
       {records(block.payload.changes).length === 0 ? null : (
         <section aria-label="What changed" className="mt-5 border-t border-edge pt-4">
-          <h4 className="text-sm font-medium text-fg">What changed</h4>
+          <h4 className={BLOCK_SUBTITLE}>What changed</h4>
           <ul className="mt-2 space-y-1 text-sm text-fg-secondary">
             {records(block.payload.changes).map((change, index) => (
               <li key={`${optionalString(change, "kind")}-${optionalString(change, "title")}-${index}`}>

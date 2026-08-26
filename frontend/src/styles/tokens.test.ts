@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const css = readFileSync(fileURLToPath(new URL("./globals.css", import.meta.url)), "utf8");
@@ -18,6 +18,52 @@ test("--fg-faint clears WCAG AA on every surface in the ramp", () => {
 
   expect(belowAa).toEqual([]);
 });
+
+// WCAG 1.4.11 holds a graphic that carries meaning to 3:1, the way 1.4.3 holds the 11-12px text above
+// to 4.5:1. The edge ramp cannot reach it at any step -- 0.15 white tops out at 1.62:1 -- because it
+// exists for boundaries that carry no meaning of their own. Marks are painted from the fg ramp instead.
+const MARK_TOKENS = ["fg-faint", "fg-muted"];
+
+test("the fg ramp that paints non-text marks clears WCAG 1.4.11 on every surface", () => {
+  const belowAa = MARK_TOKENS.flatMap((name) => {
+    const mark = translucentToken(name);
+    return SURFACE_TOKENS.filter((token) => {
+      const surface = solidToken(token);
+      return contrast(composite(mark, surface), surface) < 3;
+    }).map((token) => `--${name} on --${token}`);
+  });
+
+  expect(belowAa).toEqual([]);
+});
+
+// A stroke or a fill *is* the graphic, so it can never be one of the boundaries the edge ramp is for.
+// This is the check the 1.4.3 pass above never had: a not-started plan glyph and every neutral line in
+// an agent-drawn illustration were painted at 1.44-1.57:1 while their siblings sat at 7:1 and 16.7:1.
+test("no stroke or fill is painted from the edge ramp", () => {
+  const cssMarks = [...css.matchAll(/[{;]\s*(fill|stroke):\s*var\(--(edge[a-z-]*)\)/g)].map(
+    (match) => `globals.css: ${match[1]}: var(--${match[2]})`,
+  );
+  const utilityMarks = sourceFiles().flatMap((file) =>
+    [...readFileSync(file, "utf8").matchAll(/\b(?:fill|stroke)-edge[a-z-]*/g)].map(
+      (match) => `${file.split("/src/")[1]}: ${match[0]}`,
+    ),
+  );
+
+  expect([...cssMarks, ...utilityMarks]).toEqual([]);
+});
+
+function sourceFiles(): string[] {
+  const root = fileURLToPath(new URL("..", import.meta.url));
+  const walk = (directory: string): string[] =>
+    readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+      const path = `${directory}/${entry.name}`;
+      if (entry.isDirectory()) {
+        return walk(path);
+      }
+      return entry.name.endsWith(".tsx") && !entry.name.endsWith(".test.tsx") ? [path] : [];
+    });
+  return walk(root);
+}
 
 type Rgb = [number, number, number];
 type Translucent = { rgb: Rgb; alpha: number };

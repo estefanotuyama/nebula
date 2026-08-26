@@ -8,12 +8,14 @@ const STATE_LABEL: Record<PlanItemState, string> = {
 
 // §5.4: monochrome plan-item status glyphs, shared by the topic dashboard and the plan flyout.
 // SVG presentation attributes reject CSS var(), so color comes from Tailwind fill-/stroke- token classes.
+// All three are painted from the fg ramp: the glyph is the only thing that reports the item's state,
+// so §1.4's edge ramp cannot carry it (styles/tokens.test.ts).
 export function PlanStatusIcon({ state }: { state: PlanItemState }) {
   return (
     <span aria-label={STATE_LABEL[state]} className="inline-flex shrink-0" role="img">
       <svg aria-hidden="true" fill="none" height="14" viewBox="0 0 14 14" width="14">
         {state === "not_started" ? (
-          <circle className="stroke-edge-strong" cx="7" cy="7" r="5.5" strokeWidth="1.5" />
+          <circle className="stroke-fg-faint" cx="7" cy="7" r="5.5" strokeWidth="1.5" />
         ) : null}
         {state === "in_progress" ? (
           <>

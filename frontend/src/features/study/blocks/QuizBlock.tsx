@@ -9,6 +9,7 @@ import type {
   SubmitInteractionCommand,
 } from "../types";
 import { optionalString } from "./payload";
+import { BLOCK_EYEBROW, BlockTitle } from "./typography";
 
 type QuizBlockProps = {
   block: CanvasBlock;
@@ -80,12 +81,10 @@ export function QuizBlock({
 
   return (
     <section className="rounded-lg border border-brand-line bg-brand-soft px-5 py-4">
-      <p className="text-xs font-medium uppercase tracking-wide text-brand">
-        Check yourself
-      </p>
-      <h3 className="mt-2 font-heading text-xl text-fg" id={`quiz-question-${block.id}`}>
-        <PhraseMarkdown>{question}</PhraseMarkdown>
-      </h3>
+      <p className={`${BLOCK_EYEBROW} text-brand`}>Check yourself</p>
+      <BlockTitle className="mt-2" id={`quiz-question-${block.id}`}>
+        {question}
+      </BlockTitle>
       {answered ? (
         <QuizFeedback
           correct={correct}
@@ -137,7 +136,7 @@ export function QuizBlock({
                       <span
                         aria-hidden="true"
                         className={`size-3.5 shrink-0 rounded-full border transition-colors ${
-                          selected === option ? "border-fg bg-fg" : "border-edge-strong"
+                          selected === option ? "border-fg bg-fg" : "border-fg-faint"
                         }`}
                       />
                       <span>

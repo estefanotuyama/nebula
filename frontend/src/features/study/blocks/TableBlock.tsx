@@ -2,6 +2,7 @@ import { PhraseMarkdown } from "@/components/Markdown";
 
 import type { CanvasBlock } from "../types";
 import { optionalString, records } from "./payload";
+import { BlockTitle } from "./typography";
 
 type TableBlockProps = {
   block: CanvasBlock;
@@ -18,11 +19,7 @@ export function TableBlock({ block }: TableBlockProps) {
 
   return (
     <section className="overflow-x-auto rounded-lg border border-edge bg-surface">
-      {title === undefined ? null : (
-        <h3 className="px-5 pt-4 font-medium text-fg">
-          <PhraseMarkdown>{title}</PhraseMarkdown>
-        </h3>
-      )}
+      <BlockTitle className="px-5 pt-4">{title}</BlockTitle>
       <table className="w-full border-collapse text-left text-sm">
         <thead className="border-b border-edge bg-surface-2 text-fg">
           <tr>

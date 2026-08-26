@@ -2,6 +2,7 @@ import { PhraseMarkdown } from "@/components/Markdown";
 
 import type { CanvasBlock } from "../types";
 import { optionalString, records } from "./payload";
+import { BLOCK_EYEBROW, BLOCK_SUBTITLE, BlockTitle } from "./typography";
 
 type ComparisonBlockProps = {
   block: CanvasBlock;
@@ -14,11 +15,7 @@ export function ComparisonBlock({ block }: ComparisonBlockProps) {
 
   return (
     <section>
-      {title === undefined ? null : (
-        <h3 className="mb-3 font-heading text-2xl text-fg">
-          <PhraseMarkdown>{title}</PhraseMarkdown>
-        </h3>
-      )}
+      <BlockTitle className="mb-3">{title}</BlockTitle>
       <div
         className={
           cards
@@ -41,7 +38,7 @@ export function ComparisonBlock({ block }: ComparisonBlockProps) {
 function ComparisonCard({ column }: { column: Record<string, unknown> }) {
   return (
     <section className="rounded-lg bg-surface px-5 py-4">
-      <h4 className="font-medium text-fg">
+      <h4 className={BLOCK_SUBTITLE}>
         <PhraseMarkdown>{optionalString(column, "label")}</PhraseMarkdown>
       </h4>
       <ComparisonItems column={column} />
@@ -88,7 +85,7 @@ function ComparisonItems({ column }: { column: Record<string, unknown> }) {
     <dl className="mt-3 space-y-3">
       {records(column.items).map((item, index) => (
         <div key={index}>
-          <dt className="text-xs uppercase tracking-wide text-fg-muted">
+          <dt className={`${BLOCK_EYEBROW} text-fg-muted`}>
             <PhraseMarkdown>{optionalString(item, "dimension")}</PhraseMarkdown>
           </dt>
           <dd className="mt-1 text-sm text-fg-secondary">

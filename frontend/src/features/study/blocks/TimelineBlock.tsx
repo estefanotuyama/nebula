@@ -2,6 +2,7 @@ import { PhraseMarkdown } from "@/components/Markdown";
 
 import type { CanvasBlock } from "../types";
 import { optionalString, records } from "./payload";
+import { BLOCK_SUBTITLE, BlockTitle } from "./typography";
 
 type TimelineBlockProps = {
   block: CanvasBlock;
@@ -14,11 +15,7 @@ export function TimelineBlock({ block }: TimelineBlockProps) {
 
   return (
     <section>
-      {title === undefined ? null : (
-        <h3 className="mb-4 font-heading text-2xl text-fg">
-          <PhraseMarkdown>{title}</PhraseMarkdown>
-        </h3>
-      )}
+      <BlockTitle className="mb-4">{title}</BlockTitle>
       <ol
         className={
           horizontal ? "grid gap-3 md:grid-cols-2 lg:grid-cols-3" : "space-y-3"
@@ -33,7 +30,7 @@ export function TimelineBlock({ block }: TimelineBlockProps) {
               {index + 1}
             </span>
             <div>
-              <h4 className="font-medium text-fg">
+              <h4 className={BLOCK_SUBTITLE}>
                 <PhraseMarkdown>{optionalString(step, "label")}</PhraseMarkdown>
               </h4>
               <p className="mt-1 text-sm leading-relaxed text-fg-secondary">

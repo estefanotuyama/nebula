@@ -8,6 +8,7 @@ import type {
   SubmitInteractionCommand,
 } from "../types";
 import { optionalString } from "./payload";
+import { BLOCK_EYEBROW, BlockTitle } from "./typography";
 
 type PredictRevealBlockProps = {
   block: CanvasBlock;
@@ -51,12 +52,8 @@ export function PredictRevealBlock({
 
   return (
     <section className="rounded-lg bg-surface px-5 py-4">
-      <p className="text-xs font-medium uppercase tracking-wide text-brand">
-        Predict then reveal
-      </p>
-      <h3 className="mt-2 font-heading text-xl text-fg">
-        <PhraseMarkdown>{question}</PhraseMarkdown>
-      </h3>
+      <p className={`${BLOCK_EYEBROW} text-brand`}>Predict then reveal</p>
+      <BlockTitle className="mt-2">{question}</BlockTitle>
       {hint === undefined ? null : (
         <p className="mt-3 text-sm italic text-fg-muted">
           Hint: <PhraseMarkdown>{hint}</PhraseMarkdown>

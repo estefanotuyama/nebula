@@ -58,3 +58,28 @@ test("shows a caption alongside the drawing", () => {
   expect(screen.getByRole("heading", { name: "Diffusion" })).toBeInTheDocument();
   expect(screen.getByText("A visual metaphor for spreading.")).toBeInTheDocument();
 });
+
+test("an illustration is never blown up past the size it was drawn at", () => {
+  // Measured before this: a 220x120 viewBox stretched to 470x256 (2.14x), which took a label authored
+  // at 16 units to a 40px box on screen -- larger than the lesson's own 36px h1.
+  const svg =
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 120" role="img">' +
+    '<title>t</title><text class="ill-text" x="10" y="20" font-size="16">Lowest point</text></svg>';
+
+  render(<IllustrationBlock block={activeSvg(svg)} />);
+
+  expect(screen.getByRole("img", { name: "Particles spreading out" })).toHaveStyle({
+    maxWidth: "220px",
+  });
+});
+
+test("an illustration wider than the figure still shrinks to fit", () => {
+  const svg =
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 400" role="img"><title>t</title></svg>';
+
+  render(<IllustrationBlock block={activeSvg(svg)} />);
+
+  const panel = screen.getByRole("img", { name: "Particles spreading out" });
+  expect(panel).toHaveStyle({ maxWidth: "900px" });
+  expect(panel).toHaveClass("w-full");
+});

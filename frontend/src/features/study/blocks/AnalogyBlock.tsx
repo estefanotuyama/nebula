@@ -2,6 +2,7 @@ import { PhraseMarkdown } from "@/components/Markdown";
 
 import type { CanvasBlock } from "../types";
 import { optionalString, records } from "./payload";
+import { BLOCK_EYEBROW, BlockTitle } from "./typography";
 
 type AnalogyBlockProps = {
   block: CanvasBlock;
@@ -14,12 +15,8 @@ export function AnalogyBlock({ block }: AnalogyBlockProps) {
 
   return (
     <section className="rounded-lg bg-surface px-5 py-4">
-      <p className="text-xs font-medium uppercase tracking-wide text-brand">
-        Analogy
-      </p>
-      <h3 className="mt-2 font-heading text-2xl text-fg">
-        <PhraseMarkdown>{optionalString(block.payload, "title")}</PhraseMarkdown>
-      </h3>
+      <p className={`${BLOCK_EYEBROW} text-brand`}>Analogy</p>
+      <BlockTitle className="mt-2">{optionalString(block.payload, "title")}</BlockTitle>
       <div className="mt-4 grid grid-cols-[1fr_auto_1fr] gap-3 text-sm">
         <h4 className="text-fg-muted">
           <PhraseMarkdown>{baseDomain}</PhraseMarkdown>

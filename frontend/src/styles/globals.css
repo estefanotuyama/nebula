@@ -478,7 +478,9 @@ html, body { background: var(--bg-deep); }
 
 /* === Illustration SVG theme classes (§A5) ===
    The only color source for agent-drawn SVG: the sanitizer allowlists exactly these class names, so
-   every illustration is token-driven and dark-safe. Keep in sync with ILLUSTRATION_CLASSES on the server. */
+   every illustration is token-driven and dark-safe. Keep in sync with ILLUSTRATION_CLASSES on the server.
+   .ill-stroke draws the lines the drawing is made of, so it comes from the fg ramp and not the edge ramp
+   (UX.md 1.4): --edge-strong measured 1.52:1 on the bg-elev panel these render on. */
 .ill-text        { fill: var(--fg); }
 .ill-text-muted  { fill: var(--fg-muted); }
 .ill-panel       { fill: var(--surface-2); }
@@ -486,6 +488,6 @@ html, body { background: var(--bg-deep); }
 .ill-fill-a-soft { fill: var(--nebula-accent-soft); }
 .ill-fill-b      { fill: var(--study-accent-apricot); }
 .ill-fill-b-soft { fill: var(--study-accent-apricot-soft); }
-.ill-stroke      { stroke: var(--edge-strong); }
+.ill-stroke      { stroke: var(--fg-faint); }
 .ill-stroke-a    { stroke: var(--nebula-accent-strong); }
 .ill-stroke-b    { stroke: var(--study-accent-apricot); }

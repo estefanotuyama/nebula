@@ -2,6 +2,7 @@ import { PhraseMarkdown } from "@/components/Markdown";
 
 import type { CanvasBlock } from "../types";
 import { optionalString } from "./payload";
+import { BLOCK_EYEBROW, BLOCK_SUBTITLE, BlockTitle } from "./typography";
 
 type MisconceptionBlockProps = {
   block: CanvasBlock;
@@ -14,12 +15,8 @@ export function MisconceptionBlock({ block }: MisconceptionBlockProps) {
     // the lesson raises on purpose -- so it takes a content ramp (UX.md 1.1) and leaves the failure
     // state to say only that the software broke.
     <section className="rounded-lg border border-study-rose-line bg-study-rose-soft px-5 py-4">
-      <p className="text-xs font-medium uppercase tracking-wide text-study-rose">
-        Common misconception
-      </p>
-      <h3 className="mt-2 font-heading text-xl text-fg">
-        <PhraseMarkdown>{optionalString(block.payload, "title")}</PhraseMarkdown>
-      </h3>
+      <p className={`${BLOCK_EYEBROW} text-study-rose`}>Common misconception</p>
+      <BlockTitle className="mt-2">{optionalString(block.payload, "title")}</BlockTitle>
       <div className="mt-4 grid gap-4 md:grid-cols-3">
         <Explanation
           label="The mistaken belief"
@@ -47,7 +44,7 @@ function Explanation({
 }) {
   return (
     <div>
-      <h4 className="text-sm font-medium text-fg">{label}</h4>
+      <h4 className={BLOCK_SUBTITLE}>{label}</h4>
       <p className="mt-1 text-sm leading-relaxed text-fg-secondary">
         <PhraseMarkdown>{text}</PhraseMarkdown>
       </p>

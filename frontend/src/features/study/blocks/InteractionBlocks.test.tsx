@@ -246,6 +246,25 @@ test("right and wrong are told apart by more than one word", () => {
   expect(wrong).not.toHaveClass("bg-correct-soft");
 });
 
+test("an unselected option's dot is a mark, so it is painted from the fg ramp", () => {
+  // The dot is the only thing that says which option is selected, which WCAG 1.4.11 holds to 3:1.
+  // On --surface the edge ramp's top step measured 1.57:1 against the 16.7:1 of the selected state.
+  render(<QuizBlock block={quizBlock} onSubmitInteraction={submit} />);
+
+  const dot = optionDot("Mutex");
+
+  expect(dot).toHaveClass("border-fg-faint");
+  expect(dot.className).not.toMatch(/border-edge/);
+});
+
+function optionDot(option: string): HTMLElement {
+  const dot = screen.getByRole("radio", { name: option }).parentElement?.querySelector("span");
+  if (!(dot instanceof HTMLElement)) {
+    throw new Error(`no selection dot for ${option}`);
+  }
+  return dot;
+}
+
 function answerRow(option: string): HTMLElement {
   const row = screen.getByText(option).closest("li");
   if (!(row instanceof HTMLElement)) {

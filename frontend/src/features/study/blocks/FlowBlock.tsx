@@ -10,8 +10,6 @@ import {
   ReactFlowProvider,
 } from "@xyflow/react";
 
-import { PhraseMarkdown } from "@/components/Markdown";
-
 import type { CanvasBlock } from "../types";
 import { optionalString, records } from "./payload";
 import {
@@ -21,6 +19,7 @@ import {
   planFlow,
   type FlowNodeData,
 } from "./flowLayout";
+import { BlockTitle } from "./typography";
 
 type FlowBlockProps = {
   block: CanvasBlock;
@@ -62,11 +61,7 @@ export function FlowBlock({ block }: FlowBlockProps) {
 
   return (
     <section ref={frame}>
-      {title === undefined ? null : (
-        <h3 className="mb-3 font-heading text-2xl text-fg">
-          <PhraseMarkdown>{title}</PhraseMarkdown>
-        </h3>
-      )}
+      <BlockTitle className="mb-3">{title}</BlockTitle>
       {plan === null || plan.kind === "summary" ? (
         <FlowSummary nodes={nodes} />
       ) : (
