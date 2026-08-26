@@ -133,7 +133,7 @@ function chatRail(): HTMLElement {
 }
 
 // jsdom does no layout: the split row measures as zero-width, and PointerEvent does not exist.
-// A stubbed rect plus a MouseEvent carrying clientX is enough for the handler under test.
+// A stubbed rect plus a cancelable MouseEvent carrying clientX is enough for the handler under test.
 function stubSplitWidth(width: number): void {
   const layout = chatRail().parentElement;
   if (!(layout instanceof HTMLElement)) {
@@ -143,7 +143,7 @@ function stubSplitWidth(width: number): void {
 }
 
 function pointerAt(type: string, clientX: number): MouseEvent {
-  return new MouseEvent(type, { bubbles: true, clientX });
+  return new MouseEvent(type, { bubbles: true, cancelable: true, clientX });
 }
 
 function canvasScroller(): HTMLElement {
@@ -188,6 +188,30 @@ test("dragging the divider toward the canvas widens the chat rail", async () => 
     });
 
     fireEvent(window, pointerAt("pointerup", 300));
+  } finally {
+    window.localStorage.removeItem("nebula.study.rail-width");
+  }
+});
+
+test("dragging the divider does not select the lesson text", () => {
+  // startResize never cancelled the pointer, so the browser treated the drag as a text
+  // selection that started on the splitter and ran across the canvas, and the highlight
+  // survived pointerup. jsdom will not paint that range; it will say whether the default
+  // was prevented, which is what stops the browser from creating it.
+  try {
+    render(shell(streamState([textBlock()])));
+    stubSplitWidth(1000);
+    const divider = screen.getByRole("separator", { name: "Resize chat rail" });
+
+    const down = pointerAt("pointerdown", 450);
+    fireEvent(divider, down);
+    expect(down.defaultPrevented).toBe(true);
+
+    const move = pointerAt("pointermove", 480);
+    fireEvent(window, move);
+    expect(move.defaultPrevented).toBe(true);
+
+    fireEvent(window, pointerAt("pointerup", 480));
   } finally {
     window.localStorage.removeItem("nebula.study.rail-width");
   }

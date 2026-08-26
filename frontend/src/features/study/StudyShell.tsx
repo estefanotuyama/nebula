@@ -201,12 +201,19 @@ export function StudyShell() {
     if (layout === null) {
       return;
     }
+    // The default action of a splitter drag is a text selection that starts on the handle
+    // and runs across the canvas. Cancel it on the pointer that begins the drag, and on
+    // every move, or the highlight is already painted and survives pointerup.
+    event.preventDefault();
     const bounds = layout.getBoundingClientRect();
     // The rail lives on the left, so its width is measured from the left edge to the pointer.
     const updateRailWidth = (clientX: number) => {
       setRailWidth(clampRailWidth(((clientX - bounds.left) / bounds.width) * 100));
     };
-    const onPointerMove = (moveEvent: globalThis.PointerEvent) => updateRailWidth(moveEvent.clientX);
+    const onPointerMove = (moveEvent: globalThis.PointerEvent) => {
+      moveEvent.preventDefault();
+      updateRailWidth(moveEvent.clientX);
+    };
     const onPointerUp = () => {
       setIsResizing(false);
       window.removeEventListener("pointermove", onPointerMove);
