@@ -36,7 +36,13 @@ class Settings(BaseSettings):
     openai_api_key: str = ""
     google_api_key: str = ""
     deepseek_api_key: str = ""
-    compaction_token_threshold: int = 20_000
+    # Matches studies/projection.py's RECENT_TURN_TOKEN_BUDGET on purpose. §442 says the trigger
+    # measures the projection builder's own estimate of the recent-turn tail, and a trigger above
+    # what the window carries leaves every run in between covered by nothing: unsummarized because
+    # the fold has not run, unreadable because the window stopped short. At the previous 20k that
+    # band reached six runs and 15k tokens. Raising this trades a learner's own turns for fewer
+    # Compactor calls, which is the cheapest model in the roster.
+    compaction_token_threshold: int = 6_000
     assets_dir: str = "var/assets"
     source_max_bytes: int = 50 * 1024 * 1024
     source_max_pages: int = 300

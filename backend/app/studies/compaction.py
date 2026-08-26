@@ -19,8 +19,8 @@ from app.core.wake_channel import StudyWakeChannel
 from app.memory.service import audience_language, select_active_notes
 from app.runs.models import Run, RunEvent
 from app.runs.support import next_event_seq, study_compacted_payload
-from app.studies.models import Study, StudyMessage
-from app.studies.projection import recent_tail_run_tokens
+from app.studies.models import Study
+from app.studies.projection import RECENT_TURN_TOKEN_BUDGET, StudyMessage, recent_tail_run_tokens
 
 
 class CompactorExecutor(Protocol):
@@ -191,12 +191,18 @@ def _plan_fold(tail: tuple[tuple[int, int], ...], threshold: int) -> _FoldPlan |
     total = sum(tokens for _, tokens in tail)
     if len(tail) < 2 or total <= threshold:
         return None
-    # Keep the newest runs verbatim while they fit the threshold; fold the oldest. Whole runs are the
-    # fold unit, so tool-call/result pairs (contained within a run) are never split.
+    # The threshold decides *when* to pay for a compaction; the window decides *how much* is worth
+    # keeping verbatim. Folding down to the threshold left every run between the window and the
+    # threshold covered by nothing: the summary stops at the last folded run, and build_recent_turns
+    # stops at RECENT_TURN_TOKEN_BUDGET. Measured at the shipped 20k/6k, that orphaned six runs and
+    # 15k tokens -- turns the learner had, that the Tutor can neither read nor recall.
+    #
+    # Whole runs are the fold unit, so tool-call/result pairs (contained in a run) are never split.
+    keep_budget = min(threshold, RECENT_TURN_TOKEN_BUDGET)
     keep_from = len(tail) - 1
     kept = tail[-1][1]
     for index in range(len(tail) - 2, -1, -1):
-        if kept + tail[index][1] > threshold:
+        if kept + tail[index][1] > keep_budget:
             break
         kept += tail[index][1]
         keep_from = index

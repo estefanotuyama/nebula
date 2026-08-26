@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.agents.compactor import CompactionInput, StudyThreadSummary, compactor_agent
 from app.agents.deps import AgentServices, CancellationToken
 from app.agents.tutor.prompts import TUTOR_SYSTEM_PROMPT
+from app.core.config import settings
 from app.core.models import User
 from app.core.wake_channel import InMemoryStudyEventBus, StudyWakeChannel
 from app.memory.models import LearnerNote
@@ -36,7 +37,7 @@ from app.runs.models import Run, RunEvent
 from app.runs.tasks import RunControl
 from app.studies.compaction import CompactionService, FakeCompactorExecutor, _plan_fold
 from app.studies.models import Study, StudyMessage
-from app.studies.projection import build_study_projection
+from app.studies.projection import RECENT_TURN_TOKEN_BUDGET, build_study_projection
 from app.studies.service import get_study_restore
 
 
@@ -384,3 +385,34 @@ async def test_compactor_functionmodel_produces_schema_valid_summary() -> None:
     assert isinstance(result.output, StudyThreadSummary)
     assert result.output.answered_questions == ("What is a transaction?",)
     assert result.output.misconceptions == ("conflates durability with isolation",)
+
+
+def test_nothing_survives_a_fold_that_the_window_cannot_carry() -> None:
+    """Every completed run is either in the model's window or in the summary -- never neither.
+
+    The trigger and the window were two constants in two files with nothing relating them: compaction
+    folded down to its 20k threshold while build_recent_turns stopped at 6k, so the runs in between
+    were unsummarized (they come after summary_through_run_seq) and unread (the window stopped
+    short). Measured at those constants: six runs, 15k tokens, of the learner's own conversation
+    covered by nothing. Spec §442 says the trigger measures the projection's recent-turn tail.
+    """
+    assert settings.compaction_token_threshold <= RECENT_TURN_TOKEN_BUDGET, (
+        "a trigger above the window's budget reopens the band on every turn before the next fold"
+    )
+
+    tail = tuple((seq, 2_500) for seq in range(1, 13))
+    plan = _plan_fold(tail, threshold=settings.compaction_token_threshold)
+    assert plan is not None
+    folded = set(plan.folded_run_seqs)
+    kept = [(seq, tokens) for seq, tokens in tail if seq not in folded]
+
+    carried: list[int] = []
+    total = 0
+    for seq, tokens in sorted(kept, reverse=True):
+        if carried and total + tokens > RECENT_TURN_TOKEN_BUDGET:
+            break
+        carried.append(seq)
+        total += tokens
+
+    orphaned = [seq for seq, _ in kept if seq not in carried]
+    assert not orphaned, f"runs {orphaned} are in neither the summary nor the window"
