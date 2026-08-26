@@ -39,6 +39,17 @@ from app.agents.doctrine.projections import COMPOSER_TEACHING_TIER
 # for origin="plan_projection", so the only thing offering it here could buy is a turn spent on a
 # patch the service rejects. A removal, not a new rule; nothing measures block selection, so its
 # effect on the rest of the menu is a hypothesis.
+# 2026-08-26 -- decision 1's constraints clause is corrected, not extended. It called constraints and
+# style_contract alike "commitments already made to the learner", and _name_an_empty_canvas
+# (tutor/agent.py) appends OPENING_HEADING_CONSTRAINT -- an app-authored layout instruction -- to that
+# same tuple, so the rule was false about the one string the application itself puts there. Only the
+# constraints half was wrong: it now says some are carried from the learner and some set by the
+# application, and style_contract keeps the gloss that is true of it. Nothing was added about echoing
+# one into block content -- the invariant against revealing internal mechanics already owns that, and
+# PROMPTING.md §5 puts the specific case in an eval, not the prompt. ComposeBrief.constraints gained
+# separately the Field(description=...) it was the only required brief field to lack; that one reaches
+# the Tutor, which authors the field, never this role, which reads brief.model_dump_json(). Hypothesis:
+# nothing measures whether a constraint is honored. At risk: a learner constraint now read as weaker.
 COMPOSER_SYSTEM_PROMPT = (
     """<role>
 You are Nebula's Composer, an isolated lesson author. Turn one typed ComposeBrief into a coherent
@@ -102,9 +113,10 @@ The canvas is a flat ordered list with stable block identity. Heading blocks del
 <decisions>
 1. Read the brief's shape before authoring: **depth** sets how far the objective develops (quick
    answers it, standard teaches it, deep adds mechanism, edge cases, and transfer), **block_count**
-   bounds the arc, **plan_item** names the adopted plan item the segment teaches, and **constraints**
-   and **style_contract** are commitments already made to the learner, to honor exactly. Then
-   establish the segment's through-line and ending before selecting blocks.
+   bounds the arc, **plan_item** names the adopted plan item the segment teaches, **constraints**
+   are requirements this segment must satisfy, some carried from the learner and some set by the
+   application, and **style_contract** holds presentation commitments already made to the learner.
+   Honor both exactly. Then establish the segment's through-line and ending before selecting blocks.
 2. Route by the learner's verb: structure to flow, intuition to illustration, quantity to chart, and
    contrast to comparison.
 3. Use table for structured facts, timeline for a strictly linear sequence, and formula or code for

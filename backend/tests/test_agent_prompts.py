@@ -11,6 +11,7 @@ from pydantic_ai.tools import ToolDefinition
 from app.agents.compactor import COMPACTOR_SYSTEM_PROMPT, compactor_agent
 from app.agents.composer.agent import composer_agent
 from app.agents.composer.prompts import COMPOSER_SYSTEM_PROMPT
+from app.agents.composer.schemas import CompositionReport
 from app.agents.deps import AppDeps, CanvasSectionDigest, ToolAvailability
 from app.agents.doctrine.projections import (
     COMPOSER_SURVIVING_TAGS,
@@ -51,7 +52,7 @@ COMPACTOR_SECTIONS = tuple(section for section in REQUIRED_SECTIONS if section !
 
 def test_tutor_prompt_snapshot_and_structure() -> None:
     assert _digest(TUTOR_SYSTEM_PROMPT) == (
-        "d92284464180522b27a89697ad0f648a8bd3f376304fb1a8bb531dcbbe4f21c6"
+        "4fa917cea7d49380768ad375c65ee57da7945371fbe8886f9c00aaeb75ee8572"
     )
     # Raised from 2 000 by decisions 1-2 and the thread-summary evidence line, which bought the
     # snapshot's three behavioral fields their first owner (C1), then to 2 250 by the <tools>
@@ -65,14 +66,16 @@ def test_tutor_prompt_snapshot_and_structure() -> None:
     # an overage, and is a spec conversation instead. Now 2 450 by 123 tokens for the two
     # receipts-derived shapes this role alone reads and no rule owned: what a failed or partial
     # CompositionReport means (<success>, decision 3, <output>) and that a collapsed canvas-digest
-    # section carries no block id (<evidence>). That leaves ~10 tokens of headroom, so the next rule
-    # here is the spec conversation, not another bump.
+    # section carries no block id (<evidence>). That left ~10 tokens of headroom, so the next rule here
+    # is the spec conversation, not another bump -- and the revision-routing fix held the number: it
+    # cost 4 net, because decision 3 gave up its revision trigger to pay for the count <tools> gained.
+    # The ~7 left is the margin that conversation starts from, not a budget for the rule after it.
     _assert_prompt_contract(TUTOR_SYSTEM_PROMPT, token_budget=2_450)
 
 
 def test_composer_prompt_snapshot_and_structure() -> None:
     assert _digest(COMPOSER_SYSTEM_PROMPT) == (
-        "6ae0231f537bf12cd146c9182a15ec7d62859fdb01eacbc9a8fa780c24ceab2d"
+        "3e36a72d539dbe2f650ce25c3407427053f8b984be3ce5d80267ee2513f46d07"
     )
     _assert_prompt_contract(COMPOSER_SYSTEM_PROMPT, token_budget=8_000)
 
@@ -169,7 +172,7 @@ def test_the_brief_tells_the_model_what_its_evidence_and_shape_fields_mean() -> 
     no description is a field the Tutor fills in by guessing."""
     brief = _tutor_tool("compose_canvas").parameters_json_schema["properties"]
 
-    for field in ("source_policy", "depth", "style_contract", "plan_item"):
+    for field in ("source_policy", "depth", "style_contract", "plan_item", "constraints"):
         assert brief[field].get("description"), f"{field} reaches the model with no semantics at all"
     assert "strict_sources" in brief["source_policy"]["description"]
 
@@ -588,4 +591,81 @@ def _tool_surface_tokens(tools: list[ToolDefinition]) -> int:
             )
         )
         for tool in tools
+    )
+
+
+def test_a_rewrite_of_many_blocks_routes_to_revise_canvas_and_not_to_a_composition_brief() -> None:
+    """The canvas patch union is append | insert_after | replace and no delete operation exists, so a
+    revision mis-routed to compose_canvas leaves the old blocks and duplicates them with no agent-side
+    recovery. Decision 3 offered "multi-block revision" the phrase compose_canvas's own docstring uses,
+    and <tools> called the other leg "a focused replacement" -- singular."""
+    tools = " ".join(TUTOR_SYSTEM_PROMPT.split("<tools>")[1].split("</tools>")[0].split())
+    decisions = " ".join(TUTOR_SYSTEM_PROMPT.split("<decisions>")[1].split("</decisions>")[0].split())
+    delegation = decisions.split(" 3. ")[1].split(" 4. ")[0]
+
+    assert "revision" not in delegation, (
+        "the decision that routes to a composition brief must not list a revision among its triggers"
+    )
+    assert "however many they are" in tools, (
+        "a routing rule with no count reads as the single-block replacement it used to name"
+    )
+    assert "nothing deletes" in (_tutor_tool("compose_canvas").description or ""), (
+        "the append-only tool has to say the wrong append cannot be taken back"
+    )
+    assert "delete" not in json.dumps(_composer_tool("apply_canvas_patch").parameters_json_schema), (
+        "if a delete operation ever ships, the unrecoverable half of this rule is what to revisit"
+    )
+
+
+def test_the_composer_is_not_told_that_every_constraint_is_a_promise_to_the_learner() -> None:
+    """OPENING_HEADING_CONSTRAINT is an app-authored layout instruction appended to brief.constraints
+    by _name_an_empty_canvas. A rule calling that channel commitments already made to the learner is
+    false about the one string the application puts there, inside a role whose invariants forbid
+    revealing internal mechanics in block content."""
+    rules = COMPOSER_SYSTEM_PROMPT.split("<decisions>")[1].split("<teaching_doctrine>")[0]
+    constraints_clause = rules.split("**constraints**")[1].split("**style_contract**")[0]
+
+    assert "application" in constraints_clause, (
+        "the channel the application writes to must say the application writes to it"
+    )
+    assert "commitments already made to the learner" not in constraints_clause, (
+        "the false half of the rule is the constraints half, not the style_contract half"
+    )
+    style = rules.split("**style_contract**")[1].split("Then")[0]
+    assert "learner" in style, "style_contract really is a learner commitment and keeps its gloss"
+
+
+def test_the_only_composer_authored_field_in_the_tutors_report_is_named_as_a_claim() -> None:
+    """The application discards every ComposerCompletion field but this one, and the Tutor is told to
+    treat tool receipts as current application truth. Riding a model claim inside that receipt under an
+    unmarked name is how unverified coverage reaches the learner as verified."""
+    assert "addressed_objectives" not in CompositionReport.model_fields, (
+        "an unmarked name is the whole defect: the Tutor reads the key, not the class docstring"
+    )
+    serialized = CompositionReport(
+        status="completed",
+        block_ids=(),
+        canvas_version=1,
+        failures=(),
+        claimed_objectives=("Taught the objective.",),
+    ).model_dump_json()
+    assert "claimed_objectives" in serialized, (
+        "the marker has to travel in the serialized return, the only form the Tutor ever sees"
+    )
+    receipt_derived = {"status", "block_ids", "canvas_version", "failures"}
+    assert receipt_derived < set(CompositionReport.model_fields), "the receipt-derived fields stay"
+
+
+def test_mark_coverage_says_when_to_call_it_and_what_covered_means() -> None:
+    """The behavior the whole Topic/Plan progression depends on had mechanics and no trigger: a grep
+    for coverage across the Tutor prompt and the doctrine projection returns one scope restriction.
+    Spec §192's policy -- covered is taught, not mastery proven, and quiz failures are notes -- reached
+    no model at all, so marking every composition covered and never calling it were both defensible."""
+    description = _tutor_tool("mark_coverage").description or ""
+
+    assert "taught" in description, "the trigger is an event in this study, not a feeling about it"
+    assert "mastery" in description, "without this, covered is read as the learner having proven it"
+    assert "quiz" in description, "the one wrong reason to move coverage needs naming (spec §192)"
+    assert "in_progress" in description, (
+        "adopt_plan and start_lesson already set it; a tool with no when-not-to-call gets called anyway"
     )

@@ -130,10 +130,11 @@ async def compose_canvas(
     """Delegate one append-only teaching segment.
 
     Provide a self-contained brief with the audience, objective, depth, source policy, constraints,
-    style contract, three-to-eight-block envelope, and no focus blocks. This tool only appends; an
-    existing block is rewritten through revise_canvas instead. The Composer reads the surrounding
-    canvas itself, so do not narrate it into the brief, and the application attaches the source pages
-    the policy calls for. Returns a receipts-derived report after accepted batches are visible.
+    style contract, three-to-eight-block envelope, and no focus blocks. This tool only appends, and
+    nothing deletes an appended block; an existing block is rewritten through revise_canvas instead.
+    The Composer reads the surrounding canvas itself, so do not narrate it into the brief, and the
+    application attaches the source pages the policy calls for. Returns a receipts-derived report
+    after accepted batches are visible.
     """
     # An append has nothing in focus, and the field is required, so a model fills it by inventing a
     # block -- whose citations would then narrow the whole-deck grounding pack below.
@@ -222,7 +223,7 @@ async def _compose(
             block_ids=(),
             canvas_version=ctx.deps.canvas.expected_canvas_version,
             failures=(grounded,),
-            addressed_objectives=(),
+            claimed_objectives=(),
         )
     brief = grounded
     committed_cursor = len(ctx.deps.canvas.committed)
@@ -304,7 +305,7 @@ async def _compose(
         block_ids=block_ids,
         canvas_version=canvas_version,
         failures=failures,
-        addressed_objectives=result.output.addressed_objectives,
+        claimed_objectives=result.output.addressed_objectives,
     )
 
 
@@ -465,8 +466,11 @@ async def mark_coverage(
 ) -> CoverageReceipt | CanvasInspectionError:
     """Record the current study's coverage state for one existing plan item.
 
-    Pass an existing plan item id, its state, and concise evidence. Returns the committed coverage receipt
-    or a non-retryable state error; covered records cite this study as their evidence source.
+    Call it once this study has taught the item's objective: covered means taught, never mastery proven.
+    A wrong quiz answer is a memory note, not a coverage change, and adopting a plan or starting its
+    lesson already set in_progress. Pass an existing plan item id, its state, and concise evidence.
+    Returns the committed coverage receipt or a non-retryable state error; covered records cite this
+    study as their evidence source.
     """
     try:
         return await ctx.deps.services.coverage.mark_coverage(

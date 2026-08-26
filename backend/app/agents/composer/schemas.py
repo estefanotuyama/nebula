@@ -140,7 +140,12 @@ class ComposeBrief(Schema):
         )
     )
     audience: AudienceFrame
-    constraints: tuple[NonEmptyText, ...]
+    constraints: tuple[NonEmptyText, ...] = Field(
+        description=(
+            "Requirements the segment must satisfy: what to cover or leave out, and scope the "
+            "learner already settled. The Composer honors each exactly, so write only what must hold."
+        )
+    )
     style_contract: tuple[NonEmptyText, ...] = Field(
         description=(
             "Presentation commitments the segment must honor, such as a register, a notation, or a "
@@ -266,7 +271,11 @@ class CompositionReport(Schema):
     block_ids: tuple[UUID, ...]
     canvas_version: int = Field(ge=0)
     failures: tuple[CompositionFailure, ...]
-    addressed_objectives: tuple[str, ...]
+    # The one ComposerCompletion field the application does not discard, sharing a receipt the Tutor
+    # is told to read as current application truth. The claimed_ prefix its siblings on
+    # ComposerCompletion already carry is the marker: it is the only form of the field the Tutor sees,
+    # since a tool return reaches the model as serialized JSON and Field(description=...) does not.
+    claimed_objectives: tuple[str, ...]
 
 
 class ClaimedCompositionFailure(Schema):
