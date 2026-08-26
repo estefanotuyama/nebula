@@ -21,16 +21,19 @@ const PROSE_MEASURE = "mx-auto w-full max-w-lg";
 
 // A measure is a rule about reading a line of prose left to right, so it governs prose and nothing
 // else. These block types lay out horizontally instead — columns, a plotted area, a drawn graph,
-// display math, code lines — and narrowing them costs legibility rather than buying it: planFlow
-// already degrades a diagram to a text summary when the pane cannot hold it above LEGIBLE_SCALE,
-// and 32rem would push graphs that render today over that edge. They keep the pane, which is what
-// they have now, so nothing on the canvas ends up wider than it was.
+// display math, code lines, a picture — and narrowing them costs legibility rather than buying it:
+// planFlow already degrades a diagram to a text summary when the pane cannot hold it above
+// LEGIBLE_SCALE, and 32rem would push graphs that render today over that edge. The pane is their
+// ceiling, not their box: a table still uses the width it has, a picture sizes to its drawing so
+// it is never stretched to fill the track and never squeezed into the measure.
 const FULL_BLEED_TYPES = new Set([
   "chart",
   "code",
   "comparison",
   "flow",
   "formula",
+  "image",
+  "illustration",
   "misconception",
   "table",
   "timeline",

@@ -49,6 +49,24 @@ function tableBlock(): CanvasBlock {
   };
 }
 
+function imageBlock(): CanvasBlock {
+  return {
+    id: "block-image",
+    position: 3,
+    type: "image",
+    revision: 1,
+    status: "active",
+    semantic_label: "Image",
+    payload: {
+      url: "/diagram.png",
+      alt_text: "A pipeline diagram",
+      explanation: "The data flows left to right.",
+    },
+    source_refs: [],
+    degraded_from: null,
+  };
+}
+
 const noop = () => Promise.resolve();
 
 function canvas(blocks: CanvasBlock[]) {
@@ -126,6 +144,18 @@ test("prose carries a bounded measure and a table keeps the pane", () => {
 
   expect(blockShell("A streamed explanation.")).toHaveClass("mx-auto", "w-full", "max-w-lg");
   expect(blockShell("Mutex")).not.toHaveClass("max-w-lg");
+});
+
+// Pictures were on the prose track because they are not in FULL_BLEED_TYPES, then stretched with
+// w-full, so a real image was squeezed to 32rem and upscaled inside it. Width follows the drawing,
+// capped by the pane; the measure is a rule about reading a line of text.
+test("a picture is not squeezed into the prose measure", () => {
+  render(canvas([textBlock(), imageBlock()]));
+
+  expect(blockShell("A streamed explanation.")).toHaveClass("max-w-lg");
+  expect(blockShell("The data flows left to right.")).not.toHaveClass("max-w-lg");
+  expect(screen.getByRole("img", { name: "A pipeline diagram" })).toHaveClass("max-w-full");
+  expect(screen.getByRole("img", { name: "A pipeline diagram" })).not.toHaveClass("w-full");
 });
 
 // All 45 gaps in the catalog study measured exactly 24px, so one value was the paragraph gap, the
