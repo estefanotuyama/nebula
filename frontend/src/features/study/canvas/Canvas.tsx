@@ -28,9 +28,13 @@ export function Canvas({
   );
 
   return (
+    // wrap-anywhere is inherited by every block below. Only TextBlock and CalloutBlock render
+    // through InlineMarkdown, so the other seventeen renderers emit raw strings with no wrap guard
+    // and a long unbroken token from a real model response overflows its box. Setting it once here
+    // covers the whole catalog, including block types added later.
     <section
       aria-label="Lesson canvas"
-      className="space-y-6 px-6 py-8 lg:px-10"
+      className="space-y-6 px-6 py-8 wrap-anywhere lg:px-10"
     >
       {blocks.map((block) => {
         const revisionKey = `${block.id}-${block.revision}`;

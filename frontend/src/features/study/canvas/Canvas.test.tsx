@@ -56,3 +56,14 @@ test("a streamed-in block reaches its resting opacity on a timer, not an animati
     expect(entranceWrapper().style.opacity).toBe("1");
   });
 });
+
+test("the canvas wraps long unbroken tokens for every block type", () => {
+  render(canvas([textBlock()]));
+
+  // Only TextBlock and CalloutBlock render through InlineMarkdown, so the other seventeen renderers
+  // emit raw strings with no wrap guard and a long unbroken token overflows its box. Setting it once
+  // on the container covers the whole catalog, including block types added later. jsdom does no
+  // layout, so this asserts the mechanism; verified in a browser that code keeps white-space:pre and
+  // is unaffected, KaTeX renders at normal height, and the canvas pane gains no horizontal scroll.
+  expect(screen.getByRole("region", { name: "Lesson canvas" })).toHaveClass("wrap-anywhere");
+});
