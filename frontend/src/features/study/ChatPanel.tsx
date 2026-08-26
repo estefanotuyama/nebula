@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { FileText, Link2 } from "lucide-react";
 
 import { Composer, type ComposerChip } from "@/components/Composer";
@@ -6,7 +6,7 @@ import { ChatMarkdown } from "@/components/Markdown";
 import { attachStudySource } from "@/lib/api";
 import type { StudyStreamState } from "@/lib/stream/state";
 
-import { AwaitingIndicator, ThinkingIndicator, ToolActivityTrace } from "./ToolActivityTrace";
+import { RunTrace } from "./RunTrace";
 import type {
   ActionChipView,
   CanvasBlock,
@@ -48,6 +48,7 @@ export function ChatPanel({
   const [isSending, setIsSending] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
   const [attachError, setAttachError] = useState<string | null>(null);
+  const runClock = useRunClocks();
 
   const attach = async (file: File) => {
     setAttachError(null);
@@ -100,6 +101,8 @@ export function ChatPanel({
   const activeSteps = activityForRun(state.tool_activity, activeRunId);
   const activePartial = state.partial_chat?.run_id === activeRunId ? state.partial_chat : null;
   const activePhase = activePartial?.phase ?? "awaiting";
+  const activeClock = runClock.start(activeRunId);
+  const failedClock = runClock.finish(state.run_error?.run_id ?? null);
   const partialText = activePartial?.text ?? "";
   const showActiveTurn =
     activeRunId !== null &&
@@ -123,6 +126,7 @@ export function ChatPanel({
           ) : (
             <TutorTurn
               key={message.id}
+              clock={runClock.finish(message.run_id)}
               content={message.content}
               steps={activityForRun(state.tool_activity, message.run_id)}
             />
@@ -130,23 +134,27 @@ export function ChatPanel({
         )}
         {!showActiveTurn ? null : (
           <div className="max-w-[92%] space-y-2 text-fg-secondary">
-            <ToolActivityTrace steps={activeSteps} active={activePhase === "tool"} />
-            {activePhase === "thinking" ? <ThinkingIndicator /> : null}
-            {activePhase === "awaiting" && activeSteps.length === 0 && partialText === "" ? (
-              <AwaitingIndicator />
-            ) : null}
+            <RunTrace
+              endedMs={activeClock?.ended ?? null}
+              failure={null}
+              phase={activePhase}
+              startedMs={activeClock?.started ?? null}
+              steps={activeSteps}
+            />
             {partialText === "" ? null : (
               <ChatMarkdown>{partialText}</ChatMarkdown>
             )}
           </div>
         )}
         {state.run_error === null ? null : (
-          <div
-            className="max-w-[92%] space-y-1 rounded-lg bg-warning-soft px-3 py-2 text-sm text-warning"
-            role="alert"
-          >
-            <p>This turn failed. {state.run_error.message}</p>
-            <p className="font-mono text-xs text-fg-muted">{state.run_error.code}</p>
+          <div className="max-w-[92%]">
+            <RunTrace
+              endedMs={failedClock?.ended ?? null}
+              failure={state.run_error}
+              phase={null}
+              startedMs={failedClock?.started ?? null}
+              steps={activityForRun(state.tool_activity, state.run_error.run_id)}
+            />
           </div>
         )}
         {state.action_chips.map((chip) => (
@@ -175,13 +183,55 @@ export function ChatPanel({
   );
 }
 
-function TutorTurn({ content, steps }: { content: string; steps: ToolActivityStep[] }) {
+function TutorTurn({
+  clock,
+  content,
+  steps,
+}: {
+  clock: RunClock | null;
+  content: string;
+  steps: ToolActivityStep[];
+}) {
   return (
     <article className="max-w-[92%] space-y-2 text-fg-secondary">
-      <ToolActivityTrace steps={steps} active={false} />
+      <RunTrace
+        endedMs={clock?.ended ?? null}
+        failure={null}
+        phase={null}
+        startedMs={clock?.started ?? null}
+        steps={steps}
+      />
       <ChatMarkdown>{content}</ChatMarkdown>
     </article>
   );
+}
+
+type RunClock = { started: number; ended: number | null };
+
+// The backend's run.started payload carries no timestamp, so the elapsed clock is a client
+// measurement of the wait the learner actually sat through. It lives above the trace because the
+// live header and the settled header of one run are different component instances: the active turn
+// unmounts the moment that run's chat.message lands.
+function useRunClocks() {
+  const clocks = useRef(new Map<string, RunClock>()).current;
+  return {
+    start(runId: string | null): RunClock | null {
+      if (runId === null) {
+        return null;
+      }
+      const clock = clocks.get(runId) ?? { started: Date.now(), ended: null };
+      clocks.set(runId, clock);
+      return clock;
+    },
+    finish(runId: string | null): RunClock | null {
+      const clock = runId === null ? undefined : clocks.get(runId);
+      if (clock === undefined) {
+        return null;
+      }
+      clock.ended ??= Date.now();
+      return clock;
+    },
+  };
 }
 
 function activityForRun(activity: RunToolActivity[], runId: string | null): ToolActivityStep[] {

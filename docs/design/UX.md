@@ -176,10 +176,13 @@ Height 48px, `bg-bg`, bottom hairline `edge-faint`, px-16px. Replaces both the T
 `bg-bg-elev`, no internal header. Top-to-bottom: messages scroll region → composer.
 
 - **User messages** — right-aligned bubble, `bg-surface-2`, radius 12px, max-width 85%.
-- **Tutor messages** — no bubble, plain `fg-secondary` text, `whitespace-pre-wrap`, max-width 92%. One voice needs no avatar and no label.
-- **Tool activity** — learner-visible Tutor tool calls appear above that turn's text as a borderless 13px `fg-muted` row. One call uses contextual active/completed copy; consecutive calls use a generic "{N} steps" header and an expandable, indented icon timeline. The active trace opens automatically and collapses when complete unless the learner toggled it.
-- **Thinking state** — a 6px pulsing `fg-muted` dot + "Thinking" at 13px, shown only while the model stream explicitly reports private reasoning. Reasoning content is never rendered.
-- **Awaiting state** — three small, staggered pulsing dots shown only while a run is active, no output has arrived, and the model is not explicitly reasoning. They disappear on the first reasoning, activity, or text signal.
+- **Tutor messages** — no bubble, plain `fg-secondary` text, rendered as GitHub-flavoured Markdown (`ChatMarkdown`), max-width 92%. One voice needs no avatar and no label.
+- **Run header** — **one** persistent 13px `fg-muted` element per run, above that turn's text, carrying every phase (`awaiting` → `thinking` → `tool` → `responding`). It never becomes a different widget mid-run: a 3×3 wavefront loader, a label naming the run's current step in contextual active copy, and an elapsed clock in `tabular-nums`. Reasoning content is never rendered; only that reasoning is happening.
+  - **Settled** — the label freezes in completed copy and gains `· {N} steps · {duration}` when there was more than one step, then auto-collapses unless the learner toggled it. The count never appears alone: a header that says only "3 steps" names nothing.
+  - **Failed** — the header states the failure, the trace **stays expanded and never auto-collapses**, completed steps keep their checks, and the step it died on is marked as the failure point. It carries `role="alert"`, so the announcement and the evidence are the same element rather than a disconnected panel. This is the one state where hiding detail is exactly wrong (phase 15: a failed run looked identical to a hung one).
+  - **Duration is a client measurement** of the wait the learner sat through, so a run restored from history shows no duration rather than a number derived from clock skew.
+  - **No animation may gate visibility.** Both animations brighten from an already-visible resting state, so a run whose animations never run (hidden tab, reduced motion) still reads correctly. Under `prefers-reduced-motion` the loader freezes dim, the label freezes legible, and the clock keeps ticking — it is a timer, not an animation.
+  - `warning` is permitted here, on the failure mark and message only. It is a semantic state, not chrome, and matches the existing degraded-block and error treatments.
 - **Action chips** — monochrome: `border-edge bg-surface text-fg`, hover `bg-surface-2`. No accent tint.
 - **Composer** — shared component (§3). The separate source-chip strip above the form is removed; source and pinned-reference chips live in the composer chip row.
 

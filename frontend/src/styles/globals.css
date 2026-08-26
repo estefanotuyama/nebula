@@ -417,6 +417,35 @@ html, body { background: var(--bg-deep); }
   animation: neb-skeleton-pulse 2s ease-in-out infinite;
 }
 
+/* === Run header (chat rail) ===
+   Both animations only ever brighten from a resting state that is already visible, so a run whose
+   animations never run (hidden tab, reduced motion) still reads correctly instead of blanking.
+   Reduced motion therefore needs nothing but `animation: none`: the loader freezes dim, the label
+   freezes legible, and the elapsed clock keeps ticking because it is a timer, not an animation. */
+.run-loader-cell {
+  opacity: 0.22;
+  animation: run-loader-wave 1.4s ease-in-out infinite;
+}
+.run-label-live {
+  animation: run-label-breathe 1.9s ease-in-out infinite;
+}
+
+@keyframes run-loader-wave {
+  0%, 62%, 100% { opacity: 0.22; }
+  28%           { opacity: 1; }
+}
+@keyframes run-label-breathe {
+  0%, 100% { opacity: 1; }
+  50%      { opacity: 0.58; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .run-loader-cell,
+  .run-label-live {
+    animation: none;
+  }
+}
+
 /* === React Flow theme overrides === */
 .react-flow {
   --xy-background-color: transparent;

@@ -154,3 +154,34 @@ test("keeps wide chat content from widening the rail", () => {
     /overflow-x/,
   );
 });
+
+test("shows where a failed run died inside the failure it reports", () => {
+  render(
+    panel(
+      streamState({
+        run_error: {
+          run_id: "run-1",
+          code: "run_execution_failed",
+          message: "The tutor could not finish this turn.",
+        },
+        tool_activity: [
+          {
+            run_id: "run-1",
+            steps: [
+              { event_seq: 1, tool_name: "compose_canvas" },
+              { event_seq: 2, tool_name: "mark_coverage" },
+            ],
+          },
+        ],
+      }),
+    ),
+  );
+
+  // Phase 15 exists because a failed run looked identical to a hung one: the error and the trace
+  // that shows where it died are one thing, not two unconnected panels.
+  const alert = screen.getByRole("alert");
+  expect(alert).toHaveTextContent("This turn failed");
+  expect(alert).toHaveTextContent("Built the canvas");
+  expect(alert).toHaveTextContent("Tracking progress");
+  expect(screen.getByText("Failed here")).toBeInTheDocument();
+});

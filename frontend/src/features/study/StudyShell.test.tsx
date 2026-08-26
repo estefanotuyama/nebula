@@ -203,10 +203,10 @@ test("shows the preparing empty state when a run is active before any blocks", (
     ),
   );
   expect(screen.getByText("Your tutor is preparing the lesson…")).toBeInTheDocument();
-  expect(screen.getByRole("status", { name: "Waiting for tutor" })).toBeInTheDocument();
+  expect(screen.getByRole("status")).toHaveTextContent("Thinking");
 });
 
-test("shows explicit reasoning without conflating it with the initial wait", () => {
+test("names the running tool in the same header that carried the wait", () => {
   render(
     shell(
       streamState([], {
@@ -221,14 +221,22 @@ test("shows explicit reasoning without conflating it with the initial wait", () 
           run_id: "run-1",
           text: "",
           through_offset: 0,
-          phase: "thinking",
+          phase: "tool",
         },
+        tool_activity: [
+          {
+            run_id: "run-1",
+            steps: [{ event_seq: 2, tool_name: "compose_canvas" }],
+          },
+        ],
       }),
     ),
   );
 
-  expect(screen.getByText("Thinking")).toBeInTheDocument();
-  expect(screen.queryByRole("status", { name: "Waiting for tutor" })).not.toBeInTheDocument();
+  // One header for the whole run: the wait, the reasoning and the tool call are the same element
+  // changing what it says, not three widgets replacing each other.
+  expect(screen.getAllByRole("status")).toHaveLength(1);
+  expect(screen.getByRole("status")).toHaveTextContent("Building the canvas");
 });
 
 test("binds restored tool activity to its assistant turn", () => {
