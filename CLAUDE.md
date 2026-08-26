@@ -28,6 +28,7 @@ Measure simplicity in moving parts and concepts, not lines of code. Prefer the b
 | Regenerate TS event types | `make gen-events` (`make check-gen-events` = drift check, in CI and verify) |
 | Regenerate golden stream fixtures | `make gen-fixtures` (drift-guarded by the seam suite) |
 | Seed / reset dev data | `make seed` (one Topic + Study + synthetic deck) / `make reset-db` (drop+recreate DB, clear assets, migrate) |
+| Seed a populated learner | `make seed-review` (7-item plan part-covered, several studies of varying age, one grounded, one untitled) — **use this before judging anything about space or emptiness**, since `make seed` leaves the product looking empty because it *is* empty |
 
 After backend changes: `make ruff && make typecheck && make backend-test`. After frontend changes: `make frontend-typecheck && make lint && make frontend-test`.
 

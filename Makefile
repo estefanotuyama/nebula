@@ -41,6 +41,9 @@ verify: check-gen-events ruff typecheck backend-test frontend-typecheck lint fro
 seed:
 	cd backend && uv run python scripts/seed_dev_data.py
 
+seed-review:
+	cd backend && FAKE_MODEL=1 uv run python scripts/seed_review_fixture.py
+
 reset-db:
 	cd backend && uv run python scripts/reset_db.py && uv run alembic upgrade head
 
