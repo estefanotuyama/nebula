@@ -68,7 +68,8 @@ export function QuizBlock({
 
   // The server records one interaction per block revision permanently and a wrong answer cancels
   // any in-flight run, so choosing and committing are two deliberate acts: a click selects, and the
-  // Check button spends the attempt.
+  // Check button spends the attempt. The stake is stated beside that button, because a rule the
+  // learner only meets by breaking it is not a rule they were given.
   const staged = quizType === "fill_blank" ? answer.trim() : selected;
   const canSubmit = staged !== "" && !isPending && onSubmitInteraction !== undefined;
 
@@ -152,13 +153,19 @@ export function QuizBlock({
               </ul>
             </fieldset>
           )}
-          <button
-            className="mt-3 rounded-md border border-edge px-3 py-1.5 text-sm font-medium text-fg-secondary transition-colors hover:bg-surface hover:text-fg focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:border-edge-faint disabled:text-fg-faint disabled:hover:bg-transparent"
-            disabled={!canSubmit}
-            type="submit"
-          >
-            Check
-          </button>
+          <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+            <button
+              aria-describedby={`quiz-stake-${block.id}`}
+              className="rounded-md border border-edge px-3 py-1.5 text-sm font-medium text-fg-secondary transition-colors hover:bg-surface hover:text-fg focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:border-edge-faint disabled:text-fg-faint disabled:hover:bg-transparent"
+              disabled={!canSubmit}
+              type="submit"
+            >
+              Check
+            </button>
+            <p className="text-[13px] text-fg-muted" id={`quiz-stake-${block.id}`}>
+              You get one attempt. The answer follows either way.
+            </p>
+          </div>
         </form>
       )}
       {isPending ? <p aria-busy="true" className="mt-3 text-sm text-fg-muted">Submitting answer…</p> : null}
