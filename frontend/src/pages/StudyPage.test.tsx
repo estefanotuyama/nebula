@@ -77,8 +77,13 @@ test("a study that is gone keeps a frame, a heading, and the system's amber out 
 
   await screen.findByRole("button", { name: "Back to home" });
   expect(screen.getByRole("button", { name: "Open sidebar" })).toBeInTheDocument();
-  expect(
-    screen.getByRole("heading", { name: "This study could not be opened" }),
-  ).toBeInTheDocument();
+  // The heading tier this state got was `text-base font-medium` -- 16px system sans, the canvas's
+  // sub-part tier, and smaller than the 18px body text on the canvas. It is a page title, so it
+  // takes the one treatment every page title in the app takes (UX.md 1.2).
+  expect(screen.getByRole("heading", { name: "This study could not be opened" })).toHaveClass(
+    "serif",
+    "text-3xl",
+    "tracking-tight",
+  );
   expect(container.querySelector(".text-warning")).toBeNull();
 });

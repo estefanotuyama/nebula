@@ -60,6 +60,34 @@ test("a button says it is a button under the pointer", () => {
   expect(css).toMatch(/button:not\(:disabled\)[^{]*\{[^}]*cursor:\s*pointer/);
 });
 
+// Thirteen controls carried the 1px --color-ring themselves and every other focusable element fell
+// through to the browser, because `outline-ring/50` on `*` sets the outline's *colour* and never its
+// style or width. Measured at 1440x900 with a real Tab: the canvas gutter button and a library row
+// both came back `outline: <ring/50> auto 1px` with `box-shadow: none`, against `outline: none` plus
+// `box-shadow: rgb(246, 247, 249) 0 0 0 1px` on the designed ones -- two focus languages, and the
+// undesigned one covered the primary navigation surface and every block on the canvas.
+test("focus is drawn by one rule, and that rule sets a style and a width", () => {
+  const focusRule = /:focus-visible\s*\{([^}]*)\}/.exec(css)?.[1] ?? "";
+
+  expect(focusRule).toMatch(/outline:\s*1px\s+solid\s+var\(--color-ring\)/);
+});
+
+// The token file declared a 56/44/32/22/18 type scale, four letter-spacings and four line-heights
+// that nothing outside this file referenced: the app's real scale is Tailwind's own, so a
+// contributor reaching for --t-h2 got a number the product does not use. Either wire it or delete it.
+test("every type token globals.css declares is one the app uses", () => {
+  const declared = [...css.matchAll(/^\s*(--(?:t|ls|lh)-[a-z0-9-]+):/gm)].map((match) => match[1]);
+  const sources = sourceFiles()
+    .map((file) => readFileSync(file, "utf8"))
+    .join("\n");
+
+  const unused = declared.filter(
+    (token) => !css.includes(`var(${token})`) && !sources.includes(token),
+  );
+
+  expect(unused).toEqual([]);
+});
+
 // A teaching tool has to show code the learner can retype. JetBrains Mono ships programming
 // ligatures on by default, so `->` rendered as a single arrow glyph and `!=` as a struck equals --
 // verified on the seeded catalog study, whose code block printed "observe → predict → check".

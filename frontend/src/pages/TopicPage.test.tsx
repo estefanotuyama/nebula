@@ -73,6 +73,8 @@ test("shows progress math and the continue button, and routes rows by started st
 
   expect(await screen.findByText("1 of 2 covered")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Continue: Application" })).toBeInTheDocument();
+  // Same face, same size, one optical treatment: see App.test.tsx.
+  expect(screen.getByRole("heading", { name: "Databases" })).toHaveClass("serif", "tracking-tight");
 
   fireEvent.click(screen.getByRole("button", { name: "Open study Foundation" }));
   expect(window.location.pathname).toBe("/studies/study-1");

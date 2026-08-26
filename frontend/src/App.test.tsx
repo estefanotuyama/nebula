@@ -110,7 +110,13 @@ test("creates a study from Home and opens the bootstrap shell", async () => {
   window.history.replaceState(null, "", "/");
   render(<App />);
 
-  expect(screen.getByRole("heading", { name: "What would you like to learn?" })).toBeInTheDocument();
+  // One page-title treatment: the app's serif voice at display size is optically corrected wherever
+  // it appears. The canvas headings have carried tracking-tight since they shipped and the page
+  // titles in the same face at 32-36px were left at letter-spacing: normal.
+  expect(screen.getByRole("heading", { name: "What would you like to learn?" })).toHaveClass(
+    "serif",
+    "tracking-tight",
+  );
   expect(await screen.findByText("Databases")).toBeInTheDocument();
 
   fireEvent.change(screen.getByRole("textbox", { name: "Ask a question or name a topic" }), {

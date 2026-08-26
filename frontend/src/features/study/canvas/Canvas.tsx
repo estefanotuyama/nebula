@@ -1,6 +1,8 @@
 import { motion } from "framer-motion";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
+import { cn } from "@/lib/utils";
+
 import { BlockRenderer } from "./BlockRenderer";
 import { blockProvenance } from "../provenance";
 import type {
@@ -34,6 +36,31 @@ const FULL_BLEED_TYPES = new Set([
   "timeline",
 ]);
 
+// The measure above is a rule about the horizontal axis; this is the vertical one, and until now
+// there was none. A flat 24px ran between every pair of blocks, so one value was the paragraph gap,
+// the section gap and the heading gap at once — while a paragraph's own leading is 29.25px, which
+// left the largest type in the product separated from the section it opens by *less* air than sits
+// between two lines of prose. Canvas markdown is inline-only, so every text block is exactly one
+// paragraph and there is nowhere else for the distinction to live.
+//
+// Three values on a 1:2:4 ratio, and one rule picks between them: the space above a block says what
+// that block belongs to.
+const SIBLING_GAP = "mt-6"; // 24px — two blocks in the same passage; the gap that already read right
+const SECTION_GAP = "mt-12"; // 48px — a heading opens a section: twice the sibling gap, clear of the leading
+const HEADING_GAP = "mt-3"; // 12px — the block a heading names, bound as tightly as a card's own parts
+
+function gapAbove(block: CanvasBlock, previous: CanvasBlock | undefined): string | undefined {
+  if (previous === undefined) {
+    return undefined;
+  }
+  // A heading binds down to whatever follows it, another heading included: an h2 under an h1 is that
+  // section's first part, not a second section opening 12px after the first.
+  if (previous.type === "heading") {
+    return HEADING_GAP;
+  }
+  return block.type === "heading" ? SECTION_GAP : SIBLING_GAP;
+}
+
 type CanvasProps = {
   blocks: CanvasBlock[];
   interactions: InteractionProjection[];
@@ -65,15 +92,15 @@ export function Canvas({
     //
     // The left padding is the block gutter: BlockRenderer hangs each block's actions 36px into it,
     // and the canvas pane clips horizontal overflow, so it never drops below that.
-    <section
-      aria-label="Lesson canvas"
-      className="space-y-6 py-8 pl-10 pr-6 wrap-anywhere lg:pr-10"
-    >
-      {blocks.map((block) => {
+    <section aria-label="Lesson canvas" className="py-8 pl-10 pr-6 wrap-anywhere lg:pr-10">
+      {blocks.map((block, index) => {
         const revisionKey = `${block.id}-${block.revision}`;
         return (
           <motion.div
-            className={FULL_BLEED_TYPES.has(block.type) ? undefined : PROSE_MEASURE}
+            className={cn(
+              gapAbove(block, blocks[index - 1]),
+              FULL_BLEED_TYPES.has(block.type) ? undefined : PROSE_MEASURE,
+            )}
             layout="position"
             key={block.id}
             transition={{ duration: 0.24, ease: "easeOut" }}

@@ -35,7 +35,7 @@ export function HomePage() {
   return (
     <main aria-label="Nebula" className="min-h-full px-6 text-fg">
       <div className="mx-auto flex min-h-dvh max-w-xl flex-col justify-center pb-[10dvh]">
-        <h1 className="serif text-center text-[2rem] leading-tight sm:text-4xl">
+        <h1 className="serif text-center text-[2rem] leading-tight tracking-tight sm:text-4xl">
           What would you like to learn?
         </h1>
         <div className="mt-6">

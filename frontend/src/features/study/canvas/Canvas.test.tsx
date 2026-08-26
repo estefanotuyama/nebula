@@ -6,7 +6,7 @@ import type { CanvasBlock } from "../types";
 
 MotionGlobalConfig.skipAnimations = true;
 
-function textBlock(): CanvasBlock {
+function textBlock(overrides: Partial<CanvasBlock> = {}): CanvasBlock {
   return {
     id: "block-1",
     position: 0,
@@ -15,6 +15,21 @@ function textBlock(): CanvasBlock {
     status: "active",
     semantic_label: "Text",
     payload: { content: "A streamed explanation.", style: "lead" },
+    source_refs: [],
+    degraded_from: null,
+    ...overrides,
+  };
+}
+
+function headingBlock(): CanvasBlock {
+  return {
+    id: "block-3",
+    position: 2,
+    type: "heading",
+    revision: 1,
+    status: "active",
+    semantic_label: "Heading",
+    payload: { text: "A clear starting point", level: 1 },
     source_refs: [],
     degraded_from: null,
   };
@@ -111,4 +126,24 @@ test("prose carries a bounded measure and a table keeps the pane", () => {
 
   expect(blockShell("A streamed explanation.")).toHaveClass("mx-auto", "w-full", "max-w-lg");
   expect(blockShell("Mutex")).not.toHaveClass("max-w-lg");
+});
+
+// All 45 gaps in the catalog study measured exactly 24px, so one value was the paragraph gap, the
+// section gap and the heading gap at once -- while a paragraph's own leading is 29.25px, which left
+// the largest type in the product separated from the section it opens by less air than sits between
+// two lines of prose. The space above a block now says what that block belongs to.
+test("the space above a block says what that block belongs to", () => {
+  render(
+    canvas([
+      textBlock(),
+      headingBlock(),
+      textBlock({ id: "block-4", payload: { content: "What the heading names.", style: "body" } }),
+      tableBlock(),
+    ]),
+  );
+
+  expect(blockShell("A streamed explanation.").className).not.toMatch(/\bmt-/);
+  expect(blockShell("A clear starting point")).toHaveClass("mt-12");
+  expect(blockShell("What the heading names.")).toHaveClass("mt-3");
+  expect(blockShell("Mutex")).toHaveClass("mt-6");
 });

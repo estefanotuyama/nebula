@@ -3,8 +3,6 @@
 @import "@fontsource/newsreader/400.css";
 @import "@fontsource/newsreader/500.css";
 
-@custom-variant dark (&:is(.dark *));
-
 /* ════════════════════════════════════════════════════════════════════════
    NEBULA v4 — "Flat Black" reskin
    ────────────────────────────────────────────────────────────────────────
@@ -127,16 +125,10 @@
   --color-nebula-slate: var(--fg-muted);
   --color-nebula-slate-bg: var(--edge-faint);
 
-  /* Animations — nebStar and nebDrift tokens are now UNUSED (atmosphere removed).
-     Safe to leave; can be deleted along with their keyframes below. */
   --animate-thinking-dot-pulse: thinking-dot-pulse 1.4s ease-in-out infinite;
   --animate-thinking-glow: thinking-glow 4s ease-in-out infinite;
   --animate-correct-pulse: correct-pulse 0.6s ease-out;
   --animate-code-shimmer: code-shimmer 1.2s ease-in-out;
-  --animate-neb-twinkle: nebStarTwinkle 18s ease-in-out infinite;
-  --animate-neb-drift-1: nebDrift1 90s ease-in-out infinite;
-  --animate-neb-drift-2: nebDrift2 110s ease-in-out infinite;
-  --animate-neb-drift-3: nebDrift3 130s ease-in-out infinite;
 
   /* Radii — v4 scale (tighter) */
   --radius-sm: var(--r-1);
@@ -157,12 +149,6 @@
   --surface:        #17171b;     /* cards */
   --surface-2:      #202024;     /* hover */
   --surface-3:      #28282e;     /* pressed / avatar */
-
-  /* Translucent fills — v3 leftover, largely unused in flat skin. Kept so any
-     stray reference still resolves. Prefer the solid --surface* above. */
-  --tint-light:     rgba(255, 255, 255, 0.03);
-  --tint-lighter:   rgba(255, 255, 255, 0.05);
-  --tint-lightest:  rgba(255, 255, 255, 0.08);
 
   /* === Edges — very subtle; used for dividers/inputs, NOT card outlines === */
   --edge-faint:     rgba(255, 255, 255, 0.05);
@@ -219,26 +205,9 @@
   --info:           #7aa5e0;        /* content-level info only; decoupled from chrome accent */
   --info-soft:      rgba(122, 165, 224, 0.14);
 
-  /* === Type scale — UNCHANGED === */
-  --t-display:      56px;
-  --t-h1:           44px;
-  --t-h2:           32px;
-  --t-h3:           22px;
-  --t-lead:         18px;
-  --t-body:         16px;
-  --t-small:        14px;
-  --t-tiny:         12px;
-  --t-mono:         10.5px;
-
-  --ls-display:    -0.028em;
-  --ls-h1:         -0.025em;
-  --ls-h2:         -0.020em;
-  --ls-eyebrow:     0.22em;
-
-  --lh-tight:       1.05;
-  --lh-snug:        1.2;
-  --lh-comfy:       1.55;
-  --lh-loose:       1.75;
+  /* No type scale here: the app's sizes are Tailwind's own and UX.md 1.2 is the scale that governs
+     them. A 56/44/32/22/18 ramp sat here unreferenced, a second answer beside the real one.
+     styles/tokens.test.ts fails on a --t-*, --ls-* or --lh-* token the app does not use. */
 
   /* === Radii — v4 tighter scale (was 6 / 10 / 14 / 20) === */
   --r-1: 5px;
@@ -404,17 +373,6 @@ html, body { background: var(--bg-deep); }
   50%      { opacity: 1; }
 }
 
-/* nebStarTwinkle / nebDrift{1,2,3}: UNUSED in v4 (atmosphere removed).
-   Kept for safety; delete together with the --animate-neb-* tokens above
-   once you confirm nothing references them. */
-@keyframes nebStarTwinkle {
-  0%, 100% { opacity: 0.35; }
-  50%      { opacity: 0.70; }
-}
-@keyframes nebDrift1 { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(40px, 30px); } }
-@keyframes nebDrift2 { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(-50px, -20px); } }
-@keyframes nebDrift3 { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(30px, -40px); } }
-
 .study-skeleton-pulse {
   height: 6rem;
   animation: neb-skeleton-pulse 2s ease-in-out infinite;
@@ -464,10 +422,18 @@ html, body { background: var(--bg-deep); }
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border;
   }
   body {
     @apply bg-background text-foreground font-sans;
+  }
+  /* UX.md 1.3: the app's one focus indicator, declared once. The `outline-ring/50` this replaces set
+     the outline's *colour* and never its style or width, so thirteen controls drew this ring
+     themselves and everything else -- every library row, every block's gutter action -- wore the
+     browser's. Geometry matches `ring-1 ring-ring` exactly, which is what those thirteen still use. */
+  :focus-visible {
+    outline: 1px solid var(--color-ring);
+    outline-offset: 0;
   }
   /* Tailwind v4's Preflight resets buttons to `cursor: default`, and this design leans on borderless
      text-buttons -- the provenance mark, the coverage caption, the breadcrumb -- where nothing else

@@ -66,7 +66,9 @@ export function TopicPage({ topicId }: TopicPageProps) {
       <div className="mx-auto max-w-5xl">
         <header className="flex flex-wrap items-start justify-between gap-5">
           <div className="min-w-0">
-            <h1 className="serif text-[2rem] leading-tight sm:text-[2.125rem]">{data.name}</h1>
+            <h1 className="serif text-[2rem] leading-tight tracking-tight sm:text-[2.125rem]">
+              {data.name}
+            </h1>
             <p className="mt-2 line-clamp-2 max-w-2xl text-fg-secondary">{data.goal}</p>
           </div>
           <div className="flex shrink-0 items-center gap-2">

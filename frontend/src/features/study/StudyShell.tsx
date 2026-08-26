@@ -94,7 +94,11 @@ export function StudyUnavailable() {
       <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-4 px-6 text-center">
         <FileQuestion aria-hidden="true" className="text-fg-muted" size={28} />
         <div className="space-y-1">
-          <h1 className="text-base font-medium text-fg">This study could not be opened</h1>
+          {/* This is the page's title, so it takes the treatment every page title takes: the app's
+              serif voice, optically corrected, at the bottom of UX.md 1.2's 30-36px band. The tier
+              it had was `text-base font-medium` -- the canvas's *sub-part* title, 16px system sans,
+              smaller than the 18px body text on the canvas. */}
+          <h1 className="serif text-3xl tracking-tight text-fg">This study could not be opened</h1>
           <p className="text-sm text-fg-muted">It may have been deleted.</p>
         </div>
         <button

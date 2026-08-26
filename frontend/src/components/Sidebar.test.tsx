@@ -344,3 +344,16 @@ test("the library search narrows topics as well as studies", async () => {
   fireEvent.change(search, { target: { value: "nothing like this" } });
   expect(screen.getByText("No topics match that search")).toBeInTheDocument();
 });
+
+// The rail is the library and its rows are 240px wide, so at six rows the seeded library read
+// "Canvas block catalog ..." six times over. The timestamp beside them tells the learner *which*
+// row, which is what it was added for; it cannot tell them *what* the row is called.
+test("a row hands back the title its width cuts off", async () => {
+  server.use(http.get("/library", () => HttpResponse.json(library)));
+  renderShell();
+
+  expect(await screen.findByRole("button", { name: /^Sorting basics/ })).toHaveAttribute(
+    "title",
+    "Sorting basics",
+  );
+});

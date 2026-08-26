@@ -270,6 +270,10 @@ function SidebarRow({
           onRename === undefined ? "pr-8" : "pr-14"
         } ${active ? "bg-surface-2 text-fg" : "text-fg-muted hover:bg-surface-2 hover:text-fg"}`}
         onClick={onOpen}
+        // The row is 240px wide and its titles are model-assigned, so six of them read "Canvas
+        // block catalog ..." in the seeded library. The stamp beside them tells the learner *which*
+        // row, which is what it was added for; it cannot tell them what the row is called.
+        title={label}
         type="button"
       >
         <span className="block truncate">{label}</span>
