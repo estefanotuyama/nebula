@@ -11,6 +11,7 @@ declare module "dagre" {
     setNode(id: string, dimensions: { height: number; width: number }): void;
     setEdge(source: string, target: string): void;
     node(id: string): NodePosition;
+    graph(): { height?: number; width?: number };
   }
 
   const dagre: {
