@@ -62,13 +62,17 @@ export function Sidebar({
     needle === ""
       ? allStudies
       : allStudies.filter((study) => study.title.toLowerCase().includes(needle));
-  // The field sits above both lists, so it narrows both: filtering one of them left every topic in
-  // place under a query that had visibly emptied Recents, with nothing saying why.
+  // The field sits above both lists, so it narrows both. Topics match name *and* goal: a model-
+  // assigned study title is not the words a learner typed when they named the topic.
   const allTopics = library?.topics ?? [];
   const topics =
     needle === ""
       ? allTopics
-      : allTopics.filter((topic) => topic.name.toLowerCase().includes(needle));
+      : allTopics.filter(
+          (topic) =>
+            topic.name.toLowerCase().includes(needle) ||
+            topic.goal.toLowerCase().includes(needle),
+        );
 
   return (
     <nav aria-label="Library" className="flex h-full w-60 shrink-0 flex-col border-r border-edge-faint bg-bg-elev p-3">
@@ -114,6 +118,29 @@ export function Sidebar({
       )}
 
       <div className="mt-5 min-h-0 flex-1 space-y-5 overflow-y-auto">
+        {allTopics.length === 0 ? null : (
+          <section>
+            {/* Topics lead. Recents stays every study, uncapped, below. */}
+            <SectionLabel>Topics</SectionLabel>
+            {topics.length === 0 ? (
+              <p className="mt-2 px-2 text-xs text-fg-faint">No topics match that search</p>
+            ) : (
+              <ul className="mt-1 space-y-0.5">
+                {topics.map((topic) => (
+                  <SidebarRow
+                    active={topic.id === activeTopicId}
+                    deleteLabel={`Delete topic ${topic.name}`}
+                    key={topic.id}
+                    label={topic.name}
+                    onDelete={() => onDelete({ kind: "topic", id: topic.id, label: topic.name })}
+                    onOpen={() => go(`/topics/${topic.id}`)}
+                  />
+                ))}
+              </ul>
+            )}
+          </section>
+        )}
+
         <section>
           <SectionLabel>Recents</SectionLabel>
           {/* Undefined is "nobody has read the library yet", which is not the same claim as "it is
@@ -147,28 +174,6 @@ export function Sidebar({
             </p>
           )}
         </section>
-
-        {allTopics.length === 0 ? null : (
-          <section>
-            <SectionLabel>Topics</SectionLabel>
-            {topics.length === 0 ? (
-              <p className="mt-2 px-2 text-xs text-fg-faint">No topics match that search</p>
-            ) : (
-              <ul className="mt-1 space-y-0.5">
-                {topics.map((topic) => (
-                  <SidebarRow
-                    active={topic.id === activeTopicId}
-                    deleteLabel={`Delete topic ${topic.name}`}
-                    key={topic.id}
-                    label={topic.name}
-                    onDelete={() => onDelete({ kind: "topic", id: topic.id, label: topic.name })}
-                    onOpen={() => go(`/topics/${topic.id}`)}
-                  />
-                ))}
-              </ul>
-            )}
-          </section>
-        )}
       </div>
     </nav>
   );
