@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { ArrowUp, Plus, Square, X, type LucideIcon } from "lucide-react";
 
+import { Button } from "@/components/ui/button";
+
 const ATTACH_ACCEPT =
   ".pdf,.pptx,application/pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation";
 const MAX_TEXTAREA_HEIGHT = 176;
@@ -191,16 +193,15 @@ export function Composer({
               <Square aria-hidden="true" className="fill-current" size={12} />
             </button>
           )}
-          <button
+          <Button
             aria-label="Send message"
-            className={`flex size-7 items-center justify-center rounded-md transition-colors ${
-              canSubmit ? "bg-fg text-bg-deep" : "bg-surface-3 text-fg-faint"
-            } ${busy ? "animate-pulse" : ""} disabled:cursor-not-allowed`}
+            busy={busy}
             disabled={!canSubmit}
+            size="icon"
             type="submit"
           >
             <ArrowUp aria-hidden="true" size={16} />
-          </button>
+          </Button>
         </div>
       </div>
       {error === null ? null : (
