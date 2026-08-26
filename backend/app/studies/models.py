@@ -45,10 +45,10 @@ class Study(UUIDPrimaryKeyMixin, CreatedAtMixin, UpdatedAtMixin, Base):
             postgresql_where=text("client_request_id IS NOT NULL"),
         ),
         Index(
-            "ix_studies_user_id_last_activity_at_standalone",
+            "ix_studies_user_id_last_activity_at",
             "user_id",
             text("last_activity_at DESC"),
-            postgresql_where=text("topic_id IS NULL AND deleted_at IS NULL"),
+            postgresql_where=text("deleted_at IS NULL"),
         ),
         Index(
             "ix_studies_topic_id_last_activity_at",

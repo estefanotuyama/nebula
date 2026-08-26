@@ -19,9 +19,12 @@ async def get_library(*, session: AsyncSession, user_id: UUID) -> LibraryRespons
     study_rows = (
         await session.scalars(
             select(Study)
+            # Every study the learner owns, topic-assigned included. Filtering to topic_id IS NULL
+            # meant accepting a plan silently removed a study from the library, because adoption
+            # reparents it (plans/service.py) -- so the list hid the studies the learner was most
+            # actively working through.
             .where(
                 Study.user_id == user_id,
-                Study.topic_id.is_(None),
                 Study.deleted_at.is_(None),
             )
             .order_by(Study.last_activity_at.desc(), Study.id)

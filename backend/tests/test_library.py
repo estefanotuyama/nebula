@@ -10,7 +10,7 @@ from app.studies.models import Study
 from app.topics.models import Topic
 
 
-async def test_library_returns_active_topics_and_standalone_studies_by_recency(
+async def test_library_returns_active_topics_and_every_live_study_by_recency(
     client: AsyncClient,
     db_session: AsyncSession,
 ) -> None:
@@ -62,14 +62,22 @@ async def test_library_returns_active_topics_and_standalone_studies_by_recency(
     )
     db_session.add_all([older_study, newer_study, topic_study, deleted_study])
     await db_session.flush()
+    # topic_study is listed, not filtered: adoption reparents a study (plans/service.py), so a
+    # library that omitted topic-owned rows made the study a learner had just accepted a plan for
+    # vanish from the rail. It ties with newer_study on last_activity_at, and the query breaks ties
+    # by id, so its position here is deterministic rather than incidental.
+    ordered_newest = sorted((newer_study, topic_study), key=lambda study: study.id)
     expected = LibraryResponse(
         topics=(LibraryTopicView(id=active_topic.id, name=active_topic.name, goal=active_topic.goal),),
         studies=(
-            LibraryStudyView(
-                id=newer_study.id,
-                title=newer_study.title,
-                language=newer_study.language,
-                last_activity_at=newer_study.last_activity_at,
+            *(
+                LibraryStudyView(
+                    id=study.id,
+                    title=study.title,
+                    language=study.language,
+                    last_activity_at=study.last_activity_at,
+                )
+                for study in ordered_newest
             ),
             LibraryStudyView(
                 id=older_study.id,
