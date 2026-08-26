@@ -105,8 +105,12 @@ export function ChatPanel({
     activeRunId !== null &&
     !state.messages.some((message) => message.role === "assistant" && message.run_id === activeRunId);
 
+  // min-w-0 on the section is load-bearing: as a flex item it defaults to min-width:auto and so
+  // refuses to shrink below its content's min-content width. A code block or table then blows it
+  // wider than the rail (measured 665px inside a 504px rail), every message's max-w-% resolves
+  // against that wrong width, and <main>'s overflow-hidden clips the result instead of scrolling.
   return (
-    <section aria-label="Tutor conversation" className="flex min-h-0 flex-1 flex-col bg-bg-elev">
+    <section aria-label="Tutor conversation" className="flex min-h-0 min-w-0 flex-1 flex-col bg-bg-elev">
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-6">
         {state.messages.map((message) =>
           message.role === "user" ? (

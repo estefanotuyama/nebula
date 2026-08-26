@@ -104,6 +104,15 @@ test("renders plain chat prose unchanged and keeps its paragraphs apart", () => 
   expect(first.parentElement).toHaveClass("space-y-3");
 });
 
+test("keeps the conversation column shrinkable so wide content cannot widen the rail", () => {
+  render(panel(streamState({ messages: [message("assistant", "```\nlong line of code that is wider than the rail\n```")] })));
+
+  // jsdom does no layout, so this asserts the mechanism rather than the pixels. Verified in a real
+  // browser at 1440x900: without min-w-0 the section rendered 665px inside a 504px rail and every
+  // message overflowed; with it the section matches the rail and the pre scrolls inside its own box.
+  expect(screen.getByRole("region", { name: "Tutor conversation" })).toHaveClass("min-w-0");
+});
+
 test("never loads a remote image from model-authored markdown", () => {
   const { container } = render(
     panel(
