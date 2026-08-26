@@ -90,6 +90,28 @@ test("confirming the dialog deletes and shows an undo toast that restores it", a
   await waitFor(() => expect(restored).toBe(true));
 });
 
+// useModalFocus restores focus to whatever opened the dialog, and for a delete that opener is the
+// row's own trash icon, which unmounts with the row: .focus() on a detached node is a no-op, so
+// focus landed on <body>. The only recovery is an 8s toast that is the last focusable in the
+// document -- 30+ tab stops away for the seeded library, inside eight seconds.
+test("deleting a study leaves focus on the undo that recovers it", async () => {
+  server.use(
+    http.get("/library", () => HttpResponse.json(library)),
+    http.delete("/studies/study-1", () => HttpResponse.json({ id: "study-1", deleted: true })),
+  );
+  renderShell();
+
+  await screen.findByText("Sorting basics");
+  const trash = screen.getByRole("button", { name: "Delete study Sorting basics" });
+  trash.focus();
+  fireEvent.click(trash);
+  const dialog = await screen.findByRole("dialog", { name: "Delete this study?" });
+  fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
+
+  const undo = await screen.findByRole("button", { name: "Undo" });
+  await waitFor(() => expect(undo).toHaveFocus());
+});
+
 test("Escape dismisses the delete confirmation without deleting", async () => {
   let deleted = false;
   server.use(
@@ -233,6 +255,32 @@ test("the search field narrows Recents and says when nothing matches", async () 
 
   fireEvent.change(search, { target: { value: "nothing like this" } });
   expect(screen.getByText("No studies match that search")).toBeInTheDocument();
+});
+
+// Titles are model-assigned and collide: the seeded library shows three rows literally called
+// "Untitled study" and three called "A clear starting point", two of them nine minutes apart. Sort
+// order encodes recency only relatively, and a title filter cannot separate identical titles.
+test("Recents tells same-titled studies apart by when each was last active", async () => {
+  const minutesAgo = (minutes: number) =>
+    new Date(Date.now() - minutes * 60_000).toISOString();
+  server.use(
+    http.get("/library", () =>
+      HttpResponse.json({
+        topics: [],
+        studies: [
+          { id: "a", title: "Untitled study", language: "en", last_activity_at: minutesAgo(9) },
+          { id: "b", title: "Untitled study", language: "en", last_activity_at: minutesAgo(200) },
+          { id: "c", title: "Untitled study", language: "en", last_activity_at: minutesAgo(2 * 1_440) },
+        ],
+      }),
+    ),
+  );
+  renderShell();
+
+  expect(await screen.findAllByText("Untitled study")).toHaveLength(3);
+  expect(screen.getByRole("button", { name: "Untitled study 9m" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Untitled study 3h" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Untitled study 2d" })).toBeInTheDocument();
 });
 
 test("a study can be renamed from the row it lives on, and Escape abandons it", async () => {

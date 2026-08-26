@@ -5,7 +5,9 @@ import { Composer, type ComposerChip } from "@/components/Composer";
 import { ChatMarkdown } from "@/components/Markdown";
 import { attachStudySource, cancelRun } from "@/lib/api";
 import type { StudyStreamState } from "@/lib/stream/state";
+import { useFollowLatest } from "@/lib/useFollowLatest";
 
+import { JumpToLatest } from "./JumpToLatest";
 import { RunTrace } from "./RunTrace";
 import type {
   ActionChipView,
@@ -52,6 +54,10 @@ export function ChatPanel({
   const [stopError, setStopError] = useState<string | null>(null);
   const runClock = useRunClocks();
   const activeRunId = state.active_run?.id ?? null;
+  const transcriptRef = useRef<HTMLDivElement>(null);
+  // The rail is a transcript, so it follows -- but only from its own bottom edge, and it hands the
+  // trip back rather than taking it for anyone who scrolled up to reread.
+  const follow = useFollowLatest(transcriptRef, true);
 
   const attach = async (file: File) => {
     setAttachError(null);
@@ -139,64 +145,71 @@ export function ChatPanel({
   // against that wrong width, and <main>'s overflow-hidden clips the result instead of scrolling.
   return (
     <section aria-label="Tutor conversation" className="flex min-h-0 min-w-0 flex-1 flex-col bg-bg-elev">
-      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-6">
-        {!railEmpty ? null : (
-          <p className="text-sm text-fg-muted">Your conversation with the tutor appears here.</p>
-        )}
-        {state.messages.map((message) =>
-          message.role === "user" ? (
-            // w-fit, because max-width caps a bubble but cannot shrink one: a block-level article
-            // drew a 394px slab around the 35px of ink in "hello".
-            <article
-              className="ml-auto w-fit max-w-[85%] rounded-xl bg-surface-2 px-4 py-2.5 text-fg"
-              key={message.id}
+      <div className="relative flex min-h-0 flex-1 flex-col">
+        <div
+          className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-6"
+          onScroll={follow.onScroll}
+          ref={transcriptRef}
+        >
+          {!railEmpty ? null : (
+            <p className="text-sm text-fg-muted">Your conversation with the tutor appears here.</p>
+          )}
+          {state.messages.map((message) =>
+            message.role === "user" ? (
+              // w-fit, because max-width caps a bubble but cannot shrink one: a block-level article
+              // drew a 394px slab around the 35px of ink in "hello".
+              <article
+                className="ml-auto w-fit max-w-[85%] rounded-xl bg-surface-2 px-4 py-2.5 text-fg"
+                key={message.id}
+              >
+                <ChatMarkdown>{message.content}</ChatMarkdown>
+              </article>
+            ) : (
+              <TutorTurn
+                key={message.id}
+                clock={runClock.finish(message.run_id)}
+                content={message.content}
+                steps={activityForRun(state.tool_activity, message.run_id)}
+              />
+            ),
+          )}
+          {!showActiveTurn ? null : (
+            <div className="max-w-[92%] space-y-2 text-fg-secondary">
+              <RunTrace
+                endedMs={activeClock?.ended ?? null}
+                failure={null}
+                phase={activePhase}
+                startedMs={activeClock?.started ?? null}
+                steps={activeSteps}
+              />
+              {partialText === "" ? null : (
+                <ChatMarkdown>{partialText}</ChatMarkdown>
+              )}
+            </div>
+          )}
+          {state.run_error === null ? null : (
+            <div className="max-w-[92%]">
+              <RunTrace
+                endedMs={failedClock?.ended ?? null}
+                failure={state.run_error}
+                phase={null}
+                startedMs={failedClock?.started ?? null}
+                steps={activityForRun(state.tool_activity, state.run_error.run_id)}
+              />
+            </div>
+          )}
+          {state.action_chips.map((chip) => (
+            <button
+              className="rounded-lg border border-edge bg-surface px-3 py-2 text-sm text-fg transition-colors hover:bg-surface-2"
+              key={`${chip.kind}-${chip.target_id}`}
+              onClick={() => void onActionChip(chip)}
+              type="button"
             >
-              <ChatMarkdown>{message.content}</ChatMarkdown>
-            </article>
-          ) : (
-            <TutorTurn
-              key={message.id}
-              clock={runClock.finish(message.run_id)}
-              content={message.content}
-              steps={activityForRun(state.tool_activity, message.run_id)}
-            />
-          ),
-        )}
-        {!showActiveTurn ? null : (
-          <div className="max-w-[92%] space-y-2 text-fg-secondary">
-            <RunTrace
-              endedMs={activeClock?.ended ?? null}
-              failure={null}
-              phase={activePhase}
-              startedMs={activeClock?.started ?? null}
-              steps={activeSteps}
-            />
-            {partialText === "" ? null : (
-              <ChatMarkdown>{partialText}</ChatMarkdown>
-            )}
-          </div>
-        )}
-        {state.run_error === null ? null : (
-          <div className="max-w-[92%]">
-            <RunTrace
-              endedMs={failedClock?.ended ?? null}
-              failure={state.run_error}
-              phase={null}
-              startedMs={failedClock?.started ?? null}
-              steps={activityForRun(state.tool_activity, state.run_error.run_id)}
-            />
-          </div>
-        )}
-        {state.action_chips.map((chip) => (
-          <button
-            className="rounded-lg border border-edge bg-surface px-3 py-2 text-sm text-fg transition-colors hover:bg-surface-2"
-            key={`${chip.kind}-${chip.target_id}`}
-            onClick={() => void onActionChip(chip)}
-            type="button"
-          >
-            {chip.label}
-          </button>
-        ))}
+              {chip.label}
+            </button>
+          ))}
+        </div>
+        <JumpToLatest onClick={follow.jumpToLatest} show={follow.hasNewBelow} />
       </div>
       <div className="p-3">
         <Composer

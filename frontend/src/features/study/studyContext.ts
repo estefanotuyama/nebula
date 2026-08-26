@@ -19,6 +19,7 @@ export type StudyContextValue = {
   resyncError: string | null;
   pinnedBlock: CanvasBlock | null;
   memoryUndo: MemoryUndoToast | null;
+  dismissMemoryUndo: () => void;
   compactionNotice: string | null;
   dismissCompactionNotice: () => void;
   pinBlock: (blockId: string) => void;

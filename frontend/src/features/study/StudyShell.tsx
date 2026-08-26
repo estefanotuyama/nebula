@@ -10,9 +10,11 @@ import { List, PanelLeft, X } from "lucide-react";
 import { useAppShell } from "@/components/appShellContext";
 import { startTopicLesson } from "@/lib/api";
 import { navigate } from "@/lib/navigation";
+import { useFollowLatest } from "@/lib/useFollowLatest";
 
 import { Canvas } from "./canvas/Canvas";
 import { ChatPanel } from "./ChatPanel";
+import { JumpToLatest } from "./JumpToLatest";
 import { citedSourceCount } from "./provenance";
 import { useStudy } from "./studyContext";
 import { TopicStrip } from "./TopicStrip";
@@ -78,6 +80,7 @@ export function StudyShell() {
     pinBlock,
     clearPinnedBlock,
     memoryUndo,
+    dismissMemoryUndo,
     compactionNotice,
     dismissCompactionNotice,
     sendMessage,
@@ -91,7 +94,12 @@ export function StudyShell() {
   const [isResizing, setIsResizing] = useState(false);
   const [railWidth, setRailWidth] = useState(readStoredRailWidth);
   const layoutRef = useRef<HTMLDivElement>(null);
+  const canvasRef = useRef<HTMLDivElement>(null);
   const resizeCleanupRef = useRef<(() => void) | null>(null);
+  // The canvas does not follow: a lesson is a document, and moving one under its reader mid-sentence
+  // is worse than the growth it would be chasing. It still owes an answer for that growth, which is
+  // the same control the rail hands back -- offered, never taken.
+  const canvasFollow = useFollowLatest(canvasRef, false);
 
   const acceptVisiblePlan = async (planId: string, version: number) => {
     const receipt = await acceptPlan(planId, version);
@@ -117,6 +125,16 @@ export function StudyShell() {
     const timer = window.setTimeout(dismissCompactionNotice, 6_000);
     return () => window.clearTimeout(timer);
   }, [compactionNotice, dismissCompactionNotice]);
+
+  // 8s, the same as the delete undo toast this one copies: both are an undo offer, and both stop
+  // being one long before the learner stops reading past them.
+  useEffect(() => {
+    if (memoryUndo === null) {
+      return;
+    }
+    const timer = window.setTimeout(dismissMemoryUndo, 8_000);
+    return () => window.clearTimeout(timer);
+  }, [memoryUndo, dismissMemoryUndo]);
 
   useEffect(
     () => () => {
@@ -212,24 +230,31 @@ export function StudyShell() {
             }`}
           />
         </div>
-        <div className="min-h-0 min-w-0 flex-1 overflow-y-auto bg-bg">
-          {state.blocks.length === 0 ? (
-            <CanvasEmptyState
-              conversationStarted={state.messages.length > 0}
-              parsingSource={parsingSource}
-              runActive={state.active_run !== null}
-            />
-          ) : (
-            <Canvas
-              blocks={state.blocks}
-              interactions={state.interactions}
-              onAcceptPlan={acceptVisiblePlan}
-              onPinBlock={pinBlock}
-              onSubmitInteraction={submitInteraction}
-              showProvenance={lensOn}
-              sources={state.sources}
-            />
-          )}
+        <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+          <div
+            className="min-h-0 flex-1 overflow-y-auto bg-bg"
+            onScroll={canvasFollow.onScroll}
+            ref={canvasRef}
+          >
+            {state.blocks.length === 0 ? (
+              <CanvasEmptyState
+                conversationStarted={state.messages.length > 0}
+                parsingSource={parsingSource}
+                runActive={state.active_run !== null}
+              />
+            ) : (
+              <Canvas
+                blocks={state.blocks}
+                interactions={state.interactions}
+                onAcceptPlan={acceptVisiblePlan}
+                onPinBlock={pinBlock}
+                onSubmitInteraction={submitInteraction}
+                showProvenance={lensOn}
+                sources={state.sources}
+              />
+            )}
+          </div>
+          <JumpToLatest onClick={canvasFollow.jumpToLatest} show={canvasFollow.hasNewBelow} />
         </div>
       </div>
 
@@ -254,6 +279,14 @@ export function StudyShell() {
             type="button"
           >
             Undo
+          </button>
+          <button
+            aria-label="Dismiss memory update"
+            className="flex size-6 shrink-0 items-center justify-center rounded-md text-fg-muted hover:text-fg"
+            onClick={dismissMemoryUndo}
+            type="button"
+          >
+            <X aria-hidden="true" size={14} />
           </button>
         </aside>
       )}

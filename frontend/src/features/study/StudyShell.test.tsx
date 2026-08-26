@@ -1,8 +1,9 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { http, HttpResponse } from "msw";
 
 import { server } from "@/test/server";
+import { stubScroller } from "@/test/scroll";
 import type { StudyStreamState } from "@/lib/stream/state";
 
 import { StudyShell } from "./StudyShell";
@@ -97,20 +98,22 @@ function analogyBlock(): CanvasBlock {
   };
 }
 
-function shell(state: StudyStreamState, compactionNotice: string | null = null) {
+function shell(state: StudyStreamState, overrides: Partial<StudyContextValue> = {}) {
   const value: StudyContextValue = {
     state,
     resyncError: null,
     pinnedBlock: null,
     memoryUndo: null,
-    compactionNotice,
+    compactionNotice: null,
     dismissCompactionNotice: () => undefined,
+    dismissMemoryUndo: () => undefined,
     pinBlock: () => undefined,
     clearPinnedBlock: () => undefined,
     sendMessage: () => Promise.resolve(),
     submitInteraction: () => Promise.resolve(),
     acceptPlan: () => Promise.reject(new Error("unused in layout tests")),
     undoMemory: () => Promise.resolve(),
+    ...overrides,
   };
   return (
     <QueryClientProvider client={new QueryClient()}>
@@ -141,6 +144,14 @@ function stubSplitWidth(width: number): void {
 
 function pointerAt(type: string, clientX: number): MouseEvent {
   return new MouseEvent(type, { bubbles: true, clientX });
+}
+
+function canvasScroller(): HTMLElement {
+  const pane = screen.getByRole("region", { name: "Lesson canvas" }).parentElement;
+  if (!(pane instanceof HTMLElement)) {
+    throw new Error("canvas scroll pane missing");
+  }
+  return pane;
 }
 
 test("renders the split layout with the chat rail left of the canvas", () => {
@@ -329,10 +340,80 @@ test("binds restored tool activity to its assistant turn", () => {
 });
 
 test("renders the compaction notice when the study has been condensed", () => {
-  render(shell(streamState([textBlock()]), "Condensed the earlier conversation. The full transcript is untouched."));
+  render(
+    shell(streamState([textBlock()]), {
+      compactionNotice: "Condensed the earlier conversation. The full transcript is untouched.",
+    }),
+  );
   expect(
     screen.getByText("Condensed the earlier conversation. The full transcript is untouched."),
   ).toBeInTheDocument();
+});
+
+// Measured in a browser at 1280x800 before the fix, on a canvas nine screens tall pinned at its
+// exact maximum scroll: one turn took its scrollHeight 6851 -> 7448 while scrollTop stayed at
+// 6098.5, so 597px of new lesson landed below the fold with nothing on screen saying so.
+test("the canvas never moves under its reader, and says when the lesson grew past the fold", () => {
+  const { rerender } = render(shell(streamState([textBlock()])));
+  const canvas = stubScroller(canvasScroller(), 750, 6851);
+  rerender(shell(streamState([textBlock()])));
+  expect(screen.queryByRole("button", { name: "Jump to latest" })).not.toBeInTheDocument();
+
+  canvas.height = 7448;
+  rerender(shell(streamState([textBlock(), groundedBlock()])));
+
+  // A lesson is a document, so it is never yanked -- not even from its own bottom edge.
+  expect(canvas.top).toBe(0);
+  expect(screen.getByRole("button", { name: "Jump to latest" })).toBeInTheDocument();
+});
+
+test("the canvas control takes the learner to the new blocks and then stops offering", () => {
+  const { rerender } = render(shell(streamState([textBlock()])));
+  const canvas = stubScroller(canvasScroller(), 750, 6851);
+  rerender(shell(streamState([textBlock()])));
+  canvas.height = 7448;
+  rerender(shell(streamState([textBlock(), groundedBlock()])));
+
+  fireEvent.click(screen.getByRole("button", { name: "Jump to latest" }));
+
+  expect(canvas.top).toBe(6698);
+  expect(screen.queryByRole("button", { name: "Jump to latest" })).not.toBeInTheDocument();
+});
+
+// Its two siblings in this file get this right: the delete toast lapses at 8s and the compaction
+// notice at 6s with an x as well. This one was cleared only by the undo handler, so a learner who
+// did not want to undo watched it sit over the canvas through two further complete turns.
+test("the memory toast can be dismissed", () => {
+  const dismiss = vi.fn();
+  render(
+    shell(streamState([textBlock()]), {
+      memoryUndo: { eventId: 7, observation: "Prefers worked examples" },
+      dismissMemoryUndo: dismiss,
+    }),
+  );
+
+  fireEvent.click(screen.getByRole("button", { name: "Dismiss memory update" }));
+
+  expect(dismiss).toHaveBeenCalled();
+});
+
+test("the memory toast also lapses on its own, like the undo toast it copies", () => {
+  vi.useFakeTimers();
+  try {
+    const dismiss = vi.fn();
+    render(
+      shell(streamState([textBlock()]), {
+        memoryUndo: { eventId: 7, observation: "Prefers worked examples" },
+        dismissMemoryUndo: dismiss,
+      }),
+    );
+
+    act(() => vi.advanceTimersByTime(8_000));
+
+    expect(dismiss).toHaveBeenCalled();
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 test("hides the coverage caption when the topic has no plan items", () => {

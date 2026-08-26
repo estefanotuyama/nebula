@@ -28,6 +28,7 @@ export function AppShell({ route, children }: { route: AppRoute; children: React
   const [overlayOpen, setOverlayOpen] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<DeleteTarget | null>(null);
   const [removed, setRemoved] = useState<DeleteTarget | null>(null);
+  const [undoHeld, setUndoHeld] = useState(false);
   const overlayRef = useRef<HTMLDivElement>(null);
   const queryClient = useQueryClient();
 
@@ -72,6 +73,7 @@ export function AppShell({ route, children }: { route: AppRoute; children: React
     async (target: DeleteTarget) => {
       await (target.kind === "study" ? deleteStudy(target.id) : deleteTopic(target.id));
       await refreshLibrary();
+      setUndoHeld(false);
       setRemoved(target);
     },
     [refreshLibrary],
@@ -102,13 +104,15 @@ export function AppShell({ route, children }: { route: AppRoute; children: React
     setRemoved(null);
   }, [removed, refreshLibrary]);
 
+  // The toast takes focus (below), so it must not expire under the learner who is standing on it:
+  // that would drop focus on <body> eight seconds after the delete instead of immediately.
   useEffect(() => {
-    if (removed === null) {
+    if (removed === null || undoHeld) {
       return;
     }
     const timer = window.setTimeout(() => setRemoved(null), 8_000);
     return () => window.clearTimeout(timer);
-  }, [removed]);
+  }, [removed, undoHeld]);
 
   const contextValue = useMemo<AppShellContextValue>(
     () => ({ openSidebar: () => setOverlayOpen(true) }),
@@ -188,10 +192,17 @@ export function AppShell({ route, children }: { route: AppRoute; children: React
         <aside
           aria-live="polite"
           className="fixed bottom-4 right-4 z-50 flex max-w-sm items-center gap-3 rounded-lg border border-edge bg-surface-2 px-4 py-3 text-sm text-fg shadow-lg"
+          onBlur={() => setUndoHeld(false)}
+          onFocus={() => setUndoHeld(true)}
         >
           <span className="line-clamp-2">Deleted {removed.label}</span>
+          {/* The dialog's opener was the row's own trash icon, which left with the row, so the
+              overlay had nothing to hand focus back to. This is where it belongs anyway: delete is
+              the one irreversible thing in the product and this is its only recovery, and it was
+              the last focusable in the document -- 30+ tab stops away, inside eight seconds. */}
           <button
-            className="font-medium text-fg-muted underline-offset-2 hover:text-fg hover:underline"
+            autoFocus
+            className="font-medium text-fg-muted underline-offset-2 hover:text-fg hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
             onClick={() => void undoRemove()}
             type="button"
           >

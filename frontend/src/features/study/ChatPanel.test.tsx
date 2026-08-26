@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 
 import { server } from "@/test/server";
+import { stubScroller } from "@/test/scroll";
 
 import type { StudyStreamState } from "@/lib/stream/state";
 
@@ -214,6 +215,65 @@ test("a short message's bubble hugs its text", () => {
 
   const bubble = screen.getByText("hello").closest("article");
   expect(bubble).toHaveClass("w-fit", "ml-auto", "max-w-[85%]");
+});
+
+function railScroller(): HTMLElement {
+  const scroller = screen
+    .getByRole("region", { name: "Tutor conversation" })
+    .querySelector<HTMLElement>(".overflow-y-auto");
+  if (scroller === null) {
+    throw new Error("chat rail scroll region missing");
+  }
+  return scroller;
+}
+
+const asked = streamState({ messages: [message("user", "Teach me locks")] });
+const answered = streamState({
+  messages: [message("user", "Teach me locks"), message("assistant", "A lock is a claim.")],
+});
+
+// The pane measures zero until the stub lands, so every one of these re-renders once with the
+// geometry in place: that render is the resting state a browser already has on its first paint.
+//
+// Measured in a browser at 1280x800 before the fix, with the rail pinned at its exact maximum
+// scroll: one turn took the rail's scrollHeight 673 -> 823 while scrollTop stayed at 30.5, so 150px
+// of the new turn sat below the fold and the only pixels that changed were the composer emptying.
+test("a turn that lands while the rail is at its bottom is followed there", () => {
+  const { rerender } = render(panel(asked));
+  const rail = stubScroller(railScroller(), 600, 900);
+  rerender(panel(asked));
+  expect(rail.top).toBe(300);
+
+  rail.height = 1400;
+  rerender(panel(answered));
+
+  expect(rail.top).toBe(800);
+  expect(screen.queryByRole("button", { name: "Jump to latest" })).not.toBeInTheDocument();
+});
+
+test("a learner who has scrolled up is not yanked, and is offered the trip back", () => {
+  const { rerender } = render(panel(asked));
+  const rail = stubScroller(railScroller(), 600, 900);
+  rerender(panel(asked));
+
+  rail.top = 0;
+  fireEvent.scroll(railScroller());
+  rail.height = 1400;
+  rerender(panel(answered));
+
+  expect(rail.top).toBe(0);
+  fireEvent.click(screen.getByRole("button", { name: "Jump to latest" }));
+
+  expect(rail.top).toBe(800);
+  expect(screen.queryByRole("button", { name: "Jump to latest" })).not.toBeInTheDocument();
+});
+
+test("the trip back is only offered while there is something below to reach", () => {
+  const { rerender } = render(panel(asked));
+  stubScroller(railScroller(), 600, 900);
+  rerender(panel(asked));
+
+  expect(screen.queryByRole("button", { name: "Jump to latest" })).not.toBeInTheDocument();
 });
 
 test("a running turn can be stopped, and the stop reaches the run's cancel endpoint", async () => {

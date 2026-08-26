@@ -122,6 +122,7 @@ export function Sidebar({
                   deleteLabel={`Delete study ${study.title}`}
                   key={study.id}
                   label={study.title}
+                  meta={lastActive(study.last_activity_at)}
                   onDelete={() => onDelete({ kind: "study", id: study.id, label: study.title })}
                   onOpen={() => go(`/studies/${study.id}`)}
                   onRename={(title) => rename(study.id, title)}
@@ -159,6 +160,28 @@ export function Sidebar({
   );
 }
 
+// Titles are model-assigned and collide: the seeded library shows three rows literally called
+// "Untitled study" and three called "A clear starting point", two of them nine minutes apart. Sort
+// order encodes recency only relatively and a title filter cannot separate identical titles, so the
+// row prints when it was last touched. Sub-day granularity is the load-bearing part -- a date alone
+// reads the same on every study opened today.
+function lastActive(iso: string): string {
+  const minutes = Math.floor((Date.now() - new Date(iso).getTime()) / 60_000);
+  if (minutes < 1) {
+    return "now";
+  }
+  if (minutes < 60) {
+    return `${minutes}m`;
+  }
+  if (minutes < 1_440) {
+    return `${Math.floor(minutes / 60)}h`;
+  }
+  if (minutes < 10_080) {
+    return `${Math.floor(minutes / 1_440)}d`;
+  }
+  return new Date(iso).toLocaleDateString();
+}
+
 function SectionLabel({ children }: { children: ReactNode }) {
   return (
     <p className="px-2 text-[11px] font-medium uppercase tracking-[0.14em] text-fg-faint">{children}</p>
@@ -169,6 +192,7 @@ type SidebarRowProps = {
   active: boolean;
   label: string;
   deleteLabel: string;
+  meta?: string;
   onOpen: () => void;
   onDelete: () => void;
   renameLabel?: string;
@@ -179,6 +203,7 @@ function SidebarRow({
   active,
   label,
   deleteLabel,
+  meta,
   onOpen,
   onDelete,
   renameLabel,
@@ -231,13 +256,22 @@ function SidebarRow({
   return (
     <li className="group relative">
       <button
-        className={`w-full truncate rounded-[7px] px-2 py-1.5 text-left text-[13px] transition-colors ${
+        className={`block w-full rounded-[7px] px-2 py-1.5 text-left text-[13px] transition-colors ${
           onRename === undefined ? "pr-8" : "pr-14"
         } ${active ? "bg-surface-2 text-fg" : "text-fg-muted hover:bg-surface-2 hover:text-fg"}`}
         onClick={onOpen}
         type="button"
       >
-        {label}
+        <span className="block truncate">{label}</span>
+        {/* Inside the button, so it names the row for a screen reader too: three rows all called
+            "Untitled study" are three identical accessible names otherwise. It sits in the padding
+            the hover actions already reserve and yields it to them, so the title keeps its width
+            and §2.1's single-line row survives. */}
+        {meta === undefined ? null : (
+          <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[11px] text-fg-faint transition-opacity group-hover:opacity-0 group-focus-within:opacity-0">
+            {meta}
+          </span>
+        )}
       </button>
       {onRename === undefined || renameLabel === undefined ? null : (
         <RowAction label={renameLabel} onClick={() => setDraft(label)} right="right-7">

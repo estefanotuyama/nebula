@@ -43,7 +43,11 @@ export function useModalFocus(container: RefObject<HTMLElement | null>, open: bo
     document.addEventListener("keydown", onKeyDown);
     return () => {
       document.removeEventListener("keydown", onKeyDown);
-      if (opener instanceof HTMLElement) {
+      // An opener that unmounted with the thing it opened -- the delete confirmation's own trash
+      // icon leaves with its row -- cannot take focus back: .focus() on a detached node is a silent
+      // no-op that drops the learner on <body>. Restoring is the overlay's job only while the
+      // opener still exists; where it does not, the caller owes focus a destination of its own.
+      if (opener instanceof HTMLElement && opener.isConnected) {
         opener.focus();
       }
     };

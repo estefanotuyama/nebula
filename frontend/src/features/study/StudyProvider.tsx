@@ -151,6 +151,7 @@ export function StudyProvider({ initial, children }: StudyProviderProps) {
   );
 
   const dismissCompactionNotice = useCallback(() => setCompactionNotice(null), []);
+  const dismissMemoryUndo = useCallback(() => setMemoryUndo(null), []);
 
   const value = useMemo<StudyContextValue>(
     () => ({
@@ -158,6 +159,7 @@ export function StudyProvider({ initial, children }: StudyProviderProps) {
       resyncError,
       pinnedBlock,
       memoryUndo,
+      dismissMemoryUndo,
       compactionNotice,
       dismissCompactionNotice,
       pinBlock: setPinnedBlockId,
@@ -171,6 +173,7 @@ export function StudyProvider({ initial, children }: StudyProviderProps) {
       acceptPlan,
       compactionNotice,
       dismissCompactionNotice,
+      dismissMemoryUndo,
       memoryUndo,
       pinnedBlock,
       resyncError,
