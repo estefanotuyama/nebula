@@ -270,16 +270,17 @@ def rank_notes(
 ) -> tuple[LearnerNote, ...]:
     normalized = frozenset(key.casefold() for key in current_concept_keys)
 
-    def score(note: LearnerNote) -> tuple[int, int, int, float, str]:
+    def rank_key(note: LearnerNote) -> tuple[int, int, int, datetime]:
         return (
             int(note.concept_key.casefold() in normalized),
             int(note.kind in {"struggle", "misconception"}),
             int(note.kind == "preference"),
-            note.last_observed_at.timestamp(),
-            str(note.id),
+            note.last_observed_at,
         )
 
-    return tuple(sorted(notes, key=score, reverse=True))
+    # Spec §3 ranking stops at recency. UUID is last-resort ascending so it does not ride
+    # reverse=True and pick the winner when those keys collide.
+    return tuple(sorted(sorted(notes, key=lambda note: note.id), key=rank_key, reverse=True))
 
 
 def learner_note_view(note: LearnerNote) -> LearnerNoteView:
