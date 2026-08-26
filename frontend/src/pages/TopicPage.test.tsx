@@ -76,7 +76,7 @@ test("shows progress math and the continue button, and routes rows by started st
   // Same face, same size, one optical treatment: see App.test.tsx.
   expect(screen.getByRole("heading", { name: "Databases" })).toHaveClass("serif", "tracking-tight");
 
-  fireEvent.click(screen.getByRole("button", { name: "Open study Foundation" }));
+  fireEvent.click(screen.getByRole("button", { name: /Open study.*Foundation/ }));
   expect(window.location.pathname).toBe("/studies/study-1");
 });
 
@@ -96,7 +96,7 @@ test("an unstarted plan row starts a lesson", async () => {
   );
   renderTopic();
 
-  fireEvent.click(await screen.findByRole("button", { name: "Start lesson Application" }));
+  fireEvent.click(await screen.findByRole("button", { name: /Start lesson.*Application/ }));
   await waitFor(() => expect(window.location.pathname).toBe("/studies/study-9"));
 });
 

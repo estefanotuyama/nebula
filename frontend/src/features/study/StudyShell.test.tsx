@@ -463,7 +463,7 @@ test("coverage caption opens the plan flyout", async () => {
 
   fireEvent.click(screen.getByRole("button", { name: "0/2 covered" }));
   expect(await screen.findByRole("dialog", { name: "Topic plan" })).toBeInTheDocument();
-  expect(await screen.findByRole("button", { name: "Open study Foundation" })).toBeInTheDocument();
+  expect(await screen.findByRole("button", { name: /Open study.*Foundation/ })).toBeInTheDocument();
 });
 
 

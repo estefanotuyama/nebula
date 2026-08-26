@@ -80,7 +80,7 @@ test("an unstarted plan item is a live control that starts its lesson", async ()
   );
   renderFlyout();
 
-  const row = await screen.findByRole("button", { name: "Start lesson Snapshot isolation" });
+  const row = await screen.findByRole("button", { name: /Start lesson.*Snapshot isolation/ });
   expect(row).toBeEnabled();
 
   fireEvent.click(row);
@@ -93,7 +93,7 @@ test("every plan row is reachable from the keyboard", async () => {
   server.use(http.get("/topics/topic-1", () => HttpResponse.json(dashboard)));
   renderFlyout();
 
-  await screen.findByRole("button", { name: "Open study What a transaction promises" });
+  await screen.findByRole("button", { name: /Open study.*What a transaction promises/ });
   const rows = screen.getAllByRole("listitem").map((row) => row.querySelector("button"));
 
   expect(rows).toHaveLength(3);
@@ -109,7 +109,7 @@ test("a lesson that could not be started says so in the flyout", async () => {
   );
   renderFlyout();
 
-  fireEvent.click(await screen.findByRole("button", { name: "Start lesson Write skew" }));
+  fireEvent.click(await screen.findByRole("button", { name: /Start lesson.*Write skew/ }));
 
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "The lesson could not be started. Try again.",
@@ -127,4 +127,21 @@ test("the flyout marks where the learner is standing and never calls it next", a
   const here = await screen.findByText("You’re here");
   expect(here.closest("li")).toHaveTextContent("What a transaction promises");
   expect(screen.queryByText("Next")).not.toBeInTheDocument();
+});
+
+test("a plan row says its state and where the learner is, to a screen reader too", async () => {
+  server.use(http.get("/topics/topic-1", () => HttpResponse.json(dashboard)));
+  renderFlyout();
+
+  // aria-label on a button replaces everything inside it. The status glyph carries its own label and
+  // the tag was just added beside the title, and neither of them reached the accessible name.
+  const current = await screen.findByRole("button", { name: /What a transaction promises/ });
+  expect(current.getAttribute("aria-label")).toBeNull();
+  expect(current.textContent).toContain("You’re here");
+  expect(current).toHaveAccessibleName(/Covered/);
+  expect(current).toHaveAccessibleName(/You’re here/);
+
+  const other = screen.getByRole("button", { name: /Snapshot isolation/ });
+  expect(other).toHaveAccessibleName(/Not started/);
+  expect(other).toHaveAccessibleName(/Start lesson/);
 });

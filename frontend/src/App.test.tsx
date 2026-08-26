@@ -318,7 +318,7 @@ test("opens the plan flyout from the study top bar and survives reload", async (
   expect(await screen.findByRole("button", { name: "Start first lesson" })).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "0/2 covered" }));
   expect(await screen.findByRole("dialog", { name: "Topic plan" })).toBeInTheDocument();
-  expect(await screen.findByRole("button", { name: "Open study Foundation" })).toBeInTheDocument();
+  expect(await screen.findByRole("button", { name: /Open study.*Foundation/ })).toBeInTheDocument();
   firstRender.unmount();
 
   window.history.replaceState({ bootstrap: topicBootstrap }, "", "/studies/study-1");

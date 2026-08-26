@@ -98,9 +98,6 @@ export function TopicStrip({ topic, open, onClose }: TopicStripProps) {
                 return (
                   <li key={item.id}>
                     <button
-                      aria-label={
-                        studyId === null ? `Start lesson ${item.title}` : `Open study ${item.title}`
-                      }
                       className="group flex w-full items-center gap-3 py-3 text-left transition-colors disabled:cursor-default"
                       disabled={starting}
                       onClick={() =>
@@ -108,6 +105,10 @@ export function TopicStrip({ topic, open, onClose }: TopicStripProps) {
                       }
                       type="button"
                     >
+                      {/* The verb the row needs and the visible text does not carry. An aria-label
+                          would supply it by replacing everything else, including the state glyph's
+                          own label and the tag beside the title. */}
+                      <span className="sr-only">{studyId === null ? "Start lesson" : "Open study"}</span>
                       <PlanStatusIcon state={item.state} />
                       <span className="min-w-0 flex-1">
                         <span className="flex items-center gap-2">

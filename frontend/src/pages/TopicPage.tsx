@@ -186,12 +186,14 @@ function PlanRow({
   return (
     <li>
       <button
-        aria-label={item.study_id !== null ? `Open study ${item.title}` : `Start lesson ${item.title}`}
         className="group flex w-full items-center gap-3 py-3 text-left transition-colors"
         disabled={starting}
         onClick={onOpen}
         type="button"
       >
+        {/* Composed from the row's own contents rather than replaced by a label: the state glyph,
+            the Next tag and the objective all belong in the name, and an aria-label hid all three. */}
+        <span className="sr-only">{item.study_id !== null ? "Open study" : "Start lesson"}</span>
         <PlanStatusIcon state={item.state} />
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-2">
@@ -218,11 +220,11 @@ function StudyRow({ study }: { study: TopicStudy }) {
   return (
     <li>
       <button
-        aria-label={`Open study ${study.title}`}
         className="group flex w-full items-center gap-3 rounded-md px-1 py-3 text-left transition-colors hover:bg-surface-2"
         onClick={() => navigate(`/studies/${study.id}`)}
         type="button"
       >
+        <span className="sr-only">Open study</span>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm text-fg">{study.title}</span>
           <span className="mt-0.5 block text-xs text-fg-muted">
