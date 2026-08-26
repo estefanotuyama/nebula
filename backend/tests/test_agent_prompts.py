@@ -52,7 +52,7 @@ COMPACTOR_SECTIONS = tuple(section for section in REQUIRED_SECTIONS if section !
 
 def test_tutor_prompt_snapshot_and_structure() -> None:
     assert _digest(TUTOR_SYSTEM_PROMPT) == (
-        "4fa917cea7d49380768ad375c65ee57da7945371fbe8886f9c00aaeb75ee8572"
+        "580325c23e559c3168918fe2c6364437a8226a61e705b3506f516ae9114ac4a8"
     )
     # Raised from 2 000 by decisions 1-2 and the thread-summary evidence line, which bought the
     # snapshot's three behavioral fields their first owner (C1), then to 2 250 by the <tools>
@@ -69,7 +69,8 @@ def test_tutor_prompt_snapshot_and_structure() -> None:
     # section carries no block id (<evidence>). That left ~10 tokens of headroom, so the next rule here
     # is the spec conversation, not another bump -- and the revision-routing fix held the number: it
     # cost 4 net, because decision 3 gave up its revision trigger to pay for the count <tools> gained.
-    # The ~7 left is the margin that conversation starts from, not a budget for the rule after it.
+    # The remaining 7 named open loops as live continuity so the Compactor and this line would stop
+    # contradicting each other; the ceiling is spent.
     _assert_prompt_contract(TUTOR_SYSTEM_PROMPT, token_budget=2_450)
 
 
@@ -109,7 +110,7 @@ def test_planner_prompt_snapshot_and_structure() -> None:
 
 def test_compactor_prompt_snapshot_and_structure() -> None:
     assert _digest(COMPACTOR_SYSTEM_PROMPT) == (
-        "3e4b257e4976ff11c5f7ea24857f92aec039d5bc3bf0ad1f71b1953f9e0801df"
+        "fc865b4aee34c3724896a70f0820e54015a349483f32a7f7c71f0d08cea65bde"
     )
     _assert_prompt_contract(
         COMPACTOR_SYSTEM_PROMPT,
@@ -146,6 +147,39 @@ def test_the_one_owner_table_names_an_owner_for_the_behavioral_snapshot_fields()
     assert len(owning_rows) == 1, "exactly one surface owns reacting to the snapshot's behavior fields"
     assert all(field in owning_rows[0] for field in ("pinned_block", "thread_summary"))
     assert "Tutor" in owning_rows[0]
+
+
+def test_compactor_and_tutor_share_one_open_loop_definition() -> None:
+    """PROMPTING.md §2: a summary carries no pending request. The Compactor writes open_loops
+    so the Tutor can continue; the Tutor is their only reader. One prompt treating those items
+    as still-waiting work and the other as closed is two definitions of the same field."""
+    owner = next(
+        row
+        for row in PROMPTING_STANDARD.split("## 2. ")[1].split("\n## ")[0].splitlines()
+        if row.startswith("|") and "thread_summary" in row
+    )
+    assert "no pending request" in owner, "the normative reaction is the Tutor's, not an application gloss"
+
+    tutor_summary = next(
+        line
+        for line in TUTOR_SYSTEM_PROMPT.split("<evidence>")[1].split("</evidence>")[0].split("- ")
+        if "thread summary" in line
+    )
+    tutor_summary = " ".join(tutor_summary.split())
+    compactor_open_loops = " ".join(
+        COMPACTOR_SYSTEM_PROMPT.split("<decisions>")[1].split("</decisions>")[0].split("5. ")[1].split()
+    )
+
+    for surface, text in (("Tutor", tutor_summary), ("Compactor", compactor_open_loops)):
+        lowered = text.lower()
+        assert "open loop" in lowered, f"{surface} must name the field its counterpart writes or reads"
+        assert "pending request" in lowered, f"{surface} must deny the reading PROMPTING.md forbids"
+        assert "continuity" in lowered, (
+            f"{surface} must keep open loops live as context; 'never answer' alone reads as closed"
+        )
+    assert "raised but not resolved" not in COMPACTOR_SYSTEM_PROMPT, (
+        "that phrase is a still-waiting ask, which the Tutor is told never to answer"
+    )
 
 
 def test_composer_definition_of_done_covers_both_brief_modes() -> None:
