@@ -8,6 +8,7 @@ from app.agents.planner.schemas import PlanDraft, PlanDraftItem, PlanPageRange
 
 NonEmptyText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 CoverageState = Literal["not_started", "in_progress", "covered"]
+MissingConsent = Literal["no_learner_message", "unseen_proposal", "refused"]
 
 
 class PlanSchema(BaseModel):

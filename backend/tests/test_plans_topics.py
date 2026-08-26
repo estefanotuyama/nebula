@@ -3,7 +3,7 @@ from uuid import UUID, uuid4
 
 import pytest
 from httpx import AsyncClient
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.agents.planner.schemas import PlanDraft, PlanDraftItem
@@ -22,7 +22,7 @@ from app.runs.models import Run
 from app.runs.schemas import SendMessageCommand
 from app.runs.tasks import RunControl
 from app.sources.models import Source
-from app.studies.models import Study
+from app.studies.models import Study, StudyMessage
 from app.studies.projection import build_study_projection
 from app.topics.models import Topic
 from app.topics.service import get_topic_dashboard
@@ -74,6 +74,151 @@ def draft(*, application_title: str = "Apply the model") -> PlanDraft:
             ),
         ),
     )
+
+
+async def seed_turn(
+    db_session: AsyncSession,
+    *,
+    study_id: UUID,
+    content: str | None,
+    seq: int,
+) -> UUID:
+    """Add one run to a study, carrying the learner message that triggered it when there was one."""
+    await db_session.execute(
+        update(Run).where(Run.study_id == study_id, Run.status == "running").values(status="completed")
+    )
+    run = Run(
+        study_id=study_id,
+        run_seq=seq,
+        trigger="message",
+        status="running",
+        model_messages=[],
+        schema_version=1,
+    )
+    db_session.add(run)
+    await db_session.flush()
+    if content is not None:
+        # Read the clock Postgres stamps plan_versions with, so the ordering under test is the
+        # test's own construction rather than the host/container clock agreeing to the millisecond.
+        spoken_at = await db_session.scalar(select(func.clock_timestamp()))
+        db_session.add(
+            StudyMessage(
+                study_id=study_id,
+                seq=seq,
+                run_id=run.id,
+                role="user",
+                content=content,
+                created_at=spoken_at,
+            )
+        )
+    run_id = run.id
+    await db_session.commit()
+    return run_id
+
+
+async def proposed_plan(
+    db_session: AsyncSession,
+) -> tuple[UUID, UUID, PlanService, UUID, int]:
+    user_id, study_id = await seed_study(db_session)
+    service = PlanService(session_factory=session_factory(db_session), wake_channel=InMemoryStudyEventBus())
+    plan_id = await service.create_draft(study_id=study_id, user_id=user_id)
+    stored = await service.store_draft(
+        study_id=study_id,
+        user_id=user_id,
+        plan_id=plan_id,
+        expected_version=0,
+        goal="Understand transactions",
+        draft=draft(),
+        source_ids=(),
+    )
+    return user_id, study_id, service, plan_id, stored.version
+
+
+async def test_a_learner_accepts_a_plan_in_their_own_words(db_session: AsyncSession) -> None:
+    """The Tutor asks "shall I adopt this?" and the learner answers. Every one of these is a yes, and
+    none of them is a word the learner could know to use."""
+    _, study_id, service, plan_id, version = await proposed_plan(db_session)
+
+    replies = ("yes", "ok", "sounds good", "go ahead", "sim", "pode ser", "bora", "perfeito")
+    for seq, reply in enumerate(replies, start=1):
+        run_id = await seed_turn(db_session, study_id=study_id, content=reply, seq=seq)
+        assert (
+            await service.missing_acceptance(
+                study_id=study_id, run_id=run_id, plan_id=plan_id, version=version
+            )
+            is None
+        ), reply
+
+
+async def test_a_refusal_never_adopts_however_much_acceptance_vocabulary_it_carries(
+    db_session: AsyncSession,
+) -> None:
+    _, study_id, service, plan_id, version = await proposed_plan(db_session)
+
+    replies = ("I don't accept this, change item 3", "não aceito, muda o item 3", "no, change item 3")
+    for seq, reply in enumerate(replies, start=1):
+        run_id = await seed_turn(db_session, study_id=study_id, content=reply, seq=seq)
+        assert (
+            await service.missing_acceptance(
+                study_id=study_id, run_id=run_id, plan_id=plan_id, version=version
+            )
+            == "refused"
+        ), reply
+
+
+async def test_acceptance_needs_a_learner_turn_answering_a_proposal_they_already_saw(
+    db_session: AsyncSession,
+) -> None:
+    """An interaction-only turn has nobody to consent, and a version authored after the learner spoke
+    is one they never read -- which is the whole hole that dropping an assent lexicon would open."""
+    user_id, study_id, service, plan_id, version = await proposed_plan(db_session)
+
+    silent_run_id = await seed_turn(db_session, study_id=study_id, content=None, seq=1)
+    assert (
+        await service.missing_acceptance(
+            study_id=study_id, run_id=silent_run_id, plan_id=plan_id, version=version
+        )
+        == "no_learner_message"
+    )
+
+    run_id = await seed_turn(db_session, study_id=study_id, content="yes, and drop item 2", seq=2)
+    revised = await service.store_draft(
+        study_id=study_id,
+        user_id=user_id,
+        plan_id=plan_id,
+        expected_version=version,
+        goal="Understand transactions",
+        draft=draft(application_title="Apply the model safely"),
+        source_ids=(),
+    )
+
+    assert (
+        await service.missing_acceptance(
+            study_id=study_id, run_id=run_id, plan_id=plan_id, version=revised.version
+        )
+        == "unseen_proposal"
+    )
+    assert (
+        await service.missing_acceptance(study_id=study_id, run_id=run_id, plan_id=plan_id, version=version)
+        is None
+    )
+
+
+async def test_topic_intent_does_not_require_the_learner_to_say_the_word_topic(
+    db_session: AsyncSession,
+) -> None:
+    _, study_id = await seed_study(db_session)
+    service = PlanService(session_factory=session_factory(db_session), wake_channel=InMemoryStudyEventBus())
+
+    for seq, reply in enumerate(("make me a place to keep this", "crie um lugar pra guardar isso"), start=1):
+        run_id = await seed_turn(db_session, study_id=study_id, content=reply, seq=seq)
+        assert await service.missing_topic_intent(study_id=study_id, run_id=run_id) is None, reply
+
+    refused_run_id = await seed_turn(db_session, study_id=study_id, content="no, leave it here", seq=3)
+    assert await service.missing_topic_intent(study_id=study_id, run_id=refused_run_id) == "refused"
+
+    silent_run_id = await seed_turn(db_session, study_id=study_id, content=None, seq=4)
+    assert await service.missing_topic_intent(study_id=study_id, run_id=silent_run_id) == "no_learner_message"
 
 
 async def test_revision_preserves_identity_while_dashboard_and_projection_pin_accepted_version(

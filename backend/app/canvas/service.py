@@ -16,6 +16,7 @@ from app.canvas.schemas import (
     InsertAfterOperation,
     PatchCommand,
     PatchResult,
+    PlanBlock,
     QueueIllustrationResult,
     ReplaceOperation,
     SourceRef,
@@ -349,6 +350,13 @@ def _validate_static_origin_rules(command: PatchCommand) -> None:
         for block in _draft_blocks(command):
             if isinstance(block, IllustrationBlock) and block.svg is not None:
                 raise BadRequestError("illustration svg may only be set by the sanitized job swap")
+    # A plan block carries the plan_id and version the Accept button posts, so an authored one is a
+    # consent surface: the learner would accept the items they read while the service adopts the
+    # stored snapshot those ids actually name.
+    if command.origin != "plan_projection":
+        for block in _draft_blocks(command):
+            if isinstance(block, PlanBlock):
+                raise BadRequestError("plan blocks may only be committed by the plan projection")
     if command.origin != "tutor_quick":
         return
     if command.run_id is None:

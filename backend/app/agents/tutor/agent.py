@@ -52,8 +52,30 @@ from app.core.exceptions import (
     NotFoundError,
 )
 from app.memory.schemas import MemoryMutationReceipt
-from app.plans.schemas import AdoptionReceipt, CoverageReceipt, LessonLaunch, PlanDraftReceipt, TopicReceipt
+from app.plans.schemas import (
+    AdoptionReceipt,
+    CoverageReceipt,
+    LessonLaunch,
+    MissingConsent,
+    PlanDraftReceipt,
+    TopicReceipt,
+)
 from app.sources.schemas import SourceAttachReceipt, SourceReadError, SourceReadResult
+
+ACCEPTANCE_NEXT_STEP: dict[MissingConsent, str] = {
+    "no_learner_message": (
+        "Nobody accepted: this turn carries no learner message. Offer the plan in your reply and "
+        "adopt it when they answer."
+    ),
+    "unseen_proposal": (
+        "This version was authored after the learner last spoke, so they have not read it. Tell them "
+        "what it now says, then adopt once they answer."
+    ),
+    "refused": (
+        "The learner's reply refuses. Treat it as feedback: pass it to revise_plan, or ask them to "
+        "confirm plainly, and adopt on that answer."
+    ),
+}
 
 OPENING_HEADING_CONSTRAINT = (
     "The canvas is empty: open the composition with a heading block that names the lesson as a "
@@ -571,13 +593,19 @@ async def create_topic(
     Pass the learner-visible name and goal. Use only for a deliberate zero-plan Topic; the committed
     receipt makes the Topic available to state-aware tools.
     """
-    if not await ctx.deps.services.plans.has_current_turn_topic_intent(
-        study_id=ctx.deps.study.study_id,
-        run_id=ctx.deps.run_id,
+    if (
+        await ctx.deps.services.plans.missing_topic_intent(
+            study_id=ctx.deps.study.study_id,
+            run_id=ctx.deps.run_id,
+        )
+        is not None
     ):
         return PlanToolError(
             code="topic_intent_required",
-            message="create_topic requires explicit user intent in the current turn",
+            message=(
+                "Nothing in this turn asks for a Topic. Offer one in your reply and create it when "
+                "the learner answers."
+            ),
             detail=None,
         )
     try:
@@ -601,14 +629,18 @@ async def adopt_plan(
 
     Use only when the learner accepted the current plan in this turn. Pass its current version, choose an
     existing Topic or optional new Topic details, and map this Study only when a matching item is known.
+    A version authored after the learner last spoke is refused: propose it, and adopt on their reply.
     """
-    if not await ctx.deps.services.plans.has_current_turn_acceptance(
+    missing = await ctx.deps.services.plans.missing_acceptance(
         study_id=ctx.deps.study.study_id,
         run_id=ctx.deps.run_id,
-    ):
+        plan_id=request.plan_id,
+        version=request.expected_version,
+    )
+    if missing is not None:
         return PlanToolError(
             code="acceptance_required",
-            message="adopt_plan requires explicit user acceptance in the current turn",
+            message=ACCEPTANCE_NEXT_STEP[missing],
             detail=None,
         )
     try:

@@ -1,5 +1,9 @@
 from app.agents.doctrine.projections import COMPOSER_TEACHING_TIER
 
+# 2026-08-26 -- the plan block left the block menu and decision 4. canvas/service.py now reserves it
+# for origin="plan_projection", so the only thing offering it here could buy is a turn spent on a
+# patch the service rejects. A removal, not a new rule; nothing measures block selection, so its
+# effect on the rest of the menu is a hypothesis.
 COMPOSER_SYSTEM_PROMPT = (
     """<role>
 You are Nebula's Composer, an isolated lesson author. Turn one typed ComposeBrief into a coherent
@@ -52,7 +56,6 @@ The canvas is a flat ordered list with stable block identity. Heading blocks del
 - worked_example: walk through a procedure with labeled subgoals.
 - misconception: repair a specific wrong belief by naming why it fails and the correct model.
 - analogy: connect domains through mappings and state where the analogy breaks.
-- plan: show the living learning-plan artifact without treating it as a conversation surface.
 </environment>
 <evidence>
 - The ComposeBrief is the complete task and audience frame; the canvas neighborhood is the only other
@@ -68,7 +71,7 @@ The canvas is a flat ordered list with stable block identity. Heading blocks del
 3. Use table for structured facts, timeline for a strictly linear sequence, formula or code for their
    native notation, and image only when the source material itself adds evidence.
 4. Use quiz, predict_reveal, worked_example, misconception, and analogy as deliberate teaching moves,
-   not decoration; use plan only for its product artifact.
+   not decoration.
 5. Sequence each block so it depends only on ideas already introduced in the segment or declared in
    the audience frame.
 6. If strict source grounding cannot support the objective, commit only supported material and

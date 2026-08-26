@@ -22,6 +22,8 @@ from app.canvas.schemas import (
     PatchCommand,
     PatchOrigin,
     PatchResult,
+    PlanBlock,
+    PlanBlockItem,
     ReplaceOperation,
     SourceRef,
     TextBlock,
@@ -418,6 +420,56 @@ async def test_tutor_quick_whitelist_and_per_run_cap(db_session: AsyncSession) -
     assert wake.pokes == [study_id, study_id]
     assert await db_session.scalar(select(func.count()).select_from(CanvasBlock)) == 2
     assert await db_session.scalar(select(func.count()).select_from(RunEvent)) == 2
+
+
+def plan_block() -> PlanBlock:
+    return PlanBlock(
+        plan_id=uuid4(),
+        version=1,
+        status="validated",
+        title="Transaction foundations",
+        items=(PlanBlockItem(item_key="foundation", title="Foundation", objective="Explain durable state."),),
+    )
+
+
+async def test_only_the_plan_projection_may_commit_a_plan_block(db_session: AsyncSession) -> None:
+    """The Accept button trusts a plan block's plan_id/version, so an authored one is a forged consent
+    surface: the learner accepts the items they read while the backend adopts a different snapshot."""
+    study_id, run_id = await create_study_and_run(db_session)
+    assert run_id is not None
+    factory = session_factory(db_session)
+    wake = RecordingWakeChannel()
+
+    with pytest.raises(BadRequestError, match="plan projection"):
+        await invoke(
+            factory,
+            wake,
+            append_command(study_id, version=0, origin="composer", blocks=(plan_block(),)),
+        )
+    with pytest.raises(BadRequestError, match="plan projection"):
+        await invoke(
+            factory,
+            wake,
+            append_command(
+                study_id,
+                version=0,
+                run_id=run_id,
+                origin="tutor_quick",
+                blocks=(plan_block(),),
+            ),
+        )
+
+    assert wake.pokes == []
+    assert await db_session.scalar(select(func.count()).select_from(CanvasBlock)) == 0
+
+    projected = await invoke(
+        factory,
+        wake,
+        append_command(study_id, version=0, origin="plan_projection", blocks=(plan_block(),)),
+    )
+
+    assert projected.blocks[0].type == "plan"
+    assert await db_session.scalar(select(func.count()).select_from(CanvasBlock)) == 1
 
 
 async def test_cancel_requested_run_is_rejected_at_the_lock(db_session: AsyncSession) -> None:

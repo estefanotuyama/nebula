@@ -479,14 +479,17 @@ async def test_adopt_plan_rejects_a_model_claim_without_current_turn_acceptance_
         tool_availability=ToolAvailability(has_topic=False, has_source=False),
     )
 
+    refusals: list[str] = []
+
     def tutor_function(messages: list[ModelMessage], _: AgentInfo) -> ModelResponse:
-        returned = any(
-            isinstance(part, ToolReturnPart) and part.tool_name == "adopt_plan"
+        refusals.extend(
+            str(part.content)
             for message in messages
             if isinstance(message, ModelRequest)
             for part in message.parts
+            if isinstance(part, ToolReturnPart) and part.tool_name == "adopt_plan"
         )
-        if not returned:
+        if not refusals:
             return ModelResponse(
                 parts=[
                     ToolCallPart(
@@ -507,6 +510,9 @@ async def test_adopt_plan_rejects_a_model_claim_without_current_turn_acceptance_
     assert result.output == "I need your explicit acceptance first."
     assert plans.checked is True
     assert plans.adopted is False
+    # A refusal the model cannot act on is the defect: it re-asks, the learner repeats itself, and the
+    # turn either loops or reports an adoption that never happened.
+    assert "revise_plan" in refusals[0], refusals[0]
 
 
 async def test_fake_model_remember_note_survives_into_a_new_standalone_projection(
@@ -603,9 +609,9 @@ class _RejectingPlans:
         self.checked = False
         self.adopted = False
 
-    async def has_current_turn_acceptance(self, **_: object) -> bool:
+    async def missing_acceptance(self, **_: object) -> str:
         self.checked = True
-        return False
+        return "refused"
 
     async def adopt(self, **_: object) -> object:
         self.adopted = True

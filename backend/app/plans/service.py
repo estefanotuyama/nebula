@@ -1,3 +1,4 @@
+import re
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from uuid import UUID
@@ -15,6 +16,7 @@ from app.plans.schemas import (
     CoverageReceipt,
     CoverageState,
     LessonLaunch,
+    MissingConsent,
     PlanSnapshot,
     PlanSnapshotItem,
     TopicCreateRequest,
@@ -26,6 +28,24 @@ from app.runs.support import lock_owned_study, next_event_seq, run_started_paylo
 from app.sources.models import Source
 from app.studies.models import UNTITLED_STUDY_TITLE, Study, StudyMessage
 from app.topics.models import Topic
+
+# Read the learner's reply for refusal, never for assent. An assent lexicon cannot hold "yes", "ok",
+# "bora" and "perfeito" across the languages the Tutor teaches in, and its false negatives never
+# clear: asking a learner who already agreed to agree again returns the same unlisted word. Refusal
+# is the tractable half, and it is kept to the unmistakable cases: a bare refusal standing as its own
+# opening clause, or a negated acceptance verb. "no problem, go ahead" is an assent and must survive,
+# so an opening "no" only counts when nothing rides on it. Reading the rest of the reply is the
+# Tutor's job, not this gate's.
+_REFUSAL = re.compile(
+    r"^(no|nope|nah|n[ãa]o|negativo)\s*([,.!;]|$)"
+    r"|\b(don'?t|do not|won'?t|will not|not|never) (accept|accepting|adopt|adopting|approve|approving)\b"
+    r"|\bn[ãa]o (aceito|aceita|aceitar|adote|adoto|adotar|aprovo|aprovar)\b",
+    re.IGNORECASE,
+)
+
+
+def _refuses(content: str) -> bool:
+    return _REFUSAL.search(" ".join(content.split())) is not None
 
 
 @dataclass(frozen=True)
@@ -622,45 +642,67 @@ class PlanService:
             plan_item_id=None,
         )
 
-    async def has_current_turn_acceptance(
+    async def missing_acceptance(
         self,
         *,
         study_id: UUID,
         run_id: UUID,
-    ) -> bool:
+        plan_id: UUID,
+        version: int,
+    ) -> MissingConsent | None:
+        """Report why this turn is not the learner accepting that plan version, or None when it is."""
         async with self._session_factory() as session:
-            content = await session.scalar(
-                select(StudyMessage.content).where(
-                    StudyMessage.study_id == study_id,
-                    StudyMessage.run_id == run_id,
-                    StudyMessage.role == "user",
+            spoken = await self._learner_message(session, study_id=study_id, run_id=run_id)
+            if spoken is None:
+                return "no_learner_message"
+            content, spoken_at = spoken
+            proposed_at = await session.scalar(
+                select(PlanVersion.created_at).where(
+                    PlanVersion.plan_id == plan_id, PlanVersion.version == version
                 )
             )
-        if content is None:
-            return False
-        normalized = " ".join(content.casefold().split())
-        return any(term in normalized for term in ("accept", "approve", "adopt", "aceit", "aprovo", "adoto"))
+        # §3: acceptance answers a proposal the learner had already read. A version authored later in
+        # this same turn is the Tutor agreeing with itself, and it is the hole that reading the reply
+        # for assent used to cover by accident. Postgres stamps plan_versions and the application
+        # stamps study_messages: sound at this resolution, where either gap is a model turn plus a
+        # human reply rather than a clock's worth of milliseconds.
+        if proposed_at is None or proposed_at >= spoken_at:
+            return "unseen_proposal"
+        return "refused" if _refuses(content) else None
 
-    async def has_current_turn_topic_intent(
+    async def missing_topic_intent(
         self,
         *,
         study_id: UUID,
         run_id: UUID,
-    ) -> bool:
+    ) -> MissingConsent | None:
+        """Report why this turn cannot be the learner asking for a Topic, or None when it may be."""
         async with self._session_factory() as session:
-            content = await session.scalar(
-                select(StudyMessage.content).where(
+            spoken = await self._learner_message(session, study_id=study_id, run_id=run_id)
+        if spoken is None:
+            return "no_learner_message"
+        return "refused" if _refuses(spoken[0]) else None
+
+    async def _learner_message(
+        self,
+        session: AsyncSession,
+        *,
+        study_id: UUID,
+        run_id: UUID,
+    ) -> tuple[str, datetime] | None:
+        row = (
+            await session.execute(
+                select(StudyMessage.content, StudyMessage.created_at).where(
                     StudyMessage.study_id == study_id,
                     StudyMessage.run_id == run_id,
                     StudyMessage.role == "user",
                 )
             )
-        if content is None:
-            return False
-        normalized = " ".join(content.casefold().split())
-        asks_to_create = any(term in normalized for term in ("create", "make", "start", "crie", "criar"))
-        names_topic = any(term in normalized for term in ("topic", "tópico", "learning goal", "objetivo"))
-        return asks_to_create and names_topic
+        ).first()
+        if row is None:
+            return None
+        content, created_at = row
+        return content, created_at
 
     async def _owned_plan(
         self,

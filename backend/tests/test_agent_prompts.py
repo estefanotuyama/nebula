@@ -57,7 +57,7 @@ def test_tutor_prompt_snapshot_and_structure() -> None:
 
 def test_composer_prompt_snapshot_and_structure() -> None:
     assert _digest(COMPOSER_SYSTEM_PROMPT) == (
-        "2a298ce7744102bc19523eff1a3c863db3b2652014a5c33d459bead373ea86fc"
+        "38540e710e18a38fe314a3df6cd0b85f5ae1fc2ce03a94c4c31cec94df788906"
     )
     _assert_prompt_contract(COMPOSER_SYSTEM_PROMPT, token_budget=8_000)
 
