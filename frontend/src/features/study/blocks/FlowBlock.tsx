@@ -53,11 +53,17 @@ export function FlowBlock({ block }: FlowBlockProps) {
           <ReactFlowProvider>
             <ReactFlow
               edges={layout.edges}
+              // xyflow puts every node and edge in the tab order by default, so a six-node diagram
+              // adds eleven focus stops reading "Edge from request to tutor". Nothing here is
+              // actionable -- not draggable, not connectable -- so the stops are pure noise. The
+              // nodes stay in the DOM and readable; they just stop being keyboard destinations.
+              edgesFocusable={false}
               fitView
               nodes={layout.nodes}
               nodeTypes={nodeTypes}
               nodesConnectable={false}
               nodesDraggable={false}
+              nodesFocusable={false}
               panOnDrag
               proOptions={{ hideAttribution: true }}
             >
