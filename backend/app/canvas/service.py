@@ -541,6 +541,8 @@ def _new_rows(
 
 
 def _replace_row(row: CanvasBlock, draft: Block) -> None:
+    if row.type == "plan" and draft.type != "plan":
+        raise BadRequestError("cannot change a plan block into another type")
     row.type = draft.type
     row.revision += 1
     row.status = "active"
