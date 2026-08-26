@@ -669,3 +669,25 @@ test("pinning a block puts the caret in the composer", () => {
 
   expect(composer).toHaveFocus();
 });
+
+test("the memory toast waits while the learner is reaching for its undo", () => {
+  vi.useFakeTimers();
+  try {
+    const dismiss = vi.fn();
+    render(
+      shell(streamState([textBlock()]), {
+        memoryUndo: { eventId: 7, observation: "Prefers worked examples" },
+        dismissMemoryUndo: dismiss,
+      }),
+    );
+    // The delete toast already holds for a keyboard user standing on it. A pointer crossing the
+    // toast is the same reach, and neither toast held for it.
+    fireEvent.mouseEnter(screen.getByText("Memory updated: Prefers worked examples").closest("aside")!);
+
+    act(() => vi.advanceTimersByTime(20_000));
+
+    expect(dismiss).not.toHaveBeenCalled();
+  } finally {
+    vi.useRealTimers();
+  }
+});

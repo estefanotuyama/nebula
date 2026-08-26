@@ -198,6 +198,8 @@ export function AppShell({ route, children }: { route: AppRoute; children: React
           className="fixed bottom-4 right-4 z-50 flex max-w-sm items-center gap-3 rounded-lg border border-edge bg-surface-2 px-4 py-3 text-sm text-fg shadow-lg"
           onBlur={() => setUndoHeld(false)}
           onFocus={() => setUndoHeld(true)}
+          onMouseEnter={() => setUndoHeld(true)}
+          onMouseLeave={() => setUndoHeld(false)}
         >
           <span className="line-clamp-2">Deleted {removed.label}</span>
           {/* The dialog's opener was the row's own trash icon, which left with the row, so the

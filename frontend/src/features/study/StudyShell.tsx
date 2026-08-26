@@ -134,6 +134,7 @@ export function StudyShell() {
   const [lensOn, setLensOn] = useState(false);
   const [isResizing, setIsResizing] = useState(false);
   const [railWidth, setRailWidth] = useState(readStoredRailWidth);
+  const [undoHeld, setUndoHeld] = useState(false);
   const layoutRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
   const resizeCleanupRef = useRef<(() => void) | null>(null);
@@ -178,14 +179,15 @@ export function StudyShell() {
   }, [compactionNotice, dismissCompactionNotice]);
 
   // 8s, the same as the delete undo toast this one copies: both are an undo offer, and both stop
-  // being one long before the learner stops reading past them.
+  // being one long before the learner stops reading past them. Held while the learner is on it:
+  // an offer that expires under the hand reaching for it was never eight seconds long.
   useEffect(() => {
-    if (memoryUndo === null) {
+    if (memoryUndo === null || undoHeld) {
       return;
     }
     const timer = window.setTimeout(dismissMemoryUndo, 8_000);
     return () => window.clearTimeout(timer);
-  }, [memoryUndo, dismissMemoryUndo]);
+  }, [memoryUndo, undoHeld, dismissMemoryUndo]);
 
   useEffect(
     () => () => {
@@ -323,6 +325,10 @@ export function StudyShell() {
         <aside
           aria-live="polite"
           className="absolute bottom-4 right-4 z-20 flex max-w-sm items-center gap-3 rounded-lg border border-edge bg-surface-2 px-4 py-3 text-sm text-fg shadow-lg"
+          onBlur={() => setUndoHeld(false)}
+          onFocus={() => setUndoHeld(true)}
+          onMouseEnter={() => setUndoHeld(true)}
+          onMouseLeave={() => setUndoHeld(false)}
         >
           <span className="line-clamp-2">Memory updated: {memoryUndo.observation}</span>
           <button
