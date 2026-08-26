@@ -2,15 +2,19 @@ import { motion } from "framer-motion";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { BlockRenderer } from "./BlockRenderer";
+import { blockProvenance } from "../provenance";
 import type {
   CanvasBlock,
   InteractionProjection,
+  SourceStatusView,
   SubmitInteractionCommand,
 } from "../types";
 
 type CanvasProps = {
   blocks: CanvasBlock[];
   interactions: InteractionProjection[];
+  sources: SourceStatusView[];
+  showProvenance: boolean;
   onPinBlock: (blockId: string) => void;
   onSubmitInteraction: (command: SubmitInteractionCommand) => Promise<void>;
   onAcceptPlan: (planId: string, version: number) => Promise<void>;
@@ -19,6 +23,8 @@ type CanvasProps = {
 export function Canvas({
   blocks,
   interactions,
+  sources,
+  showProvenance,
   onPinBlock,
   onSubmitInteraction,
   onAcceptPlan,
@@ -53,6 +59,7 @@ export function Canvas({
             >
               <BlockRenderer
                 block={block}
+                provenance={showProvenance ? blockProvenance(block, sources) : null}
                 interaction={interactions.find(
                   (candidate) =>
                     candidate.block_id === block.id && candidate.block_revision === block.revision,

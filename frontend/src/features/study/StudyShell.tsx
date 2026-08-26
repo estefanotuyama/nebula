@@ -7,6 +7,7 @@ import { navigate } from "@/lib/navigation";
 
 import { Canvas } from "./canvas/Canvas";
 import { ChatPanel } from "./ChatPanel";
+import { citedSourceCount } from "./provenance";
 import { useStudy } from "./studyContext";
 import { TopicStrip } from "./TopicStrip";
 import type { SourceStatusView, TopicStripView } from "./types";
@@ -39,6 +40,7 @@ export function StudyShell() {
   } = useStudy();
   const { openSidebar } = useAppShell();
   const [flyoutOpen, setFlyoutOpen] = useState(false);
+  const [lensOn, setLensOn] = useState(false);
   const [isResizing, setIsResizing] = useState(false);
   const [railWidth, setRailWidth] = useState(readStoredRailWidth);
   const layoutRef = useRef<HTMLDivElement>(null);
@@ -102,11 +104,15 @@ export function StudyShell() {
   };
 
   const parsingSource = state.sources.find(isParsing) ?? null;
+  const groundedSourceCount = citedSourceCount(state.blocks);
 
   return (
     <main aria-label="Study" className="flex h-dvh flex-col overflow-hidden bg-bg">
       <TopBar
+        groundedSourceCount={groundedSourceCount}
+        lensOn={lensOn}
         onOpenFlyout={() => setFlyoutOpen(true)}
+        onToggleLens={() => setLensOn((on) => !on)}
         onToggleSidebar={openSidebar}
         title={state.title}
         topic={state.topic}
@@ -153,6 +159,8 @@ export function StudyShell() {
               onAcceptPlan={acceptVisiblePlan}
               onPinBlock={pinBlock}
               onSubmitInteraction={submitInteraction}
+              showProvenance={lensOn}
+              sources={state.sources}
             />
           )}
         </div>
@@ -205,11 +213,22 @@ export function StudyShell() {
 type TopBarProps = {
   title: string;
   topic: TopicStripView | null;
+  groundedSourceCount: number;
+  lensOn: boolean;
   onToggleSidebar: () => void;
   onOpenFlyout: () => void;
+  onToggleLens: () => void;
 };
 
-function TopBar({ title, topic, onToggleSidebar, onOpenFlyout }: TopBarProps) {
+function TopBar({
+  title,
+  topic,
+  groundedSourceCount,
+  lensOn,
+  onToggleSidebar,
+  onOpenFlyout,
+  onToggleLens,
+}: TopBarProps) {
   return (
     <header className="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-edge-faint px-4">
       <div className="flex min-w-0 items-center gap-2">
@@ -239,25 +258,59 @@ function TopBar({ title, topic, onToggleSidebar, onOpenFlyout }: TopBarProps) {
           <span className="truncate font-medium text-fg">{title}</span>
         </nav>
       </div>
-      {topic === null ? null : topic.plan_item_count > 0 ? (
-        <button
-          className="shrink-0 text-[13px] text-fg-muted transition-colors hover:text-fg"
-          onClick={onOpenFlyout}
-          type="button"
-        >
-          {topic.covered_item_count}/{topic.plan_item_count} covered
-        </button>
-      ) : (
-        <button
-          aria-label="Open topic plan"
-          className="flex size-7 shrink-0 items-center justify-center rounded-md text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg"
-          onClick={onOpenFlyout}
-          type="button"
-        >
-          <List aria-hidden="true" size={16} />
-        </button>
-      )}
+      <div className="flex shrink-0 items-center gap-3">
+        <ProvenanceMark
+          groundedSourceCount={groundedSourceCount}
+          lensOn={lensOn}
+          onToggleLens={onToggleLens}
+        />
+        {topic === null ? null : topic.plan_item_count > 0 ? (
+          <button
+            className="text-[13px] text-fg-muted transition-colors hover:text-fg"
+            onClick={onOpenFlyout}
+            type="button"
+          >
+            {topic.covered_item_count}/{topic.plan_item_count} covered
+          </button>
+        ) : (
+          <button
+            aria-label="Open topic plan"
+            className="flex size-7 items-center justify-center rounded-md text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg"
+            onClick={onOpenFlyout}
+            type="button"
+          >
+            <List aria-hidden="true" size={16} />
+          </button>
+        )}
+      </div>
     </header>
+  );
+}
+
+type ProvenanceMarkProps = {
+  groundedSourceCount: number;
+  lensOn: boolean;
+  onToggleLens: () => void;
+};
+
+// The canvas-level resting mark, and the only control the lens gets: one focus stop in the chrome
+// rather than one per block, because an annotation is not an action. With nothing grounded the lens
+// would answer identically for every block, which is the same as marking none, so it is not offered.
+function ProvenanceMark({ groundedSourceCount, lensOn, onToggleLens }: ProvenanceMarkProps) {
+  if (groundedSourceCount === 0) {
+    return <p className="text-[13px] text-fg-muted">From the tutor’s own knowledge</p>;
+  }
+  return (
+    <button
+      aria-pressed={lensOn}
+      className={`rounded-md px-2 py-1 text-[13px] transition-colors ${
+        lensOn ? "bg-surface-2 text-fg" : "text-fg-muted hover:text-fg"
+      }`}
+      onClick={onToggleLens}
+      type="button"
+    >
+      Grounded in {groundedSourceCount} {groundedSourceCount === 1 ? "source" : "sources"}
+    </button>
   );
 }
 

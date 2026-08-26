@@ -7,7 +7,7 @@ import type { StudyStreamState } from "@/lib/stream/state";
 
 import { StudyShell } from "./StudyShell";
 import { StudyContext, type StudyContextValue } from "./studyContext";
-import type { CanvasBlock, TopicStripView } from "./types";
+import type { CanvasBlock, SourceStatusView, TopicStripView } from "./types";
 
 function textBlock(): CanvasBlock {
   return {
@@ -56,6 +56,44 @@ function topicStrip(overrides: Partial<TopicStripView> = {}): TopicStripView {
     covered_item_count: 0,
     plan_item_count: 2,
     ...overrides,
+  };
+}
+
+function readySource(): SourceStatusView {
+  return {
+    id: "source-1",
+    filename: "transactions.pdf",
+    status: "ready",
+    error_code: null,
+    page_count: 12,
+  };
+}
+
+function groundedBlock(): CanvasBlock {
+  return {
+    id: "block-2",
+    position: 1,
+    type: "text",
+    revision: 1,
+    status: "active",
+    semantic_label: "Text",
+    payload: { content: "Two-phase commit orders the writes.", style: "body" },
+    source_refs: [{ source_id: "source-1", page_number: 4 }],
+    degraded_from: null,
+  };
+}
+
+function analogyBlock(): CanvasBlock {
+  return {
+    id: "block-3",
+    position: 2,
+    type: "analogy",
+    revision: 1,
+    status: "active",
+    semantic_label: "Analogy",
+    payload: { title: "A relay race", base_domain: "Relay", target_domain: "Commit", mappings: [] },
+    source_refs: [],
+    degraded_from: null,
   };
 }
 
@@ -345,4 +383,64 @@ test("coverage caption opens the plan flyout", async () => {
   fireEvent.click(screen.getByRole("button", { name: "0/2 covered" }));
   expect(await screen.findByRole("complementary", { name: "Topic plan" })).toBeInTheDocument();
   expect(await screen.findByRole("button", { name: "Open study Foundation" })).toBeInTheDocument();
+});
+
+
+test("a standalone study names the sources its lesson is grounded in", () => {
+  // The top bar's right side is empty on a standalone study today, which is where the resting
+  // canvas-level provenance mark goes.
+  render(shell(streamState([groundedBlock()], { sources: [readySource()] })));
+
+  expect(
+    screen.getByRole("button", { name: "Grounded in 1 source", pressed: false }),
+  ).toBeInTheDocument();
+});
+
+test("an attached source the lesson never cites does not count as grounding", () => {
+  // Measured in a browser: a study with a parsed deck whose blocks cite nothing read
+  // "Grounded in 1 source" while the lens labelled every block "From the tutor's own knowledge".
+  // An always-on claim the on-demand detail contradicts is the one failure this surface exists to
+  // prevent, so the mark counts what the canvas cites, never what happens to be attached.
+  render(shell(streamState([textBlock()], { sources: [readySource()] })));
+
+  expect(screen.queryByRole("button", { name: /Grounded in/ })).not.toBeInTheDocument();
+  expect(screen.getByText("From the tutor\u2019s own knowledge")).toBeInTheDocument();
+});
+
+test("a study with no sources states its origin and offers no lens", () => {
+  render(shell(streamState([textBlock()])));
+
+  // With nothing grounded a lens would answer identically for every block, which marks nothing.
+  expect(screen.getByText("From the tutor\u2019s own knowledge")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /Grounded in/ })).not.toBeInTheDocument();
+});
+
+test("the lens is off at rest, so no block carries provenance", () => {
+  render(shell(streamState([groundedBlock(), textBlock()], { sources: [readySource()] })));
+
+  expect(
+    screen.getByRole("button", { name: "Grounded in 1 source", pressed: false }),
+  ).toBeInTheDocument();
+  expect(screen.queryByText("From transactions.pdf, page 4")).not.toBeInTheDocument();
+  expect(screen.queryByText("From the tutor\u2019s own knowledge")).not.toBeInTheDocument();
+});
+
+test("the lens marks every block, source-derived and tutor-written alike", () => {
+  render(
+    shell(
+      streamState([groundedBlock(), textBlock(), analogyBlock()], { sources: [readySource()] }),
+    ),
+  );
+
+  fireEvent.click(screen.getByRole("button", { name: "Grounded in 1 source" }));
+
+  expect(screen.getByText("From transactions.pdf, page 4")).toBeInTheDocument();
+  // Total coverage is the load-bearing property: a lens that stays silent about the blocks the
+  // tutor wrote leaves that silence unreadable.
+  expect(screen.getByText("From the tutor\u2019s own knowledge")).toBeInTheDocument();
+  // Block type already encodes intent, so an unsourced analogy must not read as a gap.
+  expect(screen.getByText("Made by the tutor to explain")).toBeInTheDocument();
+  expect(
+    screen.getByRole("button", { name: "Grounded in 1 source", pressed: true }),
+  ).toBeInTheDocument();
 });

@@ -30,6 +30,8 @@ function canvas(blocks: CanvasBlock[]) {
       onAcceptPlan={noop}
       onPinBlock={() => undefined}
       onSubmitInteraction={noop}
+      showProvenance={false}
+      sources={[]}
     />
   );
 }

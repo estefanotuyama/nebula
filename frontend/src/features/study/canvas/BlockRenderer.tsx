@@ -28,6 +28,7 @@ import type {
 
 type BlockRendererProps = {
   block: CanvasBlock;
+  provenance?: string | null;
   interaction?: InteractionProjection;
   onPinBlock?: (blockId: string) => void;
   onSubmitInteraction?: (command: SubmitInteractionCommand) => Promise<void>;
@@ -59,6 +60,7 @@ const blockRenderers: Record<string, ComponentType<BlockRendererProps>> = {
 export const BlockRenderer = memo(
   function BlockRenderer({
     block,
+    provenance = null,
     interaction,
     onPinBlock,
     onSubmitInteraction,
@@ -114,6 +116,9 @@ export const BlockRenderer = memo(
             Couldn’t produce the illustration — showing a structured fallback.
           </div>
         ) : null}
+        {provenance === null ? null : (
+          <p className="text-xs text-fg-muted">{provenance}</p>
+        )}
         <Renderer
           block={block}
           interaction={interaction}
@@ -127,6 +132,7 @@ export const BlockRenderer = memo(
   (previous, next) =>
     previous.block.id === next.block.id &&
     previous.block.revision === next.block.revision &&
+    previous.provenance === next.provenance &&
     previous.interaction?.event_id === next.interaction?.event_id &&
     previous.interaction?.state === next.interaction?.state &&
     previous.onPinBlock === next.onPinBlock &&
