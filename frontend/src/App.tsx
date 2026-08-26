@@ -28,7 +28,7 @@ export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <AppShell route={route}>
-        {route.name === "study" ? <StudyPage studyId={route.studyId} /> : null}
+        {route.name === "study" ? <StudyPage key={route.studyId} studyId={route.studyId} /> : null}
         {route.name === "topic" ? <TopicPage topicId={route.topicId} /> : null}
         {route.name === "home" ? <HomePage /> : null}
       </AppShell>

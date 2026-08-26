@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 
 import { getStudyRestore, isRetriableFailure } from "@/lib/api";
@@ -11,7 +12,10 @@ type StudyPageProps = {
 };
 
 export function StudyPage({ studyId }: StudyPageProps) {
-  const bootstrap = bootstrapFor(studyId);
+  // The snapshot is read once per mount, and App keys this page on the study id, so a later render
+  // never loses it to the clear below.
+  const [bootstrap] = useState(() => bootstrapFor(studyId));
+  useEffect(clearBootstrap, [studyId]);
   const restore = useQuery({
     queryKey: ["study", studyId],
     queryFn: () => getStudyRestore(studyId),
@@ -39,6 +43,23 @@ function bootstrapFor(studyId: string): StudyRestore | null {
     return null;
   }
   return state.bootstrap as StudyRestore;
+}
+
+/**
+ * A creation snapshot is true for exactly the navigation that carried it: it is minted before the
+ * first run emits anything, so it claims a running run over an empty canvas. History state outlives
+ * the page, so leaving it in place makes every later load of that entry replay the claim -- and a
+ * study deleted in between renders as one still thinking, indefinitely, with its 404 never fetched.
+ * Consuming it here costs the reload a request and makes the snapshot single-use, which it is.
+ */
+function clearBootstrap(): void {
+  const state: unknown = window.history.state;
+  if (!isRecord(state) || state.bootstrap === undefined) {
+    return;
+  }
+  const remaining = { ...state };
+  delete remaining.bootstrap;
+  window.history.replaceState(remaining, "", window.location.href);
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

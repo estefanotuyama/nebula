@@ -325,3 +325,26 @@ test("opens the plan flyout from the study top bar and survives reload", async (
   render(<App />);
   expect(await screen.findByRole("button", { name: "Start first lesson" })).toBeInTheDocument();
 });
+
+test("a reload after the open study was deleted reaches the unavailable screen, not its creation snapshot", async () => {
+  let restoreRequests = 0;
+  server.use(
+    http.get("*/studies/study-1", () => {
+      restoreRequests += 1;
+      return HttpResponse.json({ code: "not_found", message: "Study not found" }, { status: 404 });
+    }),
+    http.get("*/studies/study-1/events", () => new HttpResponse(null, { status: 404 })),
+  );
+  // The snapshot POST /studies returns: minted before the first run emits, so it claims a running run
+  // and an empty canvas forever. history state outlives the page, which is what makes it a lie.
+  window.history.replaceState({ bootstrap }, "", "/studies/study-1");
+
+  const opened = render(<App />);
+  expect(await screen.findByText("Your tutor is preparing the lesson…")).toBeInTheDocument();
+  opened.unmount();
+
+  render(<App />);
+
+  expect(await screen.findByText("This study could not be opened")).toBeInTheDocument();
+  expect(restoreRequests).toBeGreaterThan(0);
+});
