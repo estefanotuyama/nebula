@@ -32,6 +32,7 @@ export function useFollowLatest(
 ): FollowLatest {
   const [hasNewBelow, setHasNewBelow] = useState(false);
   const measuredHeight = useRef(0);
+  const measuredWidth = useRef(0);
 
   const jumpToLatest = useCallback(() => {
     const element = ref.current;
@@ -67,6 +68,11 @@ export function useFollowLatest(
     const height = element.scrollHeight;
     const previous = measuredHeight.current;
     measuredHeight.current = height;
+    // Border box, not content box: a scrollbar appearing narrows clientWidth, and that happens
+    // *because* content arrived, which is news. Only the pane's own width changing is not.
+    const width = element.offsetWidth;
+    const reflowed = width !== measuredWidth.current;
+    measuredWidth.current = width;
     // A pane that measured zero was not laid out yet, so its first real measurement is the pane
     // opening rather than growing: a transcript opens on its latest turn, a document at its top,
     // and neither is news.
@@ -81,6 +87,14 @@ export function useFollowLatest(
     }
     if (previous - element.scrollTop - element.clientHeight <= BOTTOM_SLACK_PX) {
       element.scrollTop = height;
+      return;
+    }
+    // A narrower pane reflows its prose into more lines, so scrollHeight grows with nothing having
+    // arrived. The height test alone cannot tell that from a message landing, and the control it
+    // raises sits in an aria-live region -- so dragging the rail told a screen-reader user that
+    // content arrived. A reader already at the bottom is still carried, above: staying at the end
+    // through a resize is not an announcement.
+    if (reflowed) {
       return;
     }
     if (height - element.clientHeight > BOTTOM_SLACK_PX) {
