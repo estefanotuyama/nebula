@@ -1,4 +1,10 @@
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
+} from "react";
 import { List, PanelLeft, X } from "lucide-react";
 
 import { useAppShell } from "@/components/appShellContext";
@@ -14,11 +20,52 @@ import type { SourceStatusView, TopicStripView } from "./types";
 
 const RAIL_STORAGE_KEY = "nebula.study.rail-width";
 const DEFAULT_RAIL_WIDTH = 35;
+const MIN_RAIL_WIDTH = 25;
+const MAX_RAIL_WIDTH = 50;
+// One percent of the split is a nudge at any window width; Home and End cover the whole range.
+const RAIL_KEY_STEP = 1;
 
+// The frame the loaded study will use, at the rail width it will use, so nothing jumps when the
+// restore lands. Every shape rests at full opacity and the pulse only dims it, so a tab that never
+// runs an animation frame still shows the layout.
 export function StudyLoadingShell() {
   return (
-    <main aria-label="Study" className="h-dvh bg-bg px-6 py-12 text-fg-muted">
-      Loading study…
+    <main aria-label="Study" className="flex h-dvh flex-col overflow-hidden bg-bg">
+      <p className="sr-only" role="status">
+        Loading study
+      </p>
+      <header className="flex h-12 shrink-0 items-center gap-3 border-b border-edge-faint px-4">
+        <div className="size-7 shrink-0 animate-pulse rounded-md bg-surface-2" />
+        <div className="h-3.5 w-40 max-w-[40%] animate-pulse rounded bg-surface-2" />
+        <div className="ml-auto h-3.5 w-32 max-w-[30%] animate-pulse rounded bg-surface-2" />
+      </header>
+      <div className="flex min-h-0 flex-1">
+        <aside
+          className="flex min-h-0 min-w-[min(21.25rem,50%)] shrink-0 flex-col bg-bg-elev"
+          style={{ width: `${readStoredRailWidth()}%` }}
+        >
+          <div className="min-h-0 flex-1 space-y-4 px-5 py-6">
+            <div className="ml-auto h-9 w-2/3 animate-pulse rounded-xl bg-surface-2" />
+            <div className="h-3.5 w-11/12 animate-pulse rounded bg-surface-2" />
+            <div className="h-3.5 w-4/5 animate-pulse rounded bg-surface-2" />
+          </div>
+          <div className="p-3">
+            <div className="h-20 rounded-[14px] border border-edge bg-surface" />
+          </div>
+        </aside>
+        <div className="relative w-2 shrink-0">
+          <span className="absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-edge-faint" />
+        </div>
+        {/* The canvas's own two tracks: prose centred at the measure, figures on the full pane. */}
+        <div className="min-h-0 min-w-0 flex-1 space-y-6 py-8 pl-10 pr-6 lg:pr-10">
+          <div className="mx-auto w-full max-w-lg space-y-3">
+            <div className="h-8 w-3/4 animate-pulse rounded-md bg-surface-2" />
+            <div className="h-3.5 w-full animate-pulse rounded bg-surface-2" />
+            <div className="h-3.5 w-10/12 animate-pulse rounded bg-surface-2" />
+          </div>
+          <div className="h-44 animate-pulse rounded-xl bg-surface-2" />
+        </div>
+      </div>
     </main>
   );
 }
@@ -78,7 +125,7 @@ export function StudyShell() {
     [],
   );
 
-  const startResize = (event: ReactPointerEvent<HTMLButtonElement>) => {
+  const startResize = (event: ReactPointerEvent<HTMLDivElement>) => {
     const layout = layoutRef.current;
     if (layout === null) {
       return;
@@ -101,6 +148,17 @@ export function StudyShell() {
     updateRailWidth(event.clientX);
     window.addEventListener("pointermove", onPointerMove);
     window.addEventListener("pointerup", onPointerUp);
+  };
+
+  // A focusable separator is the ARIA window splitter, which owes arrow-key operation as well as a
+  // value: without it the rail is mouse-only and this is a tab stop that does nothing.
+  const nudgeRail = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    const next = keyedRailWidth(event.key, railWidth);
+    if (next === null) {
+      return;
+    }
+    event.preventDefault();
+    setRailWidth(clampRailWidth(next));
   };
 
   const parsingSource = state.sources.find(isParsing) ?? null;
@@ -133,19 +191,27 @@ export function StudyShell() {
             state={state}
           />
         </aside>
-        <button
+        <div
           aria-label="Resize chat rail"
-          className="group relative w-2 shrink-0 cursor-col-resize"
+          aria-orientation="vertical"
+          aria-valuemax={MAX_RAIL_WIDTH}
+          aria-valuemin={MIN_RAIL_WIDTH}
+          aria-valuenow={Math.round(railWidth)}
+          aria-valuetext={`${Math.round(railWidth)}%`}
+          className="group relative w-2 shrink-0 cursor-col-resize focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+          onKeyDown={nudgeRail}
           onPointerDown={startResize}
           role="separator"
-          type="button"
+          tabIndex={0}
         >
           <span
             className={`absolute inset-y-0 left-1/2 w-px -translate-x-1/2 ${
-              isResizing ? "bg-edge-strong" : "bg-edge-faint group-hover:bg-edge-strong"
+              isResizing
+                ? "bg-edge-strong"
+                : "bg-edge-faint group-hover:bg-edge-strong group-focus-visible:bg-edge-strong"
             }`}
           />
-        </button>
+        </div>
         <div className="min-h-0 min-w-0 flex-1 overflow-y-auto bg-bg">
           {state.blocks.length === 0 ? (
             <CanvasEmptyState
@@ -359,5 +425,20 @@ function readStoredRailWidth(): number {
 }
 
 function clampRailWidth(value: number): number {
-  return Math.min(50, Math.max(25, value));
+  return Math.min(MAX_RAIL_WIDTH, Math.max(MIN_RAIL_WIDTH, value));
+}
+
+function keyedRailWidth(key: string, current: number): number | null {
+  switch (key) {
+    case "ArrowLeft":
+      return current - RAIL_KEY_STEP;
+    case "ArrowRight":
+      return current + RAIL_KEY_STEP;
+    case "Home":
+      return MIN_RAIL_WIDTH;
+    case "End":
+      return MAX_RAIL_WIDTH;
+    default:
+      return null;
+  }
 }

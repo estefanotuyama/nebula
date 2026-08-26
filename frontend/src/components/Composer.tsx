@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
-import { ArrowUp, Plus, X, type LucideIcon } from "lucide-react";
+import { ArrowUp, Plus, Square, X, type LucideIcon } from "lucide-react";
 
 const ATTACH_ACCEPT =
   ".pdf,.pptx,application/pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation";
@@ -25,6 +25,9 @@ type ComposerProps = {
   canSubmitEmpty?: boolean;
   // Bumping this value refocuses the textarea (sidebar "New study" while already on Home).
   focusSignal?: number;
+  // Present only while there is a run to stop; absent on Home, which has none.
+  onStop?: () => void;
+  stopping?: boolean;
 };
 
 export function Composer({
@@ -37,6 +40,8 @@ export function Composer({
   autoFocus = false,
   canSubmitEmpty = false,
   focusSignal,
+  onStop,
+  stopping = false,
 }: ComposerProps) {
   const [content, setContent] = useState("");
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -171,16 +176,32 @@ export function Composer({
         ) : (
           <span />
         )}
-        <button
-          aria-label="Send message"
-          className={`flex size-7 items-center justify-center rounded-md transition-colors ${
-            canSubmit ? "bg-fg text-bg-deep" : "bg-surface-3 text-fg-faint"
-          } ${busy ? "animate-pulse" : ""} disabled:cursor-not-allowed`}
-          disabled={!canSubmit}
-          type="submit"
-        >
-          <ArrowUp aria-hidden="true" size={16} />
-        </button>
+        <div className="flex items-center gap-2">
+          {/* Stop sits beside send rather than replacing it: sending mid-run is a supported way to
+              redirect the tutor (the backend cancels the running turn and starts a new one), and a
+              swap would take that away from anyone who has already typed. */}
+          {onStop === undefined ? null : (
+            <button
+              aria-label={stopping ? "Stopping the tutor" : "Stop the tutor"}
+              className="flex size-7 items-center justify-center rounded-md border border-edge text-fg-secondary transition-colors hover:bg-surface-2 hover:text-fg disabled:cursor-not-allowed disabled:text-fg-faint"
+              disabled={stopping}
+              onClick={onStop}
+              type="button"
+            >
+              <Square aria-hidden="true" className="fill-current" size={12} />
+            </button>
+          )}
+          <button
+            aria-label="Send message"
+            className={`flex size-7 items-center justify-center rounded-md transition-colors ${
+              canSubmit ? "bg-fg text-bg-deep" : "bg-surface-3 text-fg-faint"
+            } ${busy ? "animate-pulse" : ""} disabled:cursor-not-allowed`}
+            disabled={!canSubmit}
+            type="submit"
+          >
+            <ArrowUp aria-hidden="true" size={16} />
+          </button>
+        </div>
       </div>
       {error === null ? null : (
         <p className="mt-2 text-sm text-warning" role="alert">

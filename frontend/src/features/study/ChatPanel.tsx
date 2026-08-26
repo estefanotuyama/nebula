@@ -3,7 +3,7 @@ import { FileText, Link2 } from "lucide-react";
 
 import { Composer, type ComposerChip } from "@/components/Composer";
 import { ChatMarkdown } from "@/components/Markdown";
-import { attachStudySource } from "@/lib/api";
+import { attachStudySource, cancelRun } from "@/lib/api";
 import type { StudyStreamState } from "@/lib/stream/state";
 
 import { RunTrace } from "./RunTrace";
@@ -48,7 +48,10 @@ export function ChatPanel({
   const [isSending, setIsSending] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
   const [attachError, setAttachError] = useState<string | null>(null);
+  const [stoppingRunId, setStoppingRunId] = useState<string | null>(null);
+  const [stopError, setStopError] = useState<string | null>(null);
   const runClock = useRunClocks();
+  const activeRunId = state.active_run?.id ?? null;
 
   const attach = async (file: File) => {
     setAttachError(null);
@@ -79,6 +82,22 @@ export function ChatPanel({
     }
   };
 
+  // Cancellation is cooperative: the run only observes the flag between steps, so the control has
+  // to say the request landed rather than sit live while nothing visibly changes.
+  const stop = async () => {
+    if (activeRunId === null) {
+      return;
+    }
+    setStopError(null);
+    setStoppingRunId(activeRunId);
+    try {
+      await cancelRun(activeRunId);
+    } catch {
+      setStoppingRunId(null);
+      setStopError("The tutor could not be stopped. Try again.");
+    }
+  };
+
   const chips: ComposerChip[] = [
     ...state.sources.map((source) => ({
       id: source.id,
@@ -97,7 +116,6 @@ export function ChatPanel({
           },
         ]),
   ];
-  const activeRunId = state.active_run?.id ?? null;
   const activeSteps = activityForRun(state.tool_activity, activeRunId);
   const activePartial = state.partial_chat?.run_id === activeRunId ? state.partial_chat : null;
   const activePhase = activePartial?.phase ?? "awaiting";
@@ -185,10 +203,12 @@ export function ChatPanel({
           autoFocus={state.messages.length === 0}
           busy={isSending}
           chips={chips}
-          error={sendError ?? attachError}
+          error={sendError ?? attachError ?? stopError}
           onAttach={(file) => void attach(file)}
+          onStop={activeRunId === null ? undefined : () => void stop()}
           onSubmit={send}
           placeholder="Ask a question or continue the lesson"
+          stopping={stoppingRunId !== null && stoppingRunId === activeRunId}
         />
       </div>
     </section>

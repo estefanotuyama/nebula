@@ -506,3 +506,35 @@ test("the plan flyout is modal, keeps focus, and gives it back", async () => {
   await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   expect(opener).toHaveFocus();
 });
+
+test("the resize separator reports its width and moves on the arrow keys", async () => {
+  // A focusable role="separator" is the ARIA window splitter: it owes both a value and arrow-key
+  // operation. It had neither, so it was a tab stop that announced an adjustable thing that could
+  // not be adjusted, and pane width was mouse-only.
+  try {
+    render(shell(streamState([textBlock()])));
+    const divider = screen.getByRole("separator", { name: "Resize chat rail" });
+
+    expect(divider).toHaveAttribute("aria-orientation", "vertical");
+    expect(divider).toHaveAttribute("aria-valuemin", "25");
+    expect(divider).toHaveAttribute("aria-valuemax", "50");
+    expect(divider).toHaveAttribute("aria-valuenow", "35");
+
+    fireEvent.keyDown(divider, { key: "ArrowRight" });
+    await waitFor(() => expect(chatRail().style.width).toBe("36%"));
+    expect(divider).toHaveAttribute("aria-valuenow", "36");
+
+    fireEvent.keyDown(divider, { key: "ArrowLeft" });
+    await waitFor(() => expect(chatRail().style.width).toBe("35%"));
+
+    fireEvent.keyDown(divider, { key: "Home" });
+    await waitFor(() => expect(chatRail().style.width).toBe("25%"));
+    expect(divider).toHaveAttribute("aria-valuenow", "25");
+
+    fireEvent.keyDown(divider, { key: "End" });
+    await waitFor(() => expect(chatRail().style.width).toBe("50%"));
+    expect(divider).toHaveAttribute("aria-valuenow", "50");
+  } finally {
+    window.localStorage.removeItem("nebula.study.rail-width");
+  }
+});

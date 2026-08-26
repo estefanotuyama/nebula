@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
 import { BlockRenderer } from "./BlockRenderer";
 
@@ -342,8 +342,10 @@ test("renders numeric Cartesian axes with authored labels and legible tick densi
       "var(--brand)",
     );
     expect(chart.querySelector(".recharts-line-dot")).toHaveClass("fill-brand", "stroke-brand");
-    expect(screen.getByText("Input")).toBeInTheDocument();
-    expect(screen.getByText("Output")).toBeInTheDocument();
+    // Scoped to the plot: the block also renders its points as a table, whose first column header
+    // is the same x label.
+    expect(within(chart).getByText("Input")).toBeInTheDocument();
+    expect(within(chart).getByText("Output")).toBeInTheDocument();
 
     rerender(
       <BlockRenderer

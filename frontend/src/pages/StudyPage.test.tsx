@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { http, HttpResponse } from "msw";
+import { delay, http, HttpResponse } from "msw";
 
 import { server } from "@/test/server";
 
@@ -37,4 +37,29 @@ test("a deleted study stops retrying and offers its way out immediately", async 
   expect(isRetriableFailure(new HttpError("not found", 404))).toBe(false);
   expect(isRetriableFailure(new HttpError("server blew up", 500))).toBe(true);
   expect(isRetriableFailure(new TypeError("network down"))).toBe(true);
+});
+
+test("the study route loads into its own layout, not a debug string on a black screen", async () => {
+  // The other route already ships a layout-matched skeleton; this one -- where the learner spends
+  // all their time -- printed 14px of muted grey in the corner of an otherwise empty screen.
+  server.use(
+    http.get("/studies/study-1", async () => {
+      await delay("infinite");
+      return HttpResponse.json({});
+    }),
+  );
+  window.history.replaceState(null, "", "/studies/study-1");
+  renderPage();
+
+  // role="status" takes no name from its content, so the announcement is asserted as text.
+  expect(await screen.findByRole("status")).toHaveTextContent("Loading study");
+  expect(screen.queryByText("Loading study…")).not.toBeInTheDocument();
+
+  // Same frame as the loaded study: top bar, rail, canvas, clipped rather than scrolled.
+  expect(screen.getByRole("main", { name: "Study" })).toHaveClass(
+    "flex",
+    "h-dvh",
+    "flex-col",
+    "overflow-hidden",
+  );
 });

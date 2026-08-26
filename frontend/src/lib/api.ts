@@ -1,5 +1,6 @@
 import type {
   AdoptionReceipt,
+  CancelRunReceipt,
   InteractionReceipt,
   LessonLaunch,
   LibraryResponse,
@@ -142,6 +143,10 @@ export function submitStudyInteraction(
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(command),
   });
+}
+
+export function cancelRun(runId: string): Promise<CancelRunReceipt> {
+  return requestJson<CancelRunReceipt>(`/runs/${runId}/cancel`, { method: "POST" });
 }
 
 export function undoMemoryEvent(eventId: number): Promise<MemoryUndoReceipt> {

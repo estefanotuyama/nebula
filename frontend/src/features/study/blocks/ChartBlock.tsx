@@ -45,9 +45,13 @@ const SERIES_FILL_CLASSES = [
   "fill-correct",
   "fill-warning",
 ];
+const SERIES_SWATCH_CLASSES = ["bg-brand", "bg-info", "bg-correct", "bg-warning"];
 const AXIS_COLOR = "var(--fg-muted)";
 const GRID_COLOR = "var(--edge-faint)";
 const MAX_X_AXIS_TICKS = 8;
+// Recharts draws an axis title inside the axis band, so a labelled axis needs a band to hold it.
+const LABELLED_X_AXIS_HEIGHT = 46;
+const LABELLED_Y_AXIS_WIDTH = 76;
 
 export function ChartBlock({ block }: ChartBlockProps) {
   const title = optionalString(block.payload, "title");
@@ -63,6 +67,7 @@ export function ChartBlock({ block }: ChartBlockProps) {
           <PhraseMarkdown>{title}</PhraseMarkdown>
         </h3>
       )}
+      {series.length < 2 ? null : <ChartLegend series={series} />}
       <div className="h-72 min-w-0" role="img" aria-label={title ?? "Chart"}>
         {chartType === "scatter" ? (
           <ScatterSeries series={series} xLabel={xLabel} yLabel={yLabel} />
@@ -75,7 +80,69 @@ export function ChartBlock({ block }: ChartBlockProps) {
           />
         )}
       </div>
+      <ChartDataTable series={series} title={title} xLabel={xLabel} />
     </section>
+  );
+}
+
+// Which line is which was answerable only by hovering it, so a two-line teaching chart could not be
+// read at all. One series needs no key: the title and the axes already name what is plotted.
+function ChartLegend({ series }: { series: Series[] }) {
+  return (
+    <ul
+      aria-label="Chart series"
+      className="mb-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-fg-muted"
+    >
+      {series.map((entry, index) => (
+        <li className="flex min-w-0 items-center gap-1.5" key={entry.label}>
+          <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${swatchClass(index)}`} />
+          <span className="truncate">{entry.label}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+// The payload carries every plotted point, so the chart has a reading that does not depend on
+// seeing it: role="img" gave a screen reader the title and nothing else. It stays out of the layout
+// and out of the tab order -- the numbers are already on screen for anyone who can see the plot.
+function ChartDataTable({
+  series,
+  title,
+  xLabel,
+}: {
+  series: Series[];
+  title: string | undefined;
+  xLabel: string | undefined;
+}) {
+  const rows = pointRows(series);
+  if (rows.length === 0) {
+    return null;
+  }
+  return (
+    <table className="sr-only">
+      <caption>{title === undefined ? "Plotted data" : `${title}, plotted data`}</caption>
+      <thead>
+        <tr>
+          <th scope="col">{xLabel ?? "x"}</th>
+          {series.map((entry) => (
+            <th key={entry.label} scope="col">
+              {entry.label}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((row) => (
+          <tr key={row.x}>
+            <th scope="row">{row.x}</th>
+            {series.map((entry, index) => (
+              <td key={entry.label}>{row[`series-${index}`] ?? ""}</td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
 
@@ -100,7 +167,8 @@ function CartesianSeries({
           <XAxis
             axisLine={{ stroke: AXIS_COLOR }}
             dataKey="x"
-            domain={["dataMin", "dataMax"]}
+            domain={["auto", "auto"]}
+            height={xLabel === undefined ? undefined : LABELLED_X_AXIS_HEIGHT}
             label={xAxisLabel(xLabel)}
             tick={{ fill: AXIS_COLOR }}
             tickLine={{ stroke: AXIS_COLOR }}
@@ -112,6 +180,7 @@ function CartesianSeries({
             label={yAxisLabel(yLabel)}
             tick={{ fill: AXIS_COLOR }}
             tickLine={{ stroke: AXIS_COLOR }}
+            width={yLabel === undefined ? undefined : LABELLED_Y_AXIS_WIDTH}
           />
           <Tooltip
             contentStyle={{
@@ -143,7 +212,8 @@ function CartesianSeries({
         <XAxis
           axisLine={{ stroke: AXIS_COLOR }}
           dataKey="x"
-          domain={["dataMin", "dataMax"]}
+          domain={["auto", "auto"]}
+          height={xLabel === undefined ? undefined : LABELLED_X_AXIS_HEIGHT}
           label={xAxisLabel(xLabel)}
           tick={{ fill: AXIS_COLOR }}
           tickLine={{ stroke: AXIS_COLOR }}
@@ -155,6 +225,7 @@ function CartesianSeries({
           label={yAxisLabel(yLabel)}
           tick={{ fill: AXIS_COLOR }}
           tickLine={{ stroke: AXIS_COLOR }}
+          width={yLabel === undefined ? undefined : LABELLED_Y_AXIS_WIDTH}
         />
         <Tooltip
           contentStyle={{
@@ -195,6 +266,7 @@ function ScatterSeries({
         <XAxis
           axisLine={{ stroke: AXIS_COLOR }}
           dataKey="x"
+          height={xLabel === undefined ? undefined : LABELLED_X_AXIS_HEIGHT}
           label={xAxisLabel(xLabel)}
           name={xLabel ?? "x"}
           tick={{ fill: AXIS_COLOR }}
@@ -210,6 +282,7 @@ function ScatterSeries({
           tick={{ fill: AXIS_COLOR }}
           tickLine={{ stroke: AXIS_COLOR }}
           type="number"
+          width={yLabel === undefined ? undefined : LABELLED_Y_AXIS_WIDTH}
         />
         <Tooltip
           contentStyle={{
@@ -232,14 +305,27 @@ function ScatterSeries({
   );
 }
 
+// Without a position the x title lands in the tick row and reads as one more tick; the y title is
+// rotated, so it needs a middle anchor or it runs out of the axis band it is drawn in.
 function xAxisLabel(label: string | undefined) {
-  return label === undefined ? undefined : { style: { fill: AXIS_COLOR }, value: label };
+  return label === undefined
+    ? undefined
+    : { offset: 0, position: "insideBottom", style: { fill: AXIS_COLOR }, value: label };
 }
 
 function yAxisLabel(label: string | undefined) {
   return label === undefined
     ? undefined
-    : { angle: -90, position: "insideLeft", style: { fill: AXIS_COLOR }, value: label };
+    : {
+        angle: -90,
+        position: "insideLeft",
+        style: { fill: AXIS_COLOR, textAnchor: "middle" },
+        value: label,
+      };
+}
+
+function swatchClass(index: number): string {
+  return SERIES_SWATCH_CLASSES[index % SERIES_SWATCH_CLASSES.length];
 }
 
 function lineSeriesClass(index: number): string {

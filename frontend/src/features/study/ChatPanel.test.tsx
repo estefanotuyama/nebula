@@ -1,9 +1,12 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { http, HttpResponse } from "msw";
+
+import { server } from "@/test/server";
 
 import type { StudyStreamState } from "@/lib/stream/state";
 
 import { ChatPanel } from "./ChatPanel";
-import type { StudyMessage } from "./types";
+import type { RunView, StudyMessage } from "./types";
 
 function message(role: "user" | "assistant", content: string): StudyMessage {
   return {
@@ -15,6 +18,10 @@ function message(role: "user" | "assistant", content: string): StudyMessage {
     pinned_block_id: null,
     created_at: "2026-08-20T10:00:00Z",
   };
+}
+
+function activeRun(): RunView {
+  return { id: "run-1", run_seq: 1, trigger: "message", status: "running", started_at: null };
 }
 
 function streamState(overrides: Partial<StudyStreamState> = {}): StudyStreamState {
@@ -207,4 +214,40 @@ test("a short message's bubble hugs its text", () => {
 
   const bubble = screen.getByText("hello").closest("article");
   expect(bubble).toHaveClass("w-fit", "ml-auto", "max-w-[85%]");
+});
+
+test("a running turn can be stopped, and the stop reaches the run's cancel endpoint", async () => {
+  let cancelledRunId: string | null = null;
+  server.use(
+    http.post("/runs/:runId/cancel", ({ params }) => {
+      cancelledRunId = String(params.runId);
+      return HttpResponse.json({ run_id: cancelledRunId, status: "cancel_requested" });
+    }),
+  );
+  render(panel(streamState({ active_run: activeRun() })));
+
+  fireEvent.click(screen.getByRole("button", { name: "Stop the tutor" }));
+
+  await waitFor(() => expect(cancelledRunId).toBe("run-1"));
+});
+
+test("the stop control exists only while a turn is running", () => {
+  render(panel(streamState()));
+
+  expect(screen.queryByRole("button", { name: "Stop the tutor" })).not.toBeInTheDocument();
+});
+
+test("a stop that fails says so instead of leaving the turn looking stopped", async () => {
+  server.use(
+    http.post("/runs/:runId/cancel", () =>
+      HttpResponse.json({ message: "run already finished" }, { status: 500 }),
+    ),
+  );
+  render(panel(streamState({ active_run: activeRun() })));
+
+  fireEvent.click(screen.getByRole("button", { name: "Stop the tutor" }));
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "The tutor could not be stopped. Try again.",
+  );
 });
