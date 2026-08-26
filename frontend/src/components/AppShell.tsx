@@ -2,7 +2,14 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNod
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { PanelLeft } from "lucide-react";
 
-import { deleteStudy, deleteTopic, getLibrary, restoreStudy, restoreTopic } from "@/lib/api";
+import {
+  deleteStudy,
+  deleteTopic,
+  getLibrary,
+  renameStudy,
+  restoreStudy,
+  restoreTopic,
+} from "@/lib/api";
 import { useModalFocus } from "@/lib/useModalFocus";
 
 import { AppShellContext, type AppShellContextValue } from "./appShellContext";
@@ -70,6 +77,14 @@ export function AppShell({ route, children }: { route: AppRoute; children: React
     [refreshLibrary],
   );
 
+  const renameItem = useCallback(
+    async (studyId: string, title: string) => {
+      await renameStudy(studyId, title);
+      await refreshLibrary();
+    },
+    [refreshLibrary],
+  );
+
   const confirmDelete = useCallback(async () => {
     if (pendingDelete === null) {
       return;
@@ -113,6 +128,7 @@ export function AppShell({ route, children }: { route: AppRoute; children: React
       onCollapse={mode === "overlay" ? () => setOverlayOpen(false) : () => setCollapsed(true)}
       onDelete={setPendingDelete}
       onNavigate={mode === "overlay" ? () => setOverlayOpen(false) : undefined}
+      onRenameStudy={renameItem}
     />
   );
 

@@ -1,8 +1,10 @@
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+
+StudyTitle = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
 
 
 class Schema(BaseModel):
@@ -112,6 +114,15 @@ class StudyRestore(Schema):
     topic: TopicStripView | None
     sources: tuple[SourceStatusView, ...]
     stream_cursor: int = Field(ge=0)
+
+
+class RenameStudyCommand(Schema):
+    title: StudyTitle
+
+
+class StudyTitleReceipt(Schema):
+    id: UUID
+    title: str
 
 
 class SoftDeleteReceipt(Schema):

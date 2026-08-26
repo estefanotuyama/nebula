@@ -30,8 +30,8 @@ from app.studies.compaction import (
     FakeCompactorExecutor,
     PydanticCompactorExecutor,
 )
-from app.studies.schemas import StudyRestore
-from app.studies.service import ensure_study_access, get_study_restore
+from app.studies.schemas import StudyRestore, StudyTitleReceipt
+from app.studies.service import ensure_study_access, get_study_restore, rename_study
 
 
 class RunRuntime:
@@ -227,6 +227,15 @@ class RunRuntime:
             live_chat=self.live_chat,
             user_id=user_id,
             study_id=study_id,
+        )
+
+    async def rename_study(self, *, user_id: UUID, study_id: UUID, title: str) -> StudyTitleReceipt:
+        return await rename_study(
+            session_factory=self.session_factory,
+            wake_channel=self.event_bus,
+            user_id=user_id,
+            study_id=study_id,
+            title=title,
         )
 
     async def undo_memory_event(self, *, user_id: UUID, event_id: int) -> MemoryUndoReceipt:

@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID, uuid4
 
+from httpx import AsyncClient
 from pydantic_ai.messages import ModelMessage, ModelResponse, TextPart, ToolCallPart
 from pydantic_ai.models.function import AgentInfo, DeltaToolCall, FunctionModel
 from sqlalchemy import select
@@ -44,6 +45,7 @@ from app.runs.tasks import RunControl
 from app.sources.service import SourceService
 from app.sources.storage import AssetStorage
 from app.studies.models import Study
+from app.studies.service import rename_study
 
 UNTITLED = "Untitled study"
 # The FakeRunExecutor's composer opens with this heading and puts a second one in its next patch.
@@ -72,6 +74,13 @@ async def _seed_user(db_session: AsyncSession) -> UUID:
     user_id = user.id
     await db_session.commit()
     return user_id
+
+
+async def _signed_in_user(db_session: AsyncSession) -> UUID:
+    """The user the `client` fixture authenticates as, which its own fixture already created."""
+    user = await db_session.scalar(select(User))
+    assert user is not None
+    return user.id
 
 
 async def _title(factory: async_sessionmaker[AsyncSession], study_id: UUID) -> str:
@@ -428,3 +437,101 @@ def _bindings(*, heading: str) -> AgentModelBindings:
         planner=ModelBinding(model=stub, settings={"thinking": "xhigh"}),
         illustrator=ModelBinding(model=stub, settings={"thinking": "high"}),
     )
+
+
+async def test_a_learner_rename_replaces_the_title_and_announces_it(
+    client: AsyncClient,
+    db_session: AsyncSession,
+) -> None:
+    factory = _factory(db_session)
+    user_id = await _signed_in_user(db_session)
+    async with factory() as session, session.begin():
+        study = Study(
+            user_id=user_id,
+            title=UNTITLED,
+            language="en",
+            canvas_version=0,
+            last_activity_at=datetime.now(UTC),
+        )
+        session.add(study)
+        await session.flush()
+        study_id = study.id
+
+    response = await client.patch(f"/studies/{study_id}", json={"title": "  Commit ordering  "})
+
+    assert response.status_code == 200
+    assert response.json() == {"id": str(study_id), "title": "Commit ordering"}
+    assert await _title(factory, study_id) == "Commit ordering"
+    # study.updated already exists and the reducer already applies it, so an open tab renames in band.
+    assert await _title_events(factory, study_id) == [{"title": "Commit ordering"}]
+
+
+async def test_a_blank_rename_is_rejected_and_leaves_the_title_alone(
+    client: AsyncClient,
+    db_session: AsyncSession,
+) -> None:
+    factory = _factory(db_session)
+    user_id = await _signed_in_user(db_session)
+    async with factory() as session, session.begin():
+        study = Study(
+            user_id=user_id,
+            title="Isolation levels",
+            language="en",
+            canvas_version=0,
+            last_activity_at=datetime.now(UTC),
+        )
+        session.add(study)
+        await session.flush()
+        study_id = study.id
+
+    response = await client.patch(f"/studies/{study_id}", json={"title": "   "})
+
+    assert response.status_code == 422
+    assert await _title(factory, study_id) == "Isolation levels"
+    assert await _title_events(factory, study_id) == []
+
+
+async def test_a_renamed_study_is_never_retitled_by_the_heading_it_teaches(
+    db_session: AsyncSession,
+) -> None:
+    # The name the learner chose outranks the name the model would have picked.
+    factory = _factory(db_session)
+    lifecycle = _lifecycle(factory)
+    user_id = await _seed_user(db_session)
+    created = await lifecycle.create_study(user_id=user_id, message="hey")
+
+    await rename_study(
+        session_factory=factory,
+        wake_channel=InMemoryStudyEventBus(),
+        user_id=user_id,
+        study_id=created.study_id,
+        title="My own name for this",
+    )
+    await lifecycle.execute_run(created.run_id, RunControl(), FakeRunExecutor(delay_seconds=0))
+
+    assert await _title(factory, created.study_id) == "My own name for this"
+    assert await _title_events(factory, created.study_id) == [{"title": "My own name for this"}]
+
+
+async def test_renaming_another_users_study_is_a_not_found(
+    client: AsyncClient,
+    db_session: AsyncSession,
+) -> None:
+    factory = _factory(db_session)
+    stranger_id = await _seed_user(db_session)
+    async with factory() as session, session.begin():
+        study = Study(
+            user_id=stranger_id,
+            title="Not yours",
+            language="en",
+            canvas_version=0,
+            last_activity_at=datetime.now(UTC),
+        )
+        session.add(study)
+        await session.flush()
+        study_id = study.id
+
+    response = await client.patch(f"/studies/{study_id}", json={"title": "Mine now"})
+
+    assert response.status_code == 404
+    assert await _title(factory, study_id) == "Not yours"

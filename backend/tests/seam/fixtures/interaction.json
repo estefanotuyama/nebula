@@ -14,7 +14,8 @@
           "answered": true,
           "answer": "Mutex",
           "correct": true,
-          "revealed": true
+          "revealed": true,
+          "correct_answer": "Mutex"
         }
       }
     }

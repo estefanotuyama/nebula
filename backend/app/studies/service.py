@@ -6,13 +6,16 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.canvas.models import CanvasBlock, IllustrationJob
+from app.canvas.schemas import redacted_block_payload
 from app.core.exceptions import NotFoundError
+from app.core.wake_channel import StudyWakeChannel
 from app.plans.models import Plan, PlanItemCoverage, PlanVersion
 from app.plans.schemas import PlanSnapshot
 from app.runs.events import ToolActivityPayload
-from app.runs.interactions import interaction_state
+from app.runs.interactions import learner_interaction_state
 from app.runs.live_chat import LiveChatHub
 from app.runs.models import InteractionEvent, Run, RunEvent
+from app.runs.support import next_event_seq
 from app.sources.models import Source
 from app.studies.models import Study, StudyMessage
 from app.studies.schemas import (
@@ -26,6 +29,7 @@ from app.studies.schemas import (
     SourceStatusView,
     StudyMessageView,
     StudyRestore,
+    StudyTitleReceipt,
     ToolActivityStepView,
     TopicStripView,
 )
@@ -66,6 +70,43 @@ async def set_study_deleted(
     study.deleted_at = datetime.now(UTC) if deleted else None
 
 
+async def rename_study(
+    *,
+    session_factory: async_sessionmaker[AsyncSession],
+    wake_channel: StudyWakeChannel,
+    user_id: UUID,
+    study_id: UUID,
+    title: str,
+) -> StudyTitleReceipt:
+    """Give a study the name the learner chose, and announce it on the study's stream."""
+    async with session_factory() as session, session.begin():
+        study = await session.scalar(
+            select(Study)
+            .where(
+                Study.id == study_id,
+                Study.user_id == user_id,
+                Study.deleted_at.is_(None),
+            )
+            .with_for_update()
+        )
+        if study is None:
+            raise NotFoundError("Study", str(study_id))
+        # A learner's name outranks the model's: acquired_study_title only fires while the title is
+        # still the placeholder, so renaming also settles the study's name for good.
+        study.title = title
+        session.add(
+            RunEvent(
+                study_id=study.id,
+                event_seq=await next_event_seq(session, study.id),
+                run_id=None,
+                kind="study.updated",
+                payload={"title": title},
+            )
+        )
+    await wake_channel.poke(study_id)
+    return StudyTitleReceipt(id=study_id, title=title)
+
+
 async def get_study_restore(
     *,
     session_factory: async_sessionmaker[AsyncSession],
@@ -102,10 +143,10 @@ async def get_study_restore(
             ).all()
         )
         interactions = tuple(
-            _interaction_view(row)
-            for row in (
-                await session.scalars(
-                    select(InteractionEvent)
+            _interaction_view(row, block)
+            for row, block in (
+                await session.execute(
+                    select(InteractionEvent, CanvasBlock)
                     .join(
                         CanvasBlock,
                         (CanvasBlock.id == InteractionEvent.block_id)
@@ -229,19 +270,19 @@ def _block_view(row: CanvasBlock) -> CanvasBlockView:
         revision=row.revision,
         status=cast(Literal["active", "pending", "degraded", "failed"], row.status),
         semantic_label=row.semantic_label,
-        payload=row.payload,
+        payload=redacted_block_payload(row.type, row.payload),
         source_refs=tuple(row.source_refs or ()),
         degraded_from=row.degraded_from,
     )
 
 
-def _interaction_view(row: InteractionEvent) -> InteractionProjection:
+def _interaction_view(row: InteractionEvent, block: CanvasBlock) -> InteractionProjection:
     return InteractionProjection(
         event_id=row.event_id,
         block_id=row.block_id,
         block_revision=row.block_revision,
         kind=row.kind,
-        state=interaction_state(row),
+        state=learner_interaction_state(row, block),
     )
 
 

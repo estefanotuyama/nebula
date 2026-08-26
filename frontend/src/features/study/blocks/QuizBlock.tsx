@@ -32,7 +32,6 @@ export function QuizBlock({
   const question = optionalString(block.payload, "question") ?? "";
   const quizType = optionalString(block.payload, "quiz_type") ?? "open";
   const explanation = optionalString(block.payload, "explanation");
-  const correctAnswer = optionalString(block.payload, "correct_answer");
   const options =
     quizType === "true_false"
       ? ["True", "False"]
@@ -44,6 +43,9 @@ export function QuizBlock({
   const answered = interaction?.kind === "quiz_answer";
   const correct = answered && interaction.state.correct === true;
   const givenAnswer = answered ? optionalString(interaction.state, "answer") : undefined;
+  // The served payload carries no answer key: the server grades and records one permanent attempt per
+  // block revision, so the answer arrives on the graded projection, which exists only after the miss.
+  const correctAnswer = answered ? optionalString(interaction.state, "correct_answer") : undefined;
 
   const submit = async (nextAnswer: string) => {
     setIsPending(true);

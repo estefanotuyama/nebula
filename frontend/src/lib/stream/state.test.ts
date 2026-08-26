@@ -338,6 +338,7 @@ test("applies the golden interaction projection only at its current block revisi
         answer: "Mutex",
         correct: true,
         revealed: true,
+        correct_answer: "Mutex",
       },
     },
   ]);

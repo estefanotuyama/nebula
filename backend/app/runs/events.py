@@ -4,6 +4,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.canvas.schemas import redacted_block_payload
 from app.runs.models import RunEvent
 
 PROTOCOL_VERSION = 2
@@ -125,8 +126,44 @@ def durable_event(row: RunEvent) -> DurableEvent:
     return DurableEvent(
         event_seq=row.event_seq,
         kind=cast(ReplayableEventKind, row.kind),
-        payload=row.payload,
+        payload=_client_payload(row.kind, row.payload),
     )
+
+
+# §4.2 keeps every committed patch in run_events so replay is the audit trail, so the answer key is
+# dropped where the event leaves the server rather than where it is written. Redacting at write would
+# both hollow out the audit trail and leave every already-stored patch leaking.
+def _client_payload(kind: str, payload: dict[str, object]) -> dict[str, object]:
+    if kind != "canvas.patch":
+        return payload
+    operations = payload.get("operations")
+    if not isinstance(operations, list):
+        return payload
+    return {**payload, "operations": [_redacted_operation(operation) for operation in operations]}
+
+
+def _redacted_operation(operation: object) -> object:
+    if not isinstance(operation, dict):
+        return operation
+    redacted = dict(cast(dict[str, object], operation))
+    block = redacted.get("block")
+    if isinstance(block, dict):
+        redacted["block"] = _redacted_block(cast(dict[str, object], block))
+    blocks = redacted.get("blocks")
+    if isinstance(blocks, list):
+        redacted["blocks"] = [
+            _redacted_block(cast(dict[str, object], item)) if isinstance(item, dict) else item
+            for item in cast(list[object], blocks)
+        ]
+    return redacted
+
+
+def _redacted_block(block: dict[str, object]) -> dict[str, object]:
+    block_type = block.get("type")
+    payload = block.get("payload")
+    if not isinstance(block_type, str) or not isinstance(payload, dict):
+        return block
+    return {**block, "payload": redacted_block_payload(block_type, cast(dict[str, object], payload))}
 
 
 def encode_sse(event: StudyStreamEvent) -> str:

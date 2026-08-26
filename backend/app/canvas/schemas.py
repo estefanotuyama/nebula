@@ -560,3 +560,14 @@ class QueueIllustrationResult(Schema):
     block_revision: int = Field(ge=1)
     canvas_version: int = Field(ge=1)
     event_seq: int = Field(ge=1)
+
+
+# The server grades, and interaction_events records one attempt per block revision permanently with
+# no second try, so an answer key readable in devtools voids the record. The stored payload and the
+# run_events audit trail keep it; the learner gets it from the interaction projection, which does not
+# exist until the attempt does.
+def redacted_block_payload(block_type: str, payload: dict[str, object]) -> dict[str, object]:
+    """Strip the answer key no block payload may carry to the browser."""
+    if block_type != "quiz" or "correct_answer" not in payload:
+        return payload
+    return {key: value for key, value in payload.items() if key != "correct_answer"}

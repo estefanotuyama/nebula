@@ -9,6 +9,7 @@ import type {
   SoftDeleteReceipt,
   SourceUploadReceipt,
   StudyRestore,
+  StudyTitleReceipt,
   SubmitInteractionCommand,
   TopicDashboard,
   TopicStudyReceipt,
@@ -152,6 +153,14 @@ export function cancelRun(runId: string): Promise<CancelRunReceipt> {
 export function undoMemoryEvent(eventId: number): Promise<MemoryUndoReceipt> {
   return requestJson<MemoryUndoReceipt>(`/memory/events/${eventId}/undo`, {
     method: "POST",
+  });
+}
+
+export function renameStudy(studyId: string, title: string): Promise<StudyTitleReceipt> {
+  return requestJson<StudyTitleReceipt>(`/studies/${studyId}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ title }),
   });
 }
 

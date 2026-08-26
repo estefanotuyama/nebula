@@ -8,9 +8,16 @@ from pydantic_ai.usage import RunUsage
 
 from app.core.config import Settings
 from app.core.wake_channel import InMemoryStudyEventBus
-from app.runs.events import ChatDeltaEvent, ChatDeltaPayload, DurableEvent, encode_sse
+from app.runs.events import (
+    ChatDeltaEvent,
+    ChatDeltaPayload,
+    DurableEvent,
+    durable_event,
+    encode_sse,
+)
 from app.runs.executor import _usage_payload
 from app.runs.live_chat import LiveChatHub
+from app.runs.models import RunEvent
 from app.runs.runtime import assert_single_worker
 from app.runs.tasks import RunControl, TaskRegistry
 
@@ -105,3 +112,44 @@ def test_usage_payload_is_json_native_when_the_provider_reports_a_cost() -> None
     json.dumps(payload)
     assert payload["cost"] == "0.00042"
     assert payload["input_tokens"] == 3632
+
+
+def test_a_replayed_canvas_patch_carries_no_quiz_answer_key() -> None:
+    # run_events keeps the committed payload verbatim (spec 4.2: the audit trail comes free with
+    # replay), so the key is dropped where the event leaves the server, not where it is written.
+    quiz = {
+        "id": str(uuid4()),
+        "position": 0,
+        "type": "quiz",
+        "revision": 1,
+        "status": "active",
+        "semantic_label": "Which lock has one owner?",
+        "payload": {
+            "question": "Which lock has one owner?",
+            "quiz_type": "multiple_choice",
+            "options": ["Mutex", "Semaphore"],
+            "correct_answer": "Mutex",
+        },
+        "source_refs": [],
+    }
+    row = RunEvent(
+        study_id=uuid4(),
+        event_seq=3,
+        run_id=uuid4(),
+        kind="canvas.patch",
+        payload={
+            "command_id": str(uuid4()),
+            "canvas_version": 1,
+            "origin": "composer",
+            "operations": [{"op": "append", "blocks": [quiz]}],
+        },
+    )
+
+    event = durable_event(row)
+    operations = event.payload["operations"]
+
+    assert "correct_answer" not in json.dumps(event.payload)
+    assert isinstance(operations, list)
+    assert operations[0]["blocks"][0]["payload"]["question"] == "Which lock has one owner?"
+    # The stored row is the audit trail and stays whole.
+    assert row.payload["operations"][0]["blocks"][0]["payload"]["correct_answer"] == "Mutex"

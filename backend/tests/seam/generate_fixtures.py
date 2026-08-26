@@ -96,6 +96,7 @@ def fixtures() -> dict[str, dict[str, Any]]:
                             "answer": "Mutex",
                             "correct": True,
                             "revealed": True,
+                            "correct_answer": "Mutex",
                         },
                     },
                 )

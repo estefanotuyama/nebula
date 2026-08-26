@@ -19,7 +19,6 @@ const quizBlock = {
     question: "Which lock has one owner?",
     quiz_type: "multiple_choice",
     options: ["Mutex", "Semaphore"],
-    correct_answer: "Mutex",
     explanation: "A mutex has one owner at a time.",
   },
   source_refs: [],
@@ -174,14 +173,17 @@ test("a fill-blank miss still names the answer that was wanted", () => {
     payload: {
       question: "Which lock has one owner?",
       quiz_type: "fill_blank",
-      correct_answer: "mutex",
       explanation: "A mutex has one owner at a time.",
     },
   };
   render(
     <QuizBlock
       block={fillBlank}
-      interaction={quizInteraction({ correct: false, answer: "semaphore" })}
+      interaction={quizInteraction({
+        correct: false,
+        answer: "semaphore",
+        correctAnswer: "mutex",
+      })}
       onSubmitInteraction={submit}
     />,
   );
@@ -198,13 +200,16 @@ test("true/false marks the rows even though the recorded answer is lowercased", 
     payload: {
       question: "A chart expression is evaluated in the browser.",
       quiz_type: "true_false",
-      correct_answer: "false",
     },
   };
   render(
     <QuizBlock
       block={trueFalse}
-      interaction={quizInteraction({ correct: false, answer: "true" })}
+      interaction={quizInteraction({
+        correct: false,
+        answer: "true",
+        correctAnswer: "false",
+      })}
       onSubmitInteraction={submit}
     />,
   );
@@ -249,12 +254,49 @@ function answerRow(option: string): HTMLElement {
   return row;
 }
 
-function quizInteraction(state: { correct: boolean; answer: string }): InteractionProjection {
+// The answer key never reaches the client inside a block payload, so the projection the server
+// writes when it grades the attempt is what carries it (backend runs/interactions.py).
+function quizInteraction(state: {
+  correct: boolean;
+  answer: string;
+  correctAnswer?: string;
+}): InteractionProjection {
   return {
     event_id: "event-1",
     block_id: quizBlock.id,
     block_revision: quizBlock.revision,
     kind: "quiz_answer",
-    state: { answered: true, answer: state.answer, correct: state.correct, revealed: true },
+    state: {
+      answered: true,
+      answer: state.answer,
+      correct: state.correct,
+      revealed: true,
+      correct_answer: state.correctAnswer ?? "Mutex",
+    },
   };
 }
+
+test("a miss names the answer the block payload no longer carries", () => {
+  // The payload served to the browser has no correct_answer: the server grades and records one
+  // permanent attempt per block revision, so a key readable in devtools voids the record. Stripping
+  // it must not cost the corrective feedback, which is the least contested retrieval-practice
+  // finding, so the graded projection carries the answer back after the attempt.
+  expect(quizBlock.payload).not.toHaveProperty("correct_answer");
+
+  const { unmount } = render(
+    <QuizBlock block={quizBlock} onSubmitInteraction={submit} />,
+  );
+  expect(screen.queryByText("Correct answer")).not.toBeInTheDocument();
+  unmount();
+
+  render(
+    <QuizBlock
+      block={quizBlock}
+      interaction={quizInteraction({ correct: false, answer: "Semaphore" })}
+      onSubmitInteraction={submit}
+    />,
+  );
+
+  expect(answerRow("Mutex")).toHaveTextContent("Correct answer");
+  expect(answerRow("Semaphore")).toHaveTextContent("Your answer");
+});

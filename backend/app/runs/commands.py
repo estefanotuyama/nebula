@@ -403,8 +403,15 @@ class RunCommands:
             if existing is not None:
                 if existing.study_id != study_id:
                     raise ConflictError("event_id is already used by another study")
+                recorded_block = await session.get(CanvasBlock, existing.block_id)
+                if recorded_block is None:
+                    raise NotFoundError("Canvas block", str(existing.block_id))
                 return SubmittedInteraction(
-                    receipt=interaction_receipt(existing, run_id=_event_run_id(existing)),
+                    receipt=interaction_receipt(
+                        existing,
+                        recorded_block,
+                        run_id=_event_run_id(existing),
+                    ),
                     start_run_id=None,
                     cancel_run_id=None,
                 )
@@ -509,7 +516,7 @@ class RunCommands:
                     event_seq=event_seq,
                     run_id=None,
                     kind="interaction.recorded",
-                    payload=interaction_projection_payload(event),
+                    payload=interaction_projection_payload(event, block),
                     created_at=now,
                 )
             ]
@@ -526,7 +533,7 @@ class RunCommands:
                 )
             study.last_activity_at = now
             session.add_all(events)
-            receipt = interaction_receipt(event, run_id=run.id if run is not None else None)
+            receipt = interaction_receipt(event, block, run_id=run.id if run is not None else None)
 
         await self._wake_channel.poke(study_id)
         return SubmittedInteraction(

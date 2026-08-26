@@ -5,6 +5,7 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.canvas.models import CanvasBlock
 from app.runs.models import InteractionEvent, Run
 from app.runs.schemas import InteractionKind, InteractionReceipt
 
@@ -71,6 +72,7 @@ async def release_claimed_interactions(session: AsyncSession, *, run_id: UUID) -
 
 
 def interaction_state(event: InteractionEvent) -> dict[str, object]:
+    """Project the recorded attempt itself, which is what the model window is told about."""
     if event.kind == "quiz_answer":
         answer = event.payload.get("answer")
         correct = event.payload.get("correct")
@@ -87,17 +89,33 @@ def interaction_state(event: InteractionEvent) -> dict[str, object]:
     raise RuntimeError(f"unsupported interaction kind: {event.kind}")
 
 
-def interaction_projection_payload(event: InteractionEvent) -> dict[str, object]:
+# The answer key is stripped from every block payload the client receives, so this projection is what
+# carries it back: after the attempt, and only for the revision that was attempted.
+def learner_interaction_state(event: InteractionEvent, block: CanvasBlock) -> dict[str, object]:
+    """Project what the learner's client is shown about an attempt."""
+    state = interaction_state(event)
+    key = block.payload.get("correct_answer")
+    if event.kind == "quiz_answer" and block.revision == event.block_revision and isinstance(key, str):
+        state["correct_answer"] = key
+    return state
+
+
+def interaction_projection_payload(event: InteractionEvent, block: CanvasBlock) -> dict[str, object]:
     return {
         "event_id": str(event.event_id),
         "block_id": str(event.block_id),
         "block_revision": event.block_revision,
         "kind": event.kind,
-        "state": interaction_state(event),
+        "state": learner_interaction_state(event, block),
     }
 
 
-def interaction_receipt(event: InteractionEvent, *, run_id: UUID | None) -> InteractionReceipt:
+def interaction_receipt(
+    event: InteractionEvent,
+    block: CanvasBlock,
+    *,
+    run_id: UUID | None,
+) -> InteractionReceipt:
     return InteractionReceipt(
         study_id=event.study_id,
         event_id=event.event_id,
@@ -105,6 +123,6 @@ def interaction_receipt(event: InteractionEvent, *, run_id: UUID | None) -> Inte
         block_revision=event.block_revision,
         kind=cast(InteractionKind, event.kind),
         delivery=cast(Literal["queued", "immediate"], event.delivery),
-        state=interaction_state(event),
+        state=learner_interaction_state(event, block),
         run_id=run_id,
     )

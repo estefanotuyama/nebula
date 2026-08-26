@@ -1,10 +1,13 @@
-import type { ReactNode } from "react";
-import { PanelLeft, Plus, Trash2 } from "lucide-react";
+import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { PanelLeft, Pencil, Plus, Search, Trash2 } from "lucide-react";
 
 import type { LibraryResponse } from "@/features/study/types";
 import { navigate } from "@/lib/navigation";
 
 export const NEW_STUDY_EVENT = "nebula:new-study";
+
+// Matches the StudyTitle constraint the rename command validates (backend studies/schemas.py).
+const STUDY_TITLE_MAX = 120;
 
 export type DeleteTarget = { kind: "study" | "topic"; id: string; label: string };
 
@@ -14,6 +17,7 @@ type SidebarProps = {
   activeTopicId: string | null;
   onCollapse: () => void;
   onDelete: (target: DeleteTarget) => void;
+  onRenameStudy: (studyId: string, title: string) => Promise<void>;
   onNavigate?: () => void;
 };
 
@@ -23,8 +27,11 @@ export function Sidebar({
   activeTopicId,
   onCollapse,
   onDelete,
+  onRenameStudy,
   onNavigate,
 }: SidebarProps) {
+  const [query, setQuery] = useState("");
+  const [renameError, setRenameError] = useState<string | null>(null);
   const go = (to: string) => {
     navigate(to);
     onNavigate?.();
@@ -35,9 +42,26 @@ export function Sidebar({
     onNavigate?.();
   };
 
-  const studies = [...(library?.studies ?? [])]
-    .sort((left, right) => (left.last_activity_at < right.last_activity_at ? 1 : -1))
-    .slice(0, 12);
+  const rename = async (studyId: string, title: string) => {
+    setRenameError(null);
+    try {
+      await onRenameStudy(studyId, title);
+    } catch {
+      setRenameError("That study could not be renamed. Try again.");
+    }
+  };
+
+  // Titles are model-assigned, so the list fills with near-duplicates and greetings; the list was
+  // also sliced to twelve, which made everything older than that unreachable. It is now the whole
+  // library, ordered by recency, with a filter for the weeks-later return.
+  const allStudies = [...(library?.studies ?? [])].sort((left, right) =>
+    left.last_activity_at < right.last_activity_at ? 1 : -1,
+  );
+  const needle = query.trim().toLowerCase();
+  const studies =
+    needle === ""
+      ? allStudies
+      : allStudies.filter((study) => study.title.toLowerCase().includes(needle));
   const topics = library?.topics ?? [];
 
   return (
@@ -65,11 +89,31 @@ export function Sidebar({
         New study
       </button>
 
+      {allStudies.length < 2 ? null : (
+        <div className="relative mt-3">
+          <Search
+            aria-hidden="true"
+            className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-fg-muted"
+            size={14}
+          />
+          <input
+            aria-label="Search studies"
+            className="w-full rounded-md border border-edge bg-bg py-1.5 pl-7 pr-2 text-[13px] text-fg outline-none placeholder:text-fg-muted focus-visible:ring-1 focus-visible:ring-ring"
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Search studies"
+            type="text"
+            value={query}
+          />
+        </div>
+      )}
+
       <div className="mt-5 min-h-0 flex-1 space-y-5 overflow-y-auto">
         <section>
           <SectionLabel>Recents</SectionLabel>
           {studies.length === 0 ? (
-            <p className="mt-2 px-2 text-xs text-fg-faint">Your studies will appear here</p>
+            <p className="mt-2 px-2 text-xs text-fg-faint">
+              {allStudies.length === 0 ? "Your studies will appear here" : "No studies match that search"}
+            </p>
           ) : (
             <ul className="mt-1 space-y-0.5">
               {studies.map((study) => (
@@ -80,9 +124,16 @@ export function Sidebar({
                   label={study.title}
                   onDelete={() => onDelete({ kind: "study", id: study.id, label: study.title })}
                   onOpen={() => go(`/studies/${study.id}`)}
+                  onRename={(title) => rename(study.id, title)}
+                  renameLabel={`Rename study ${study.title}`}
                 />
               ))}
             </ul>
+          )}
+          {renameError === null ? null : (
+            <p className="mt-2 px-2 text-xs text-warning" role="alert">
+              {renameError}
+            </p>
           )}
         </section>
 
@@ -120,28 +171,102 @@ type SidebarRowProps = {
   deleteLabel: string;
   onOpen: () => void;
   onDelete: () => void;
+  renameLabel?: string;
+  onRename?: (title: string) => Promise<void>;
 };
 
-function SidebarRow({ active, label, deleteLabel, onOpen, onDelete }: SidebarRowProps) {
+function SidebarRow({
+  active,
+  label,
+  deleteLabel,
+  onOpen,
+  onDelete,
+  renameLabel,
+  onRename,
+}: SidebarRowProps) {
+  const [draft, setDraft] = useState<string | null>(null);
+  // Enter, Escape and blur all leave through finish, and only Escape says "leave the name alone".
+  // The flag survives the re-render because a keyboard exit can be followed by a blur on the way out.
+  const keep = useRef(true);
+
+  const finish = () => {
+    const next = (draft ?? "").trim();
+    const commit = keep.current;
+    keep.current = true;
+    setDraft(null);
+    if (commit && next !== "" && next !== label) {
+      void onRename?.(next);
+    }
+  };
+
+  const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === "Escape") {
+      keep.current = false;
+      finish();
+    }
+    if (event.key === "Enter") {
+      finish();
+    }
+  };
+
+  if (draft !== null) {
+    return (
+      <li>
+        <input
+          aria-label="Study title"
+          autoFocus
+          className="w-full rounded-[7px] border border-edge bg-bg px-2 py-1.5 text-[13px] text-fg outline-none focus-visible:ring-1 focus-visible:ring-ring"
+          maxLength={STUDY_TITLE_MAX}
+          onBlur={finish}
+          onChange={(event) => setDraft(event.target.value)}
+          // The name being replaced is usually one the model picked, so typing replaces it.
+          onFocus={(event) => event.currentTarget.select()}
+          onKeyDown={onKeyDown}
+          value={draft}
+        />
+      </li>
+    );
+  }
+
   return (
     <li className="group relative">
       <button
-        className={`w-full truncate rounded-[7px] px-2 py-1.5 pr-8 text-left text-[13px] transition-colors ${
-          active ? "bg-surface-2 text-fg" : "text-fg-muted hover:bg-surface-2 hover:text-fg"
-        }`}
+        className={`w-full truncate rounded-[7px] px-2 py-1.5 text-left text-[13px] transition-colors ${
+          onRename === undefined ? "pr-8" : "pr-14"
+        } ${active ? "bg-surface-2 text-fg" : "text-fg-muted hover:bg-surface-2 hover:text-fg"}`}
         onClick={onOpen}
         type="button"
       >
         {label}
       </button>
-      <button
-        aria-label={deleteLabel}
-        className="absolute right-1 top-1/2 flex size-6 -translate-y-1/2 items-center justify-center rounded-md text-fg-muted opacity-0 transition-opacity hover:text-fg group-hover:opacity-100 focus-visible:opacity-100"
-        onClick={onDelete}
-        type="button"
-      >
+      {onRename === undefined || renameLabel === undefined ? null : (
+        <RowAction label={renameLabel} onClick={() => setDraft(label)} right="right-7">
+          <Pencil aria-hidden="true" size={14} />
+        </RowAction>
+      )}
+      <RowAction label={deleteLabel} onClick={onDelete} right="right-1">
         <Trash2 aria-hidden="true" size={14} />
-      </button>
+      </RowAction>
     </li>
+  );
+}
+
+type RowActionProps = {
+  label: string;
+  right: string;
+  onClick: () => void;
+  children: ReactNode;
+};
+
+function RowAction({ label, right, onClick, children }: RowActionProps) {
+  return (
+    <button
+      aria-label={label}
+      className={`absolute ${right} top-1/2 flex size-6 -translate-y-1/2 items-center justify-center rounded-md text-fg-muted opacity-0 transition-opacity hover:text-fg group-hover:opacity-100 focus-visible:opacity-100`}
+      onClick={onClick}
+      type="button"
+    >
+      {children}
+    </button>
   );
 }

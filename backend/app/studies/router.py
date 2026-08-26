@@ -16,7 +16,12 @@ from app.runs.schemas import (
     SubmitInteractionCommand,
 )
 from app.sources.schemas import SourceUploadReceipt
-from app.studies.schemas import SoftDeleteReceipt, StudyRestore
+from app.studies.schemas import (
+    RenameStudyCommand,
+    SoftDeleteReceipt,
+    StudyRestore,
+    StudyTitleReceipt,
+)
 from app.studies.service import set_study_deleted
 
 router = APIRouter(prefix="/studies", tags=["studies"])
@@ -94,6 +99,20 @@ async def send_message(
         user_id=user.id,
         study_id=study_id,
         command=command,
+    )
+
+
+@router.patch("/{study_id}", response_model=StudyTitleReceipt)
+async def rename_study(
+    request: Request,
+    user: CurrentUser,
+    study_id: UUID,
+    command: RenameStudyCommand,
+) -> StudyTitleReceipt:
+    return await _runtime(request).rename_study(
+        user_id=user.id,
+        study_id=study_id,
+        title=command.title,
     )
 
 

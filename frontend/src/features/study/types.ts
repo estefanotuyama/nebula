@@ -171,6 +171,11 @@ export type SoftDeleteReceipt = {
   deleted: boolean;
 };
 
+export type StudyTitleReceipt = {
+  id: string;
+  title: string;
+};
+
 export type LibraryTopic = {
   id: string;
   name: string;

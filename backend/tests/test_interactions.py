@@ -20,7 +20,7 @@ from app.runs.executor import (
 )
 from app.runs.lifecycle import RunLifecycle
 from app.runs.live_chat import LiveChatHub
-from app.runs.models import InteractionEvent, Run
+from app.runs.models import InteractionEvent, Run, RunEvent
 from app.runs.recovery import startup_sweep
 from app.runs.schemas import (
     PredictRevealFlipCommand,
@@ -537,3 +537,88 @@ async def test_a_wrong_answer_wakes_the_tutor_with_a_rule_it_can_act_on(
     assert "never a score to announce" in decisions, (
         "spec §3 bought this machinery to avoid the unsolicited 'correct!' turn"
     )
+
+
+async def test_the_answer_key_reaches_the_client_only_after_the_attempt(
+    db_session: AsyncSession,
+) -> None:
+    # The server grades (runs/commands.py) and records one attempt per block revision permanently, so
+    # a payload the learner can read in devtools makes that record meaningless. The corrective
+    # feedback the answered state owes them rides the interaction projection instead.
+    user_id, study_id, quiz_id, _ = await seed_study(db_session)
+    factory = session_factory(db_session)
+    live_chat = LiveChatHub()
+
+    before = await get_study_restore(
+        session_factory=factory,
+        live_chat=live_chat,
+        user_id=user_id,
+        study_id=study_id,
+    )
+    assert before.blocks[0].type == "quiz"
+    assert "correct_answer" not in before.blocks[0].payload
+    assert before.interactions == ()
+
+    lifecycle = RunLifecycle(
+        session_factory=factory,
+        wake_channel=InMemoryStudyEventBus(),
+        live_chat=live_chat,
+    )
+    submitted = await lifecycle.submit_interaction(
+        user_id=user_id,
+        study_id=study_id,
+        command=QuizAnswerCommand(
+            event_id=uuid4(),
+            block_id=quiz_id,
+            block_revision=1,
+            kind="quiz_answer",
+            payload=QuizAnswerPayload(answer="Semaphore"),
+        ),
+    )
+    after = await get_study_restore(
+        session_factory=factory,
+        live_chat=live_chat,
+        user_id=user_id,
+        study_id=study_id,
+    )
+
+    assert "correct_answer" not in after.blocks[0].payload
+    assert len(after.interactions) == 1
+    assert after.interactions[0].state["correct"] is False
+    assert after.interactions[0].state["answer"] == "Semaphore"
+    assert after.interactions[0].state["correct_answer"] == "Mutex"
+    assert submitted.receipt.state["correct_answer"] == "Mutex"
+
+
+async def test_the_live_interaction_event_carries_the_answer_the_restore_would(
+    db_session: AsyncSession,
+) -> None:
+    user_id, study_id, quiz_id, _ = await seed_study(db_session)
+    factory = session_factory(db_session)
+    lifecycle = RunLifecycle(
+        session_factory=factory,
+        wake_channel=InMemoryStudyEventBus(),
+        live_chat=LiveChatHub(),
+    )
+
+    await lifecycle.submit_interaction(
+        user_id=user_id,
+        study_id=study_id,
+        command=QuizAnswerCommand(
+            event_id=uuid4(),
+            block_id=quiz_id,
+            block_revision=1,
+            kind="quiz_answer",
+            payload=QuizAnswerPayload(answer="Mutex"),
+        ),
+    )
+
+    async with factory() as session:
+        payload = await session.scalar(
+            select(RunEvent.payload).where(
+                RunEvent.study_id == study_id,
+                RunEvent.kind == "interaction.recorded",
+            )
+        )
+    assert payload is not None
+    assert payload["state"]["correct_answer"] == "Mutex"

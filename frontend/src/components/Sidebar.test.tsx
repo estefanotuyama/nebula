@@ -183,3 +183,85 @@ test("the overlay sidebar dims the page behind it", async () => {
   const scrim = container.querySelector('[aria-hidden="true"].absolute.inset-0');
   expect(scrim).toHaveClass("bg-bg-deep/70");
 });
+
+function manyStudies(count: number) {
+  return Array.from({ length: count }, (_, index) => ({
+    id: `study-${index + 1}`,
+    title: `Study number ${index + 1}`,
+    language: "en",
+    last_activity_at: new Date(Date.UTC(2026, 6, 19, 12, 0, count - index)).toISOString(),
+  }));
+}
+
+// Titles are model-assigned, so the list fills with near-duplicates and greetings. A hard slice at
+// twelve made every study past the twelfth unreachable: there is no other list of studies anywhere.
+test("Recents lists every study the library returns, not the first twelve", async () => {
+  server.use(
+    http.get("/library", () => HttpResponse.json({ topics: [], studies: manyStudies(15) })),
+  );
+  renderShell();
+
+  expect(await screen.findByText("Study number 1")).toBeInTheDocument();
+  expect(screen.getByText("Study number 13")).toBeInTheDocument();
+  expect(screen.getByText("Study number 15")).toBeInTheDocument();
+});
+
+test("the search field narrows Recents and says when nothing matches", async () => {
+  server.use(
+    http.get("/library", () =>
+      HttpResponse.json({
+        topics: [],
+        studies: [
+          ...manyStudies(2),
+          {
+            id: "study-99",
+            title: "Commit ordering",
+            language: "en",
+            last_activity_at: "2026-07-19T12:00:00+00:00",
+          },
+        ],
+      }),
+    ),
+  );
+  renderShell();
+
+  const search = await screen.findByRole("textbox", { name: "Search studies" });
+  fireEvent.change(search, { target: { value: "commit" } });
+
+  expect(screen.getByText("Commit ordering")).toBeInTheDocument();
+  expect(screen.queryByText("Study number 1")).not.toBeInTheDocument();
+
+  fireEvent.change(search, { target: { value: "nothing like this" } });
+  expect(screen.getByText("No studies match that search")).toBeInTheDocument();
+});
+
+test("a study can be renamed from the row it lives on, and Escape abandons it", async () => {
+  let renamed: string | null = null;
+  server.use(
+    http.get("/library", () => HttpResponse.json(library)),
+    http.patch("/studies/study-1", async ({ request }) => {
+      const body = (await request.json()) as { title: string };
+      renamed = body.title;
+      return HttpResponse.json({ id: "study-1", title: body.title });
+    }),
+  );
+  renderShell();
+
+  await screen.findByText("Sorting basics");
+  fireEvent.click(screen.getByRole("button", { name: "Rename study Sorting basics" }));
+
+  const abandoned = screen.getByRole("textbox", { name: "Study title" });
+  fireEvent.change(abandoned, { target: { value: "Never mind" } });
+  fireEvent.keyDown(abandoned, { key: "Escape" });
+  fireEvent.blur(abandoned);
+  await waitFor(() => expect(screen.getByText("Sorting basics")).toBeInTheDocument());
+  expect(renamed).toBeNull();
+
+  fireEvent.click(screen.getByRole("button", { name: "Rename study Sorting basics" }));
+  const field = screen.getByRole("textbox", { name: "Study title" });
+  fireEvent.change(field, { target: { value: "  Merge sort  " } });
+  fireEvent.keyDown(field, { key: "Enter" });
+  fireEvent.blur(field);
+
+  await waitFor(() => expect(renamed).toBe("Merge sort"));
+});
