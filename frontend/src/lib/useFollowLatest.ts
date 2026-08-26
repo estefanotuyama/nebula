@@ -5,6 +5,57 @@ import { useCallback, useLayoutEffect, useRef, useState, type RefObject } from "
 // the end. One line of chat prose is the tolerance.
 const BOTTOM_SLACK_PX = 24;
 
+function layoutY(node: HTMLElement, pane: HTMLElement): number {
+  let y = 0;
+  let current: HTMLElement | null = node;
+  while (current !== null && current !== pane) {
+    y += current.offsetTop;
+    const parent: Element | null = current.offsetParent;
+    if (!(parent instanceof HTMLElement)) {
+      return y;
+    }
+    if (parent === pane) {
+      return y;
+    }
+    // Static overflow panes are not offsetParent, so the chain jumps to a positioned ancestor
+    // outside the pane; subtract the pane's offset to that same ancestor.
+    if (!pane.contains(parent)) {
+      let paneY = 0;
+      let ancestor: HTMLElement | null = pane;
+      while (ancestor !== null && ancestor !== parent) {
+        paneY += ancestor.offsetTop;
+        const next: Element | null = ancestor.offsetParent;
+        ancestor = next instanceof HTMLElement ? next : null;
+      }
+      return y - paneY;
+    }
+    current = parent;
+  }
+  return y;
+}
+
+function nodeAtFold(pane: HTMLElement): HTMLElement | null {
+  const fold = pane.scrollTop + pane.clientHeight;
+  let found: HTMLElement | null = null;
+  const visit = (node: HTMLElement) => {
+    const top = layoutY(node, pane);
+    if (top < fold && top + node.offsetHeight >= fold) {
+      found = node;
+      for (const child of node.children) {
+        if (child instanceof HTMLElement) {
+          visit(child);
+        }
+      }
+    }
+  };
+  for (const child of pane.children) {
+    if (child instanceof HTMLElement) {
+      visit(child);
+    }
+  }
+  return found;
+}
+
 export type FollowLatest = {
   hasNewBelow: boolean;
   onScroll: () => void;
@@ -33,6 +84,8 @@ export function useFollowLatest(
   const [hasNewBelow, setHasNewBelow] = useState(false);
   const measuredHeight = useRef(0);
   const measuredWidth = useRef(0);
+  const foldNode = useRef<HTMLElement | null>(null);
+  const foldTop = useRef(0);
 
   const jumpToLatest = useCallback(() => {
     const element = ref.current;
@@ -73,32 +126,49 @@ export function useFollowLatest(
     const width = element.offsetWidth;
     const reflowed = width !== measuredWidth.current;
     measuredWidth.current = width;
-    // A pane that measured zero was not laid out yet, so its first real measurement is the pane
-    // opening rather than growing: a transcript opens on its latest turn, a document at its top,
-    // and neither is news.
-    if (previous === 0) {
-      if (openAtBottom) {
-        element.scrollTop = height;
+    try {
+      // A pane that measured zero was not laid out yet, so its first real measurement is the pane
+      // opening rather than growing: a transcript opens on its latest turn, a document at its top,
+      // and neither is news.
+      if (previous === 0) {
+        if (openAtBottom) {
+          element.scrollTop = height;
+        }
+        return;
       }
-      return;
-    }
-    if (height <= previous) {
-      return;
-    }
-    if (previous - element.scrollTop - element.clientHeight <= BOTTOM_SLACK_PX) {
-      element.scrollTop = height;
-      return;
-    }
-    // A narrower pane reflows its prose into more lines, so scrollHeight grows with nothing having
-    // arrived. The height test alone cannot tell that from a message landing, and the control it
-    // raises sits in an aria-live region -- so dragging the rail told a screen-reader user that
-    // content arrived. A reader already at the bottom is still carried, above: staying at the end
-    // through a resize is not an announcement.
-    if (reflowed) {
-      return;
-    }
-    if (height - element.clientHeight > BOTTOM_SLACK_PX) {
-      setHasNewBelow(true);
+      if (height <= previous) {
+        return;
+      }
+      if (previous - element.scrollTop - element.clientHeight <= BOTTOM_SLACK_PX) {
+        element.scrollTop = height;
+        return;
+      }
+      // A narrower pane reflows its prose into more lines, so scrollHeight grows with nothing having
+      // arrived. The height test alone cannot tell that from a message landing, and the control it
+      // raises sits in an aria-live region -- so dragging the rail told a screen-reader user that
+      // content arrived. A reader already at the bottom is still carried, above: staying at the end
+      // through a resize is not an announcement.
+      if (reflowed) {
+        return;
+      }
+      // In-place growth above the fold is not content landing below it: a quiz verdict, a reveal,
+      // a callout expanding. The node that sat on the fold moves down by the whole delta iff every
+      // new pixel was above it. offsetTop, not getBoundingClientRect: canvas blocks use
+      // layout="position", whose FLIP transform runs in a child useLayoutEffect and would still
+      // report the old visual top.
+      const anchor = foldNode.current;
+      if (anchor !== null && element.contains(anchor)) {
+        if (layoutY(anchor, element) - foldTop.current >= height - previous) {
+          return;
+        }
+      }
+      if (height - element.clientHeight > BOTTOM_SLACK_PX) {
+        setHasNewBelow(true);
+      }
+    } finally {
+      const node = nodeAtFold(element);
+      foldNode.current = node;
+      foldTop.current = node === null ? 0 : layoutY(node, element);
     }
   });
 
