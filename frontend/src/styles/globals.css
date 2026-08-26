@@ -173,7 +173,10 @@
   --fg:             #f6f7f9;
   --fg-secondary:   rgba(246, 247, 249, 0.84);   /* was 0.74 */
   --fg-muted:       rgba(246, 247, 249, 0.62);   /* was 0.50 */
-  --fg-faint:       rgba(246, 247, 249, 0.40);   /* was 0.28 */
+  /* 0.40 measured 3.46-3.65:1 across the surface ramp, and this token carries 11px section labels
+     and 12px captions, which WCAG 1.4.3 holds to 4.5:1. 0.50 is the first step that clears it on
+     every surface, --surface-3 (4.57:1) being the binding one. Guarded by styles/tokens.test.ts. */
+  --fg-faint:       rgba(246, 247, 249, 0.50);   /* was 0.28, then 0.40 */
   --fg-ghost:       rgba(246, 247, 249, 0.18);   /* was 0.14 */
 
   /* === Accent — v5 Monochrome: chrome accent is the white fg ramp ===

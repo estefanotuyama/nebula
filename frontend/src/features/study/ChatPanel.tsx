@@ -127,8 +127,10 @@ export function ChatPanel({
         )}
         {state.messages.map((message) =>
           message.role === "user" ? (
+            // w-fit, because max-width caps a bubble but cannot shrink one: a block-level article
+            // drew a 394px slab around the 35px of ink in "hello".
             <article
-              className="ml-auto max-w-[85%] rounded-xl bg-surface-2 px-4 py-2.5 text-fg"
+              className="ml-auto w-fit max-w-[85%] rounded-xl bg-surface-2 px-4 py-2.5 text-fg"
               key={message.id}
             >
               <ChatMarkdown>{message.content}</ChatMarkdown>

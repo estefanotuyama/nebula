@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from "react";
 import { Check, X } from "lucide-react";
 
+import { PhraseMarkdown } from "@/components/Markdown";
+
 import type {
   CanvasBlock,
   InteractionProjection,
@@ -80,7 +82,7 @@ export function QuizBlock({
         Check yourself
       </p>
       <h3 className="mt-2 font-heading text-xl text-fg" id={`quiz-question-${block.id}`}>
-        {question}
+        <PhraseMarkdown>{question}</PhraseMarkdown>
       </h3>
       {answered ? (
         <QuizFeedback
@@ -136,7 +138,9 @@ export function QuizBlock({
                           selected === option ? "border-fg bg-fg" : "border-edge-strong"
                         }`}
                       />
-                      {option}
+                      <span>
+                        <PhraseMarkdown>{option}</PhraseMarkdown>
+                      </span>
                     </label>
                   </li>
                 ))}
@@ -225,7 +229,9 @@ function QuizFeedback({ correct, explanation, rows }: QuizFeedbackProps) {
               }`}
               key={row.label}
             >
-              <span>{row.label}</span>
+              <span>
+                <PhraseMarkdown>{row.label}</PhraseMarkdown>
+              </span>
               {row.mark === null ? null : (
                 <span
                   className={`shrink-0 text-xs ${
@@ -240,7 +246,9 @@ function QuizFeedback({ correct, explanation, rows }: QuizFeedbackProps) {
         </ul>
       )}
       {explanation === undefined ? null : (
-        <p className="mt-3 text-fg-secondary">{explanation}</p>
+        <p className="mt-3 text-fg-secondary">
+          <PhraseMarkdown>{explanation}</PhraseMarkdown>
+        </p>
       )}
     </div>
   );

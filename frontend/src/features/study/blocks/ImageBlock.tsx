@@ -1,3 +1,5 @@
+import { PhraseMarkdown } from "@/components/Markdown";
+
 import type { CanvasBlock } from "../types";
 import { optionalString } from "./payload";
 
@@ -18,7 +20,7 @@ export function ImageBlock({ block }: ImageBlockProps) {
         src={url}
       />
       <figcaption className="px-4 py-3 text-sm leading-relaxed text-fg-secondary">
-        {explanation ?? altText}
+        <PhraseMarkdown>{explanation ?? altText}</PhraseMarkdown>
       </figcaption>
     </figure>
   );

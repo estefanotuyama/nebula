@@ -1,5 +1,6 @@
 import { memo, useLayoutEffect, useMemo, useRef, useState } from "react";
 import "@xyflow/react/dist/style.css";
+
 import {
   Background,
   Controls,
@@ -8,6 +9,8 @@ import {
   ReactFlow,
   ReactFlowProvider,
 } from "@xyflow/react";
+
+import { PhraseMarkdown } from "@/components/Markdown";
 
 import type { CanvasBlock } from "../types";
 import { optionalString, records } from "./payload";
@@ -60,7 +63,9 @@ export function FlowBlock({ block }: FlowBlockProps) {
   return (
     <section ref={frame}>
       {title === undefined ? null : (
-        <h3 className="mb-3 font-heading text-2xl text-fg">{title}</h3>
+        <h3 className="mb-3 font-heading text-2xl text-fg">
+          <PhraseMarkdown>{title}</PhraseMarkdown>
+        </h3>
       )}
       {plan === null || plan.kind === "summary" ? (
         <FlowSummary nodes={nodes} />

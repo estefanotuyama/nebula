@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { codeToHtml } from "shiki";
 
+import { PhraseMarkdown } from "@/components/Markdown";
+
 import type { CanvasBlock } from "../types";
 import { optionalString } from "./payload";
 
@@ -29,7 +31,7 @@ export function CodeBlock({ block }: CodeBlockProps) {
   return (
     <section className="overflow-hidden rounded-lg border border-edge bg-bg-deep">
       <div className="flex items-center justify-between border-b border-edge px-4 py-2 text-sm text-fg-muted">
-        <span>{title ?? "Code"}</span>
+        <span>{title === undefined ? "Code" : <PhraseMarkdown>{title}</PhraseMarkdown>}</span>
         <span className="font-mono text-xs">{language}</span>
       </div>
       {highlighted === null ? (
@@ -44,7 +46,7 @@ export function CodeBlock({ block }: CodeBlockProps) {
       )}
       {explanation === undefined ? null : (
         <p className="px-4 pb-4 text-sm leading-relaxed text-fg-secondary">
-          {explanation}
+          <PhraseMarkdown>{explanation}</PhraseMarkdown>
         </p>
       )}
     </section>

@@ -1,5 +1,5 @@
-import { MessageSquarePlus } from "lucide-react";
-import { memo, type ComponentType } from "react";
+import { MessageSquarePlus, TriangleAlert } from "lucide-react";
+import { memo, type ComponentType, type ReactNode } from "react";
 
 import { CalloutBlock } from "../blocks/CalloutBlock";
 import { AnalogyBlock } from "../blocks/AnalogyBlock";
@@ -78,16 +78,12 @@ export const BlockRenderer = memo(
       );
     }
     if (block.status === "failed") {
-      if (block.type === "illustration") {
-        return <IllustrationBlock block={block} />;
-      }
       return (
-        <div
-          role="alert"
-          className="rounded-lg border border-warning bg-warning-soft px-4 py-3 text-warning"
-        >
-          This block could not be produced.
-        </div>
+        <SystemFailure>
+          {block.type === "illustration"
+            ? "Couldn’t produce the illustration."
+            : "This block could not be produced."}
+        </SystemFailure>
       );
     }
 
@@ -109,12 +105,9 @@ export const BlockRenderer = memo(
           <BlockActions blockId={block.id} onPinBlock={onPinBlock} />
         )}
         {block.status === "degraded" ? (
-          <div
-            role="alert"
-            className="rounded-md bg-warning-soft px-3 py-2 text-sm text-warning"
-          >
+          <SystemFailure>
             Couldn’t produce the illustration — showing a structured fallback.
-          </div>
+          </SystemFailure>
         ) : null}
         {provenance === null ? null : (
           <p className="text-xs text-fg-muted">{provenance}</p>
@@ -139,6 +132,22 @@ export const BlockRenderer = memo(
     previous.onSubmitInteraction === next.onSubmitInteraction &&
     previous.onAcceptPlan === next.onAcceptPlan,
 );
+
+// A block that could not be produced and a misconception the lesson raises on purpose used to be the
+// same amber card. This one is chrome: it says the software broke, so it sits on the surface ramp
+// with warning left on the mark alone, and the mark is an icon as well as a hue so the difference
+// survives colour vision deficiency.
+function SystemFailure({ children }: { children: ReactNode }) {
+  return (
+    <div
+      role="alert"
+      className="flex items-start gap-2 rounded-lg border border-edge bg-surface px-4 py-3 text-sm text-fg-secondary"
+    >
+      <TriangleAlert aria-hidden="true" className="mt-0.5 shrink-0 text-warning" size={16} />
+      <span>{children}</span>
+    </div>
+  );
+}
 
 // A control set rather than a single button: `revise_canvas` ships unconnected today, and a second
 // gutter action has to drop in here without re-laying out the block. The gutter is the canvas's left

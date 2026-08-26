@@ -1,9 +1,10 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowUpRight, ChevronRight, X } from "lucide-react";
 
 import { PlanStatusIcon } from "@/components/PlanStatusIcon";
 import { getTopic } from "@/lib/api";
+import { useModalFocus } from "@/lib/useModalFocus";
 import { navigate } from "@/lib/navigation";
 
 import type { TopicStripView } from "./types";
@@ -21,6 +22,9 @@ export function TopicStrip({ topic, open, onClose }: TopicStripProps) {
     enabled: open,
   });
   const plan = dashboard.data?.accepted_plan;
+  const panel = useRef<HTMLElement>(null);
+
+  useModalFocus(panel, open);
 
   useEffect(() => {
     if (!open) {
@@ -41,10 +45,13 @@ export function TopicStrip({ topic, open, onClose }: TopicStripProps) {
 
   return (
     <div className="fixed inset-0 z-40">
-      <div aria-hidden="true" className="absolute inset-0" onClick={onClose} />
+      <div aria-hidden="true" className="absolute inset-0 bg-bg-deep/70" onClick={onClose} />
       <aside
         aria-label="Topic plan"
+        aria-modal="true"
         className="absolute inset-y-0 right-0 flex w-full max-w-md flex-col border-l border-edge-faint bg-bg-elev shadow-lg"
+        ref={panel}
+        role="dialog"
       >
         <header className="flex items-start justify-between gap-4 border-b border-edge-faint px-6 py-5">
           <h2 className="serif text-xl text-fg">{topic.name}</h2>

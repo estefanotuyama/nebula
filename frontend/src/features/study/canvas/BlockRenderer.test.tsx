@@ -591,3 +591,73 @@ function resizeObserverWithSize(width: number, height: number): () => void {
     globalThis.ResizeObserver = original;
   };
 }
+
+// Two blocks wore identical amber: a misconception (a trap in the material, deliberate teaching
+// content) and "This block could not be produced" (the software broke). On a canvas where blocks
+// arrive mid-run, one colour cannot mean both.
+test("a system failure does not wear the misconception's treatment", () => {
+  const { rerender } = render(
+    <BlockRenderer block={block("heading", { level: 1, text: "Hidden" }, "failed")} />,
+  );
+
+  const failure = screen.getByRole("alert");
+  // It stops being the amber card the misconception wears and becomes chrome, with warning left on
+  // the mark alone. A hue is not a distinction on its own either, so it carries an icon.
+  expect(failure.className).not.toContain("bg-warning-soft");
+  expect(failure.className).not.toContain("study-rose");
+  expect(failure.querySelector("svg")).not.toBeNull();
+
+  rerender(
+    <BlockRenderer
+      block={block("misconception", {
+        title: "Locks eliminate all bugs",
+        wrong: "One lock fixes concurrency.",
+        why_wrong: "Ordering still matters.",
+        correct: "Protect each shared invariant.",
+      })}
+    />,
+  );
+
+  const misconception = screen.getByText("Common misconception").closest("section");
+  expect(misconception?.className).toContain("study-rose");
+  expect(misconception?.className).not.toContain("warning");
+});
+
+test("the catalog renders inline emphasis rather than its asterisks", () => {
+  const { rerender } = render(
+    <BlockRenderer
+      block={block("misconception", {
+        title: "Locks eliminate all bugs",
+        wrong: "One lock fixes *all* concurrency.",
+        why_wrong: "Ordering still matters.",
+        correct: "Protect each shared invariant.",
+      })}
+    />,
+  );
+  expect(screen.getByText("all").tagName).toBe("EM");
+
+  rerender(
+    <BlockRenderer
+      block={block("timeline", {
+        steps: [
+          { label: "Request", description: "Ask for **exclusive** access." },
+          { label: "Grant", description: "Receive access." },
+        ],
+      })}
+    />,
+  );
+  expect(screen.getByText("exclusive").tagName).toBe("STRONG");
+
+  rerender(
+    <BlockRenderer
+      block={block("code", {
+        language: "python",
+        code: "print('**not bold**')",
+        explanation: "The call writes to *stdout*.",
+      })}
+    />,
+  );
+  expect(screen.getByText("stdout").tagName).toBe("EM");
+  // Code is a payload, not prose: its asterisks are the program.
+  expect(screen.getByText("print('**not bold**')")).toBeInTheDocument();
+});

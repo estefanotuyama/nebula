@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useId, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { PanelLeft } from "lucide-react";
 
 import { deleteStudy, deleteTopic, getLibrary, restoreStudy, restoreTopic } from "@/lib/api";
+import { useModalFocus } from "@/lib/useModalFocus";
 
 import { AppShellContext, type AppShellContextValue } from "./appShellContext";
 import { Sidebar, type DeleteTarget } from "./Sidebar";
@@ -20,6 +21,7 @@ export function AppShell({ route, children }: { route: AppRoute; children: React
   const [overlayOpen, setOverlayOpen] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<DeleteTarget | null>(null);
   const [removed, setRemoved] = useState<DeleteTarget | null>(null);
+  const overlayRef = useRef<HTMLDivElement>(null);
   const queryClient = useQueryClient();
 
   const sidebarVisible = isStudy ? overlayOpen : !collapsed;
@@ -98,6 +100,8 @@ export function AppShell({ route, children }: { route: AppRoute; children: React
     [],
   );
 
+  useModalFocus(overlayRef, overlayOpen);
+
   const activeStudyId = route.name === "study" ? route.studyId : null;
   const activeTopicId = route.name === "topic" ? route.topicId : null;
 
@@ -119,8 +123,23 @@ export function AppShell({ route, children }: { route: AppRoute; children: React
           {children}
           {overlayOpen ? (
             <div className="fixed inset-0 z-40">
-              <div aria-hidden="true" className="absolute inset-0" onClick={() => setOverlayOpen(false)} />
-              <div className="absolute inset-y-0 left-0 shadow-lg">{renderSidebar("overlay")}</div>
+              {/* The drawer is bg-bg-elev and so is the chat rail behind it, so without a scrim the
+                  conversation stayed fully bright underneath, sliced mid-word by the drawer's edge.
+                  Same treatment as the delete confirmation. */}
+              <div
+                aria-hidden="true"
+                className="absolute inset-0 bg-bg-deep/70"
+                onClick={() => setOverlayOpen(false)}
+              />
+              <div
+                aria-label="Library"
+                aria-modal="true"
+                className="absolute inset-y-0 left-0 shadow-lg"
+                ref={overlayRef}
+                role="dialog"
+              >
+                {renderSidebar("overlay")}
+              </div>
             </div>
           ) : null}
         </div>
@@ -180,6 +199,9 @@ type DeleteConfirmationProps = {
 // gesture that starts it asks first.
 function DeleteConfirmation({ target, onCancel, onConfirm }: DeleteConfirmationProps) {
   const titleId = useId();
+  const dialogRef = useRef<HTMLDivElement>(null);
+  // Cancel is the first focusable, so this is also the autofocus UX.md 2.1 asks for.
+  useModalFocus(dialogRef, true);
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div aria-hidden="true" className="absolute inset-0 bg-bg-deep/70" onClick={onCancel} />
@@ -187,6 +209,7 @@ function DeleteConfirmation({ target, onCancel, onConfirm }: DeleteConfirmationP
         aria-labelledby={titleId}
         aria-modal="true"
         className="relative w-full max-w-sm rounded-xl border border-edge bg-bg-elev p-5 shadow-lg"
+        ref={dialogRef}
         role="dialog"
       >
         <h2 className="text-sm font-medium text-fg" id={titleId}>
@@ -197,7 +220,6 @@ function DeleteConfirmation({ target, onCancel, onConfirm }: DeleteConfirmationP
         </p>
         <div className="mt-5 flex justify-end gap-2">
           <button
-            autoFocus
             className="rounded-md border border-edge px-3 py-1.5 text-sm text-fg-secondary transition-colors hover:bg-surface hover:text-fg focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
             onClick={onCancel}
             type="button"

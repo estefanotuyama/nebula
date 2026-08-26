@@ -1,3 +1,5 @@
+import { PhraseMarkdown } from "@/components/Markdown";
+
 import type { CanvasBlock } from "../types";
 import { optionalString, records } from "./payload";
 
@@ -13,7 +15,9 @@ export function ComparisonBlock({ block }: ComparisonBlockProps) {
   return (
     <section>
       {title === undefined ? null : (
-        <h3 className="mb-3 font-heading text-2xl text-fg">{title}</h3>
+        <h3 className="mb-3 font-heading text-2xl text-fg">
+          <PhraseMarkdown>{title}</PhraseMarkdown>
+        </h3>
       )}
       <div
         className={
@@ -37,7 +41,9 @@ export function ComparisonBlock({ block }: ComparisonBlockProps) {
 function ComparisonCard({ column }: { column: Record<string, unknown> }) {
   return (
     <section className="rounded-lg bg-surface px-5 py-4">
-      <h4 className="font-medium text-fg">{optionalString(column, "label")}</h4>
+      <h4 className="font-medium text-fg">
+        <PhraseMarkdown>{optionalString(column, "label")}</PhraseMarkdown>
+      </h4>
       <ComparisonItems column={column} />
     </section>
   );
@@ -52,7 +58,7 @@ function ComparisonTable({ columns }: { columns: Record<string, unknown>[] }) {
           <th className="px-4 py-3 text-left" />
           {columns.map((column, index) => (
             <th className="px-4 py-3 text-left font-medium" key={index}>
-              {optionalString(column, "label")}
+              <PhraseMarkdown>{optionalString(column, "label")}</PhraseMarkdown>
             </th>
           ))}
         </tr>
@@ -61,11 +67,13 @@ function ComparisonTable({ columns }: { columns: Record<string, unknown>[] }) {
         {dimensions.map((item, rowIndex) => (
           <tr className="border-t border-edge-faint" key={rowIndex}>
             <th className="px-4 py-3 text-left font-medium text-fg-muted">
-              {optionalString(item, "dimension")}
+              <PhraseMarkdown>{optionalString(item, "dimension")}</PhraseMarkdown>
             </th>
             {columns.map((column, columnIndex) => (
               <td className="px-4 py-3" key={columnIndex}>
-                {optionalString(records(column.items)[rowIndex] ?? {}, "value")}
+                <PhraseMarkdown>
+                  {optionalString(records(column.items)[rowIndex] ?? {}, "value")}
+                </PhraseMarkdown>
               </td>
             ))}
           </tr>
@@ -81,10 +89,10 @@ function ComparisonItems({ column }: { column: Record<string, unknown> }) {
       {records(column.items).map((item, index) => (
         <div key={index}>
           <dt className="text-xs uppercase tracking-wide text-fg-muted">
-            {optionalString(item, "dimension")}
+            <PhraseMarkdown>{optionalString(item, "dimension")}</PhraseMarkdown>
           </dt>
           <dd className="mt-1 text-sm text-fg-secondary">
-            {optionalString(item, "value")}
+            <PhraseMarkdown>{optionalString(item, "value")}</PhraseMarkdown>
           </dd>
         </div>
       ))}

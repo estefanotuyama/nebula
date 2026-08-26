@@ -5,6 +5,7 @@ import { http, HttpResponse } from "msw";
 import { server } from "@/test/server";
 
 import { AppShell, type AppRoute } from "./AppShell";
+import { useAppShell } from "./appShellContext";
 
 const library = {
   topics: [{ id: "topic-1", name: "Algorithms", goal: "Understand sorting" }],
@@ -117,4 +118,68 @@ test("the wordmark navigates home", async () => {
   await screen.findByText("Sorting basics");
   fireEvent.click(screen.getByRole("button", { name: "Nebula" }));
   expect(window.location.pathname).toBe("/");
+});
+
+function OverlayHost() {
+  const { openSidebar } = useAppShell();
+  return (
+    <>
+      <button onClick={openSidebar} type="button">
+        Open sidebar
+      </button>
+      <button type="button">Behind the drawer</button>
+    </>
+  );
+}
+
+function renderStudyShell() {
+  server.use(http.get("/library", () => HttpResponse.json(library)));
+  const client = new QueryClient();
+  return render(
+    <QueryClientProvider client={client}>
+      <AppShell route={{ name: "study", studyId: "study-1" }}>
+        <OverlayHost />
+      </AppShell>
+    </QueryClientProvider>,
+  );
+}
+
+// Measured before the fix: with the drawer open on a 34-block study the page held 73 tab stops and
+// the drawer's own first item was stop 54, so reaching the library meant tabbing through the
+// content the drawer was covering.
+test("the overlay sidebar takes focus, keeps it, and gives it back", async () => {
+  renderStudyShell();
+  const opener = screen.getByRole("button", { name: "Open sidebar" });
+  // jsdom's click does not focus the control the way a browser's does, and the restore target is
+  // whatever held focus when the drawer opened.
+  opener.focus();
+  fireEvent.click(opener);
+
+  const drawer = await screen.findByRole("dialog", { name: "Library" });
+  await screen.findByText("Sorting basics");
+  expect(drawer).toContainElement(document.activeElement as HTMLElement);
+
+  const first = screen.getByRole("button", { name: "Nebula" });
+  const last = screen.getByRole("button", { name: "Delete topic Algorithms" });
+  last.focus();
+  fireEvent.keyDown(document, { key: "Tab" });
+  expect(first).toHaveFocus();
+
+  fireEvent.keyDown(first, { key: "Tab", shiftKey: true });
+  expect(last).toHaveFocus();
+
+  fireEvent.keyDown(window, { key: "Escape" });
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  expect(opener).toHaveFocus();
+});
+
+// The drawer is bg-bg-elev and the chat rail behind it is bg-bg-elev, so with no scrim the chat text
+// stayed fully bright behind it, sliced mid-word.
+test("the overlay sidebar dims the page behind it", async () => {
+  const { container } = renderStudyShell();
+  fireEvent.click(screen.getByRole("button", { name: "Open sidebar" }));
+  await screen.findByRole("dialog", { name: "Library" });
+
+  const scrim = container.querySelector('[aria-hidden="true"].absolute.inset-0');
+  expect(scrim).toHaveClass("bg-bg-deep/70");
 });

@@ -381,7 +381,7 @@ test("coverage caption opens the plan flyout", async () => {
   render(shell(streamState([textBlock()], { topic: topicStrip() })));
 
   fireEvent.click(screen.getByRole("button", { name: "0/2 covered" }));
-  expect(await screen.findByRole("complementary", { name: "Topic plan" })).toBeInTheDocument();
+  expect(await screen.findByRole("dialog", { name: "Topic plan" })).toBeInTheDocument();
   expect(await screen.findByRole("button", { name: "Open study Foundation" })).toBeInTheDocument();
 });
 
@@ -468,4 +468,41 @@ test("the canvas stops telling you to send a message once you have sent one", ()
 
   expect(screen.queryByText(/Send a message to begin/)).not.toBeInTheDocument();
   expect(screen.getByText("The canvas fills as the lesson unfolds.")).toBeInTheDocument();
+});
+
+// The flyout covers the canvas and the rail but was a plain <aside>: no dialog role, no focus move,
+// no trap, and no restore, so Tab walked the covered content.
+test("the plan flyout is modal, keeps focus, and gives it back", async () => {
+  server.use(
+    http.get("/topics/topic-1", () =>
+      HttpResponse.json({
+        id: "topic-1",
+        name: "Databases",
+        goal: "Understand transactions",
+        accepted_plan: null,
+        next_plan_item_id: null,
+        studies: [],
+      }),
+    ),
+  );
+  render(shell(streamState([textBlock()], { topic: topicStrip() })));
+
+  const opener = screen.getByRole("button", { name: "0/2 covered" });
+  // jsdom's click does not focus the control the way a browser's does.
+  opener.focus();
+  fireEvent.click(opener);
+
+  const flyout = await screen.findByRole("dialog", { name: "Topic plan" });
+  expect(flyout).toHaveAttribute("aria-modal", "true");
+  expect(flyout).toContainElement(document.activeElement as HTMLElement);
+
+  const close = screen.getByRole("button", { name: "Close topic plan" });
+  const dashboard = screen.getByRole("button", { name: "Open topic dashboard" });
+  dashboard.focus();
+  fireEvent.keyDown(document, { key: "Tab" });
+  expect(close).toHaveFocus();
+
+  fireEvent.keyDown(window, { key: "Escape" });
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  expect(opener).toHaveFocus();
 });

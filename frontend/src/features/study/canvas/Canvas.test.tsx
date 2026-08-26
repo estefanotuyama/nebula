@@ -20,6 +20,20 @@ function textBlock(): CanvasBlock {
   };
 }
 
+function tableBlock(): CanvasBlock {
+  return {
+    id: "block-2",
+    position: 1,
+    type: "table",
+    revision: 1,
+    status: "active",
+    semantic_label: "Table",
+    payload: { columns: ["Term"], rows: [{ cells: ["Mutex"] }] },
+    source_refs: [],
+    degraded_from: null,
+  };
+}
+
 const noop = () => Promise.resolve();
 
 function canvas(blocks: CanvasBlock[]) {
@@ -34,6 +48,17 @@ function canvas(blocks: CanvasBlock[]) {
       sources={[]}
     />
   );
+}
+
+// The measure lives on the per-block shell the canvas lays out, so the assertion has to start from
+// the canvas region rather than from the block's own markup.
+function blockShell(text: string): HTMLElement {
+  const section = screen.getByRole("region", { name: "Lesson canvas" });
+  const shell = [...section.children].find((child) => child.textContent?.includes(text));
+  if (!(shell instanceof HTMLElement)) {
+    throw new Error(`no block shell containing ${text}`);
+  }
+  return shell;
 }
 
 function entranceWrapper(): HTMLElement {
@@ -76,4 +101,14 @@ test("the block action is present when animations are disabled", () => {
   render(canvas([textBlock()]));
 
   expect(screen.getByRole("button", { name: "Ask about this" })).toBeInTheDocument();
+});
+
+// A 923px canvas pane put body prose at 100 characters per line and card text at 112, roughly half
+// again the 45-75 band. The cap is on the prose shell, not on the pane, because a table, a diagram,
+// a chart or a code listing is not read line by line and loses legibility when it is squeezed.
+test("prose carries a bounded measure and a table keeps the pane", () => {
+  render(canvas([textBlock(), tableBlock()]));
+
+  expect(blockShell("A streamed explanation.")).toHaveClass("mx-auto", "w-full", "max-w-lg");
+  expect(blockShell("Mutex")).not.toHaveClass("max-w-lg");
 });

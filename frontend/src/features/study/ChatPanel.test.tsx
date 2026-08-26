@@ -199,3 +199,12 @@ test("the invitation goes away as soon as there is a conversation", () => {
 
   expect(screen.queryByText("Your conversation with the tutor appears here.")).not.toBeInTheDocument();
 });
+
+// max-w caps a bubble but cannot shrink one: a block-level article at ml-auto max-w-[85%] drew a
+// 394px slab around 35px of ink for "hello".
+test("a short message's bubble hugs its text", () => {
+  render(panel(streamState({ messages: [message("user", "hello")] })));
+
+  const bubble = screen.getByText("hello").closest("article");
+  expect(bubble).toHaveClass("w-fit", "ml-auto", "max-w-[85%]");
+});

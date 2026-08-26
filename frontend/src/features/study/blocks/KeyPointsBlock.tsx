@@ -1,3 +1,5 @@
+import { PhraseMarkdown } from "@/components/Markdown";
+
 import type { CanvasBlock } from "../types";
 
 type KeyPointsBlockProps = {
@@ -10,12 +12,18 @@ export function KeyPointsBlock({ block }: KeyPointsBlockProps) {
 
   return (
     <section className="rounded-lg bg-surface px-5 py-4">
-      {title === undefined ? null : <h3 className="mb-3 font-medium text-fg">{title}</h3>}
+      {title === undefined ? null : (
+        <h3 className="mb-3 font-medium text-fg">
+          <PhraseMarkdown>{title}</PhraseMarkdown>
+        </h3>
+      )}
       <ul className="space-y-2 text-fg-secondary">
         {items.map((item, index) => (
           <li className="flex gap-3" key={`${String(item.text)}-${index}`}>
             <span aria-hidden="true" className="text-brand">•</span>
-            <span>{typeof item.text === "string" ? item.text : ""}</span>
+            <span>
+              <PhraseMarkdown>{typeof item.text === "string" ? item.text : ""}</PhraseMarkdown>
+            </span>
           </li>
         ))}
       </ul>

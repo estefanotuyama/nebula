@@ -1,3 +1,4 @@
+import { PhraseMarkdown } from "@/components/Markdown";
 import { sanitizeIllustrationSvg } from "@/lib/svg";
 
 import type { CanvasBlock } from "../types";
@@ -22,17 +23,6 @@ export function IllustrationBlock({ block }: IllustrationBlockProps) {
       </section>
     );
   }
-  if (block.status === "failed") {
-    return (
-      <section
-        role="alert"
-        className="rounded-lg border border-warning bg-warning-soft px-4 py-3 text-warning"
-      >
-        Couldn’t produce the illustration.
-      </section>
-    );
-  }
-
   const svg = optionalString(block.payload, "svg");
   const altText = optionalString(block.payload, "alt_text");
   return (
@@ -54,10 +44,10 @@ export function IllustrationBlock({ block }: IllustrationBlockProps) {
       )}
       <figcaption className="mt-3">
         <h3 className="font-medium text-fg">
-          {optionalString(block.payload, "title")}
+          <PhraseMarkdown>{optionalString(block.payload, "title")}</PhraseMarkdown>
         </h3>
         <p className="mt-1 text-sm leading-relaxed text-fg-secondary">
-          {optionalString(block.payload, "description")}
+          <PhraseMarkdown>{optionalString(block.payload, "description")}</PhraseMarkdown>
         </p>
       </figcaption>
     </figure>

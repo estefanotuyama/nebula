@@ -2,6 +2,8 @@ import { useMemo } from "react";
 import katex from "katex";
 import "katex/dist/katex.min.css";
 
+import { PhraseMarkdown } from "@/components/Markdown";
+
 import type { CanvasBlock } from "../types";
 import { optionalString, records } from "./payload";
 
@@ -23,7 +25,7 @@ export function FormulaBlock({ block }: FormulaBlockProps) {
       />
       {description === undefined ? null : (
         <p className="mt-3 text-sm leading-relaxed text-fg-secondary">
-          {description}
+          <PhraseMarkdown>{description}</PhraseMarkdown>
         </p>
       )}
       {variables.length === 0 ? null : (
@@ -34,7 +36,7 @@ export function FormulaBlock({ block }: FormulaBlockProps) {
                 {optionalString(variable, "symbol")}
               </dt>
               <dd className="text-fg-muted">
-                {optionalString(variable, "meaning")}
+                <PhraseMarkdown>{optionalString(variable, "meaning")}</PhraseMarkdown>
               </dd>
             </div>
           ))}

@@ -1,3 +1,5 @@
+import { PhraseMarkdown } from "@/components/Markdown";
+
 import type { CanvasBlock } from "../types";
 
 type HeadingBlockProps = {
@@ -14,7 +16,11 @@ export function HeadingBlock({ block }: HeadingBlockProps) {
     3: "font-heading text-2xl tracking-tight text-fg",
   }[level];
 
-  return <Heading className={className}>{text}</Heading>;
+  return (
+    <Heading className={className}>
+      <PhraseMarkdown>{text}</PhraseMarkdown>
+    </Heading>
+  );
 }
 
 function readHeadingLevel(value: unknown): 1 | 2 | 3 {

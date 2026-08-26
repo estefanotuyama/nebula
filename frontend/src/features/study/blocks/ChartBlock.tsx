@@ -13,6 +13,8 @@ import {
   YAxis,
 } from "recharts";
 
+import { PhraseMarkdown } from "@/components/Markdown";
+
 import type { CanvasBlock } from "../types";
 import { optionalString, records } from "./payload";
 
@@ -57,7 +59,9 @@ export function ChartBlock({ block }: ChartBlockProps) {
   return (
     <section className="rounded-lg border border-edge bg-surface px-4 py-4">
       {title === undefined ? null : (
-        <h3 className="mb-3 font-medium text-fg">{title}</h3>
+        <h3 className="mb-3 font-medium text-fg">
+          <PhraseMarkdown>{title}</PhraseMarkdown>
+        </h3>
       )}
       <div className="h-72 min-w-0" role="img" aria-label={title ?? "Chart"}>
         {chartType === "scatter" ? (

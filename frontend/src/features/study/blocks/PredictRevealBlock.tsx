@@ -1,5 +1,7 @@
 import { useState, type MouseEvent } from "react";
 
+import { PhraseMarkdown } from "@/components/Markdown";
+
 import type {
   CanvasBlock,
   InteractionProjection,
@@ -52,14 +54,18 @@ export function PredictRevealBlock({
       <p className="text-xs font-medium uppercase tracking-wide text-brand">
         Predict then reveal
       </p>
-      <h3 className="mt-2 font-heading text-xl text-fg">{question}</h3>
+      <h3 className="mt-2 font-heading text-xl text-fg">
+        <PhraseMarkdown>{question}</PhraseMarkdown>
+      </h3>
       {hint === undefined ? null : (
-        <p className="mt-3 text-sm italic text-fg-muted">Hint: {hint}</p>
+        <p className="mt-3 text-sm italic text-fg-muted">
+          Hint: <PhraseMarkdown>{hint}</PhraseMarkdown>
+        </p>
       )}
       {revealed ? (
         <div className="mt-4 rounded-md bg-bg-elev px-4 py-3 text-sm leading-relaxed text-fg-secondary">
           <span className="font-medium text-fg">Answer: </span>
-          {answer}
+          <PhraseMarkdown>{answer}</PhraseMarkdown>
         </div>
       ) : (
         <button

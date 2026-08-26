@@ -1,5 +1,7 @@
 import { useState } from "react";
 
+import { PhraseMarkdown } from "@/components/Markdown";
+
 import type { CanvasBlock } from "../types";
 import { optionalString, records } from "./payload";
 
@@ -38,7 +40,7 @@ export function PlanBlock({ block, onAcceptPlan }: PlanBlockProps) {
             Learning plan
           </p>
           <h3 className="mt-2 font-heading text-2xl text-fg">
-            {optionalString(block.payload, "title")}
+            <PhraseMarkdown>{optionalString(block.payload, "title")}</PhraseMarkdown>
           </h3>
         </div>
         {canAccept && onAcceptPlan !== undefined ? (
@@ -64,14 +66,14 @@ export function PlanBlock({ block, onAcceptPlan }: PlanBlockProps) {
             <div>
               <div className="flex items-center gap-2">
                 <h4 className="font-medium text-fg">
-                  {optionalString(item, "title")}
+                  <PhraseMarkdown>{optionalString(item, "title")}</PhraseMarkdown>
                 </h4>
                 <span className="text-xs text-fg-muted">
                   {statusLabel(optionalString(item, "status"))}
                 </span>
               </div>
               <p className="mt-1 text-sm text-fg-secondary">
-                {optionalString(item, "objective")}
+                <PhraseMarkdown>{optionalString(item, "objective")}</PhraseMarkdown>
               </p>
             </div>
           </li>
@@ -83,7 +85,8 @@ export function PlanBlock({ block, onAcceptPlan }: PlanBlockProps) {
           <ul className="mt-2 space-y-1 text-sm text-fg-secondary">
             {records(block.payload.changes).map((change, index) => (
               <li key={`${optionalString(change, "kind")}-${optionalString(change, "title")}-${index}`}>
-                {changeLabel(optionalString(change, "kind"))}: {optionalString(change, "title")}
+                {changeLabel(optionalString(change, "kind"))}:{" "}
+                <PhraseMarkdown>{optionalString(change, "title")}</PhraseMarkdown>
               </li>
             ))}
           </ul>
