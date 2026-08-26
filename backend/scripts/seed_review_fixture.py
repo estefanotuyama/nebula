@@ -16,6 +16,7 @@ from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
 from pydantic import TypeAdapter
+from sqlalchemy import select
 
 from app.agents.planner.schemas import PlanDraft, PlanDraftItem
 from app.canvas.schemas import AppendOperation, Block, PatchCommand
@@ -30,12 +31,15 @@ from app.sources.ingestion import SourceIngestionService
 from app.sources.service import prepare_source
 from app.sources.storage import AssetStorage
 from app.studies.models import Study
+from app.topics.models import Topic
 from tests.fixtures.decks import synthetic_pptx
 
 BLOCK_ADAPTER = TypeAdapter(Block)
 
+TOPIC_NAME = "Concurrency control, end to end"
+
 PLAN = PlanDraft(
-    title="Concurrency control, end to end",
+    title=TOPIC_NAME,
     overview="Work up from what a transaction guarantees to why real systems relax it.",
     items=(
         PlanDraftItem(
@@ -133,6 +137,48 @@ LESSON_BLOCKS: tuple[dict[str, object], ...] = (
 )
 
 
+def _grounded_blocks(source_id: UUID) -> tuple[dict[str, object], ...]:
+    """A lesson that cites the deck attached to it.
+
+    The provenance lens only renders when some block carries source_refs. A fixture that attaches a
+    deck and cites nothing leaves the surface unreachable and its wording untestable -- which is how
+    a blind reviewer found it dead in the seeded product.
+    """
+    cite = [{"source_id": str(source_id), "page_number": 1}]
+    return (
+        {"type": "heading", "level": 1, "text": "How B-trees stay balanced"},
+        {
+            "type": "text",
+            "style": "lead",
+            "content": (
+                "A B-tree never lets one branch grow longer than another. It buys that by refusing "
+                "to grow downward at the leaves and growing upward at the root instead."
+            ),
+            "source_refs": cite,
+        },
+        {
+            "type": "key_points",
+            "title": "The invariant doing the work",
+            "items": [
+                {"text": "Every leaf sits at the same depth, so every lookup costs the same."},
+                {"text": "A node splits when it is full, and the split pushes a key up, never down."},
+            ],
+            "source_refs": [{"source_id": str(source_id), "page_number": 2}],
+        },
+        {
+            "type": "analogy",
+            "title": "Why the root is the only thing that moves",
+            "base_domain": "A stack of plates you can only add to from underneath",
+            "target_domain": "A B-tree gaining a level",
+            "mappings": [
+                {"base": "Adding a plate at the bottom", "target": "Splitting the root"},
+                {"base": "Every plate rises by one", "target": "Every leaf stays the same depth"},
+            ],
+            "breaks": "Plates are identical; a B-tree's nodes hold different numbers of keys.",
+        },
+    )
+
+
 async def _blocks(study_id: UUID, payloads: tuple[dict[str, object], ...]) -> None:
     # An append carries at most three blocks (the patch engine's batch cap), so a five-block lesson
     # lands as consecutive patches the same way a real composition does.
@@ -159,7 +205,16 @@ async def _age(study_id: UUID, days: float) -> None:
             study.last_activity_at = datetime.now(UTC) - timedelta(days=days)
 
 
-async def _seed() -> str:
+async def _seed() -> str | None:
+    # Re-running must not fan out duplicates. It did once, and four identically-named topics in the
+    # sidebar read as a product bug rather than a seeding accident. Refusing is the non-destructive
+    # half of idempotence; cleaning by title is not safe here, because a learner's own study can
+    # legitimately be called "Untitled study".
+    async with async_session() as session:
+        existing = await session.scalar(select(Topic).where(Topic.name == TOPIC_NAME))
+        if existing is not None:
+            return None
+
     storage = AssetStorage(settings.assets_dir)
     bus = InMemoryStudyEventBus()
     plans = PlanService(session_factory=async_session, wake_channel=bus)
@@ -251,9 +306,6 @@ async def _seed() -> str:
         await session.flush()
         source_id = source.id
 
-    await _blocks(grounded_id, LESSON_BLOCKS[:3])
-    await _age(grounded_id, 16.0)
-
     ingestion = SourceIngestionService(
         session_factory=async_session,
         storage=storage,
@@ -262,7 +314,11 @@ async def _seed() -> str:
         max_pages=settings.source_max_pages,
         timeout_seconds=settings.source_parse_timeout_seconds,
     )
+    # Parse first: _validate_source_refs resolves every citation against real pages, so a grounded
+    # block written before ingestion would be rejected.
     await ingestion.run_ingestion(source_id, RunControl())
+    await _blocks(grounded_id, _grounded_blocks(source_id))
+    await _age(grounded_id, 16.0)
     return f"/topics/{adoption.topic_id}"
 
 
@@ -271,6 +327,12 @@ async def _main() -> None:
         topic_path = await _seed()
     finally:
         await engine.dispose()
+    if topic_path is None:
+        sys.stdout.write(
+            f"A {TOPIC_NAME!r} topic already exists, so nothing was seeded. "
+            "Remove it first if you want a fresh fixture.\n"
+        )
+        return
     sys.stdout.write(
         f"Seeded a review fixture: {topic_path} (7-item plan, 2 covered, 1 in progress) "
         "plus three standalone studies, one grounded in a deck and one still untitled.\n"
