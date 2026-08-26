@@ -188,7 +188,7 @@ test("pins a canvas block into the message composer", async () => {
   window.history.replaceState({ bootstrap: splitBootstrap }, "", "/studies/study-1");
   render(<App />);
 
-  fireEvent.click(await screen.findByRole("heading", { name: "Canvas" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Ask about this" }));
 
   expect(screen.getByText("Referencing: Canvas")).toBeInTheDocument();
   fireEvent.change(screen.getByRole("textbox", { name: "Ask a question or continue the lesson" }), {

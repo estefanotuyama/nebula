@@ -1,3 +1,4 @@
+import { MessageSquarePlus } from "lucide-react";
 import { memo, type ComponentType } from "react";
 
 import { CalloutBlock } from "../blocks/CalloutBlock";
@@ -99,10 +100,12 @@ export const BlockRenderer = memo(
 
     return (
       <div
-        className="cursor-pointer space-y-3"
+        className="group relative space-y-3 rounded-lg outline-1 outline-offset-4 outline-transparent transition-[outline-color] hover:outline-edge"
         data-block-id={block.id}
-        onClick={() => onPinBlock?.(block.id)}
       >
+        {onPinBlock === undefined ? null : (
+          <BlockActions blockId={block.id} onPinBlock={onPinBlock} />
+        )}
         {block.status === "degraded" ? (
           <div
             role="alert"
@@ -130,3 +133,28 @@ export const BlockRenderer = memo(
     previous.onSubmitInteraction === next.onSubmitInteraction &&
     previous.onAcceptPlan === next.onAcceptPlan,
 );
+
+// A control set rather than a single button: `revise_canvas` ships unconnected today, and a second
+// gutter action has to drop in here without re-laying out the block. The gutter is the canvas's left
+// padding (Canvas.tsx keeps it at least this wide), so nothing here may exceed 36px of width.
+function BlockActions({
+  blockId,
+  onPinBlock,
+}: {
+  blockId: string;
+  onPinBlock: (blockId: string) => void;
+}) {
+  return (
+    <div className="absolute right-full top-0 flex flex-col gap-1 pr-2">
+      <button
+        aria-label="Ask about this"
+        className="flex size-7 items-center justify-center rounded-md text-fg-muted opacity-0 transition-opacity hover:bg-surface-2 hover:text-fg group-hover:opacity-100 focus-visible:opacity-100"
+        onClick={() => onPinBlock(blockId)}
+        title="Ask about this"
+        type="button"
+      >
+        <MessageSquarePlus aria-hidden="true" size={16} />
+      </button>
+    </div>
+  );
+}

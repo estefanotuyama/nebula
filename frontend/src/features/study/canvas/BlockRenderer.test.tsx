@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 import { BlockRenderer } from "./BlockRenderer";
 
@@ -463,6 +463,89 @@ test("keeps illustration pending, degraded, and failed states visible", () => {
   expect(screen.getByRole("alert")).toHaveTextContent(
     "Couldn’t produce the illustration",
   );
+});
+
+test("the block action pins the block and is reachable by keyboard", () => {
+  const pinned: string[] = [];
+  render(
+    <BlockRenderer
+      block={block("text", { content: "A concise explanation.", style: "lead" })}
+      onPinBlock={(id) => pinned.push(id)}
+    />,
+  );
+
+  // jsdom never synthesizes a click from Enter on a native button, so the keyboard path is asserted
+  // in its two halves: the control takes focus in the normal tab order, and activating it pins.
+  const action = screen.getByRole("button", { name: "Ask about this" });
+  action.focus();
+  expect(action).toHaveFocus();
+  expect(action).not.toHaveAttribute("tabindex");
+  fireEvent.click(action);
+
+  expect(pinned).toEqual(["text-active"]);
+});
+
+test("the block body is not a pin target", () => {
+  const pinned: string[] = [];
+  render(
+    <BlockRenderer
+      block={block("text", { content: "A concise explanation.", style: "lead" })}
+      onPinBlock={(id) => pinned.push(id)}
+    />,
+  );
+
+  fireEvent.click(screen.getByText("A concise explanation."));
+
+  expect(pinned).toEqual([]);
+});
+
+test("a control inside a block does not also pin it", async () => {
+  const pinned: string[] = [];
+  const { rerender } = render(
+    <BlockRenderer
+      block={block("quiz", {
+        question: "Which lock has one owner?",
+        quiz_type: "multiple_choice",
+        options: ["Mutex", "Semaphore"],
+      })}
+      onPinBlock={(id) => pinned.push(id)}
+      onSubmitInteraction={() => Promise.resolve()}
+    />,
+  );
+
+  fireEvent.click(screen.getByRole("button", { name: "Mutex" }));
+  await waitFor(() =>
+    expect(screen.queryByText("Submitting answer…")).not.toBeInTheDocument(),
+  );
+  expect(pinned).toEqual([]);
+
+  // The quiz half was already guarded by its own stopPropagation; the plan half was not, and stands
+  // in for every in-block control that never guarded itself.
+  rerender(
+    <BlockRenderer
+      block={block("plan", {
+        title: "Concurrency plan",
+        plan_id: "plan-1",
+        version: 1,
+        status: "validated",
+        items: [
+          {
+            item_key: "locks",
+            title: "Locks",
+            objective: "Protect shared state",
+            status: "not_started",
+          },
+        ],
+      })}
+      onAcceptPlan={() => Promise.resolve()}
+      onPinBlock={(id) => pinned.push(id)}
+    />,
+  );
+
+  fireEvent.click(screen.getByRole("button", { name: "Accept plan" }));
+  await waitFor(() => expect(screen.queryByText("Accepting…")).not.toBeInTheDocument());
+
+  expect(pinned).toEqual([]);
 });
 
 function block(

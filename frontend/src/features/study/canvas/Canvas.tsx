@@ -32,9 +32,12 @@ export function Canvas({
     // through InlineMarkdown, so the other seventeen renderers emit raw strings with no wrap guard
     // and a long unbroken token from a real model response overflows its box. Setting it once here
     // covers the whole catalog, including block types added later.
+    //
+    // The left padding is the block gutter: BlockRenderer hangs each block's actions 36px into it,
+    // and the canvas pane clips horizontal overflow, so it never drops below that.
     <section
       aria-label="Lesson canvas"
-      className="space-y-6 px-6 py-8 wrap-anywhere lg:px-10"
+      className="space-y-6 py-8 pl-10 pr-6 wrap-anywhere lg:pr-10"
     >
       {blocks.map((block) => {
         const revisionKey = `${block.id}-${block.revision}`;

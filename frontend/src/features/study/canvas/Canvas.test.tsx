@@ -67,3 +67,11 @@ test("the canvas wraps long unbroken tokens for every block type", () => {
   // is unaffected, KaTeX renders at normal height, and the canvas pane gains no horizontal scroll.
   expect(screen.getByRole("region", { name: "Lesson canvas" })).toHaveClass("wrap-anywhere");
 });
+
+// The gutter control must be a resting-layout element, not an animated one: with animations
+// disabled it is already in the DOM, so no unrun frame can leave a block without its only pin path.
+test("the block action is present when animations are disabled", () => {
+  render(canvas([textBlock()]));
+
+  expect(screen.getByRole("button", { name: "Ask about this" })).toBeInTheDocument();
+});

@@ -189,6 +189,7 @@ Height 48px, `bg-bg`, bottom hairline `edge-faint`, px-16px. Replaces both the T
 ### 7.4 Canvas
 
 - Blocks column `max-w-3xl` centered, `px-8 py-10`, `bg-bg`. Block entrance stays CSS-driven (fade + rise ≤250ms).
+- **Per-block actions live in the canvas's left gutter, and the block itself is never a click target.** The gutter is the blocks column's own left padding (at least 36px, since the pane clips horizontal overflow). Each block hangs a vertical control set there, aligned to its top edge: 28×28px ghost icon buttons with 16px icons, `opacity-0` at rest, revealed by `group-hover` and by `focus-visible`, never by an animation. Hovering a block draws a 1px `edge` outline at `outline-offset-4` — the block still reads as one unit, without a cursor change that cannot say what a click would do. The set holds one control today: **"Ask about this"**, which attaches the block to the learner's next message. It costs one focus stop per block, and it is the only keyboard path to referencing a block. It carries a native `title` tooltip as well as its `aria-label` — the repo's only one, deliberately: this is a **product-specific** action whose icon cannot be guessed the way a close or a sidebar toggle can, and the complaint that raised the control was precisely that the affordance never said what it did. Standard icons do not get tooltips.
 - **Empty state** (no blocks yet), centered vertically: study title (serif, 24px, `fg`) + one caption (14px `fg-muted`):
   - Run active (e.g. a lesson launched from the topic page): "Your tutor is preparing the lesson…" with the same quiet pulse.
   - No run: "Send a message to begin. The canvas fills as the lesson unfolds."
@@ -196,7 +197,7 @@ Height 48px, `bg-bg`, bottom hairline `edge-faint`, px-16px. Replaces both the T
   This is what fixes the "thrown into an empty screen" feeling: the user sees the stage and knows what will happen. Lessons launched from a topic already auto-start their first run (backend behavior, unchanged) — the empty state's active-run variant covers the TTFT window.
 - Toasts (memory undo bottom-right, compaction notice top-center) keep their placements; links inside them are `fg` underlined on hover, not accent-colored.
 
-QA checklist: fresh lesson from topic → split layout immediately, "preparing" state, first blocks stream into the right canvas; free study → "send a message" state; rail resize persists across reload; breadcrumb routes; coverage caption absent on plan-less studies; flyout opens from coverage; mid-composition reload still recovers (existing seam behavior, untouched); pinned-block chip appears in composer and clears.
+QA checklist: fresh lesson from topic → split layout immediately, "preparing" state, first blocks stream into the right canvas; free study → "send a message" state; rail resize persists across reload; breadcrumb routes; coverage caption absent on plan-less studies; flyout opens from coverage; mid-composition reload still recovers (existing seam behavior, untouched); the gutter action appears on hover and on keyboard focus and the pinned-block chip appears in the composer and clears; selecting text in a block and answering a quiz leave the composer untouched.
 
 ## 8. States and feedback (all screens)
 
@@ -208,6 +209,7 @@ QA checklist: fresh lesson from topic → split layout immediately, "preparing" 
 
 ## 9. Decision log
 
+- 2026-08-26 — **Blocks stop being click targets; a named gutter control replaces the hand cursor.** A whole-block `onClick` pinned on any click, so a text selection or a click on an unguarded in-block control pinned by accident, and no keyboard path to pinning existed. The control set is built as a column so the unconnected `revise_canvas` action can join it without re-laying out the block. The name states the outcome ("Ask about this"), not the mechanism ("Pin").
 - 2026-07-19 — **Monochrome chrome.** Periwinkle accent removed from all chrome; accent tokens revalued to the white ramp; `--info` decoupled (content-only blue). Color = canvas content + semantic states only. (Linear reference; user judgment call: "blue feels off, maybe just white".)
 - 2026-07-19 — **Library moves to a collapsible sidebar** (wordmark = home, New study, Recents, Topics, hover-trash + undo toast). Home becomes greeting + composer only.
 - 2026-07-19 — **Unified composer** shared by Home and Study; boxed buttons and text buttons ("Begin", "Attach source", "Send") replaced by in-surface icon actions.
