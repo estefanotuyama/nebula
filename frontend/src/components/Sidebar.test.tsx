@@ -379,3 +379,21 @@ test("a library still loading says nothing about being empty", async () => {
   expect(await screen.findByText("Sorting basics")).toBeInTheDocument();
   expect(screen.queryByTestId("library-loading")).not.toBeInTheDocument();
 });
+
+test("the first tab stop bypasses the library instead of walking it", async () => {
+  server.use(http.get("/library", () => HttpResponse.json(library)));
+  renderShell();
+  await screen.findByText("Sorting basics");
+
+  // Every study contributes three stops (open, rename, delete) ahead of the page's own content, so
+  // the walk grows with use. WCAG 2.4.1 asks for a way past a repeated block; there was none.
+  const focusable = [
+    ...document.querySelectorAll('a[href], button, input, [tabindex]:not([tabindex="-1"])'),
+  ];
+  const skip = screen.getByRole("link", { name: "Skip to content" });
+  expect(focusable[0]).toBe(skip);
+
+  const main = document.querySelector("main");
+  expect(main).not.toBeNull();
+  expect(skip.getAttribute("href")).toBe(`#${main?.id ?? ""}`);
+});

@@ -140,7 +140,7 @@ export function AppShell({ route, children }: { route: AppRoute; children: React
     <AppShellContext.Provider value={contextValue}>
       {isStudy ? (
         <div className="h-dvh">
-          {children}
+          <Content>{children}</Content>
           {overlayOpen ? (
             <div className="fixed inset-0 z-40">
               {/* The drawer is bg-bg-elev and so is the chat rail behind it, so without a scrim the
@@ -173,12 +173,16 @@ export function AppShell({ route, children }: { route: AppRoute; children: React
           >
             <PanelLeft aria-hidden="true" size={16} />
           </button>
-          <div className="h-dvh overflow-y-auto">{children}</div>
+          <Content className="h-dvh overflow-y-auto">{children}</Content>
         </div>
       ) : (
         <div className="flex h-dvh">
+          {/* The only layout that walks the library before the page's own content: three stops per
+              study, growing with every study, which WCAG 2.4.1 asks for a way past. The overlay and
+              collapsed layouts put nothing in front of the content, so neither needs the link. */}
+          <SkipToContent />
           {renderSidebar("docked")}
-          <div className="min-w-0 flex-1 overflow-y-auto">{children}</div>
+          <Content className="min-w-0 flex-1 overflow-y-auto">{children}</Content>
         </div>
       )}
       {pendingDelete === null ? null : (
@@ -224,6 +228,28 @@ type DeleteConfirmationProps = {
 // out of MVP scope), /library filters deleted rows out, and GET /studies/{id} 404s afterwards, so
 // once the undo toast lapses there is no path back. A timer is not a recovery mechanism, so the
 // gesture that starts it asks first.
+const CONTENT_ID = "page-content";
+
+// tabIndex -1 is what makes the skip link land: a landmark is not focusable on its own.
+function Content({ children, className }: { children: ReactNode; className?: string }) {
+  return (
+    <main className={className} id={CONTENT_ID} tabIndex={-1}>
+      {children}
+    </main>
+  );
+}
+
+function SkipToContent() {
+  return (
+    <a
+      className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-50 focus:rounded-md focus:border focus:border-edge focus:bg-surface-2 focus:px-3 focus:py-2 focus:text-sm focus:text-fg"
+      href={`#${CONTENT_ID}`}
+    >
+      Skip to content
+    </a>
+  );
+}
+
 function DeleteConfirmation({ target, onCancel, onConfirm }: DeleteConfirmationProps) {
   const titleId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
