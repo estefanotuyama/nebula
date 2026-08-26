@@ -230,12 +230,13 @@ type DeleteConfirmationProps = {
 // gesture that starts it asks first.
 const CONTENT_ID = "page-content";
 
-// tabIndex -1 is what makes the skip link land: a landmark is not focusable on its own.
+// Every page renders its own <main> landmark, so this is deliberately a plain div: a second one
+// around them would nest landmarks. All a skip target has to be is focusable, which is the tabIndex.
 function Content({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <main className={className} id={CONTENT_ID} tabIndex={-1}>
+    <div className={className} id={CONTENT_ID} tabIndex={-1}>
       {children}
-    </main>
+    </div>
   );
 }
 

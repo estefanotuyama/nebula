@@ -367,3 +367,16 @@ test("a send the deleted study can never accept leaves it, instead of offering a
   expect(await screen.findByText("This study could not be opened")).toBeInTheDocument();
   expect(screen.queryByRole("textbox", { name: "Ask a question or continue the lesson" })).toBeNull();
 });
+
+test("the skip target wraps each page's landmark instead of becoming a second one", async () => {
+  window.history.replaceState({ bootstrap }, "", "/studies/study-1");
+  render(<App />);
+  await screen.findByRole("main", { name: "Study" });
+
+  // The pages own the landmark: StudyShell, HomePage and TopicPage each render their own <main>.
+  // The shell's skip target sits outside them and is a plain focusable div for that reason.
+  const target = document.querySelector<HTMLElement>("#page-content");
+  expect(target?.tagName).toBe("DIV");
+  expect(target?.querySelector("main")).not.toBeNull();
+  expect(document.querySelectorAll("main main")).toHaveLength(0);
+});

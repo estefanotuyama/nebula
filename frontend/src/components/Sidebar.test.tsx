@@ -393,7 +393,10 @@ test("the first tab stop bypasses the library instead of walking it", async () =
   const skip = screen.getByRole("link", { name: "Skip to content" });
   expect(focusable[0]).toBe(skip);
 
-  const main = document.querySelector("main");
-  expect(main).not.toBeNull();
-  expect(skip.getAttribute("href")).toBe(`#${main?.id ?? ""}`);
+  // The target only has to be focusable. It is not a <main>: every page renders its own landmark,
+  // and a second one wrapped around them would nest landmarks.
+  const target = document.querySelector<HTMLElement>("#page-content");
+  expect(skip.getAttribute("href")).toBe("#page-content");
+  expect(target?.tabIndex).toBe(-1);
+  expect(target?.textContent).toContain("content");
 });
