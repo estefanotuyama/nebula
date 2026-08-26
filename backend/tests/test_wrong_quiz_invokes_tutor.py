@@ -116,9 +116,7 @@ async def test_wrong_closed_quiz_answer_invokes_tutor_and_persists_message(
 
     async with factory() as session:
         messages = await session.scalars(
-            select(StudyMessage)
-            .where(StudyMessage.study_id == study_id)
-            .order_by(StudyMessage.seq)
+            select(StudyMessage).where(StudyMessage.study_id == study_id).order_by(StudyMessage.seq)
         )
         message_list = list(messages)
 

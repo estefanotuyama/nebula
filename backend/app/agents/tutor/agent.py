@@ -283,6 +283,26 @@ async def _compose(
                     detail={"block_ids": list(unrevised)},
                 ),
             )
+        # The same lie on append: no patch failures plus two committed blocks is not the
+        # three-to-eight envelope the brief asked for, and the Tutor is told completed means
+        # the whole segment is present.
+        if placement == "append" and len(block_ids) < brief.block_count.minimum:
+            failures = (
+                *failures,
+                CompositionFailure(
+                    code="incomplete_segment",
+                    message=(
+                        "The composition did not land the whole segment: the brief asked for at least "
+                        f"{brief.block_count.minimum} blocks and {len(block_ids)} reached the canvas. "
+                        "Send what is still missing through compose_canvas, or tell the learner which "
+                        "parts are not there."
+                    ),
+                    detail={
+                        "committed": len(block_ids),
+                        "minimum": brief.block_count.minimum,
+                    },
+                ),
+            )
         status: Literal["completed", "partial", "failed"] = "partial" if failures else "completed"
         canvas_version = committed[-1].result.canvas_version
     else:
