@@ -8,7 +8,7 @@ from app.canvas.models import CanvasBlock
 from app.core.exceptions import BadRequestError, NotFoundError
 from app.runs.models import Run, RunEvent
 from app.runs.schemas import MessageReceipt
-from app.studies.models import Study, StudyMessage
+from app.studies.models import UNTITLED_STUDY_TITLE, Study, StudyMessage
 
 
 async def lock_owned_study(session: AsyncSession, *, user_id: UUID, study_id: UUID) -> Study:
@@ -76,8 +76,20 @@ async def next_event_seq(session: AsyncSession, study_id: UUID) -> int:
     return cast(int, current) + 1
 
 
-def study_title(message: str) -> str:
-    return " ".join(message.split())[:80]
+async def acquired_study_title(session: AsyncSession, study: Study) -> str | None:
+    """Name a still-untitled study after the first heading its canvas carries."""
+    if study.title != UNTITLED_STUDY_TITLE:
+        return None
+    heading = await session.scalar(
+        select(CanvasBlock)
+        .where(CanvasBlock.study_id == study.id, CanvasBlock.type == "heading")
+        .order_by(CanvasBlock.position)
+        .limit(1)
+    )
+    if heading is None:
+        return None
+    text = heading.payload.get("text")
+    return text if isinstance(text, str) else None
 
 
 def message_payload(message: StudyMessage) -> dict[str, object]:

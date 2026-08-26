@@ -24,7 +24,7 @@ from app.plans.schemas import (
 from app.runs.models import Run, RunEvent
 from app.runs.support import lock_owned_study, next_event_seq, run_started_payload
 from app.sources.models import Source
-from app.studies.models import Study, StudyMessage
+from app.studies.models import UNTITLED_STUDY_TITLE, Study, StudyMessage
 from app.topics.models import Topic
 
 
@@ -478,7 +478,7 @@ class PlanService:
                 user_id=user_id,
                 topic_id=topic.id,
                 client_request_id=client_request_id,
-                title="New study",
+                title=UNTITLED_STUDY_TITLE,
                 language="und",
                 canvas_version=0,
                 last_activity_at=datetime.now(UTC),

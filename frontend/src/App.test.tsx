@@ -121,7 +121,9 @@ test("creates a study from Home and opens the bootstrap shell", async () => {
   await waitFor(() => expect(submittedMessage).toBe("Teach me commit ordering"));
   const study = await screen.findByRole("main", { name: "Study" });
   expect(study).not.toHaveAttribute("data-phase");
-  expect(screen.getByRole("heading", { name: "Teach me commit ordering" })).toBeInTheDocument();
+  expect(
+    within(screen.getByRole("navigation", { name: "Breadcrumb" })).getByText("Teach me commit ordering"),
+  ).toBeInTheDocument();
   expect(
     within(screen.getByRole("region", { name: "Tutor conversation" })).getByText("Teach me commit ordering", {
       selector: "article p",

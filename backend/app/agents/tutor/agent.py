@@ -16,7 +16,7 @@ from app.agents.composer.schemas import (
     GroundingPage,
     PatchConflict,
 )
-from app.agents.deps import AppDeps
+from app.agents.deps import AppDeps, CanvasDigestEntry
 from app.agents.planner.agent import planner_agent
 from app.agents.planner.schemas import (
     PlanBrief,
@@ -55,6 +55,10 @@ from app.memory.schemas import MemoryMutationReceipt
 from app.plans.schemas import AdoptionReceipt, CoverageReceipt, LessonLaunch, PlanDraftReceipt, TopicReceipt
 from app.sources.schemas import SourceAttachReceipt, SourceReadError, SourceReadResult
 
+OPENING_HEADING_CONSTRAINT = (
+    "The canvas is empty: open the composition with a heading block that names the lesson as a "
+    "whole, not just its first section."
+)
 TOPIC_TOOL_NAMES = frozenset({"mark_coverage", "start_lesson"})
 # search_source is intentionally NOT built — FTS is deferred wholesale (§4.2/§4.7 [LATER]).
 SOURCE_TOOL_NAMES = frozenset({"read_source_pages", "attach_source_to_topic"})
@@ -164,6 +168,7 @@ async def _compose(
     placement: Literal["append", "revise"],
     scope: tuple[UUID, ...],
 ) -> CompositionReport:
+    brief = _name_an_empty_canvas(ctx, brief)
     brief = await _ground_compose_brief(ctx, brief)
     committed_cursor = len(ctx.deps.canvas.committed)
     failure_cursor = len(ctx.deps.canvas.failures)
@@ -688,6 +693,29 @@ async def attach_source_to_topic(
 
 def _plan_error(exc: ConflictError | NotFoundError) -> PlanToolError:
     return PlanToolError(code=exc.code, message=exc.message, detail=exc.detail)
+
+
+def _name_an_empty_canvas(ctx: RunContext[AppDeps], brief: ComposeBrief) -> ComposeBrief:
+    # The study takes its name from the first heading committed to it, so a canvas that has none yet
+    # needs the composition to carry one. The test is the application's: neither mode nor placement
+    # distinguishes a first composition from a later append, and a rule applied to every append would
+    # stamp a fresh title into the middle of the document.
+    #
+    # It asks whether a heading exists rather than whether the canvas is empty, because quick_block
+    # can commit first and cannot emit a heading -- an emptiness test would leave every study that
+    # opened with one nameless forever. The digest already carries block types, so this costs no query.
+    # Residual: two compositions in one run share a snapshot, so the second still sees no heading and
+    # may add a second one. That is cosmetic and self-correcting; a permanently unnamed study is not.
+    if _canvas_has_heading(ctx.deps.study.canvas_digest):
+        return brief
+    return brief.model_copy(update={"constraints": (*brief.constraints, OPENING_HEADING_CONSTRAINT)})
+
+
+def _canvas_has_heading(digest: tuple[CanvasDigestEntry, ...]) -> bool:
+    return any(
+        entry.type == "heading" if entry.kind == "block" else "heading" in entry.block_types
+        for entry in digest
+    )
 
 
 async def _ground_compose_brief(ctx: RunContext[AppDeps], brief: ComposeBrief) -> ComposeBrief:

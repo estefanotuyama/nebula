@@ -249,13 +249,14 @@ async def test_fake_model_agents_commit_starter_patches_and_terminal_state(
             "canvas.patch",
             "canvas.patch",
             "chat.message",
+            "study.updated",
             "run.completed",
         ]
         assert events[2].payload == {
             "run_id": str(created.run_id),
             "tool_name": "compose_canvas",
         }
-        assert [event.event_seq for event in events] == [1, 2, 3, 4, 5, 6, 7]
+        assert [event.event_seq for event in events] == [1, 2, 3, 4, 5, 6, 7, 8]
 
 
 async def test_cancellation_lock_allows_pre_cancel_patch_and_rejects_post_cancel_patch(

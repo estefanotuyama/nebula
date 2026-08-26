@@ -188,6 +188,28 @@ test("shows the send-a-message empty state when the canvas has no blocks and no 
   ).toBeInTheDocument();
 });
 
+test("the study is named once in the chrome, not once per pane", () => {
+  render(shell(streamState([textBlock()])));
+
+  // Regression: a canvas-pane header carried the title too, and the justification was that it
+  // survives scrolling -- but the top bar persists as well. Measured in a browser at 1200px of
+  // scroll, both showed the identical string 14px apart. The lesson's own opening heading names
+  // the canvas; that is what the compose brief's heading constraint guarantees.
+  expect(screen.getAllByText("Transactions")).toHaveLength(1);
+});
+
+test("the empty canvas adds no title of its own, placeholder included", () => {
+  render(shell(streamState([])));
+
+  // The top bar still names the study -- that is navigation. What the empty canvas must not do is
+  // repeat it, because before the first composition the title is still "Untitled study", and the
+  // old empty state rendered it at serif 24px as the largest thing on screen for the whole wait.
+  expect(screen.getAllByText("Transactions")).toHaveLength(1);
+  expect(
+    screen.getByText("Send a message to begin. The canvas fills as the lesson unfolds."),
+  ).toBeInTheDocument();
+});
+
 test("shows the preparing empty state when a run is active before any blocks", () => {
   render(
     shell(

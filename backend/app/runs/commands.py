@@ -35,12 +35,11 @@ from app.runs.support import (
     receipt_for_run,
     run_started_payload,
     run_terminal_payload,
-    study_title,
     validate_pinned_block,
 )
 from app.sources.models import Source
 from app.sources.service import reject_existing_study_source
-from app.studies.models import Study, StudyMessage
+from app.studies.models import UNTITLED_STUDY_TITLE, Study, StudyMessage
 
 
 @dataclass(frozen=True)
@@ -99,7 +98,7 @@ class RunCommands:
             study = Study(
                 id=study_id,
                 user_id=user_id,
-                title=study_title(content),
+                title=UNTITLED_STUDY_TITLE,
                 language="und",
                 canvas_version=0,
                 last_activity_at=now,
@@ -173,7 +172,7 @@ class RunCommands:
             study = Study(
                 id=study_id,
                 user_id=user_id,
-                title=study_title(content) if content else study_title(source.filename),
+                title=UNTITLED_STUDY_TITLE,
                 language="und",
                 canvas_version=0,
                 last_activity_at=now,

@@ -20,6 +20,10 @@ from sqlalchemy.orm import Mapped, mapped_column
 from app.core.database import Base
 from app.core.models import CreatedAtMixin, UpdatedAtMixin, UUIDPrimaryKeyMixin
 
+# A study is born nameless and takes the name of the first heading it teaches. Only a study still
+# carrying this placeholder may be retitled, so a study names itself once and then keeps that name.
+UNTITLED_STUDY_TITLE = "Untitled study"
+
 
 class Study(UUIDPrimaryKeyMixin, CreatedAtMixin, UpdatedAtMixin, Base):
     __tablename__ = "studies"

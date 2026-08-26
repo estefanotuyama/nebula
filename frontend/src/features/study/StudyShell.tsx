@@ -145,7 +145,6 @@ export function StudyShell() {
             <CanvasEmptyState
               parsingSource={parsingSource}
               runActive={state.active_run !== null}
-              title={state.title}
             />
           ) : (
             <Canvas
@@ -263,19 +262,21 @@ function TopBar({ title, topic, onToggleSidebar, onOpenFlyout }: TopBarProps) {
 }
 
 type CanvasEmptyStateProps = {
-  title: string;
   runActive: boolean;
   parsingSource: SourceStatusView | null;
 };
 
-function CanvasEmptyState({ title, runActive, parsingSource }: CanvasEmptyStateProps) {
+// No title here. The top bar already names the study and persists through scroll, and before the
+// first composition the title is still the placeholder -- rendering it would make "Untitled study"
+// the largest thing on the canvas for the whole wait. The lesson's own opening heading names the
+// canvas, which is what the heading constraint in the compose brief exists to guarantee.
+function CanvasEmptyState({ runActive, parsingSource }: CanvasEmptyStateProps) {
   const caption = runActive
     ? "Your tutor is preparing the lesson…"
     : "Send a message to begin. The canvas fills as the lesson unfolds.";
   return (
     <div className="flex h-full flex-col items-center justify-center px-8 py-10 text-center">
-      <h2 className="serif text-2xl text-fg">{title}</h2>
-      <p className={`mt-3 max-w-md text-sm text-fg-muted ${runActive ? "animate-pulse" : ""}`}>{caption}</p>
+      <p className={`max-w-md text-sm text-fg-muted ${runActive ? "animate-pulse" : ""}`}>{caption}</p>
       {parsingSource === null ? null : (
         <p className="mt-3 rounded-full bg-surface-2 px-3 py-1 text-xs text-fg-muted">
           Preparing {parsingSource.filename}…

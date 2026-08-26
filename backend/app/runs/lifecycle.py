@@ -40,6 +40,7 @@ from app.runs.live_chat import LiveChatHub
 from app.runs.models import InteractionEvent, Run, RunEvent
 from app.runs.schemas import SendMessageCommand, SubmitInteractionCommand
 from app.runs.support import (
+    acquired_study_title,
     message_payload,
     next_event_seq,
     next_message_seq,
@@ -509,6 +510,21 @@ class RunLifecycle:
                 await consume_claimed_interactions(session, run_id=run.id)
             else:
                 await release_claimed_interactions(session, run_id=run.id)
+
+            acquired_title = await acquired_study_title(session, study)
+            if acquired_title is not None:
+                study.title = acquired_title
+                events.append(
+                    RunEvent(
+                        study_id=study.id,
+                        event_seq=event_seq,
+                        run_id=run.id,
+                        kind="study.updated",
+                        payload={"title": acquired_title},
+                        created_at=now,
+                    )
+                )
+                event_seq += 1
 
             run.completed_at = now
             terminal_kind = "run.failed" if run.status == "failed" else "run.completed"
