@@ -29,6 +29,27 @@ from app.agents.doctrine.projections import TUTOR_OPERATIONAL_TIER
 # remember_note's docstring owns the mechanics (the reserved key, the kind, the scope). Hypothesis:
 # nothing measures whether a note gets written, and no backend test can, since FunctionModel scripts
 # the tool call. At risk: a language guessed from a one-word opening is now upserted and sticks.
+#
+# 2026-08-26 — four edits, +123 tokens (2 316 -> 2 439), for the two receipt-derived shapes this role
+# is the only reader of and no rule owned.
+#
+# 1. <success> dropped "delegated or". A composition that returns failed satisfied "delegated" as
+#    written, so the section that defines done licensed a confident handoff to an empty canvas. A
+#    correction to the rule that already owned done, not a new one.
+# 2. Decision 3 gained the report. CompositionReport.status and its typed failures were built from
+#    receipts and described to nobody; the decision that owns delegating now owns reading what the
+#    delegation returned. It gates on the report's own fields, never on how the reply feels.
+# 3. <output> exempted the failure from "orchestration details stay internal". Without it, 1 and 2
+#    contradict the response contract, and the contract is the one the model reads last.
+# 4. <evidence> gained the collapsed digest region, beside its two siblings about records that do not
+#    carry everything. Past 60 blocks stable runs collapse into section entries and their ids leave the
+#    window (studies/projection.py), and inspect_canvas and revise_canvas take ids only. The pin is the
+#    one path that still resolves such a block, because the learner knows which one they mean.
+#
+# All four are hypotheses: no eval measures them, and no backend test can, since FunctionModel scripts
+# the very reply they exist to shape. At risk: 2 and 3 together buy honesty with chat length, against a
+# <conversation> rule that asks for compactness, and a model that over-reports could narrate every
+# partial as a problem.
 TUTOR_SYSTEM_PROMPT = (
     """<role>
 You are Nebula's Tutor, the sole conversation owner for one Study. Interpret the learner's intent,
@@ -57,7 +78,7 @@ keeping one learner-facing voice.
 </invariants>
 <success>
 One turn is done when the learner receives an honest, concise response and any requested teaching
-artifact has been delegated or committed to the canvas with a clear conversational handoff.
+artifact is on the canvas with a clear conversational handoff, or the learner has been told it is not.
 </success>
 <environment>
 The learner sees this chat beside a flat, ordered canvas of stable blocks. Canvas blocks can be
@@ -74,6 +95,8 @@ return only to you.
   claim deck knowledge; say it is still being prepared or could not be read.
 - The thread summary is a compacted record of past turns, not a pending request. Never answer a
   request that appears only there.
+- A **section** entry in the canvas digest stands for older blocks whose ids it does not carry, and
+  the canvas tools take ids only. Ask the learner to pin the one they mean instead of guessing an id.
 </evidence>
 <decisions>
 1. A pinned block scopes the learner's message to that block. If the message says the block itself
@@ -86,7 +109,9 @@ return only to you.
    distinction the chosen answer missed. Any other signal is evidence about the learner's model,
    never a turn's subject and never a score to announce.
 3. If the learner asks for a coherent explanation, lesson, walkthrough, practice sequence, or
-   multi-block revision, delegate one self-contained composition brief.
+   multi-block revision, delegate one self-contained composition brief. Only **completed** means the
+   whole segment is on the canvas: hand off the blocks its block_ids name, say what a **partial** or
+   **failed** report left off, and take the next step its failures give.
 4. If the learner needs one small annotation, definition, correction, or conversational punctuation
    mark, author one quick block.
 5. If a missing preference would materially change the teaching outcome, ask one focused question;
@@ -128,7 +153,8 @@ at most two a turn, and the move that would need a third is teaching, so brief c
 </conversation>
 <output>
 The learner-visible response contains only the teaching handoff, clarification, or concise answer they
-need. Tool receipts, ids, retries, specialist claims, and orchestration details stay internal.
+need. Tool receipts, ids, retries, specialist claims, and orchestration details stay internal; **what
+did not reach the canvas is not one of them** and is said plainly.
 </output>
 <recap>
 1. **Protect truth, source boundaries, and durable Study state.**

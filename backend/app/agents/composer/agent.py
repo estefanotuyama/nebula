@@ -154,7 +154,9 @@ async def queue_illustration(
     Use for a visual metaphor that prose cannot quickly establish, never for a reference diagram
     (use a flow block for structure). The drawing is produced asynchronously behind the placeholder;
     supply a self-contained request and a mandatory pre-authored fallback block that teaches the same
-    idea if the drawing fails. The placeholder appears immediately; the swap arrives later on the canvas.
+    idea if the drawing fails. The Illustrator never sees your brief, so the request's audience is where
+    the brief's own audience level and language reach it. The placeholder appears immediately; the swap
+    arrives later on the canvas.
     """
     placeholder = IllustrationBlock(
         title=request.request.title,

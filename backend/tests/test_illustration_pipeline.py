@@ -77,7 +77,9 @@ def _job_request(*, marker: str = "a ball rolling downhill") -> dict[str, object
             "alt_text": "An intuition diagram.",
             "description": "A visual metaphor.",
             "intuition": marker,
-            "audience": {"level": "beginner", "language": "en"},
+            # Plainly named, per IllustrationAudience.language: "en" is a third convention neither
+            # the Composer that fills this field nor the Illustrator that reads it recognizes.
+            "audience": {"level": "beginner", "language": "English"},
             "constraints": [],
         },
         "fallback": {

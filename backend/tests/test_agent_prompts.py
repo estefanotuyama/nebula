@@ -11,7 +11,7 @@ from pydantic_ai.tools import ToolDefinition
 from app.agents.compactor import COMPACTOR_SYSTEM_PROMPT, compactor_agent
 from app.agents.composer.agent import composer_agent
 from app.agents.composer.prompts import COMPOSER_SYSTEM_PROMPT
-from app.agents.deps import AppDeps, ToolAvailability
+from app.agents.deps import AppDeps, CanvasSectionDigest, ToolAvailability
 from app.agents.doctrine.projections import (
     COMPOSER_SURVIVING_TAGS,
     COMPOSER_TEACHING_TIER,
@@ -27,6 +27,7 @@ from app.agents.tutor.agent import tutor_agent
 from app.agents.tutor.prompts import TUTOR_SYSTEM_PROMPT
 from app.canvas.service import QUICK_BLOCK_LIMIT
 from app.core.config import settings
+from app.studies.projection import ACTIVE_TOOL_SCHEMA_TOKEN_RESERVE
 
 PROMPTING_STANDARD = (Path(__file__).parents[2] / "docs" / "PROMPTING.md").read_text()
 
@@ -50,7 +51,7 @@ COMPACTOR_SECTIONS = tuple(section for section in REQUIRED_SECTIONS if section !
 
 def test_tutor_prompt_snapshot_and_structure() -> None:
     assert _digest(TUTOR_SYSTEM_PROMPT) == (
-        "76d460ad8098c4ff2fcecaecf58c286ccb57b116ae86e2e938e22eef5f748ab6"
+        "d92284464180522b27a89697ad0f648a8bd3f376304fb1a8bb531dcbbe4f21c6"
     )
     # Raised from 2 000 by decisions 1-2 and the thread-summary evidence line, which bought the
     # snapshot's three behavioral fields their first owner (C1), then to 2 250 by the <tools>
@@ -61,8 +62,12 @@ def test_tutor_prompt_snapshot_and_structure() -> None:
     # the conversation to write the learner's language down. Nothing else can: §3 puts language in
     # user memory, and until this clause the Planner, Composer and Compactor were each pinned to a
     # literal naming no language. Spec §3's "~1.5-2k" is an approximation; 2.5k would be drift, not
-    # an overage, and is a spec conversation instead.
-    _assert_prompt_contract(TUTOR_SYSTEM_PROMPT, token_budget=2_350)
+    # an overage, and is a spec conversation instead. Now 2 450 by 123 tokens for the two
+    # receipts-derived shapes this role alone reads and no rule owned: what a failed or partial
+    # CompositionReport means (<success>, decision 3, <output>) and that a collapsed canvas-digest
+    # section carries no block id (<evidence>). That leaves ~10 tokens of headroom, so the next rule
+    # here is the spec conversation, not another bump.
+    _assert_prompt_contract(TUTOR_SYSTEM_PROMPT, token_budget=2_450)
 
 
 def test_composer_prompt_snapshot_and_structure() -> None:
@@ -499,3 +504,88 @@ def _resolve(schema: dict[str, Any], node: dict[str, Any]) -> dict[str, Any]:
     for step in cast(str, ref).removeprefix("#/").split("/"):
         target = target[step]
     return cast(dict[str, Any], target)
+
+
+def test_the_composers_illustration_audience_names_the_convention_it_must_pass_through() -> None:
+    """The Composer fills IllustrationAudience out of a brief it received as brief.model_dump_json(),
+    where Field(description=...) does not survive. AudienceFrame.language's "undetermined" convention
+    reaches the Tutor as compose_canvas's schema and had never reached the role that copies it across,
+    so the Illustrator's rule for that literal fired only by luck."""
+    tool = _composer_tool("queue_illustration")
+    language = tool.parameters_json_schema["$defs"]["IllustrationAudience"]["properties"]["language"]
+
+    assert "undetermined" in (language.get("description") or ""), (
+        "the literal the Illustrator branches on is described on no surface the Composer can see"
+    )
+    assert "audience" in (tool.description or ""), (
+        "nothing tells the Composer the drawing's audience is the one the brief already carries"
+    )
+
+
+def test_the_tutor_is_told_that_a_delegated_composition_can_come_back_empty() -> None:
+    """CompositionReport.status and its typed failures are derived from receipts and were described to
+    nobody. <success> licensed the gap outright: "delegated or committed" is satisfied by a report that
+    says failed, which is how a confident handoff to an empty canvas gets written."""
+    success = " ".join(TUTOR_SYSTEM_PROMPT.split("<success>")[1].split("</success>")[0].split())
+    decisions = " ".join(TUTOR_SYSTEM_PROMPT.split("<decisions>")[1].split("</decisions>")[0].split())
+    delegation = decisions.split(" 3. ")[1].split(" 4. ")[0]
+    output = " ".join(TUTOR_SYSTEM_PROMPT.split("<output>")[1].split("</output>")[0].split())
+
+    assert "delegated" not in success, "delegating is not an outcome; only the report says what landed"
+    assert all(status in delegation for status in ("completed", "partial", "failed")), (
+        "the decision that owns delegating must own reading what the delegation returned"
+    )
+    assert "canvas" in output, (
+        "an <output> that files a failed composition under orchestration detail contradicts <success>"
+    )
+
+
+def test_the_tool_schema_reserve_covers_the_tutors_real_tool_surface() -> None:
+    """ACTIVE_TOOL_SCHEMA_TOKEN_RESERVE is the whole of what the projection budget knows about the tool
+    schemas, and nothing measured them. Understating it does not fail loudly: the trim loop keeps turns
+    it cannot afford, and the RuntimeError guard fires later than it believes."""
+    all_tools = cast(AppDeps, cast(Any, AppDeps).__new__(AppDeps))
+    object.__setattr__(all_tools, "tool_availability", ToolAvailability(topic_id=uuid4(), has_source=True))
+    fewest = cast(AppDeps, cast(Any, AppDeps).__new__(AppDeps))
+    object.__setattr__(fewest, "tool_availability", ToolAvailability(topic_id=None, has_source=False))
+
+    for label, deps in (("every tool", all_tools), ("no Topic and no Source", fewest)):
+        measured = _tool_surface_tokens(_provider_tool_defs(tutor_agent, deps))
+        assert measured <= ACTIVE_TOOL_SCHEMA_TOKEN_RESERVE, (
+            f"the Tutor's surface with {label} estimates {measured} tokens against a reserve of "
+            f"{ACTIVE_TOOL_SCHEMA_TOKEN_RESERVE}"
+        )
+
+
+def test_the_tutor_is_told_that_a_collapsed_digest_region_has_no_ids_to_address() -> None:
+    """Past CANVAS_COLLAPSE_THRESHOLD blocks, stable runs collapse into CanvasSectionDigest entries and
+    their block ids leave the window. inspect_canvas and revise_canvas take ids only and no tool
+    resolves a position or a section to one, so a learner pointing at an old block reaches a Tutor with
+    no id and, until this rule, no account of why."""
+    evidence = " ".join(TUTOR_SYSTEM_PROMPT.split("<evidence>")[1].split("</evidence>")[0].split())
+    collapsed = [line for line in evidence.split("- ") if "section" in line]
+
+    assert "id" not in CanvasSectionDigest.model_fields, (
+        "if a section entry ever carries its ids, this rule is the thing to delete"
+    )
+    assert len(collapsed) == 1, "the digest's one lossy shape is named nowhere the Tutor reads"
+    assert "pin" in collapsed[0], (
+        "the pin is the only path that still resolves such a block, because the learner knows which"
+    )
+
+
+def _tool_surface_tokens(tools: list[ToolDefinition]) -> int:
+    """What the provider actually spends on the tool surface, by the projection's own estimator."""
+    return sum(
+        _estimated_tokens(
+            json.dumps(
+                {
+                    "name": tool.name,
+                    "description": tool.description or "",
+                    "parameters": tool.parameters_json_schema,
+                },
+                separators=(",", ":"),
+            )
+        )
+        for tool in tools
+    )

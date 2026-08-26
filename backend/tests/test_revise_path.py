@@ -478,6 +478,9 @@ async def test_a_revision_asks_the_composer_to_rewrite_every_block_it_put_in_foc
 async def test_a_half_finished_revision_is_never_reported_as_completed(
     db_session: AsyncSession, tmp_path
 ) -> None:
+    """The status and the named ids were already asserted here. What was not: incomplete_revision is
+    the only thing the Tutor learns about blocks that still hold the text the learner asked to be rid
+    of, and a failure that states a fact and stops leaves the recovery to the model's invention."""
     factory = _factory(db_session)
     seed = await _seed(factory, block_count=4)
     services = _services(factory, tmp_path)
@@ -514,6 +517,15 @@ async def test_a_half_finished_revision_is_never_reported_as_completed(
     named = json.dumps(reports[0]["failures"])
     assert all(str(block_id) in named for block_id in focus[1:]), (
         "the report must name the blocks the revision never touched"
+    )
+    incomplete = next(
+        failure["message"] for failure in reports[0]["failures"] if failure["code"] == "incomplete_revision"
+    )
+    assert "revise_canvas" in incomplete, (
+        f"the tool that finishes a half-finished revision has to be nameable in it: {incomplete}"
+    )
+    assert "learner" in incomplete, (
+        f"the other move is telling the learner which parts still read the old way: {incomplete}"
     )
 
 
@@ -841,4 +853,40 @@ async def test_a_revision_wider_than_one_patch_gets_a_sentence_it_can_act_on(
     )
     assert "ComposerReplaceOperation" not in retry and len(retry) < 300, (
         f"a raw pydantic dump is not a corrective message ({len(retry)} chars): {retry[:160]}"
+    )
+
+
+async def test_a_composition_that_commits_nothing_hands_the_tutor_a_move_and_not_just_a_fact(
+    db_session: AsyncSession, tmp_path
+) -> None:
+    """no_committed_patches is the whole of what the Tutor learns when a delegated lesson does not
+    exist. Every other app-authored refusal on this surface ends in an imperative (ACCEPTANCE_NEXT_STEP,
+    PATCH_CONFLICT_NEXT_STEP); this one stated a true fact and stopped, next to a <success> that counts
+    a delegation as done."""
+    factory = _factory(db_session)
+    seed = await _seed(factory)
+    services = _services(factory, tmp_path)
+
+    captured: list[dict[str, Any]] = []
+    result = await tutor_agent.run(
+        "Teach me photosynthesis.",
+        deps=_deps(seed, services, _composer_capture(captured)),
+        model=_tutor_composing(_grounded_brief("general_knowledge")),
+    )
+
+    report = next(
+        part.content
+        for message in result.all_messages()
+        if isinstance(message, ModelRequest)
+        for part in message.parts
+        if isinstance(part, ToolReturnPart) and part.tool_name == "compose_canvas"
+    )
+    assert isinstance(report, CompositionReport)
+    assert report.status == "failed" and report.block_ids == ()
+    message = next(failure.message for failure in report.failures if failure.code == "no_committed_patches")
+    assert "hand off" in message.casefold(), (
+        f"the move this failure forbids is the one <success> licenses: {message}"
+    )
+    assert "brief" in message and "chat" in message, (
+        f"a failure with no alternative move leaves the Tutor its own invention: {message}"
     )

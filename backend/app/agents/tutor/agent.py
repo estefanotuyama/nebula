@@ -66,6 +66,11 @@ from app.plans.schemas import (
 )
 from app.sources.schemas import SourceAttachReceipt, SourceReadError, SourceReadResult
 
+# 2026-08-26 -- the two app-authored composition failures gained the imperative every other
+# app-authored refusal on this surface already ends in (ACCEPTANCE_NEXT_STEP, PATCH_CONFLICT_NEXT_STEP).
+# Both stated a true fact and stopped, and they are the only failures the Tutor sees for the two
+# outcomes it has no other evidence of: a composition that committed nothing, and a revision that
+# rewrote some of its ids. Hypothesis: nothing measures what the Tutor does with a failed report.
 ACCEPTANCE_NEXT_STEP: dict[MissingConsent, str] = {
     "no_learner_message": (
         "Nobody accepted: this turn carries no learner message. Offer the plan in your reply and "
@@ -269,7 +274,11 @@ async def _compose(
                 *failures,
                 CompositionFailure(
                     code="incomplete_revision",
-                    message="The revision did not rewrite every requested block.",
+                    message=(
+                        "The revision did not rewrite every requested block: the ids in detail still "
+                        "hold their old text. Send those ids back through revise_canvas, or tell the "
+                        "learner which parts still read the old way."
+                    ),
                     detail={"block_ids": list(unrevised)},
                 ),
             )
@@ -282,7 +291,11 @@ async def _compose(
             failures = (
                 CompositionFailure(
                     code="no_committed_patches",
-                    message="The Composer finished without a committed canvas patch.",
+                    message=(
+                        "The Composer finished without committing a canvas patch, so nothing from "
+                        "this brief reached the canvas. Do not hand off a segment that is not there: "
+                        "send one narrower brief, or answer the learner in chat instead."
+                    ),
                     detail=None,
                 ),
             )
