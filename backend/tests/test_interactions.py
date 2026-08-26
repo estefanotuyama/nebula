@@ -622,3 +622,79 @@ async def test_the_live_interaction_event_carries_the_answer_the_restore_would(
         )
     assert payload is not None
     assert payload["state"]["correct_answer"] == "Mutex"
+
+
+async def test_fill_blank_grading_is_case_and_whitespace_tolerant(
+    db_session: AsyncSession,
+) -> None:
+    now = datetime.now(UTC)
+    user = User()
+    db_session.add(user)
+    await db_session.flush()
+    study = Study(
+        user_id=user.id,
+        title="Fill blank test",
+        language="en",
+        canvas_version=0,
+        last_activity_at=now,
+    )
+    db_session.add(study)
+    await db_session.flush()
+    fill_blank_quiz = CanvasBlock(
+        study_id=study.id,
+        position=0,
+        type="quiz",
+        revision=1,
+        status="active",
+        semantic_label="Streaming quiz",
+        payload={
+            "question": "A canvas patch must be committed before it is ______.",
+            "quiz_type": "fill_blank",
+            "correct_answer": "streamed",
+            "explanation": "Streaming is a persistence protocol.",
+        },
+    )
+    db_session.add(fill_blank_quiz)
+    await db_session.flush()
+    user_id = user.id
+    study_id = study.id
+    quiz_id = fill_blank_quiz.id
+    await db_session.commit()
+
+    factory = session_factory(db_session)
+    lifecycle = RunLifecycle(
+        session_factory=factory,
+        wake_channel=InMemoryStudyEventBus(),
+        live_chat=LiveChatHub(),
+    )
+
+    capitalized = await lifecycle.submit_interaction(
+        user_id=user_id,
+        study_id=study_id,
+        command=QuizAnswerCommand(
+            event_id=uuid4(),
+            block_id=quiz_id,
+            block_revision=1,
+            kind="quiz_answer",
+            payload=QuizAnswerPayload(answer="Streamed"),
+        ),
+    )
+    assert capitalized.receipt.state["correct"] is True, "Capitalized answer should be correct"
+
+    async with factory() as session, session.begin():
+        block = await session.get(CanvasBlock, quiz_id)
+        assert block is not None
+        block.revision = 2
+
+    whitespace_padded = await lifecycle.submit_interaction(
+        user_id=user_id,
+        study_id=study_id,
+        command=QuizAnswerCommand(
+            event_id=uuid4(),
+            block_id=quiz_id,
+            block_revision=2,
+            kind="quiz_answer",
+            payload=QuizAnswerPayload(answer="  streamed  "),
+        ),
+    )
+    assert whitespace_padded.receipt.state["correct"] is True, "Whitespace-padded answer should be correct"
