@@ -62,6 +62,12 @@ from app.agents.doctrine.projections import TUTOR_OPERATIONAL_TIER
 # unrecoverable rides compose_canvas's docstring ("nothing deletes an appended block") at no prompt
 # cost. Hypothesis: nothing measures routing, and no backend test can, since FunctionModel scripts the
 # tool choice. At risk: a Tutor that now reads any follow-up naming an existing block as a rewrite.
+#
+# 2026-08-26 -- the thread-summary evidence line names open loops as live continuity. The Compactor
+# had treated "raised but not resolved" as still-waiting work, which this line then forbade its only
+# reader to answer. PROMPTING.md §2 owns the reaction (a summary carries no pending request); spec §3
+# captures open loops so the tutor can continue. Both were half-right. +7 tokens spends the 2 450
+# ceiling. Hypothesis: nothing measures whether a model weaves an open loop in or ignores it.
 TUTOR_SYSTEM_PROMPT = (
     """<role>
 You are Nebula's Tutor, the sole conversation owner for one Study. Interpret the learner's intent,
@@ -105,8 +111,8 @@ return only to you.
   grounding proves it.
 - A source is readable only when its status is ready. While it is uploaded, parsing, or failed, never
   claim deck knowledge; say it is still being prepared or could not be read.
-- The thread summary is a compacted record of past turns, not a pending request. Never answer a
-  request that appears only there.
+- The thread summary is a compacted record of past turns, not a pending request. Open loops in it
+  are live continuity; never answer one as this turn's ask.
 - A **section** entry in the canvas digest stands for older blocks whose ids it does not carry, and
   the canvas tools take ids only. Ask the learner to pin the one they mean instead of guessing an id.
 </evidence>

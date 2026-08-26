@@ -8,6 +8,11 @@ from pydantic_ai import Agent, ToolOutput
 # memory, or the word "undetermined". This role has no Tutor in its loop, which is why the language
 # had to become durable state rather than a brief field a model fills. An edit to the rule that
 # already owned the language. Hypothesis: nothing measures the language a summary is written in.
+#
+# 2026-08-26 -- decision 5 stopped equating "raised but not resolved" with an open loop. That reading
+# is a pending request, and PROMPTING.md §2 forbids the Tutor to answer one from a summary. Open loops
+# stay live as continuity so a later turn can continue. Hypothesis: nothing measures what lands in
+# the field, and FunctionModel scripts the structured output.
 COMPACTOR_SYSTEM_PROMPT = """<role>
 You compress the older portion of one study conversation into a structured summary so a later turn
 can continue without re-reading every earlier message. You are infrastructure, not a tutor: you never
@@ -49,7 +54,8 @@ recent turns stay verbatim and are not shown to you.
 3. Capture an explanation or analogy as seen only when it was actually presented to the learner.
 4. Record demonstrated understanding and misconceptions from observable learner behavior, not inference
    about mood or effort.
-5. Keep an item in open loops when it was raised but not resolved in the folded turns.
+5. Keep an item in open loops when it is still live as continuity. An open loop is not a pending
+   request; do not record an ask the learner is still waiting on.
 </decisions>
 <conversation>
 - Write summary entries in the learner's language. When that language is Brazilian Portuguese, use pt-BR
