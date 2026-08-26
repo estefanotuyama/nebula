@@ -1,4 +1,5 @@
-import { useState, type FormEvent, type MouseEvent } from "react";
+import { useState, type FormEvent } from "react";
+import { Check, X } from "lucide-react";
 
 import type {
   CanvasBlock,
@@ -14,18 +15,22 @@ type QuizBlockProps = {
   onSubmitInteraction?: (command: SubmitInteractionCommand) => Promise<void>;
 };
 
+type AnswerMark = "correct" | "chosen" | null;
+
 export function QuizBlock({
   block,
   interaction,
   onPinBlock,
   onSubmitInteraction,
 }: QuizBlockProps) {
+  const [selected, setSelected] = useState("");
   const [answer, setAnswer] = useState("");
   const [isPending, setIsPending] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const question = optionalString(block.payload, "question") ?? "";
   const quizType = optionalString(block.payload, "quiz_type") ?? "open";
   const explanation = optionalString(block.payload, "explanation");
+  const correctAnswer = optionalString(block.payload, "correct_answer");
   const options =
     quizType === "true_false"
       ? ["True", "False"]
@@ -36,15 +41,13 @@ export function QuizBlock({
         : [];
   const answered = interaction?.kind === "quiz_answer";
   const correct = answered && interaction.state.correct === true;
+  const givenAnswer = answered ? optionalString(interaction.state, "answer") : undefined;
 
   const submit = async (nextAnswer: string) => {
-    if (isPending || onSubmitInteraction === undefined) {
-      return;
-    }
     setIsPending(true);
     setSubmitError(null);
     try {
-      await onSubmitInteraction({
+      await onSubmitInteraction?.({
         event_id: crypto.randomUUID(),
         block_id: block.id,
         block_revision: block.revision,
@@ -58,17 +61,16 @@ export function QuizBlock({
     }
   };
 
-  const submitChoice = (event: MouseEvent<HTMLButtonElement>, choice: string) => {
-    event.stopPropagation();
-    void submit(quizType === "true_false" ? choice.toLowerCase() : choice);
-  };
+  // The server records one interaction per block revision permanently and a wrong answer cancels
+  // any in-flight run, so choosing and committing are two deliberate acts: a click selects, and the
+  // Check button spends the attempt.
+  const staged = quizType === "fill_blank" ? answer.trim() : selected;
+  const canSubmit = staged !== "" && !isPending && onSubmitInteraction !== undefined;
 
-  const submitFillBlank = (event: FormEvent<HTMLFormElement>) => {
+  const commit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    event.stopPropagation();
-    const trimmed = answer.trim();
-    if (trimmed) {
-      void submit(trimmed);
+    if (canSubmit) {
+      void submit(quizType === "true_false" ? staged.toLowerCase() : staged);
     }
   };
 
@@ -77,61 +79,169 @@ export function QuizBlock({
       <p className="text-xs font-medium uppercase tracking-wide text-brand">
         Check yourself
       </p>
-      <h3 className="mt-2 font-heading text-xl text-fg">{question}</h3>
+      <h3 className="mt-2 font-heading text-xl text-fg" id={`quiz-question-${block.id}`}>
+        {question}
+      </h3>
       {answered ? (
-        <div className="mt-4 rounded-md bg-bg-elev px-4 py-3 text-sm text-fg-secondary">
-          <p className="font-medium text-fg">{correct ? "Correct" : "Not quite"}</p>
-          {explanation === undefined ? null : <p className="mt-2">{explanation}</p>}
-        </div>
+        <QuizFeedback
+          correct={correct}
+          explanation={explanation}
+          rows={answerRows(options, correctAnswer, givenAnswer, correct)}
+        />
       ) : quizType === "open" ? (
         <button
           className="mt-3 text-sm text-brand hover:text-fg"
-          onClick={(event) => {
-            event.stopPropagation();
-            onPinBlock?.(block.id);
-          }}
+          onClick={() => onPinBlock?.(block.id)}
           type="button"
         >
           Answer this question in the chat.
         </button>
-      ) : quizType === "fill_blank" ? (
-        <form className="mt-4 flex gap-2" onSubmit={submitFillBlank}>
-          <label className="sr-only" htmlFor={`quiz-answer-${block.id}`}>Your answer</label>
-          <input
-            className="min-w-0 flex-1 rounded-md border border-edge bg-bg px-3 py-2 text-sm text-fg outline-none focus:border-brand-line"
-            disabled={isPending || onSubmitInteraction === undefined}
-            id={`quiz-answer-${block.id}`}
-            onChange={(event) => setAnswer(event.target.value)}
-            onClick={(event) => event.stopPropagation()}
-            value={answer}
-          />
+      ) : (
+        <form onSubmit={commit}>
+          {quizType === "fill_blank" ? (
+            <div className="mt-4">
+              <label className="sr-only" htmlFor={`quiz-answer-${block.id}`}>Your answer</label>
+              <input
+                className="w-full rounded-md border border-edge bg-bg px-3 py-2 text-sm text-fg outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                disabled={isPending || onSubmitInteraction === undefined}
+                id={`quiz-answer-${block.id}`}
+                onChange={(event) => setAnswer(event.target.value)}
+                value={answer}
+              />
+            </div>
+          ) : (
+            <fieldset aria-labelledby={`quiz-question-${block.id}`} className="mt-4">
+              <ul className="space-y-2">
+                {options.map((option) => (
+                  <li key={option}>
+                    <label
+                      className={`flex cursor-pointer items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors has-[:focus-visible]:ring-1 has-[:focus-visible]:ring-ring ${
+                        selected === option
+                          ? "bg-surface-2 text-fg"
+                          : "bg-surface text-fg-secondary hover:bg-surface-2"
+                      }`}
+                    >
+                      <input
+                        checked={selected === option}
+                        className="sr-only"
+                        disabled={isPending || onSubmitInteraction === undefined}
+                        name={`quiz-${block.id}`}
+                        onChange={() => setSelected(option)}
+                        type="radio"
+                        value={option}
+                      />
+                      <span
+                        aria-hidden="true"
+                        className={`size-3.5 shrink-0 rounded-full border transition-colors ${
+                          selected === option ? "border-fg bg-fg" : "border-edge-strong"
+                        }`}
+                      />
+                      {option}
+                    </label>
+                  </li>
+                ))}
+              </ul>
+            </fieldset>
+          )}
           <button
-            className="rounded-md bg-brand px-3 py-2 text-sm font-medium text-bg-deep disabled:opacity-60"
-            disabled={isPending || !answer.trim() || onSubmitInteraction === undefined}
-            onClick={(event) => event.stopPropagation()}
+            className="mt-3 rounded-md border border-edge px-3 py-1.5 text-sm font-medium text-fg-secondary transition-colors hover:bg-surface hover:text-fg focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:border-edge-faint disabled:text-fg-faint disabled:hover:bg-transparent"
+            disabled={!canSubmit}
             type="submit"
           >
-            Submit
+            Check
           </button>
         </form>
-      ) : (
-        <ul className="mt-4 space-y-2">
-          {options.map((option) => (
-            <li key={option}>
-              <button
-                className="w-full rounded-md bg-surface px-3 py-2 text-left text-sm text-fg-secondary hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-60"
-                disabled={isPending || onSubmitInteraction === undefined}
-                onClick={(event) => submitChoice(event, option)}
-                type="button"
-              >
-                {option}
-              </button>
-            </li>
-          ))}
-        </ul>
       )}
       {isPending ? <p aria-busy="true" className="mt-3 text-sm text-fg-muted">Submitting answer…</p> : null}
       {submitError === null ? null : <p role="alert" className="mt-3 text-sm text-warning">{submitError}</p>}
     </section>
+  );
+}
+
+type AnswerRowView = { label: string; mark: AnswerMark };
+
+// Retrieval practice without corrective feedback is the one thing the learning literature is
+// unambiguous about, so a miss shows what was picked beside what was wanted, never just "Not quite".
+function answerRows(
+  options: string[],
+  correctAnswer: string | undefined,
+  givenAnswer: string | undefined,
+  correct: boolean,
+): AnswerRowView[] {
+  if (options.length > 0) {
+    return options.map((option) => ({
+      label: option,
+      mark: sameAnswer(option, correctAnswer)
+        ? "correct"
+        : sameAnswer(option, givenAnswer)
+          ? "chosen"
+          : null,
+    }));
+  }
+  const missed: AnswerRowView[] =
+    correct || givenAnswer === undefined ? [] : [{ label: givenAnswer, mark: "chosen" }];
+  return correctAnswer === undefined
+    ? missed
+    : [...missed, { label: correctAnswer, mark: "correct" }];
+}
+
+// true_false submits "true"/"false" against options rendered as "True"/"False".
+function sameAnswer(option: string, answer: string | undefined): boolean {
+  return answer !== undefined && option.trim().toLowerCase() === answer.trim().toLowerCase();
+}
+
+type QuizFeedbackProps = {
+  correct: boolean;
+  explanation: string | undefined;
+  rows: AnswerRowView[];
+};
+
+function QuizFeedback({ correct, explanation, rows }: QuizFeedbackProps) {
+  return (
+    <div
+      className={`mt-4 rounded-md border px-4 py-3 text-sm ${
+        correct
+          ? "border-correct/40 bg-correct-soft motion-safe:animate-correct-pulse"
+          : "border-warning/40 bg-warning-soft"
+      }`}
+      role="status"
+    >
+      <p
+        className={`flex items-center gap-1.5 font-medium ${correct ? "text-correct" : "text-warning"}`}
+      >
+        {correct ? <Check aria-hidden="true" size={16} /> : <X aria-hidden="true" size={16} />}
+        {correct ? "Correct" : "Not quite"}
+      </p>
+      {rows.length === 0 ? null : (
+        <ul className="mt-3 space-y-1.5">
+          {rows.map((row) => (
+            <li
+              className={`flex items-center justify-between gap-3 rounded-md px-3 py-2 ${
+                row.mark === "correct"
+                  ? "bg-correct-soft text-fg"
+                  : row.mark === "chosen"
+                    ? "bg-warning-soft text-fg"
+                    : "text-fg-muted"
+              }`}
+              key={row.label}
+            >
+              <span>{row.label}</span>
+              {row.mark === null ? null : (
+                <span
+                  className={`shrink-0 text-xs ${
+                    row.mark === "correct" ? "text-correct" : "text-warning"
+                  }`}
+                >
+                  {row.mark === "correct" ? "Correct answer" : "Your answer"}
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {explanation === undefined ? null : (
+        <p className="mt-3 text-fg-secondary">{explanation}</p>
+      )}
+    </div>
   );
 }

@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 
-import { getStudyRestore } from "@/lib/api";
+import { getStudyRestore, isRetriableFailure } from "@/lib/api";
+import { navigate } from "@/lib/navigation";
 
 import { StudyProvider } from "@/features/study/StudyProvider";
 import { StudyLoadingShell, StudyShell } from "@/features/study/StudyShell";
@@ -16,11 +17,30 @@ export function StudyPage({ studyId }: StudyPageProps) {
     queryKey: ["study", studyId],
     queryFn: () => getStudyRestore(studyId),
     enabled: bootstrap === null,
+    retry: (failureCount, error) => isRetriableFailure(error) && failureCount < 3,
   });
   const initial = bootstrap ?? restore.data;
 
   if (restore.isError) {
-    return <main aria-label="Study" className="min-h-dvh bg-bg px-6 py-12 text-warning">Study unavailable.</main>;
+    // A deleted study 404s here, and this route never docks the sidebar, so the way out has to be
+    // on the page itself.
+    return (
+      <main
+        aria-label="Study"
+        className="flex h-dvh flex-col items-center justify-center gap-4 bg-bg px-6 text-center"
+      >
+        <p className="text-sm text-warning">
+          This study could not be opened. It may have been deleted.
+        </p>
+        <button
+          className="rounded-md border border-edge px-3 py-1.5 text-sm text-fg-secondary transition-colors hover:bg-surface hover:text-fg focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+          onClick={() => navigate("/")}
+          type="button"
+        >
+          Back to home
+        </button>
+      </main>
+    );
   }
   if (initial === undefined) {
     return <StudyLoadingShell />;

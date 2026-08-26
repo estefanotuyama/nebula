@@ -22,9 +22,26 @@ async function requestJson<T>(input: RequestInfo | URL, init?: RequestInit): Pro
     },
   });
   if (!response.ok) {
-    throw new Error(await problemMessage(response));
+    throw new HttpError(await problemMessage(response), response.status);
   }
   return (await response.json()) as T;
+}
+
+// Carries the status so callers can tell "this will never work" from "try again". Without it every
+// failure looks retryable, and a deleted study sits on a loading screen through three retries before
+// it can offer a way out -- indefinitely if the tab is backgrounded, since retries pause there.
+export class HttpError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+    this.name = "HttpError";
+  }
+}
+
+export function isRetriableFailure(error: unknown): boolean {
+  return !(error instanceof HttpError) || error.status >= 500;
 }
 
 async function problemMessage(response: Response): Promise<string> {

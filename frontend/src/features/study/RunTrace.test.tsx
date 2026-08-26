@@ -164,3 +164,13 @@ test("renders the elapsed clock in tabular figures", () => {
   view.rerender(trace({ steps: [compose], phase: null, startedMs: 0, endedMs: 24_700 }));
   expect(screen.getByText("24.7s")).toHaveClass("tabular-nums");
 });
+
+test("the trace toggle's focus ring is at least as visible as the one it replaced", () => {
+  // Measured against the surface it sits on, ring-edge-strong came out at ~1.5:1 -- far below the
+  // browser default this override displaced. --color-ring is the white accent ring UX.md permits.
+  render(trace({ steps: [compose, coverage], phase: null }));
+
+  expect(screen.getByRole("button", { name: /^Tracked progress/ })).toHaveClass(
+    "focus-visible:ring-ring",
+  );
+});

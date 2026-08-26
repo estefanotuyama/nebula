@@ -169,7 +169,7 @@ export function RunTrace({ steps, phase, failure, startedMs, endedMs }: RunTrace
           aria-controls={contentId}
           aria-expanded={open}
           aria-label={accessibleLabel}
-          className="inline-flex min-h-7 max-w-full items-center gap-1.5 bg-transparent py-0.5 text-left transition-colors duration-150 hover:text-fg focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-edge-strong"
+          className="inline-flex min-h-7 max-w-full items-center gap-1.5 bg-transparent py-0.5 text-left transition-colors duration-150 hover:text-fg focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
           onClick={() => {
             userToggled.current = true;
             setOpen((value) => !value);

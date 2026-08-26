@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { http, HttpResponse } from "msw";
 
@@ -35,7 +35,33 @@ test("renders Recents and Topics sections from library data", async () => {
   expect(screen.getByText("Topics")).toBeInTheDocument();
 });
 
-test("deleting a study shows an undo toast that restores it", async () => {
+test("the trash icon asks before it deletes, and the answer can be no", async () => {
+  // The only recovery the product has is an 8s toast: no trash route exists, /library filters
+  // deleted rows out, and GET /studies/{id} 404s afterwards. A hover-revealed icon 8px from the
+  // row that opens the study must therefore not be the whole gesture.
+  let deleted = false;
+  server.use(
+    http.get("/library", () => HttpResponse.json(library)),
+    http.delete("/studies/study-1", () => {
+      deleted = true;
+      return HttpResponse.json({ id: "study-1", deleted: true });
+    }),
+  );
+  renderShell();
+
+  await screen.findByText("Sorting basics");
+  fireEvent.click(screen.getByRole("button", { name: "Delete study Sorting basics" }));
+
+  const dialog = await screen.findByRole("dialog", { name: "Delete this study?" });
+  expect(deleted).toBe(false);
+
+  fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  expect(deleted).toBe(false);
+  expect(screen.getByText("Sorting basics")).toBeInTheDocument();
+});
+
+test("confirming the dialog deletes and shows an undo toast that restores it", async () => {
   let deleted = false;
   let restored = false;
   server.use(
@@ -53,12 +79,34 @@ test("deleting a study shows an undo toast that restores it", async () => {
 
   await screen.findByText("Sorting basics");
   fireEvent.click(screen.getByRole("button", { name: "Delete study Sorting basics" }));
+  const dialog = await screen.findByRole("dialog", { name: "Delete this study?" });
+  fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
 
   await waitFor(() => expect(deleted).toBe(true));
   expect(await screen.findByText("Deleted Sorting basics")).toBeInTheDocument();
 
   fireEvent.click(screen.getByRole("button", { name: "Undo" }));
   await waitFor(() => expect(restored).toBe(true));
+});
+
+test("Escape dismisses the delete confirmation without deleting", async () => {
+  let deleted = false;
+  server.use(
+    http.get("/library", () => HttpResponse.json(library)),
+    http.delete("/studies/study-1", () => {
+      deleted = true;
+      return HttpResponse.json({ id: "study-1", deleted: true });
+    }),
+  );
+  renderShell();
+
+  await screen.findByText("Sorting basics");
+  fireEvent.click(screen.getByRole("button", { name: "Delete study Sorting basics" }));
+  await screen.findByRole("dialog", { name: "Delete this study?" });
+
+  fireEvent.keyDown(window, { key: "Escape" });
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  expect(deleted).toBe(false);
 });
 
 test("the wordmark navigates home", async () => {

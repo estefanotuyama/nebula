@@ -149,6 +149,7 @@ export function StudyShell() {
         <div className="min-h-0 min-w-0 flex-1 overflow-y-auto bg-bg">
           {state.blocks.length === 0 ? (
             <CanvasEmptyState
+              conversationStarted={state.messages.length > 0}
               parsingSource={parsingSource}
               runActive={state.active_run !== null}
             />
@@ -316,6 +317,7 @@ function ProvenanceMark({ groundedSourceCount, lensOn, onToggleLens }: Provenanc
 
 type CanvasEmptyStateProps = {
   runActive: boolean;
+  conversationStarted: boolean;
   parsingSource: SourceStatusView | null;
 };
 
@@ -323,10 +325,14 @@ type CanvasEmptyStateProps = {
 // first composition the title is still the placeholder -- rendering it would make "Untitled study"
 // the largest thing on the canvas for the whole wait. The lesson's own opening heading names the
 // canvas, which is what the heading constraint in the compose brief exists to guarantee.
-function CanvasEmptyState({ runActive, parsingSource }: CanvasEmptyStateProps) {
+function CanvasEmptyState({ runActive, conversationStarted, parsingSource }: CanvasEmptyStateProps) {
+  // The invitation is only an invitation until the learner has taken it: keyed off blocks alone, a
+  // study where they had already spoken told them to do the thing they had just done.
   const caption = runActive
     ? "Your tutor is preparing the lesson…"
-    : "Send a message to begin. The canvas fills as the lesson unfolds.";
+    : conversationStarted
+      ? "The canvas fills as the lesson unfolds."
+      : "Send a message to begin. The canvas fills as the lesson unfolds.";
   return (
     <div className="flex h-full flex-col items-center justify-center px-8 py-10 text-center">
       <p className={`max-w-md text-sm text-fg-muted ${runActive ? "animate-pulse" : ""}`}>{caption}</p>

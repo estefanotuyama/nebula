@@ -444,3 +444,28 @@ test("the lens marks every block, source-derived and tutor-written alike", () =>
     screen.getByRole("button", { name: "Grounded in 1 source", pressed: true }),
   ).toBeInTheDocument();
 });
+
+test("the canvas stops telling you to send a message once you have sent one", () => {
+  // The empty state keyed off blocks.length alone, so a study where the learner had already
+  // spoken told them to do the thing they had just done.
+  render(
+    shell(
+      streamState([], {
+        messages: [
+          {
+            id: "message-1",
+            seq: 1,
+            run_id: null,
+            role: "user",
+            content: "Teach me commit ordering",
+            pinned_block_id: null,
+            created_at: "2026-08-20T10:00:00Z",
+          },
+        ],
+      }),
+    ),
+  );
+
+  expect(screen.queryByText(/Send a message to begin/)).not.toBeInTheDocument();
+  expect(screen.getByText("The canvas fills as the lesson unfolds.")).toBeInTheDocument();
+});

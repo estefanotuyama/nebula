@@ -185,3 +185,17 @@ test("shows where a failed run died inside the failure it reports", () => {
   expect(alert).toHaveTextContent("Tracking progress");
   expect(screen.getByText("Failed here")).toBeInTheDocument();
 });
+
+test("the empty rail says what the space is for", () => {
+  // Four of seven seeded studies opened into a void beside a canvas that does have a designed
+  // empty state; the messages list had no fallback at all.
+  render(panel(streamState()));
+
+  expect(screen.getByText("Your conversation with the tutor appears here.")).toBeInTheDocument();
+});
+
+test("the invitation goes away as soon as there is a conversation", () => {
+  render(panel(streamState({ messages: [message("user", "Teach me locks")] })));
+
+  expect(screen.queryByText("Your conversation with the tutor appears here.")).not.toBeInTheDocument();
+});

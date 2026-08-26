@@ -59,7 +59,8 @@ test("waits for the durable quiz acknowledgement before revealing feedback", asy
     <QuizBlock block={quizBlock} onSubmitInteraction={submit} />,
   );
 
-  fireEvent.click(screen.getByRole("button", { name: "Mutex" }));
+  fireEvent.click(screen.getByRole("radio", { name: "Mutex" }));
+  fireEvent.click(screen.getByRole("button", { name: "Check" }));
 
   expect(screen.getByText("Submitting answer…")).toHaveAttribute("aria-busy", "true");
   expect(screen.queryByText("Correct")).not.toBeInTheDocument();
@@ -71,7 +72,7 @@ test("waits for the durable quiz acknowledgement before revealing feedback", asy
   rerender(
     <QuizBlock
       block={quizBlock}
-      interaction={quizInteraction({ correct: true })}
+      interaction={quizInteraction({ correct: true, answer: "Mutex" })}
       onSubmitInteraction={submit}
     />,
   );
@@ -89,7 +90,8 @@ test("does not reveal a stale quiz submission", async () => {
   );
   render(<QuizBlock block={quizBlock} onSubmitInteraction={submit} />);
 
-  fireEvent.click(screen.getByRole("button", { name: "Mutex" }));
+  fireEvent.click(screen.getByRole("radio", { name: "Mutex" }));
+  fireEvent.click(screen.getByRole("button", { name: "Check" }));
 
   expect(await screen.findByRole("alert")).toHaveTextContent("could not be submitted");
   expect(screen.queryByText("Correct")).not.toBeInTheDocument();
@@ -125,12 +127,134 @@ test("waits for the durable predict-reveal acknowledgement before showing the an
   expect(screen.getByText("The lock releases.")).toBeInTheDocument();
 });
 
-function quizInteraction(state: { correct: boolean }): InteractionProjection {
+test("a quiz option selects, and only a second deliberate action submits it", async () => {
+  // The server records one interaction per block revision permanently and a wrong answer cancels
+  // any in-flight run, so the first click may not be the one that spends the attempt.
+  let submissions = 0;
+  server.use(
+    http.post("/studies/study-1/interactions", () => {
+      submissions += 1;
+      return HttpResponse.json({});
+    }),
+  );
+  render(<QuizBlock block={quizBlock} onSubmitInteraction={submit} />);
+
+  const check = screen.getByRole("button", { name: "Check" });
+  expect(check).toBeDisabled();
+
+  fireEvent.click(screen.getByRole("radio", { name: "Semaphore" }));
+  expect(screen.getByRole("radio", { name: "Semaphore" })).toBeChecked();
+  expect(submissions).toBe(0);
+
+  // Changing your mind before committing costs nothing.
+  fireEvent.click(screen.getByRole("radio", { name: "Mutex" }));
+  expect(submissions).toBe(0);
+
+  fireEvent.click(check);
+  await waitFor(() => expect(submissions).toBe(1));
+});
+
+test("a wrong answer shows the correct answer next to the one that was picked", () => {
+  render(
+    <QuizBlock
+      block={quizBlock}
+      interaction={quizInteraction({ correct: false, answer: "Semaphore" })}
+      onSubmitInteraction={submit}
+    />,
+  );
+
+  expect(screen.getByText("Not quite")).toBeInTheDocument();
+  expect(answerRow("Mutex")).toHaveTextContent("Correct answer");
+  expect(answerRow("Semaphore")).toHaveTextContent("Your answer");
+});
+
+test("a fill-blank miss still names the answer that was wanted", () => {
+  const fillBlank = {
+    ...quizBlock,
+    payload: {
+      question: "Which lock has one owner?",
+      quiz_type: "fill_blank",
+      correct_answer: "mutex",
+      explanation: "A mutex has one owner at a time.",
+    },
+  };
+  render(
+    <QuizBlock
+      block={fillBlank}
+      interaction={quizInteraction({ correct: false, answer: "semaphore" })}
+      onSubmitInteraction={submit}
+    />,
+  );
+
+  expect(answerRow("mutex")).toHaveTextContent("Correct answer");
+  expect(answerRow("semaphore")).toHaveTextContent("Your answer");
+});
+
+test("true/false marks the rows even though the recorded answer is lowercased", () => {
+  // Options render as "True"/"False" while the block stores "true"/"false" and the submit path
+  // lowercases, so the marker comparison cannot be an equality check.
+  const trueFalse = {
+    ...quizBlock,
+    payload: {
+      question: "A chart expression is evaluated in the browser.",
+      quiz_type: "true_false",
+      correct_answer: "false",
+    },
+  };
+  render(
+    <QuizBlock
+      block={trueFalse}
+      interaction={quizInteraction({ correct: false, answer: "true" })}
+      onSubmitInteraction={submit}
+    />,
+  );
+
+  expect(answerRow("False")).toHaveTextContent("Correct answer");
+  expect(answerRow("True")).toHaveTextContent("Your answer");
+});
+
+test("right and wrong are told apart by more than one word", () => {
+  // --correct / --correct-soft and @keyframes correct-pulse were built for exactly this and were
+  // referenced nowhere; both outcomes rendered in the same bg-bg-elev box at the same size.
+  const { unmount } = render(
+    <QuizBlock
+      block={quizBlock}
+      interaction={quizInteraction({ correct: true, answer: "Mutex" })}
+      onSubmitInteraction={submit}
+    />,
+  );
+  const right = screen.getByRole("status");
+  expect(right).toHaveTextContent("Correct");
+  expect(right).toHaveClass("bg-correct-soft", "motion-safe:animate-correct-pulse");
+  unmount();
+
+  render(
+    <QuizBlock
+      block={quizBlock}
+      interaction={quizInteraction({ correct: false, answer: "Semaphore" })}
+      onSubmitInteraction={submit}
+    />,
+  );
+  const wrong = screen.getByRole("status");
+  expect(wrong).toHaveTextContent("Not quite");
+  expect(wrong).toHaveClass("bg-warning-soft");
+  expect(wrong).not.toHaveClass("bg-correct-soft");
+});
+
+function answerRow(option: string): HTMLElement {
+  const row = screen.getByText(option).closest("li");
+  if (!(row instanceof HTMLElement)) {
+    throw new Error(`no answer row for ${option}`);
+  }
+  return row;
+}
+
+function quizInteraction(state: { correct: boolean; answer: string }): InteractionProjection {
   return {
     event_id: "event-1",
     block_id: quizBlock.id,
     block_revision: quizBlock.revision,
     kind: "quiz_answer",
-    state: { answered: true, answer: "Mutex", correct: state.correct, revealed: true },
+    state: { answered: true, answer: state.answer, correct: state.correct, revealed: true },
   };
 }

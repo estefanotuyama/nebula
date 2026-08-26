@@ -107,6 +107,13 @@ export function ChatPanel({
   const showActiveTurn =
     activeRunId !== null &&
     !state.messages.some((message) => message.role === "assistant" && message.run_id === activeRunId);
+  // A lesson launched from a topic fills the canvas without anyone speaking, so the rail is empty
+  // in normal use, not only before the first message.
+  const railEmpty =
+    state.messages.length === 0 &&
+    !showActiveTurn &&
+    state.run_error === null &&
+    state.action_chips.length === 0;
 
   // min-w-0 on the section is load-bearing: as a flex item it defaults to min-width:auto and so
   // refuses to shrink below its content's min-content width. A code block or table then blows it
@@ -115,6 +122,9 @@ export function ChatPanel({
   return (
     <section aria-label="Tutor conversation" className="flex min-h-0 min-w-0 flex-1 flex-col bg-bg-elev">
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-6">
+        {!railEmpty ? null : (
+          <p className="text-sm text-fg-muted">Your conversation with the tutor appears here.</p>
+        )}
         {state.messages.map((message) =>
           message.role === "user" ? (
             <article

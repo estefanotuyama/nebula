@@ -513,14 +513,14 @@ test("a control inside a block does not also pin it", async () => {
     />,
   );
 
-  fireEvent.click(screen.getByRole("button", { name: "Mutex" }));
+  fireEvent.click(screen.getByRole("radio", { name: "Mutex" }));
+  fireEvent.click(screen.getByRole("button", { name: "Check" }));
   await waitFor(() =>
     expect(screen.queryByText("Submitting answer…")).not.toBeInTheDocument(),
   );
   expect(pinned).toEqual([]);
 
-  // The quiz half was already guarded by its own stopPropagation; the plan half was not, and stands
-  // in for every in-block control that never guarded itself.
+  // The plan half stands in for every in-block control, none of which guards itself.
   rerender(
     <BlockRenderer
       block={block("plan", {
