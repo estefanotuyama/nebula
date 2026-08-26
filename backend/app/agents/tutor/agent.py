@@ -46,11 +46,13 @@ from app.agents.tutor.schemas import (
     StartLessonArgs,
 )
 from app.canvas.schemas import AppendOperation, PlanBlock, PlanBlockItem, ReplaceOperation, SourceRef
+from app.canvas.service import QUICK_BLOCK_LIMIT
 from app.core.exceptions import (
     BadRequestError,
     CancellationRequestedError,
     ConflictError,
     NotFoundError,
+    QuickBlockLimitError,
     rejected_items,
 )
 from app.memory.schemas import MemoryMutationReceipt
@@ -76,6 +78,17 @@ ACCEPTANCE_NEXT_STEP: dict[MissingConsent, str] = {
     "refused": (
         "The learner's reply refuses. Treat it as feedback: pass it to revise_plan, or ask them to "
         "confirm plainly, and adopt on that answer."
+    ),
+}
+
+# The quick-block cap is the one wall the spec calls structural rather than prompted (§3), and it was
+# also the one refusal that reached the model as an internal PatchOrigin literal with no move after
+# it. Keyed by code so a stale canvas version, which the model recovers from by re-inspecting, keeps
+# the service's own message.
+PATCH_CONFLICT_NEXT_STEP: dict[str, str] = {
+    QuickBlockLimitError.code: (
+        f"This turn already committed its {QUICK_BLOCK_LIMIT} quick blocks. Another one is teaching, "
+        "not punctuation: send it to compose_canvas as one brief."
     ),
 }
 
@@ -277,10 +290,12 @@ async def quick_block(
     ctx: RunContext[AppDeps],
     block: QuickBlock,
 ) -> BlockReceipt | PatchConflict:
-    """Commit one permitted starter block to the canvas.
+    """Commit one whitelisted block straight to the canvas, without a Composer.
 
-    Pass a complete whitelisted block with source references when applicable. Returns its committed id,
-    revision, and canvas version or a non-retryable state error. A successful return is already visible.
+    Pass a complete block with source references when applicable. Do not use it for a lesson, a
+    walkthrough, a practice sequence, or any point that needs a second block to land -- the whitelist
+    is narrow on purpose and a turn's quick blocks are capped. Returns its committed id, revision, and
+    canvas version, or a non-retryable state error. A successful return is already visible.
     """
     try:
         result = await ctx.deps.commit_patch(
@@ -309,7 +324,7 @@ async def quick_block(
         )
         return PatchConflict(
             code=exc.code,
-            message=exc.message,
+            message=PATCH_CONFLICT_NEXT_STEP.get(exc.code, exc.message),
             detail=exc.detail,
         )
     committed = result.blocks[0]

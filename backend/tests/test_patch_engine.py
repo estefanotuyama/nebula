@@ -30,7 +30,7 @@ from app.canvas.schemas import (
     TextBlock,
 )
 from app.canvas.service import apply_patch
-from app.core.exceptions import BadRequestError, ConflictError
+from app.core.exceptions import BadRequestError, ConflictError, QuickBlockLimitError
 from app.core.models import User
 from app.runs.models import Run, RunEvent
 from app.studies.models import Study
@@ -405,7 +405,9 @@ async def test_tutor_quick_whitelist_and_per_run_cap(db_session: AsyncSession) -
                 blocks=(HeadingBlock(level=2, text="Not quick"),),
             ),
         )
-    with pytest.raises(ConflictError, match="limit exceeded"):
+    # Its own type, not a bare conflict: quick_block routes on the code to answer the cap with
+    # the one recovery it has, and a stale canvas version must not reach that branch.
+    with pytest.raises(QuickBlockLimitError, match="at most 2 quick blocks"):
         await invoke(
             factory,
             wake,

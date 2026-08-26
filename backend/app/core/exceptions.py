@@ -47,6 +47,10 @@ class InteractionAlreadyRecordedError(ConflictError):
     code = "interaction_already_recorded"
 
 
+class QuickBlockLimitError(ConflictError):
+    code = "quick_block_limit"
+
+
 def rejected_items(exc: DomainError) -> str:
     """Render a rejection's structured detail as a clause a model can act on."""
     # PROMPTING.md §6 asks every rejection to name its offender. The HTTP handler below renders the

@@ -27,6 +27,7 @@ from app.core.exceptions import (
     CancellationRequestedError,
     ConflictError,
     NotFoundError,
+    QuickBlockLimitError,
 )
 from app.core.wake_channel import StudyWakeChannel
 from app.runs.models import Run, RunEvent
@@ -408,7 +409,9 @@ async def _validate_quick_block_cap(session: AsyncSession, command: PatchCommand
         _event_block_count(payload) for payload in payloads if payload.get("origin") == "tutor_quick"
     )
     if prior_count + len(tuple(_draft_blocks(command))) > QUICK_BLOCK_LIMIT:
-        raise ConflictError("tutor_quick block limit exceeded for this run")
+        # Its own code, not a bare conflict: quick_block reads it to answer with the one recovery
+        # this wall has, and a stale canvas version must not be mistaken for it.
+        raise QuickBlockLimitError(f"a run may commit at most {QUICK_BLOCK_LIMIT} quick blocks")
 
 
 def _event_block_count(payload: dict[str, Any]) -> int:

@@ -144,3 +144,16 @@ def test_illustration_classes_are_the_only_color_source() -> None:
     # Sanity: the allowlist is a closed set the prompt and globals.css agree on.
     assert "ill-text" in ILLUSTRATION_CLASSES
     assert "ill-fill-a" in ILLUSTRATION_CLASSES
+
+
+def test_the_catalog_fixtures_illustration_is_a_real_drawing_the_sanitizer_accepts() -> None:
+    """The catalog seeded the illustration through the real queue-then-swap and swapped in a payload
+    with no svg, so the one block whose drawn state can only be judged from a fixture landed active
+    showing "Illustration unavailable". Nothing runs a seed script, so this is the drift guard."""
+    from scripts.seed_catalog_study import CATALOG_ILLUSTRATION_SVG
+
+    sanitized = sanitize_svg(CATALOG_ILLUSTRATION_SVG, namespace=NS)
+
+    # Authored at the Illustrator prompt's safe width so the canvas renders it at roughly 1:1.
+    assert 'viewBox="0 0 440 200"' in sanitized
+    assert "<text" in sanitized, "a drawing with no label cannot expose a text-scale defect"

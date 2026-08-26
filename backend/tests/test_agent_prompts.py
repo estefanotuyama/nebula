@@ -24,6 +24,7 @@ from app.agents.planner.agent import planner_agent
 from app.agents.planner.prompts import PLANNER_SYSTEM_PROMPT
 from app.agents.tutor.agent import tutor_agent
 from app.agents.tutor.prompts import TUTOR_SYSTEM_PROMPT
+from app.canvas.service import QUICK_BLOCK_LIMIT
 from app.core.config import settings
 
 PROMPTING_STANDARD = (Path(__file__).parents[2] / "docs" / "PROMPTING.md").read_text()
@@ -48,14 +49,16 @@ COMPACTOR_SECTIONS = tuple(section for section in REQUIRED_SECTIONS if section !
 
 def test_tutor_prompt_snapshot_and_structure() -> None:
     assert _digest(TUTOR_SYSTEM_PROMPT) == (
-        "286d37bcdeae6ab7e7c83f14f394675ebb9880aaf8338a2c56758b9836740ca3"
+        "480298d76afc1a4250a654b9b8dfa6bdc25f40be545abaf5e34b6c09ddfcd032"
     )
     # Raised from 2 000 by decisions 1-2 and the thread-summary evidence line, which bought the
     # snapshot's three behavioral fields their first owner (C1), then to 2 250 by the <tools>
     # source_policy clause, which bought the field that decides whether the learner's own deck
-    # reaches the lesson its first owner too. Spec §3's "~1.5-2k" is an approximation; 2.5k would be
-    # drift, not an overage, and is a spec conversation instead.
-    _assert_prompt_contract(TUTOR_SYSTEM_PROMPT, token_budget=2_250)
+    # reaches the lesson its first owner too, and now to 2 300 by 30 tokens that put the quick-block
+    # cap and its recovery on the only surface allowed to state a wall (PROMPTING.md §1, which uses
+    # this very cap as its example). Spec §3's "~1.5-2k" is an approximation; 2.5k would be drift,
+    # not an overage, and is a spec conversation instead.
+    _assert_prompt_contract(TUTOR_SYSTEM_PROMPT, token_budget=2_300)
 
 
 def test_composer_prompt_snapshot_and_structure() -> None:
@@ -67,7 +70,7 @@ def test_composer_prompt_snapshot_and_structure() -> None:
 
 def test_illustrator_prompt_snapshot_and_structure() -> None:
     assert _digest(ILLUSTRATOR_SYSTEM_PROMPT) == (
-        "e1e1218708c6a05341eaf7fae3f1c1d0d619987a1f8f2211290477cdd9760e3a"
+        "bf879e97fa4423239f87dcb19499c0490558dc52be9e29241daf52bd71dc8cb3"
     )
     _assert_prompt_contract(
         ILLUSTRATOR_SYSTEM_PROMPT,
@@ -413,3 +416,33 @@ def test_the_brief_tells_the_tutor_how_a_page_it_read_by_hand_reaches_the_compos
     assert "application" in (brief["grounding"].get("description") or ""), (
         "grounding is filled by the service; a field the model fills and the app discards is a lie"
     )
+
+
+def test_the_tutor_prompt_states_the_quick_block_cap_and_where_the_third_one_goes() -> None:
+    """PROMPTING.md §1 makes this cap its example of a wall the prompt names "only so the model doesn't
+    fight the wall". The only surface that mentioned it was the error raised on hitting it."""
+    tools = " ".join(TUTOR_SYSTEM_PROMPT.split("<tools>")[1].split("</tools>")[0].split())
+    quick = tools.split("Quick blocks")[1]
+
+    assert "two" in quick, f"the cap of {QUICK_BLOCK_LIMIT} is a wall the Tutor is never told about"
+    assert "compose_canvas" in quick, "a wall with no route around it is a wall the model argues with"
+
+
+def test_quick_block_says_when_not_to_call_it_and_drops_the_build_phase_vocabulary() -> None:
+    """ "starter" is phase-02's name for the original five block types, and the whitelist is seven. It
+    reached the model on the one Tutor tool whose misuse bypasses the Composer's teaching doctrine."""
+    description = _tutor_tool("quick_block").description or ""
+
+    assert "starter" not in description
+    assert "Do not use it" in description, "the tool that most needs a when-not-to-call had none"
+
+
+def test_the_illustrators_packing_check_names_a_width_that_exists() -> None:
+    """ "fits the safe width" checked against a value defined in no prompt, schema or document, so
+    nothing tied an authored unit to a rendered pixel: a 220-unit viewBox was stretched 2.14x on the
+    canvas and its 16-unit label measured 40px, larger than the page's 36px h1."""
+    decisions = " ".join(ILLUSTRATOR_SYSTEM_PROMPT.split("<decisions>")[1].split("</decisions>")[0].split())
+
+    assert "safe width of 440 units" in decisions
+    assert "one pixel" in decisions, "a unit with no pixel meaning is what let a 16-unit label reach 40px"
+    assert "full-width" not in decisions, "the tier rule leaned on the same undefined width"

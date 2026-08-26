@@ -321,10 +321,16 @@ async def test_third_quick_block_returns_structured_error_without_committing(
     messages = ModelMessagesTypeAdapter.validate_python(run.model_messages)
     quick_returns = _tool_returns(messages, "quick_block")
     assert len(quick_returns) == 3
+    # The cap is the spec's canonical structural wall, and the model met it as a bare "conflict"
+    # naming tutor_quick -- a PatchOrigin literal that appears in no prompt and no tool name -- with
+    # no next move. Every other refusal the Tutor can hit names its recovery.
     assert quick_returns[-1].content == {
         "kind": "tool_error",
-        "code": "conflict",
-        "message": "tutor_quick block limit exceeded for this run",
+        "code": "quick_block_limit",
+        "message": (
+            "This turn already committed its 2 quick blocks. Another one is teaching, not "
+            "punctuation: send it to compose_canvas as one brief."
+        ),
         "detail": None,
         "retryable": False,
     }

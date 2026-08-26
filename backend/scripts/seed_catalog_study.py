@@ -8,6 +8,7 @@ from uuid import UUID, uuid4
 from pydantic import TypeAdapter
 from sqlalchemy import select
 
+from app.canvas.sanitizer import sanitize_svg
 from app.canvas.schemas import (
     AppendOperation,
     Block,
@@ -25,6 +26,50 @@ from app.studies.models import Study
 
 BLOCK_ADAPTER = TypeAdapter(Block)
 CATALOG_STUDY_TITLE = "Canvas block catalog visual QA"
+
+# The drawn illustration is the one catalog state no other path can produce for a reviewer: the
+# Composer may not author the block, the placeholder carries no markup, and running the real job
+# costs a model call. Authored at the Illustrator's 440-unit safe width (agents/illustrator/prompts)
+# so the figure renders it at one unit per pixel, which is what makes a scale defect visible here
+# instead of only in production.
+CATALOG_ILLUSTRATION_SVG = (
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 200" role="img">'
+    "<title>Diffusion as a crowd spreading out</title>"
+    "<desc>Twelve people packed into a small room on the left and the same twelve spread evenly "
+    "across an open plaza on the right, with an arrow pointing from one to the other.</desc>"
+    '<defs><marker id="spread" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto">'
+    '<path class="ill-fill-b" d="M0 0 L7 3 L0 6 Z"/></marker></defs>'
+    '<rect class="ill-panel ill-stroke" x="20" y="44" width="150" height="132" rx="10"'
+    ' stroke-width="1.5"/>'
+    '<rect class="ill-panel" x="210" y="44" width="210" height="132" rx="10"/>'
+    '<circle class="ill-fill-a" cx="50" cy="74" r="10"/><circle class="ill-fill-a" cx="78" cy="74" r="10"/>'
+    '<circle class="ill-fill-a" cx="106" cy="74" r="10"/><circle class="ill-fill-a" cx="134" cy="74" r="10"/>'
+    '<circle class="ill-fill-a" cx="50" cy="108" r="10"/><circle class="ill-fill-a" cx="78" cy="108" r="10"/>'
+    '<circle class="ill-fill-a" cx="106" cy="108" r="10"/>'
+    '<circle class="ill-fill-a" cx="134" cy="108" r="10"/>'
+    '<circle class="ill-fill-a" cx="50" cy="142" r="10"/><circle class="ill-fill-a" cx="78" cy="142" r="10"/>'
+    '<circle class="ill-fill-a" cx="106" cy="142" r="10"/>'
+    '<circle class="ill-fill-a" cx="134" cy="142" r="10"/>'
+    '<line class="ill-stroke-b" x1="178" y1="110" x2="202" y2="110" stroke-width="2"'
+    ' marker-end="url(#spread)"/>'
+    '<circle class="ill-fill-b-soft" cx="238" cy="72" r="10"/>'
+    '<circle class="ill-fill-b-soft" cx="286" cy="62" r="10"/>'
+    '<circle class="ill-fill-b-soft" cx="338" cy="78" r="10"/>'
+    '<circle class="ill-fill-b-soft" cx="390" cy="66" r="10"/>'
+    '<circle class="ill-fill-b-soft" cx="226" cy="116" r="10"/>'
+    '<circle class="ill-fill-b-soft" cx="274" cy="104" r="10"/>'
+    '<circle class="ill-fill-b-soft" cx="326" cy="130" r="10"/>'
+    '<circle class="ill-fill-b-soft" cx="378" cy="112" r="10"/>'
+    '<circle class="ill-fill-b-soft" cx="250" cy="158" r="10"/>'
+    '<circle class="ill-fill-b-soft" cx="302" cy="148" r="10"/>'
+    '<circle class="ill-fill-b-soft" cx="352" cy="160" r="10"/>'
+    '<circle class="ill-fill-b-soft" cx="400" cy="142" r="10"/>'
+    '<text class="ill-text" x="95" y="34" font-size="15" text-anchor="middle">Crowded room</text>'
+    '<text class="ill-text" x="315" y="34" font-size="15" text-anchor="middle">Open plaza</text>'
+    '<text class="ill-text-muted" x="220" y="192" font-size="13" text-anchor="middle">'
+    "Same twelve people, more room each</text>"
+    "</svg>"
+)
 
 BLOCK_PAYLOADS: tuple[dict[str, object], ...] = (
     {"type": "heading", "level": 1, "text": "Canvas block catalog"},
@@ -153,7 +198,7 @@ BLOCK_PAYLOADS: tuple[dict[str, object], ...] = (
         "type": "illustration",
         "title": "Diffusion as a crowd spreading out",
         "alt_text": "People spreading from a crowded doorway into an open plaza.",
-        "description": "An active illustration placeholder uses the current Phase 6 payload contract.",
+        "description": "A drawn illustration, swapped in by the job that sanitizes its SVG.",
     },
     {
         "type": "quiz",
@@ -329,7 +374,6 @@ async def _apply_catalog(study_id: UUID) -> None:
 async def _apply_illustration(study_id: UUID) -> None:
     """Seed the illustration the way the pipeline makes one: queue a placeholder, then swap it."""
     payload = next(item for item in BLOCK_PAYLOADS if item["type"] == "illustration")
-    drawn = BLOCK_ADAPTER.validate_python(payload)
     placeholder = BLOCK_ADAPTER.validate_python({**payload, "svg": None})
     assert isinstance(placeholder, IllustrationBlock)
     wake_channel = InMemoryStudyEventBus()
@@ -350,6 +394,11 @@ async def _apply_illustration(study_id: UUID) -> None:
             session=session,
             wake_channel=wake_channel,
         )
+
+    # Namespaced by block id exactly as PydanticIllustrationExecutor does, so the fixture is rejected
+    # here if it ever drifts outside the §A6 allowlist rather than landing unrenderable on the canvas.
+    svg = sanitize_svg(CATALOG_ILLUSTRATION_SVG, namespace=queued.block_id.hex)
+    drawn = BLOCK_ADAPTER.validate_python({**payload, "svg": svg})
 
     command = PatchCommand(
         command_id=uuid4(),

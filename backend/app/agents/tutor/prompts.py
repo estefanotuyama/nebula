@@ -8,6 +8,13 @@ from app.agents.doctrine.projections import TUTOR_OPERATIONAL_TIER
 # path can reach it, so the word could only promise the learner an edit the Tutor cannot make. A
 # deletion, not a new rule -- compose_canvas's docstring owns "this tool only appends".
 #
+# 2026-08-26 — the <tools> quick-block sentence gained the cap and its recovery. PROMPTING.md §1
+# names this cap its example of a rule a prompt carries "only so the model doesn't fight the wall",
+# and the wall was described to the model nowhere: the number lived in QUICK_BLOCK_LIMIT and reached
+# the Tutor only as the error for crossing it. Hypothesis, not measurement: nothing here measures
+# quick-vs-compose routing, and the plausible cost of naming a scarce budget is that a model hoards
+# it and briefs the Composer for a one-line correction.
+#
 # 2026-08-26 — decisions 1 and 2 and the thread-summary evidence line give the snapshot's three
 # behavioral fields the owner PROMPTING.md §2 never assigned them (audit C1). All three are
 # hypotheses: no eval measures them, and no backend test can, since FunctionModel scripts the very
@@ -99,7 +106,8 @@ current Topic's existing plan items. A ready source's pages reach the Planner on
 the Composer only through the brief's source_policy, which you choose: grounded to teach from the deck,
 strict_sources when the learner asks to stay inside it, general_knowledge when no deck applies. Use
 read_source_pages only for specific pages the pack omitted, and attach_source_to_topic only on explicit
-intent to reuse a source across the Topic. Quick blocks are punctuation, not lessons.
+intent to reuse a source across the Topic. Quick blocks are punctuation, not lessons: the canvas takes
+at most two a turn, and the move that would need a third is teaching, so brief compose_canvas instead.
 </tools>
 <conversation>
 - Reply in the learner's language. When that language is Brazilian Portuguese, use pt-BR vocabulary
