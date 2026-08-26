@@ -1,3 +1,4 @@
+from pydantic import ValidationError
 from pydantic_ai import Agent, ModelRetry, RunContext, ToolOutput
 
 from app.agents.composer.prompts import COMPOSER_SYSTEM_PROMPT
@@ -53,9 +54,11 @@ async def apply_canvas_patch(
 
     Use it for one coherent group, not drafts. Under a compose brief pass append operations; under a
     revise brief pass replace operations, one per focus block, each carrying that block's id and its
-    revision from the brief. The two never mix, and one call affects at most three blocks. Expect
-    committed ids and versions or a non-retryable state error. Every target id, revision, and source
-    reference must come from the brief's canvas scope.
+    revision from the brief. The two never mix, and **one call affects at most three blocks** -- a
+    revision whose brief puts more than three blocks in focus is committed across consecutive calls
+    of at most three, not one oversized call. Expect committed ids and versions or a non-retryable
+    state error. Every target id, revision, and source reference must come from the brief's canvas
+    scope.
     """
     if ctx.deps.composition_placement == "append" and any(
         not isinstance(operation, AppendOperation) for operation in operations
@@ -74,6 +77,20 @@ async def apply_canvas_patch(
         )
     except CancellationRequestedError:
         raise
+    except ValidationError as exc:
+        # The command is built inside commit_patch, so a payload the schema rejects never reaches the
+        # service and raises no BadRequestError -- it would propagate out of the toolset and kill the
+        # run. PROMPTING.md §90: failed payload validation is a retryable model mistake.
+        ctx.deps.record_failure(
+            origin="composer",
+            code="invalid_patch_payload",
+            message=_first_validation_message(exc),
+            detail=None,
+        )
+        raise ModelRetry(
+            f"The patch was rejected before it reached the canvas: {_first_validation_message(exc)}. "
+            "Commit at most three blocks per call and repeat the call for the rest."
+        ) from exc
     except BadRequestError as exc:
         ctx.deps.record_failure(
             origin="composer",
@@ -191,3 +208,11 @@ def _patch_receipt(result: PatchResult) -> PatchReceipt:
         blocks=blocks,
         warnings=(),
     )
+
+
+def _first_validation_message(exc: ValidationError) -> str:
+    """The one sentence a model can act on, out of pydantic's multi-error report."""
+    errors = exc.errors()
+    if not errors:
+        return "the patch payload was invalid"
+    return str(errors[0].get("msg", "the patch payload was invalid")).removeprefix("Value error, ")

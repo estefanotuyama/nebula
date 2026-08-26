@@ -788,3 +788,57 @@ def _latest_report(messages: list[ModelMessage]) -> dict[str, Any]:
                 assert isinstance(part.content, CompositionReport)
                 return part.content.model_dump(mode="json")
     raise AssertionError("revise_canvas never returned")
+
+
+async def test_a_revision_wider_than_one_patch_gets_a_sentence_it_can_act_on(
+    db_session: AsyncSession, tmp_path
+) -> None:
+    """revise_canvas accepts up to eight ids and asks for every one to be rewritten, while a single
+    patch carries at most three blocks -- a band introduced by 2dccbc4 and never executed by a test,
+    because the only committing revise test used three blocks and the six-block test's stub never
+    called apply_canvas_patch.
+
+    The command is built inside commit_patch, so the payload never reaches the canvas service and
+    raises no BadRequestError. pydantic-ai does convert the ValidationError into a retry, so the run
+    survives -- but the model received pydantic's raw error list, a ~1300-character dump repr-ing
+    every operation, with the cap buried in it and no statement of the way around it. PROMPTING.md
+    §90 asks for a corrective message.
+    """
+    factory = _factory(db_session)
+    seed = await _seed(factory, block_count=6)
+    services = _services(factory, tmp_path)
+    focus = seed.block_ids[:6]
+    composer, retries = _composer_replacing(6)
+
+    def tutor_fn(messages: list[ModelMessage], _: AgentInfo) -> ModelResponse:
+        if _tool_return_count(messages, "revise_canvas") == 0:
+            return ModelResponse(
+                parts=[
+                    ToolCallPart(
+                        tool_name="revise_canvas",
+                        tool_call_id="revise",
+                        args={
+                            "revision": {
+                                "block_ids": [str(block_id) for block_id in focus],
+                                "instruction": "Simplify all six.",
+                            }
+                        },
+                    )
+                ]
+            )
+        return ModelResponse(parts=[TextPart("Rewritten.")])
+
+    await tutor_agent.run(
+        "Simplify all six.",
+        deps=_deps(seed, services, composer),
+        model=FunctionModel(tutor_fn),
+    )
+
+    assert retries, "an oversized patch must come back to the model"
+    retry = retries[0]
+    assert "three" in retry and "repeat the call" in retry, (
+        f"the retry must name the cap and the way around it: {retry}"
+    )
+    assert "ComposerReplaceOperation" not in retry and len(retry) < 300, (
+        f"a raw pydantic dump is not a corrective message ({len(retry)} chars): {retry[:160]}"
+    )
