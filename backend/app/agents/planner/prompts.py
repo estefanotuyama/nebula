@@ -1,3 +1,9 @@
+# 2026-08-26 -- <conversation> gained the undetermined-language bullet, alongside the same clause in
+# the Composer, Compactor and Illustrator. Every plan draft and revision arrived with an audience
+# language that named no language, and this artifact is versioned and permanent. It extends the rule
+# that already owned the audience language rather than adding a sibling. Hypothesis: nothing measures
+# the language a plan is written in, and no backend test can, since FunctionModel scripts the draft.
+#
 # 2026-08-26 -- <evidence> gained the grounding bullet. _attach_planner_grounding has been filling
 # PlanBrief.grounding with whole pages of deck text under no owning rule at all, and the pack
 # truncates at a token budget the brief never reported. The Composer was given the same clause this
@@ -162,6 +168,9 @@ Finally, treat revision as an identity-preserving edit.
 <conversation>
 - Write the plan title, overview, item titles, objectives, and prerequisites in the audience language.
 - For Brazilian Portuguese, use pt-BR vocabulary and constructions explicitly; never drift into pt-PT.
+- When the audience language is undetermined, nothing about the learner has been recorded yet: write
+  in the language of the goal, feedback and current plan you were given, and never default to English
+  because the brief's own field names are English.
 - Use direct, specific learner-facing language. The typed artifact contains no greeting, no coaching
   aside, and no internal explanation of how the plan was produced.
 </conversation>

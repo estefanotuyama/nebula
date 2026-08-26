@@ -1,3 +1,8 @@
+# 2026-08-26 -- <conversation> gained the undetermined-language clause, matching the Composer, Planner
+# and Compactor. This role's audience is copied out of the ComposeBrief by the Composer, so an
+# unrecorded language reaches it as the same word and needed the same rule. An edit to the rule that
+# already owned the label language. Hypothesis: nothing measures the language of an SVG label.
+#
 # 2026-08-26 — decision 2 gained the unit scale and a number for "the safe width", which decision 2
 # had been telling the model to check its packing against since this projection was written and which
 # was defined in no prompt, schema or document (spec §A3 uses the same undefined phrase). Measured
@@ -76,7 +81,9 @@ explicit fill class. Give the svg role="img" with a <title> and a <desc>.
 </decisions>
 <conversation>
 - Write visible labels in the audience language. For Brazilian Portuguese, use pt-BR vocabulary and
-  spelling, never pt-PT drift. Keep labels terse; detail belongs in prose the Tutor supplies, not here.
+  spelling, never pt-PT drift. When the audience language is undetermined, write in the language of
+  the request's own title, description and intuition. Keep labels terse; detail belongs in prose the
+  Tutor supplies, not here.
 </conversation>
 <output>
 Return one SvgArtifact whose svg field contains a single well-formed <svg> element using only the

@@ -16,6 +16,7 @@ from app.agents.models import ModelBinding, build_compactor_binding
 from app.canvas.models import CanvasBlock
 from app.core.config import Settings
 from app.core.wake_channel import StudyWakeChannel
+from app.memory.service import audience_language, select_active_notes
 from app.runs.models import Run, RunEvent
 from app.runs.support import next_event_seq, study_compacted_payload
 from app.studies.models import Study, StudyMessage
@@ -76,7 +77,11 @@ class CompactionService:
             study = await session.get(Study, study_id)
             if study is None or study.deleted_at is not None:
                 return False
-            language = study.language
+            # No Tutor runs in this path, so the language cannot ride a brief field a model fills:
+            # it has to be durable state, which §3 places in user memory.
+            language = audience_language(
+                await select_active_notes(session, user_id=study.user_id, scope="user", topic_id=None)
+            )
             prior_summary = _prior_summary(study.thread_summary)
             tail = await recent_tail_run_tokens(
                 session,

@@ -24,6 +24,7 @@ from app.agents.deps import (
     AppDeps,
     CancellationToken,
     CanvasRunState,
+    MemoryProjection,
     SourceManifestItem,
     StudySnapshot,
     ToolAvailability,
@@ -94,21 +95,34 @@ def _services(factory: async_sessionmaker[AsyncSession], tmp_path: Any) -> Agent
     )
 
 
-def _deps(seed: Seed, services: AgentServices, composer: FunctionModel) -> AppDeps:
+def _deps(
+    seed: Seed,
+    services: AgentServices,
+    composer: FunctionModel,
+    *,
+    language: str = "en",
+    user_memory: tuple[MemoryProjection, ...] = (),
+    source_manifest: tuple[SourceManifestItem, ...] | None = None,
+    has_source: bool = True,
+) -> AppDeps:
     return AppDeps(
         study=StudySnapshot(
             study_id=seed.study_id,
             user_id=seed.user_id,
             topic_id=None,
             title="Revise path",
-            language="en",
+            language=language,
             canvas_version=len(seed.block_ids),
             current_date=datetime.now(UTC).date(),
             thread_summary=None,
             source_manifest=(
-                SourceManifestItem(id=seed.source_id, filename="deck.pptx", status="ready", page_count=2),
+                source_manifest
+                if source_manifest is not None
+                else (
+                    SourceManifestItem(id=seed.source_id, filename="deck.pptx", status="ready", page_count=2),
+                )
             ),
-            user_memory=(),
+            user_memory=user_memory,
             topic_memory=(),
             topic=None,
             canvas_digest=(),
@@ -122,7 +136,7 @@ def _deps(seed: Seed, services: AgentServices, composer: FunctionModel) -> AppDe
         composer_model=ModelBinding(model=composer, settings={"thinking": "low"}),
         planner_model=ModelBinding(model=composer, settings={"thinking": "xhigh"}),
         canvas=CanvasRunState(expected_canvas_version=len(seed.block_ids)),
-        tool_availability=ToolAvailability(has_topic=False, has_source=True),
+        tool_availability=ToolAvailability(topic_id=None, has_source=has_source),
     )
 
 
@@ -565,6 +579,204 @@ async def test_compose_canvas_cannot_be_handed_a_revise_brief(db_session: AsyncS
     assert not captured, "a revise brief must never reach the Composer through the append-only tool"
     retries = _retry_texts(result.all_messages())
     assert retries and "mode" in retries[0], f"the refusal must name the field that is wrong: {retries}"
+
+
+async def test_a_revision_carries_the_audience_frame_the_composer_is_told_to_honor(
+    db_session: AsyncSession, tmp_path
+) -> None:
+    """PROMPTING.md §7: a brief carries the audience frame -- level, language, relevant memory. This
+    brief is app-synthesized, and the memory and language it drops sit in the deps it is built from."""
+    factory = _factory(db_session)
+    seed = await _seed(factory)
+    services = _services(factory, tmp_path)
+    memory = (
+        MemoryProjection(
+            id=uuid4(),
+            concept_key="explanation_style",
+            kind="preference",
+            observation="Prefers a concrete example before notation.",
+            basis="stated",
+            status="active",
+        ),
+    )
+
+    captured: list[dict[str, Any]] = []
+    await tutor_agent.run(
+        "Simplifique este bloco.",
+        deps=_deps(
+            seed,
+            services,
+            _composer_capture(captured),
+            language="Brazilian Portuguese (pt-BR)",
+            user_memory=memory,
+        ),
+        model=_tutor_revising(seed.block_ids[0]),
+    )
+
+    assert captured
+    audience = captured[0]["audience"]
+    assert audience["language"] == "Brazilian Portuguese (pt-BR)"
+    assert audience["relevant_memory"] == ["Prefers a concrete example before notation."], (
+        "the Composer is told the audience frame is a commitment already made to the learner; "
+        "an empty one is a commitment silently dropped"
+    )
+
+
+async def test_an_appended_composition_never_narrows_its_grounding_to_an_invented_focus_block(
+    db_session: AsyncSession, tmp_path
+) -> None:
+    """focus_blocks is required on the Tutor's only brief and the digest carries no payload, so a
+    model filling it invents one. The append path derives the grounding scope from it, so one
+    invented citation silently cuts the whole-deck pack down to a single source."""
+    factory = _factory(db_session)
+    seed = await _seed(factory)
+    services = _services(factory, tmp_path)
+    async with factory() as session, session.begin():
+        second = Source(
+            user_id=seed.user_id,
+            study_id=seed.study_id,
+            filename="second.pptx",
+            storage_key="second",
+            mime="application/vnd.openxmlformats-officedocument.presentationml.presentation",
+            bytes=1,
+            content_hash="second-hash",
+            status="ready",
+            page_count=1,
+            token_count=10,
+        )
+        session.add(second)
+        await session.flush()
+        session.add(
+            SourcePage(
+                source_id=second.id,
+                number=1,
+                title="Second 1",
+                text="The second deck covers respiration.",
+                token_count=10,
+            )
+        )
+        second_id = second.id
+
+    captured: list[dict[str, Any]] = []
+    await tutor_agent.run(
+        "Teach the decks.",
+        deps=_deps(
+            seed,
+            services,
+            _composer_capture(captured),
+            source_manifest=(
+                SourceManifestItem(id=seed.source_id, filename="deck.pptx", status="ready", page_count=2),
+                SourceManifestItem(id=second_id, filename="second.pptx", status="ready", page_count=1),
+            ),
+        ),
+        model=_tutor_composing(
+            {
+                "schema_version": 1,
+                "objective": "Teach what both decks cover.",
+                "depth": "standard",
+                "audience": {"level": "beginner", "language": "en", "relevant_memory": []},
+                "constraints": [],
+                "style_contract": [],
+                "block_count": {"minimum": 3, "maximum": 5},
+                "plan_item": None,
+                "focus_blocks": [
+                    {
+                        "block_id": str(uuid4()),
+                        "type": "text",
+                        "revision": 1,
+                        "semantic_label": "A block the digest never carried a payload for",
+                        "payload": {"content": "invented"},
+                        "source_refs": [{"source_id": str(seed.source_id), "page_number": 1}],
+                    }
+                ],
+                "source_policy": "grounded",
+                "grounding": [],
+            }
+        ),
+    )
+
+    assert captured
+    assert captured[0]["focus_blocks"] == [], "an append has nothing in focus; the Composer inspects"
+    grounded_sources = {page["source_ref"]["source_id"] for page in captured[0]["grounding"]}
+    assert grounded_sources == {str(seed.source_id), str(second_id)}, (
+        "a whole-deck grounding pack must not be narrowed by a block that was never on the canvas"
+    )
+
+
+async def test_a_source_policy_never_reaches_the_composer_without_the_pages_it_names(
+    db_session: AsyncSession, tmp_path
+) -> None:
+    """The Composer's rule for strict_sources is to author only source-grounded blocks. With the
+    grounding stripped that means author nothing, and the Tutor is told the composition failed
+    without ever being told the pages were missing."""
+    factory = _factory(db_session)
+    seed = await _seed(factory)
+    services = _services(factory, tmp_path)
+    parsing_manifest = (
+        SourceManifestItem(id=seed.source_id, filename="deck.pptx", status="parsing", page_count=None),
+    )
+
+    captured: list[dict[str, Any]] = []
+    result = await tutor_agent.run(
+        "Teach only from my deck.",
+        deps=_deps(
+            seed,
+            services,
+            _composer_capture(captured),
+            source_manifest=parsing_manifest,
+            has_source=False,
+        ),
+        model=_tutor_composing(_grounded_brief("strict_sources")),
+    )
+
+    assert not captured, "a strict-sources brief with no pages is a composition that can only fail"
+    reports = [
+        part.content
+        for message in result.all_messages()
+        if isinstance(message, ModelRequest)
+        for part in message.parts
+        if isinstance(part, ToolReturnPart) and part.tool_name == "compose_canvas"
+    ]
+    assert reports and isinstance(reports[0], CompositionReport)
+    codes = {failure.code for failure in reports[0].failures}
+    assert codes == {"grounding_unavailable"}, (
+        f"the Tutor owns the conversation and must be told why nothing was authored: {reports[0]}"
+    )
+
+    relaxed: list[dict[str, Any]] = []
+    await tutor_agent.run(
+        "Teach me, leaning on my deck.",
+        deps=_deps(
+            seed,
+            services,
+            _composer_capture(relaxed),
+            source_manifest=parsing_manifest,
+            has_source=False,
+        ),
+        model=_tutor_composing(_grounded_brief("grounded")),
+    )
+
+    assert relaxed
+    assert relaxed[0]["grounding"] == []
+    assert relaxed[0]["source_policy"] == "general_knowledge", (
+        "a policy that promises pages the brief does not carry is a policy the Composer cannot honor"
+    )
+
+
+def _grounded_brief(source_policy: str) -> dict[str, Any]:
+    return {
+        "schema_version": 1,
+        "objective": "Teach what the deck covers.",
+        "depth": "standard",
+        "audience": {"level": "beginner", "language": "en", "relevant_memory": []},
+        "constraints": [],
+        "style_contract": [],
+        "block_count": {"minimum": 3, "maximum": 5},
+        "plan_item": None,
+        "focus_blocks": [],
+        "source_policy": source_policy,
+        "grounding": [],
+    }
 
 
 def _latest_report(messages: list[ModelMessage]) -> dict[str, Any]:

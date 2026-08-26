@@ -13,7 +13,7 @@ from pydantic_ai.messages import (
     UserPromptPart,
 )
 from pydantic_ai.models.function import AgentInfo, FunctionModel
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.agents.compactor import CompactionInput, StudyThreadSummary, compactor_agent
@@ -21,6 +21,8 @@ from app.agents.deps import AgentServices, CancellationToken
 from app.agents.tutor.prompts import TUTOR_SYSTEM_PROMPT
 from app.core.models import User
 from app.core.wake_channel import InMemoryStudyEventBus, StudyWakeChannel
+from app.memory.models import LearnerNote
+from app.memory.service import LANGUAGE_NOTE_KEY
 from app.runs.executor import (
     RunExecutionContext,
     RunExecutionResult,
@@ -299,6 +301,49 @@ async def test_completed_run_flags_compaction_and_transcript_stays_intact(
     )
     assert "run1 learner" in {message.content for message in restore.messages}
     assert len(restore.messages) == 12  # 5 folded turns + the new turn's user+assistant messages
+
+
+async def test_the_compactor_is_told_the_language_the_learner_writes_in(db_session: AsyncSession) -> None:
+    """The Compactor has no Tutor in the loop, so its language cannot ride a brief field the Tutor
+    fills: it has to be durable state. Its prompt pins summaries to the learner's language."""
+    study_id = await _seed_study_with_runs(db_session, run_count=4)
+    user_id = await _study_user_id(session_factory(db_session), study_id)
+    # The literal every study row was created with before this column stopped being read.
+    await db_session.execute(update(Study).where(Study.id == study_id).values(language="und"))
+    db_session.add(
+        LearnerNote(
+            user_id=user_id,
+            scope="user",
+            topic_id=None,
+            concept_key=LANGUAGE_NOTE_KEY,
+            kind="preference",
+            observation="Brazilian Portuguese (pt-BR)",
+            basis="stated",
+            status="active",
+            evidence_refs=[],
+            last_observed_at=datetime.now(UTC),
+        )
+    )
+    await db_session.commit()
+    briefs: list[CompactionInput] = []
+
+    class _Capturing:
+        async def summarize(self, brief: CompactionInput) -> StudyThreadSummary:
+            briefs.append(brief)
+            return StudyThreadSummary()
+
+    service = CompactionService(
+        session_factory=session_factory(db_session),
+        wake_channel=RecordingWake(),
+        executor=_Capturing(),
+        threshold=200,
+    )
+
+    assert await service.maybe_compact(study_id) is True
+    assert briefs
+    assert briefs[0].language == "Brazilian Portuguese (pt-BR)", (
+        f"the summary is written in the audience language; this one names none: {briefs[0].language!r}"
+    )
 
 
 async def _study_user_id(factory: async_sessionmaker[AsyncSession], study_id: UUID) -> UUID:

@@ -22,11 +22,17 @@ from app.memory.schemas import (
 )
 from app.runs.models import RunEvent
 from app.runs.support import lock_owned_study, next_event_seq
-from app.studies.models import Study
+from app.studies.models import UNDETERMINED_LANGUAGE, Study
 
 USER_MEMORY_INJECTION_CAP = 10
 TOPIC_MEMORY_INJECTION_CAP = 12
 TOPIC_ACTIVE_MEMORY_CAP = 100
+
+# Spec §3 puts the learner's language in user memory ("topic-independent facts -- ... language ...")
+# and gives `preference` as the kind that carries it. This reserves the concept_key, so the
+# application can find that one note without reading prose: the upsert identity is
+# (scope, concept_key, kind), which makes the three together a single row per learner.
+LANGUAGE_NOTE_KEY = "language"
 
 
 @dataclass(frozen=True)
@@ -247,6 +253,14 @@ async def select_active_notes(
     else:
         statement = statement.where(LearnerNote.topic_id == topic_id)
     return tuple((await session.scalars(statement)).all())
+
+
+def audience_language(notes: Sequence[LearnerNote]) -> str:
+    """Resolve the audience language from active user-scope notes, or report it undetermined."""
+    for note in notes:
+        if note.kind == "preference" and note.concept_key.casefold() == LANGUAGE_NOTE_KEY:
+            return note.observation
+    return UNDETERMINED_LANGUAGE
 
 
 def rank_notes(

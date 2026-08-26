@@ -125,12 +125,14 @@ async def compose_canvas(
     """Delegate one append-only teaching segment.
 
     Provide a self-contained brief with the audience, objective, depth, source policy, constraints,
-    style contract, and three-to-eight-block envelope. This tool only appends; an existing block is
-    rewritten through revise_canvas instead. The Composer reads the surrounding canvas itself, so do
-    not narrate it into the brief, and the application attaches the source pages the policy calls for.
-    Returns a receipts-derived report after accepted batches are visible.
+    style contract, three-to-eight-block envelope, and no focus blocks. This tool only appends; an
+    existing block is rewritten through revise_canvas instead. The Composer reads the surrounding
+    canvas itself, so do not narrate it into the brief, and the application attaches the source pages
+    the policy calls for. Returns a receipts-derived report after accepted batches are visible.
     """
-    return await _compose(ctx, brief, placement="append", scope=())
+    # An append has nothing in focus, and the field is required, so a model fills it by inventing a
+    # block -- whose citations would then narrow the whole-deck grounding pack below.
+    return await _compose(ctx, brief.model_copy(update={"focus_blocks": ()}), placement="append", scope=())
 
 
 @tutor_toolset.tool(strict=True, sequential=True)
@@ -176,11 +178,10 @@ async def revise_canvas(
             "mode": "revise",
             "objective": revision.instruction,
             "depth": "standard",
-            "audience": {
-                "level": "mixed",
-                "language": ctx.deps.study.language,
-                "relevant_memory": (),
-            },
+            # PROMPTING.md §7: a brief carries the audience frame. The Composer is told constraints
+            # and memory are commitments already made to the learner, so a rewrite that arrives
+            # without them is a rewrite licensed to undo them.
+            "audience": _audience_frame(ctx),
             "constraints": ("Preserve the requested block identities.",),
             "style_contract": (),
             # Every focus block is rewritten: the ids the Tutor passed are the revision. An envelope
@@ -209,7 +210,16 @@ async def _compose(
     scope: tuple[UUID, ...],
 ) -> CompositionReport:
     brief = _name_an_empty_canvas(ctx, brief)
-    brief = await _ground_compose_brief(ctx, brief)
+    grounded = await _ground_compose_brief(ctx, brief)
+    if isinstance(grounded, CompositionFailure):
+        return CompositionReport(
+            status="failed",
+            block_ids=(),
+            canvas_version=ctx.deps.canvas.expected_canvas_version,
+            failures=(grounded,),
+            addressed_objectives=(),
+        )
+    brief = grounded
     committed_cursor = len(ctx.deps.canvas.committed)
     failure_cursor = len(ctx.deps.canvas.failures)
     composer_deps = replace(
@@ -372,6 +382,13 @@ async def inspect_canvas(
     )
 
 
+# 2026-08-26 -- the docstring gained the reserved language key. Spec §3 places the learner's language
+# in user memory under kind `preference`, and the design was never wired: nothing wrote it, so the
+# Planner, Composer and Compactor were each pinned to a literal that names no language. This is an
+# edit to the sentence that already owned concept_key semantics, not a new rule; the Tutor prompt's
+# <conversation> owns *that* it must be recorded. Hypothesis: nothing measures which key a real model
+# picks, and FunctionModel scripts it here.
+#
 # 2026-08-26 -- the docstring gained the key contract. rank_notes boosts a note whose concept_key
 # casefold-matches the current PlanItem.item_key, which the Planner is bound to emit as English
 # snake_case, and no surface had ever told the Tutor the format, the language, or that the upsert
@@ -389,9 +406,12 @@ async def remember_note(
     while a drifting concept_key writes a duplicate instead. Write concept_key as an English snake_case
     identifier even when the Study is in another language, and reuse a key already in play -- the
     current assignment's item_key, or an injected note's concept_key -- whenever the note is about that
-    same thing, because memory relevance is ranked by matching them. Pass the observation and whether
-    the learner stated it or it was inferred. Returns the updated note and an undo event id after the
-    visible update commits.
+    same thing, because memory relevance is ranked by matching them. One key is reserved: scope user,
+    kind preference, concept_key "language", whose observation names the language the learner writes in
+    and its variety, such as "Brazilian Portuguese (pt-BR)". That note is the only record of it, and
+    every plan, lesson and summary authored for this learner is written in what it says. Pass the
+    observation and whether the learner stated it or it was inferred. Returns the updated note and an
+    undo event id after the visible update commits.
     """
     try:
         return await ctx.deps.services.memory.remember_note(
@@ -455,6 +475,22 @@ async def mark_coverage(
 
 def _inspection_error(exc: ConflictError | NotFoundError) -> CanvasInspectionError:
     return CanvasInspectionError(code=exc.code, message=exc.message, detail=exc.detail)
+
+
+def _relevant_memory(ctx: RunContext[AppDeps]) -> tuple[str, ...]:
+    return tuple(note.observation for note in ctx.deps.study.user_memory) + tuple(
+        note.observation for note in ctx.deps.study.topic_memory
+    )
+
+
+def _audience_frame(ctx: RunContext[AppDeps]) -> dict[str, object]:
+    # level stays "mixed" because nothing records one: the snapshot carries no learner level, and a
+    # guess here would reach the Composer as a commitment the learner never made.
+    return {
+        "level": "mixed",
+        "language": ctx.deps.study.language,
+        "relevant_memory": _relevant_memory(ctx),
+    }
 
 
 @tutor_toolset.tool(strict=True, sequential=True)
@@ -576,11 +612,7 @@ async def revise_plan(
             ctx,
             goal=current.goal,
             constraints=(),
-            source_ids=tuple(
-                dict.fromkeys(
-                    page_range.source_id for item in current.items for page_range in item.page_ranges
-                )
-            ),
+            source_ids=current.source_ids,
             current_plan=current.as_draft(),
             feedback=request.feedback,
         )
@@ -595,11 +627,7 @@ async def revise_plan(
             expected_version=request.expected_version,
             goal=current.goal,
             draft=draft,
-            source_ids=tuple(
-                dict.fromkeys(
-                    page_range.source_id for item in current.items for page_range in item.page_ranges
-                )
-            ),
+            source_ids=current.source_ids,
         )
         block = await ctx.deps.services.plans.plan_block(
             plan_id=request.plan_id,
@@ -662,7 +690,7 @@ async def create_topic(
         )
     except (ConflictError, NotFoundError) as exc:
         return _plan_error(exc)
-    ctx.deps.tool_availability.has_topic = True
+    ctx.deps.tool_availability.topic_id = receipt.topic_id
     return receipt
 
 
@@ -701,7 +729,7 @@ async def adopt_plan(
         )
     except (ConflictError, NotFoundError) as exc:
         return _plan_error(exc)
-    ctx.deps.tool_availability.has_topic = True
+    ctx.deps.tool_availability.topic_id = receipt.topic_id
     return receipt
 
 
@@ -715,7 +743,10 @@ async def start_lesson(
     Use for a Topic only. Pass a plan item id when the learner chose one; otherwise the service resolves
     the next uncovered item. The return contains the new Study route and never repurposes this Study.
     """
-    if ctx.deps.study.topic_id is None:
+    # The same Topic the filter used to offer this tool. The projection snapshot is bound once per run
+    # and cannot see an adoption from earlier in this turn, which is the one turn that reaches here.
+    topic_id = ctx.deps.tool_availability.topic_id
+    if topic_id is None:
         return PlanToolError(code="topic_required", message="start_lesson requires a Topic", detail=None)
     client_request_id = uuid5(
         NAMESPACE_URL,
@@ -724,7 +755,7 @@ async def start_lesson(
     try:
         launch = await ctx.deps.services.plans.start_lesson(
             user_id=ctx.deps.study.user_id,
-            topic_id=ctx.deps.study.topic_id,
+            topic_id=topic_id,
             plan_item_id=request.plan_item_id,
             client_request_id=client_request_id,
         )
@@ -796,13 +827,15 @@ def _canvas_has_heading(digest: tuple[CanvasDigestEntry, ...]) -> bool:
     )
 
 
-async def _ground_compose_brief(ctx: RunContext[AppDeps], brief: ComposeBrief) -> ComposeBrief:
+async def _ground_compose_brief(
+    ctx: RunContext[AppDeps], brief: ComposeBrief
+) -> ComposeBrief | CompositionFailure:
     # Models propose the source policy and which hand-read pages the segment needs; the application
     # supplies every page's text (§3 grounding, rule 2). The Tutor naming a page it read is a proposal
     # the service resolves against Postgres, so no page content the Composer may cite is ever authored
     # by a model -- which is also why required_pages is spent here and never reaches the Composer.
     if brief.source_policy == "general_knowledge" or not ctx.deps.tool_availability.has_source:
-        return brief.model_copy(update={"required_pages": (), "grounding": (), "grounding_omitted_pages": 0})
+        return _ungrounded(brief)
     # A revision is grounded so the Composer can read the pages behind the citations it is being
     # asked to carry over, so narrow the pack to those sources: the budget truncates on overflow, and
     # an unrelated deck crowding out the cited page is the one thing this grounding exists to prevent.
@@ -812,6 +845,8 @@ async def _ground_compose_brief(ctx: RunContext[AppDeps], brief: ComposeBrief) -
         source_ids=cited_sources or None,
         required_pages=frozenset((ref.source_id, ref.page_number) for ref in brief.required_pages),
     )
+    if not pack.pages:
+        return _ungrounded(brief)
     grounding = tuple(
         GroundingPage(
             source_ref=SourceRef(source_id=slice_.source_id, page_number=slice_.page_number),
@@ -825,6 +860,32 @@ async def _ground_compose_brief(ctx: RunContext[AppDeps], brief: ComposeBrief) -
             "required_pages": (),
             "grounding": grounding,
             "grounding_omitted_pages": pack.omitted_pages,
+        }
+    )
+
+
+def _ungrounded(brief: ComposeBrief) -> ComposeBrief | CompositionFailure:
+    # A policy and the grounding behind it cannot disagree. strict_sources with no pages asks the
+    # Composer to author only what the deck supports and supplies no deck: it can only commit
+    # nothing, and the Tutor -- who owns the conversation -- would learn that as a bare failure with
+    # no cause. grounded already permits general knowledge, so there the label is the only thing that
+    # was wrong.
+    if brief.source_policy == "strict_sources":
+        return CompositionFailure(
+            code="grounding_unavailable",
+            message=(
+                "No source pages are available to this Study, so a strict_sources segment has "
+                "nothing to author from. Tell the learner the deck is not readable yet, or compose "
+                "under general_knowledge."
+            ),
+            detail=None,
+        )
+    return brief.model_copy(
+        update={
+            "source_policy": "general_knowledge",
+            "required_pages": (),
+            "grounding": (),
+            "grounding_omitted_pages": 0,
         }
     )
 
@@ -903,8 +964,7 @@ def _plan_brief(
         audience=PlannerAudience(
             level="mixed",
             language=ctx.deps.study.language,
-            relevant_memory=tuple(note.observation for note in ctx.deps.study.user_memory)
-            + tuple(note.observation for note in ctx.deps.study.topic_memory),
+            relevant_memory=_relevant_memory(ctx),
         ),
         constraints=constraints,
         source_manifest=tuple(

@@ -127,7 +127,7 @@ class PydanticRunExecutor:
             planner_model=bindings.planner,
             canvas=CanvasRunState(expected_canvas_version=context.projection.snapshot.canvas_version),
             tool_availability=ToolAvailability(
-                has_topic=context.projection.snapshot.topic_id is not None,
+                topic_id=context.projection.snapshot.topic_id,
                 has_source=any(
                     source.status == "ready" for source in context.projection.snapshot.source_manifest
                 ),

@@ -28,6 +28,7 @@ from app.memory.models import LearnerNote
 from app.memory.service import (
     TOPIC_MEMORY_INJECTION_CAP,
     USER_MEMORY_INJECTION_CAP,
+    audience_language,
     learner_note_view,
     rank_notes,
     select_active_notes,
@@ -104,17 +105,20 @@ async def build_study_projection(
     pinned_block = await _pinned_block(session, study_id=study.id, block_id=pinned_block_id)
     topic = await _topic_projection(session, study)
     current_concept_keys = await _current_concept_keys(session, study)
+    # The language is resolved from every active user note, not from the ten that survive the
+    # injection cap: a learner with a busy memory would otherwise lose the language their whole
+    # lesson is written in to a ranking that has no reason to keep a preference note.
+    active_user_notes = await select_active_notes(
+        session,
+        user_id=study.user_id,
+        scope="user",
+        topic_id=None,
+    )
     user_memory = tuple(
         _memory_projection(note)
-        for note in rank_notes(
-            await select_active_notes(
-                session,
-                user_id=study.user_id,
-                scope="user",
-                topic_id=None,
-            ),
-            current_concept_keys=current_concept_keys,
-        )[:USER_MEMORY_INJECTION_CAP]
+        for note in rank_notes(active_user_notes, current_concept_keys=current_concept_keys)[
+            :USER_MEMORY_INJECTION_CAP
+        ]
     )
     topic_memory = ()
     if study.topic_id is not None:
@@ -135,7 +139,9 @@ async def build_study_projection(
         user_id=study.user_id,
         topic_id=study.topic_id,
         title=study.title,
-        language=study.language,
+        # Not studies.language: no write path ever sets it (§3 places language in user memory, and
+        # only the Tutor sees enough of the conversation to record it there).
+        language=audience_language(active_user_notes),
         canvas_version=study.canvas_version,
         current_date=date.today(),
         thread_summary=cast(dict[str, object] | None, study.thread_summary),

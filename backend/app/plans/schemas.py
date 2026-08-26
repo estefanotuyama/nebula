@@ -33,6 +33,11 @@ class PlanSnapshot(PlanSchema):
     title: NonEmptyText
     overview: NonEmptyText
     goal: NonEmptyText
+    # The sources this route was drafted against. Reconstructing them from the item page ranges loses
+    # the mapping whenever the Planner justifies none (its rule 19 permits exactly that), and a
+    # revision would then be briefed as if the deck did not exist. Rows written before this field
+    # existed default to empty, which is what they already reconstructed to.
+    source_ids: tuple[UUID, ...] = ()
     items: tuple[PlanSnapshotItem, ...]
 
     @field_validator("items")

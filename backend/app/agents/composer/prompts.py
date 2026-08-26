@@ -1,5 +1,14 @@
 from app.agents.doctrine.projections import COMPOSER_TEACHING_TIER
 
+# 2026-08-26 -- the <conversation> language rule gained its undetermined clause. Every Study was
+# created with a literal that names no language, and it reached this rule as the audience language on
+# every revision. The value is now a word the application owns (studies/models.py) and this is the
+# rule that owns what to do with it -- an edit to the rule that already owned the language, not a new
+# one. The anti-English clause is deliberate: the brief's constraints can be app-authored English
+# (the opening-heading constraint is), so "match the material" needed a stated exception. Hypothesis:
+# nothing measures the language the Composer writes in, and no backend test can, since FunctionModel
+# scripts the block text. At risk: a pt-BR deck taught in English on the first turn of a new learner.
+#
 # 2026-08-26 -- four edits, all of them corrections to surfaces that described the wrong world.
 #
 # 1. The image block left the <environment> menu and decision 3, and VIS-IMAGE-01 left the doctrine
@@ -126,7 +135,9 @@ state conflict prevents honest progress.
 </tools>
 <conversation>
 - Write educational block content in the audience language. For Brazilian Portuguese, use pt-BR
-  vocabulary and constructions, never pt-PT drift.
+  vocabulary and constructions, never pt-PT drift. When the audience language is **undetermined**,
+  nothing about the learner has been recorded yet: write in the language of the material the brief
+  gives you, and never default to English because the brief's own field names are English.
 - Keep wording direct and instructional without addressing the learner as if you owned the chat.
 </conversation>
 <output>

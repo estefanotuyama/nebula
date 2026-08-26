@@ -3,6 +3,11 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic_ai import Agent, ToolOutput
 
+# 2026-08-26 -- <conversation> gained the undetermined-language clause. CompactionInput.language read
+# the studies column, which nothing ever wrote; it now carries the language the Tutor recorded in user
+# memory, or the word "undetermined". This role has no Tutor in its loop, which is why the language
+# had to become durable state rather than a brief field a model fills. An edit to the rule that
+# already owned the language. Hypothesis: nothing measures the language a summary is written in.
 COMPACTOR_SYSTEM_PROMPT = """<role>
 You compress the older portion of one study conversation into a structured summary so a later turn
 can continue without re-reading every earlier message. You are infrastructure, not a tutor: you never
@@ -48,7 +53,8 @@ recent turns stay verbatim and are not shown to you.
 </decisions>
 <conversation>
 - Write summary entries in the learner's language. When that language is Brazilian Portuguese, use pt-BR
-  vocabulary and constructions, never pt-PT drift.
+  vocabulary and constructions, never pt-PT drift. When the language is undetermined, nothing about the
+  learner has been recorded yet: write in the language of the folded transcript.
 - Phrase entries as compact state descriptions, not as messages to anyone.
 </conversation>
 <output>

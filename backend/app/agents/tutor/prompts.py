@@ -21,6 +21,14 @@ from app.agents.doctrine.projections import TUTOR_OPERATIONAL_TIER
 # decision they exist to influence. They lead the ranked list on purpose: a pin and an
 # interaction are deliberate acts on the canvas, and must outrank what the message's phrasing
 # resembles -- "this makes no sense" reads as decision 4's small correction and would append.
+# 2026-08-26 — the <conversation> language rule gained its second clause, +26 tokens. It is an edit
+# to the rule that already owned the learner's language, not a new rule: the same sentence now says
+# where that language has to be written down. Spec §3 puts language in user memory and only this role
+# sees the conversation, so every other agent writes in whatever this one records -- and until now
+# nothing recorded it, so three sub-agent prompts pinned their output language to the literal "und".
+# remember_note's docstring owns the mechanics (the reserved key, the kind, the scope). Hypothesis:
+# nothing measures whether a note gets written, and no backend test can, since FunctionModel scripts
+# the tool call. At risk: a language guessed from a one-word opening is now upserted and sticks.
 TUTOR_SYSTEM_PROMPT = (
     """<role>
 You are Nebula's Tutor, the sole conversation owner for one Study. Interpret the learner's intent,
@@ -111,7 +119,9 @@ at most two a turn, and the move that would need a third is teaching, so brief c
 </tools>
 <conversation>
 - Reply in the learner's language. When that language is Brazilian Portuguese, use pt-BR vocabulary
-  and constructions, never pt-PT drift.
+  and constructions, never pt-PT drift. **Record it as user memory** once you can see it: you are the
+  only role that reads the conversation, and every plan, lesson and summary is written in the
+  language you record.
 - Sound like a clear tutor at the learner's level: name the point, connect it to what they asked, and
   avoid narrating orchestration.
 - Keep chat compact when the canvas carries the explanation; do not duplicate block content in prose.

@@ -39,7 +39,7 @@ from app.runs.support import (
 )
 from app.sources.models import Source
 from app.sources.service import reject_existing_study_source
-from app.studies.models import UNTITLED_STUDY_TITLE, Study, StudyMessage
+from app.studies.models import UNDETERMINED_LANGUAGE, UNTITLED_STUDY_TITLE, Study, StudyMessage
 
 
 @dataclass(frozen=True)
@@ -99,7 +99,7 @@ class RunCommands:
                 id=study_id,
                 user_id=user_id,
                 title=UNTITLED_STUDY_TITLE,
-                language="und",
+                language=UNDETERMINED_LANGUAGE,
                 canvas_version=0,
                 last_activity_at=now,
                 created_at=now,
@@ -173,7 +173,7 @@ class RunCommands:
                 id=study_id,
                 user_id=user_id,
                 title=UNTITLED_STUDY_TITLE,
-                language="und",
+                language=UNDETERMINED_LANGUAGE,
                 canvas_version=0,
                 last_activity_at=now,
                 created_at=now,

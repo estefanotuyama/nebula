@@ -3,6 +3,7 @@ import hashlib
 import json
 from pathlib import Path
 from typing import Any, cast
+from uuid import uuid4
 
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 from pydantic_ai.tools import ToolDefinition
@@ -49,28 +50,31 @@ COMPACTOR_SECTIONS = tuple(section for section in REQUIRED_SECTIONS if section !
 
 def test_tutor_prompt_snapshot_and_structure() -> None:
     assert _digest(TUTOR_SYSTEM_PROMPT) == (
-        "480298d76afc1a4250a654b9b8dfa6bdc25f40be545abaf5e34b6c09ddfcd032"
+        "76d460ad8098c4ff2fcecaecf58c286ccb57b116ae86e2e938e22eef5f748ab6"
     )
     # Raised from 2 000 by decisions 1-2 and the thread-summary evidence line, which bought the
     # snapshot's three behavioral fields their first owner (C1), then to 2 250 by the <tools>
     # source_policy clause, which bought the field that decides whether the learner's own deck
     # reaches the lesson its first owner too, and now to 2 300 by 30 tokens that put the quick-block
     # cap and its recovery on the only surface allowed to state a wall (PROMPTING.md §1, which uses
-    # this very cap as its example). Spec §3's "~1.5-2k" is an approximation; 2.5k would be drift,
-    # not an overage, and is a spec conversation instead.
-    _assert_prompt_contract(TUTOR_SYSTEM_PROMPT, token_budget=2_300)
+    # this very cap as its example), and now to 2 350 by 45 tokens that tell the only role which reads
+    # the conversation to write the learner's language down. Nothing else can: §3 puts language in
+    # user memory, and until this clause the Planner, Composer and Compactor were each pinned to a
+    # literal naming no language. Spec §3's "~1.5-2k" is an approximation; 2.5k would be drift, not
+    # an overage, and is a spec conversation instead.
+    _assert_prompt_contract(TUTOR_SYSTEM_PROMPT, token_budget=2_350)
 
 
 def test_composer_prompt_snapshot_and_structure() -> None:
     assert _digest(COMPOSER_SYSTEM_PROMPT) == (
-        "704d0041d7ed2987be47b0c3bbcae395a3ce11abf568178aeb6778f67a301588"
+        "6ae0231f537bf12cd146c9182a15ec7d62859fdb01eacbc9a8fa780c24ceab2d"
     )
     _assert_prompt_contract(COMPOSER_SYSTEM_PROMPT, token_budget=8_000)
 
 
 def test_illustrator_prompt_snapshot_and_structure() -> None:
     assert _digest(ILLUSTRATOR_SYSTEM_PROMPT) == (
-        "bf879e97fa4423239f87dcb19499c0490558dc52be9e29241daf52bd71dc8cb3"
+        "80de11af3ed319981a0c3eac0e4cba1d578fd36c0ee19cc27425ddf2c085f6c7"
     )
     _assert_prompt_contract(
         ILLUSTRATOR_SYSTEM_PROMPT,
@@ -84,7 +88,7 @@ def test_illustrator_prompt_snapshot_and_structure() -> None:
 
 def test_planner_prompt_snapshot_and_structure() -> None:
     assert _digest(PLANNER_SYSTEM_PROMPT) == (
-        "1b0f7ed58fc6c56ade4f8e75d26e88bc6cf161dae008ac27f393ab16eb9d8014"
+        "8bf4b40e50b7221ddd105a08a2d05f6eb75169741ef4c624f142ce76e3e8cd8e"
     )
     _assert_prompt_contract(
         PLANNER_SYSTEM_PROMPT,
@@ -97,7 +101,7 @@ def test_planner_prompt_snapshot_and_structure() -> None:
 
 def test_compactor_prompt_snapshot_and_structure() -> None:
     assert _digest(COMPACTOR_SYSTEM_PROMPT) == (
-        "0e7331f53db302c1bad3918e14ee7b430c9a82bb5cc08bfedab9f427b4b42542"
+        "3e4b257e4976ff11c5f7ea24857f92aec039d5bc3bf0ad1f71b1953f9e0801df"
     )
     _assert_prompt_contract(
         COMPACTOR_SYSTEM_PROMPT,
@@ -255,7 +259,7 @@ def test_the_planner_is_told_its_grounding_may_be_a_subset_of_the_deck() -> None
 
 def _tutor_tool(name: str) -> ToolDefinition:
     deps = cast(AppDeps, cast(Any, AppDeps).__new__(AppDeps))
-    object.__setattr__(deps, "tool_availability", ToolAvailability(has_topic=True, has_source=True))
+    object.__setattr__(deps, "tool_availability", ToolAvailability(topic_id=uuid4(), has_source=True))
     return next(tool for tool in _provider_tool_defs(tutor_agent, deps) if tool.name == name)
 
 
@@ -310,7 +314,7 @@ def test_provider_tool_schemas_are_strict_safe() -> None:
     # AppDeps is inspected for its tool surface only; no tool runs before _StopProbe, so the tutor
     # needs just tool_availability (its FilteredToolset reads it at enumeration) and the composer none.
     tutor_deps = cast(AppDeps, cast(Any, AppDeps).__new__(AppDeps))
-    object.__setattr__(tutor_deps, "tool_availability", ToolAvailability(has_topic=True, has_source=True))
+    object.__setattr__(tutor_deps, "tool_availability", ToolAvailability(topic_id=uuid4(), has_source=True))
     composer_deps = cast(AppDeps, cast(Any, AppDeps).__new__(AppDeps))
 
     surfaces = {
@@ -446,3 +450,52 @@ def test_the_illustrators_packing_check_names_a_width_that_exists() -> None:
     assert "safe width of 440 units" in decisions
     assert "one pixel" in decisions, "a unit with no pixel meaning is what let a 16-unit label reach 40px"
     assert "full-width" not in decisions, "the tier rule leaned on the same undefined width"
+
+
+def test_the_reserved_language_key_is_on_the_only_surface_that_can_write_it() -> None:
+    """Spec §3 puts the learner's language in user memory and only the Tutor sees the conversation, so
+    remember_note is the write path and its docstring is where the reserved key has to be nameable."""
+    description = _tutor_tool("remember_note").description or ""
+    conversation = TUTOR_SYSTEM_PROMPT.split("<conversation>")[1].split("</conversation>")[0]
+
+    assert "language" in description, "the key no other surface can name reaches the model nowhere"
+    assert "preference" in description
+    assert "language" in conversation, "writing it is routing, and routing belongs to the prompt"
+
+
+def test_every_role_that_writes_learner_facing_text_knows_what_undetermined_means() -> None:
+    """Until the Tutor records one, there is no language to name. The value is data; what to do with
+    it is a rule, and it belongs to the same <conversation> rule that already owns the language."""
+    for prompt in (
+        COMPOSER_SYSTEM_PROMPT,
+        PLANNER_SYSTEM_PROMPT,
+        COMPACTOR_SYSTEM_PROMPT,
+        ILLUSTRATOR_SYSTEM_PROMPT,
+    ):
+        conversation = prompt.split("<conversation>")[1].split("</conversation>")[0]
+        assert "undetermined" in conversation, (
+            "a role told to write in the audience language must be told what an undetermined one means"
+        )
+
+
+def test_the_briefs_audience_and_focus_fields_reach_the_tutor_with_semantics() -> None:
+    """focus_blocks is required, carries no payload in the digest, and the append path derives the
+    grounding scope from it -- so a Tutor guessing at it narrows the deck. language is the field three
+    sub-agent prompts pin their output language to."""
+    compose = _tutor_tool("compose_canvas")
+    brief = compose.parameters_json_schema["properties"]
+
+    assert brief["focus_blocks"].get("description"), "the field with the widest blast radius had none"
+    assert "focus" in (compose.description or ""), "the docstring lists what to provide and omitted it"
+    audience = _resolve(compose.parameters_json_schema, brief["audience"])
+    assert audience["properties"]["language"].get("description")
+
+
+def _resolve(schema: dict[str, Any], node: dict[str, Any]) -> dict[str, Any]:
+    ref = node.get("$ref")
+    if ref is None:
+        return node
+    target: Any = schema
+    for step in cast(str, ref).removeprefix("#/").split("/"):
+        target = target[step]
+    return cast(dict[str, Any], target)

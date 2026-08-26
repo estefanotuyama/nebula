@@ -35,13 +35,20 @@ from app.canvas.service import CanvasInspectorService
 from app.core.models import User
 from app.core.wake_channel import InMemoryStudyEventBus, StudyWakeChannel
 from app.memory.models import LearnerNote
-from app.memory.service import MemoryService, rank_notes
-from app.runs.executor import FakeRunExecutor
+from app.memory.service import (
+    LANGUAGE_NOTE_KEY,
+    USER_MEMORY_INJECTION_CAP,
+    MemoryService,
+    rank_notes,
+)
+from app.plans.schemas import AdoptionReceipt, LessonLaunch
+from app.runs.commands import RunCommands
+from app.runs.executor import FakeRunExecutor, _tool_return_count
 from app.runs.lifecycle import RunLifecycle
 from app.runs.live_chat import LiveChatHub
 from app.runs.models import Run, RunEvent
 from app.runs.tasks import RunControl
-from app.studies.models import Study
+from app.studies.models import UNDETERMINED_LANGUAGE, Study
 from app.studies.projection import (
     PROJECTION_TOKEN_BUDGET,
     _canvas_digest,
@@ -276,6 +283,100 @@ async def test_projection_injects_only_contract_data_and_stays_within_budget(
     assert estimate_projection_tokens(projection) <= PROJECTION_TOKEN_BUDGET
 
 
+async def test_a_studys_audience_language_comes_from_user_memory_not_the_creation_literal(
+    db_session: AsyncSession,
+) -> None:
+    """Spec §3 puts language in user memory, and nothing else in the backend records it. A projection
+    that reads the studies column hands three sub-agents whatever the creation site wrote, which every
+    creation site writes as a placeholder no standard defines."""
+    user = User()
+    db_session.add(user)
+    await db_session.commit()
+    factory = session_factory(db_session)
+    created = await RunCommands(session_factory=factory, wake_channel=RecordingWake()).create_study(
+        user_id=user.id,
+        message="me ensina derivadas parciais",
+    )
+
+    async with factory() as session:
+        projection = await build_study_projection(
+            session, run_id=created.run_id, system_prompt=TUTOR_SYSTEM_PROMPT
+        )
+    assert projection is not None
+    assert projection.snapshot.language == UNDETERMINED_LANGUAGE, (
+        "an unrecorded language must reach the frame as a word the prompts own a rule for, "
+        f"never as a locale nothing defines: got {projection.snapshot.language!r}"
+    )
+
+    db_session.add(
+        LearnerNote(
+            user_id=user.id,
+            scope="user",
+            topic_id=None,
+            concept_key=LANGUAGE_NOTE_KEY,
+            kind="preference",
+            observation="Brazilian Portuguese (pt-BR)",
+            basis="stated",
+            status="active",
+            evidence_refs=[],
+            last_observed_at=datetime.now(UTC),
+        )
+    )
+    await db_session.commit()
+
+    async with factory() as session:
+        projection = await build_study_projection(
+            session, run_id=created.run_id, system_prompt=TUTOR_SYSTEM_PROMPT
+        )
+    assert projection is not None
+    assert projection.snapshot.language == "Brazilian Portuguese (pt-BR)", (
+        "the reserved user-memory note is the only place the Tutor can record a language"
+    )
+
+
+async def test_the_language_note_survives_a_full_user_memory_cap(db_session: AsyncSession) -> None:
+    """The injected notes are ranked and capped at ten. The audience language must be resolved from
+    every active user note, or a learner with a busy memory silently loses their language."""
+    user_id, _study_id, run_id, _ = await seed_study_and_run(db_session)
+    db_session.add(
+        LearnerNote(
+            user_id=user_id,
+            scope="user",
+            topic_id=None,
+            concept_key=LANGUAGE_NOTE_KEY,
+            kind="preference",
+            observation="Brazilian Portuguese (pt-BR)",
+            basis="stated",
+            status="active",
+            evidence_refs=[],
+            last_observed_at=datetime.now(UTC) - timedelta(days=30),
+        )
+    )
+    for index in range(USER_MEMORY_INJECTION_CAP + 2):
+        db_session.add(
+            LearnerNote(
+                user_id=user_id,
+                scope="user",
+                topic_id=None,
+                concept_key=f"struggle_{index}",
+                kind="struggle",
+                observation=f"Struggles with topic {index}.",
+                basis="inferred",
+                status="active",
+                evidence_refs=[],
+                last_observed_at=datetime.now(UTC),
+            )
+        )
+    await db_session.commit()
+
+    projection = await build_study_projection(db_session, run_id=run_id, system_prompt=TUTOR_SYSTEM_PROMPT)
+
+    assert projection is not None
+    assert len(projection.snapshot.user_memory) == USER_MEMORY_INJECTION_CAP
+    assert LANGUAGE_NOTE_KEY not in {note.concept_key for note in projection.snapshot.user_memory}
+    assert projection.snapshot.language == "Brazilian Portuguese (pt-BR)"
+
+
 async def test_projection_includes_topic_memory_without_other_study_history(
     db_session: AsyncSession,
 ) -> None:
@@ -375,13 +476,13 @@ async def test_filtered_toolset_hides_topic_tools_and_rechecks_after_state_chang
     study_id = uuid4()
     user_id = uuid4()
     run_id = uuid4()
-    availability = ToolAvailability(has_topic=False, has_source=False)
+    availability = ToolAvailability(topic_id=None, has_source=False)
     seen_tools: list[set[str]] = []
 
     def tutor_function(_: list[ModelMessage], info: AgentInfo) -> ModelResponse:
         seen_tools.append({tool.name for tool in info.function_tools})
         if len(seen_tools) == 1:
-            availability.has_topic = True
+            availability.topic_id = uuid4()
             return ModelResponse(
                 parts=[
                     ToolCallPart(
@@ -476,7 +577,7 @@ async def test_adopt_plan_rejects_a_model_claim_without_current_turn_acceptance_
         composer_model=ModelBinding(model=FunctionModel(_composer_stub), settings={"thinking": "low"}),
         planner_model=ModelBinding(model=FunctionModel(_planner_stub), settings={"thinking": "xhigh"}),
         canvas=CanvasRunState(expected_canvas_version=0),
-        tool_availability=ToolAvailability(has_topic=False, has_source=False),
+        tool_availability=ToolAvailability(topic_id=None, has_source=False),
     )
 
     refusals: list[str] = []
@@ -513,6 +614,88 @@ async def test_adopt_plan_rejects_a_model_claim_without_current_turn_acceptance_
     # A refusal the model cannot act on is the defect: it re-asks, the learner repeats itself, and the
     # turn either loops or reports an adoption that never happened.
     assert "revise_plan" in refusals[0], refusals[0]
+
+
+async def test_adopting_a_plan_makes_start_lesson_usable_in_the_same_turn() -> None:
+    """adopt_plan un-filters start_lesson, whose Topic gate reads the projection snapshot bound before
+    the adoption existed. PROMPTING.md §6: the model never sees a tool it can't use -- and the tool it
+    is shown here contradicts the receipt it has just read, which carries the very Topic id."""
+    topic_id = uuid4()
+    plans = _AdoptingPlans(topic_id)
+    deps = AppDeps(
+        study=StudySnapshot(
+            study_id=uuid4(),
+            user_id=uuid4(),
+            topic_id=None,
+            title="Adopt then start",
+            language="en",
+            canvas_version=0,
+            current_date=datetime.now(UTC).date(),
+            thread_summary=None,
+            source_manifest=(),
+            user_memory=(),
+            topic_memory=(),
+            topic=None,
+            canvas_digest=(),
+            interaction_signals=(),
+            pinned_block=None,
+        ),
+        services=AgentServices(
+            canvas=cast(Any, _StubCanvas()),
+            canvas_inspector=cast(Any, _StubInspector()),
+            illustrations=cast(Any, object()),
+            memory=cast(Any, _StubMemory()),
+            coverage=cast(Any, _StubCoverage()),
+            plans=cast(Any, plans),
+            sources=cast(Any, object()),
+        ),
+        run_id=uuid4(),
+        cancellation=CancellationToken(asyncio.Event(), asyncio.Event()),
+        event_emitter=InMemoryStudyEventBus(),
+        composer_model=ModelBinding(model=FunctionModel(_composer_stub), settings={"thinking": "low"}),
+        planner_model=ModelBinding(model=FunctionModel(_planner_stub), settings={"thinking": "xhigh"}),
+        canvas=CanvasRunState(expected_canvas_version=0),
+        tool_availability=ToolAvailability(topic_id=None, has_source=False),
+    )
+    offered: list[set[str]] = []
+
+    def tutor_function(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        offered.append({tool.name for tool in info.function_tools})
+        if _tool_return_count(messages, "adopt_plan") == 0:
+            return ModelResponse(
+                parts=[
+                    ToolCallPart(
+                        tool_name="adopt_plan",
+                        tool_call_id="adopt",
+                        args={"request": {"plan_id": str(uuid4()), "expected_version": 1}},
+                    )
+                ]
+            )
+        if _tool_return_count(messages, "start_lesson") == 0:
+            return ModelResponse(
+                parts=[
+                    ToolCallPart(
+                        tool_name="start_lesson",
+                        tool_call_id="start",
+                        args={"request": {"plan_item_id": None}},
+                    )
+                ]
+            )
+        return ModelResponse(parts=[TextPart(content="Your first lesson is open.")])
+
+    result = await tutor_agent.run(
+        "Accept it and start the first lesson.",
+        deps=deps,
+        model=FunctionModel(tutor_function),
+    )
+
+    assert result.output == "Your first lesson is open."
+    assert "start_lesson" in offered[1], "adopt_plan is what reveals it; that part already works"
+    launch = _tool_returns(result.all_messages(), "start_lesson")
+    assert launch and isinstance(launch[0], LessonLaunch), (
+        f"the revealed tool must resolve the Topic the receipt just named: {launch}"
+    )
+    assert plans.started_topic_ids == [topic_id]
 
 
 async def test_fake_model_remember_note_survives_into_a_new_standalone_projection(
@@ -602,6 +785,47 @@ class _StubCoverage:
 
 class _StubPlans:
     pass
+
+
+class _AdoptingPlans:
+    def __init__(self, topic_id: UUID) -> None:
+        self.topic_id = topic_id
+        self.started_topic_ids: list[UUID] = []
+
+    async def missing_acceptance(self, **_: object) -> None:
+        return None
+
+    async def adopt(self, **kwargs: Any) -> AdoptionReceipt:
+        return AdoptionReceipt(
+            plan_id=kwargs["plan_id"],
+            version=kwargs["version"],
+            topic_id=self.topic_id,
+            study_id=kwargs["study_id"],
+            plan_item_id=None,
+            event_seq=1,
+        )
+
+    async def start_lesson(self, **kwargs: Any) -> LessonLaunch:
+        topic_id = kwargs["topic_id"]
+        self.started_topic_ids.append(topic_id)
+        study_id = uuid4()
+        return LessonLaunch(
+            topic_id=topic_id,
+            study_id=study_id,
+            plan_item_id=None,
+            run_id=uuid4(),
+            route=f"/studies/{study_id}",
+        )
+
+
+def _tool_returns(messages: list[ModelMessage], tool_name: str) -> list[object]:
+    return [
+        part.content
+        for message in messages
+        if isinstance(message, ModelRequest)
+        for part in message.parts
+        if isinstance(part, ToolReturnPart) and part.tool_name == tool_name
+    ]
 
 
 class _RejectingPlans:

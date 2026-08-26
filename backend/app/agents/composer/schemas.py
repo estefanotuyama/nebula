@@ -76,7 +76,13 @@ class Schema(BaseModel):
 
 class AudienceFrame(Schema):
     level: Literal["beginner", "intermediate", "advanced", "mixed"]
-    language: NonEmptyText
+    language: NonEmptyText = Field(
+        description=(
+            "The language to write the segment in, named plainly and with its variety when that "
+            'matters, such as Brazilian Portuguese rather than Portuguese. Use "undetermined" only '
+            "when the learner has given no language signal at all."
+        )
+    )
     relevant_memory: tuple[NonEmptyText, ...]
 
 
@@ -148,7 +154,14 @@ class ComposeBrief(Schema):
             "conversation rather than a plan item."
         )
     )
-    focus_blocks: tuple[FocusBlock, ...]
+    focus_blocks: tuple[FocusBlock, ...] = Field(
+        default=(),
+        description=(
+            "The exact blocks an in-place rewrite replaces, each with the full payload needed to "
+            "rewrite it. Supplied by the application from the canvas. Leave it empty: an appended "
+            "segment has nothing in focus, and the canvas it lands in is read on the other side."
+        ),
+    )
     source_policy: Literal["general_knowledge", "grounded", "strict_sources"] = Field(
         description=(
             "Whether the learner's sources reach the Composer at all: general_knowledge sends no "

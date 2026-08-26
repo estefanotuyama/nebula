@@ -26,7 +26,7 @@ from app.plans.schemas import (
 from app.runs.models import Run, RunEvent
 from app.runs.support import lock_owned_study, next_event_seq, run_started_payload
 from app.sources.models import Source
-from app.studies.models import UNTITLED_STUDY_TITLE, Study, StudyMessage
+from app.studies.models import UNDETERMINED_LANGUAGE, UNTITLED_STUDY_TITLE, Study, StudyMessage
 from app.topics.models import Topic
 
 # Read the learner's reply for refusal, never for assent. An assent lexicon cannot hold "yes", "ok",
@@ -215,6 +215,7 @@ class PlanService:
                 title=draft.title,
                 overview=draft.overview,
                 goal=goal,
+                source_ids=source_ids,
                 items=tuple(
                     PlanSnapshotItem(
                         plan_item_id=identities[item.item_key].id,
@@ -505,7 +506,7 @@ class PlanService:
                 topic_id=topic.id,
                 client_request_id=client_request_id,
                 title=UNTITLED_STUDY_TITLE,
-                language="und",
+                language=UNDETERMINED_LANGUAGE,
                 canvas_version=0,
                 last_activity_at=datetime.now(UTC),
             )
@@ -564,7 +565,7 @@ class PlanService:
                 plan_item_id=item.id,
                 client_request_id=client_request_id,
                 title=item.item_key.replace("_", " ").title(),
-                language="und",
+                language=UNDETERMINED_LANGUAGE,
                 canvas_version=0,
                 last_activity_at=now,
             )

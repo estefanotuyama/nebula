@@ -5,7 +5,14 @@ from typing import Any
 from uuid import UUID, uuid4
 
 import pytest
-from pydantic_ai.messages import ModelMessage, ModelResponse, TextPart, ToolCallPart
+from pydantic_ai.messages import (
+    ModelMessage,
+    ModelRequest,
+    ModelResponse,
+    TextPart,
+    ToolCallPart,
+    ToolReturnPart,
+)
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -28,6 +35,7 @@ from app.core.exceptions import BadRequestError
 from app.core.models import User
 from app.core.wake_channel import InMemoryStudyEventBus
 from app.memory.service import MemoryService
+from app.plans.schemas import PlanDraftReceipt
 from app.plans.service import CoverageService, PlanService
 from app.runs.commands import RunCommands
 from app.runs.lifecycle import LifecycleCanvasPatchService, LifecycleIllustrationService
@@ -268,7 +276,7 @@ async def test_composer_receives_grounding_and_marks_supplemental_blocks(
         composer_model=ModelBinding(model=FunctionModel(composer_fn), settings={"thinking": "low"}),
         planner_model=ModelBinding(model=FunctionModel(composer_fn), settings={"thinking": "xhigh"}),
         canvas=CanvasRunState(expected_canvas_version=0),
-        tool_availability=ToolAvailability(has_topic=False, has_source=True),
+        tool_availability=ToolAvailability(topic_id=None, has_source=True),
     )
 
     await tutor_agent.run("Teach me this deck.", deps=deps, model=FunctionModel(tutor_fn))
@@ -356,12 +364,126 @@ async def test_planner_brief_carries_the_deck_grounding(db_session: AsyncSession
         composer_model=ModelBinding(model=FunctionModel(planner_fn), settings={"thinking": "low"}),
         planner_model=ModelBinding(model=FunctionModel(planner_fn), settings={"thinking": "xhigh"}),
         canvas=CanvasRunState(expected_canvas_version=0),
-        tool_availability=ToolAvailability(has_topic=False, has_source=True),
+        tool_availability=ToolAvailability(topic_id=None, has_source=True),
     )
 
     await tutor_agent.run("Draft a plan from my deck.", deps=deps, model=FunctionModel(tutor_fn))
 
     assert seen_grounding and {page["page_number"] for page in seen_grounding[0]} == {1, 2, 3}
+
+
+def _draft_receipt(messages: list[ModelMessage]) -> PlanDraftReceipt:
+    for message in reversed(messages):
+        if not isinstance(message, ModelRequest):
+            continue
+        for part in reversed(message.parts):
+            if isinstance(part, ToolReturnPart) and part.tool_name == "draft_plan":
+                assert isinstance(part.content, PlanDraftReceipt), part.content
+                return part.content
+    raise AssertionError("draft_plan never returned")
+
+
+async def test_a_plan_revision_keeps_the_deck_a_draft_chose_not_to_map(
+    db_session: AsyncSession, tmp_path
+) -> None:
+    """The Planner's rule 19 permits a draft with no page ranges at all. If the revision rebuilds its
+    source list from the ranges the draft happened to emit, an empty mapping erases the deck: the
+    Planner's own invariant reads an unlisted source as unavailable, and the range it would add back
+    is then rejected as a source that was never selected."""
+    factory = _factory(db_session)
+    storage = AssetStorage(str(tmp_path))
+    bus = InMemoryStudyEventBus()
+    study_id, source_id, run_id = await _ready_study(factory, storage, bus)
+    briefs: list[dict[str, Any]] = []
+
+    def tutor_fn(messages: list[ModelMessage], _: AgentInfo) -> ModelResponse:
+        from app.runs.executor import _tool_return_count
+
+        if _tool_return_count(messages, "draft_plan") == 0:
+            return ModelResponse(
+                parts=[
+                    ToolCallPart(
+                        tool_name="draft_plan",
+                        tool_call_id="draft",
+                        args={
+                            "request": {
+                                "goal": "Master the deck",
+                                "constraints": [],
+                                "source_ids": [str(source_id)],
+                            }
+                        },
+                    )
+                ]
+            )
+        if _tool_return_count(messages, "revise_plan") == 0:
+            receipt = _draft_receipt(messages)
+            return ModelResponse(
+                parts=[
+                    ToolCallPart(
+                        tool_name="revise_plan",
+                        tool_call_id="revise",
+                        args={
+                            "request": {
+                                "plan_id": str(receipt.plan_id),
+                                "expected_version": receipt.version,
+                                "feedback": "Split the first item in two.",
+                            }
+                        },
+                    )
+                ]
+            )
+        return ModelResponse(parts=[TextPart("Updated.")])
+
+    def planner_fn(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        from app.runs.executor import _current_user_prompt
+
+        brief = json.loads(_current_user_prompt(messages) or "{}")
+        briefs.append(brief)
+        return ModelResponse(
+            parts=[
+                ToolCallPart(
+                    tool_name=info.output_tools[0].name,
+                    tool_call_id="plan",
+                    args={
+                        "schema_version": 1,
+                        "title": "Deck path",
+                        "overview": "Follow the deck from foundations onward.",
+                        "items": [
+                            {
+                                "item_key": "foundations",
+                                "title": "Foundations",
+                                "objective": "Cover the opening slides.",
+                                "prerequisites": [],
+                                # Rule 19: empty page_ranges is a permitted, correct answer.
+                                "page_ranges": [],
+                            }
+                        ],
+                    },
+                )
+            ]
+        )
+
+    manifest = (SourceManifestItem(id=source_id, filename="deck.pptx", status="ready", page_count=3),)
+    deps = AppDeps(
+        study=_snapshot(study_id, (await _owner(factory, study_id)), manifest),
+        services=_services(factory, storage, bus),
+        run_id=run_id,
+        cancellation=CancellationToken(asyncio.Event(), asyncio.Event()),
+        event_emitter=bus,
+        composer_model=ModelBinding(model=FunctionModel(planner_fn), settings={"thinking": "low"}),
+        planner_model=ModelBinding(model=FunctionModel(planner_fn), settings={"thinking": "xhigh"}),
+        canvas=CanvasRunState(expected_canvas_version=0),
+        tool_availability=ToolAvailability(topic_id=None, has_source=True),
+    )
+
+    await tutor_agent.run("Draft it, then split the first item.", deps=deps, model=FunctionModel(tutor_fn))
+
+    assert len(briefs) == 2, "the revision must reach the Planner"
+    assert [source["id"] for source in briefs[0]["source_manifest"]] == [str(source_id)]
+    assert [source["id"] for source in briefs[1]["source_manifest"]] == [str(source_id)], (
+        "a revision of a deck-based plan must still be a deck-based plan"
+    )
+    assert briefs[1]["grounding"], "and the deck's pages must still reach it"
 
 
 async def test_the_planner_brief_counts_the_pages_the_pack_dropped(
@@ -435,7 +557,7 @@ async def test_the_planner_brief_counts_the_pages_the_pack_dropped(
         composer_model=ModelBinding(model=FunctionModel(planner_fn), settings={"thinking": "low"}),
         planner_model=ModelBinding(model=FunctionModel(planner_fn), settings={"thinking": "xhigh"}),
         canvas=CanvasRunState(expected_canvas_version=0),
-        tool_availability=ToolAvailability(has_topic=False, has_source=True),
+        tool_availability=ToolAvailability(topic_id=None, has_source=True),
     )
 
     await tutor_agent.run("Draft a plan from my deck.", deps=deps, model=FunctionModel(tutor_fn))
@@ -562,7 +684,7 @@ async def test_a_page_the_tutor_read_by_hand_reaches_the_composer(db_session: As
         composer_model=ModelBinding(model=FunctionModel(composer_fn), settings={"thinking": "low"}),
         planner_model=ModelBinding(model=FunctionModel(composer_fn), settings={"thinking": "xhigh"}),
         canvas=CanvasRunState(expected_canvas_version=0),
-        tool_availability=ToolAvailability(has_topic=False, has_source=True),
+        tool_availability=ToolAvailability(topic_id=None, has_source=True),
     )
 
     await tutor_agent.run(

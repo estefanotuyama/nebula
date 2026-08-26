@@ -306,7 +306,7 @@ async def _briefs_for_digest(
         composer_model=ModelBinding(model=FunctionModel(composer_fn), settings={"thinking": "low"}),
         planner_model=ModelBinding(model=FunctionModel(composer_fn), settings={"thinking": "xhigh"}),
         canvas=CanvasRunState(expected_canvas_version=canvas_version),
-        tool_availability=ToolAvailability(has_topic=False, has_source=False),
+        tool_availability=ToolAvailability(topic_id=None, has_source=False),
     )
     await tutor_agent.run(
         "Teach me commit ordering",

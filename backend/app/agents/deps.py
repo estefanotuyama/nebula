@@ -284,8 +284,15 @@ class CanvasRunState:
 
 @dataclass
 class ToolAvailability:
-    has_topic: bool
+    # The run's live view of the Topic, not the projection snapshot's: adopt_plan and create_topic
+    # move the study into one mid-turn, and the tools they un-filter must resolve the same Topic the
+    # receipt just named. A bool cannot carry that, and the snapshot is bound once per run.
+    topic_id: UUID | None
     has_source: bool
+
+    @property
+    def has_topic(self) -> bool:
+        return self.topic_id is not None
 
 
 @dataclass(frozen=True)
