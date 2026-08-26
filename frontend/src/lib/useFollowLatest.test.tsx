@@ -9,11 +9,45 @@ type Pane = {
   offsetWidth: number;
 };
 
-// jsdom lays nothing out, so the pane is the four numbers the hook actually reads.
-function openPane(pane: Pane) {
-  const ref = { current: pane as unknown as HTMLElement };
-  const view = renderHook(() => useFollowLatest(ref, false));
-  return view;
+type Box = { top: number; height: number };
+
+function stubPane(pane: Pane, blocks: Box[] = []): HTMLElement {
+  const element = document.createElement("div");
+  Object.defineProperty(element, "scrollHeight", {
+    configurable: true,
+    get: () => pane.scrollHeight,
+  });
+  Object.defineProperty(element, "scrollTop", {
+    configurable: true,
+    get: () => pane.scrollTop,
+    set: (value: number) => {
+      pane.scrollTop = value;
+    },
+  });
+  Object.defineProperty(element, "clientHeight", {
+    configurable: true,
+    get: () => pane.clientHeight,
+  });
+  Object.defineProperty(element, "offsetWidth", {
+    configurable: true,
+    get: () => pane.offsetWidth,
+  });
+  for (const box of blocks) {
+    const child = document.createElement("div");
+    Object.defineProperty(child, "offsetTop", { configurable: true, get: () => box.top });
+    Object.defineProperty(child, "offsetHeight", {
+      configurable: true,
+      get: () => box.height,
+    });
+    Object.defineProperty(child, "offsetParent", { configurable: true, get: () => element });
+    element.appendChild(child);
+  }
+  return element;
+}
+
+function openPane(pane: Pane, blocks: Box[] = []) {
+  const ref = { current: stubPane(pane, blocks) };
+  return renderHook(() => useFollowLatest(ref, false));
 }
 
 test("a pane that grew only because it was narrowed announces nothing", () => {
@@ -50,4 +84,34 @@ test("a reader standing at the bottom stays there through a resize", () => {
   rerender();
 
   expect(pane.scrollTop).toBe(4920);
+});
+
+// Measured answering a quiz mid-canvas: scrollHeight grew 42px, width unchanged, and Jump to
+// latest rose even though the extra height was the verdict on a block already on screen. 200px
+// here is the same class, not a size cutoff: a reveal, a callout, any in-place expansion.
+test("a pane that grew above the fold announces nothing", () => {
+  const pane = { scrollHeight: 4897, scrollTop: 0, clientHeight: 700, offsetWidth: 995 };
+  const above = { top: 120, height: 280 };
+  const rest = { top: 400, height: 4497 };
+  const { result, rerender } = openPane(pane, [above, rest]);
+  expect(result.current.hasNewBelow).toBe(false);
+
+  above.height = 480;
+  rest.top = 600;
+  pane.scrollHeight = 5097;
+  rerender();
+
+  expect(result.current.hasNewBelow).toBe(false);
+});
+
+test("a pane that grew below the fold still announces it", () => {
+  const pane = { scrollHeight: 4897, scrollTop: 0, clientHeight: 700, offsetWidth: 995 };
+  const above = { top: 120, height: 280 };
+  const rest = { top: 400, height: 4497 };
+  const { result, rerender } = openPane(pane, [above, rest]);
+
+  pane.scrollHeight = 5549;
+  rerender();
+
+  expect(result.current.hasNewBelow).toBe(true);
 });
