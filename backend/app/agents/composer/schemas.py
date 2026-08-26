@@ -95,7 +95,30 @@ class ComposeBrief(Schema):
             "sends them and forbids anything they do not support."
         )
     )
-    grounding: tuple[GroundingPage, ...]
+    required_pages: tuple[SourceRef, ...] = Field(
+        default=(),
+        description=(
+            "Pages you read with read_source_pages that this segment must be able to cite. The "
+            "application looks each one up and puts it at the front of the grounding, ahead of the "
+            "rest of the deck, so a page the whole-deck pack would otherwise drop still arrives. "
+            "Leave it empty when the pack is enough; a page this Study cannot read is left out."
+        ),
+    )
+    grounding: tuple[GroundingPage, ...] = Field(
+        default=(),
+        description=(
+            "Supplied by the application from the stored pages. Leave it empty: anything written "
+            "here is replaced."
+        ),
+    )
+    grounding_omitted_pages: int = Field(
+        default=0,
+        ge=0,
+        description=(
+            "How many of the learner's source pages did not fit the grounding budget. Supplied by "
+            "the application; leave it at zero."
+        ),
+    )
 
     @model_validator(mode="after")
     def validate_mode_envelope(self) -> "ComposeBrief":

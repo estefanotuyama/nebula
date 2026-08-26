@@ -178,7 +178,6 @@ async def revise_canvas(
             # A citation may only survive a rewrite if the Composer can read the page behind it:
             # a grounded policy makes _ground_compose_brief supply those pages (audit C3).
             "source_policy": "grounded" if cites_a_source else "general_knowledge",
-            "grounding": (),
         }
     )
     return await _compose(
@@ -358,6 +357,12 @@ async def inspect_canvas(
     )
 
 
+# 2026-08-26 -- the docstring gained the key contract. rank_notes boosts a note whose concept_key
+# casefold-matches the current PlanItem.item_key, which the Planner is bound to emit as English
+# snake_case, and no surface had ever told the Tutor the format, the language, or that the upsert
+# identity is (scope, concept_key, kind). A pt-BR study wrote derivadas_parciais against
+# partial_derivatives: the boost never fired and every re-observation forked a new row. Hypothesis:
+# nothing measures the keys a real model picks, and FunctionModel scripts them here.
 @tutor_toolset.tool(strict=True, sequential=True)
 async def remember_note(
     ctx: RunContext[AppDeps],
@@ -365,8 +370,13 @@ async def remember_note(
 ) -> MemoryMutationReceipt | CanvasInspectionError:
     """Upsert one durable learner-memory observation.
 
-    Pass the intended scope, stable concept key, note kind, observation, and whether the learner stated
-    it or it was inferred. Returns the updated note and an undo event id after the visible update commits.
+    The note's identity is scope, concept_key and kind together: repeating all three rewrites that note,
+    while a drifting concept_key writes a duplicate instead. Write concept_key as an English snake_case
+    identifier even when the Study is in another language, and reuse a key already in play -- the
+    current assignment's item_key, or an injected note's concept_key -- whenever the note is about that
+    same thing, because memory relevance is ranked by matching them. Pass the observation and whether
+    the learner stated it or it was inferred. Returns the updated note and an undo event id after the
+    visible update commits.
     """
     try:
         return await ctx.deps.services.memory.remember_note(
@@ -772,39 +782,47 @@ def _canvas_has_heading(digest: tuple[CanvasDigestEntry, ...]) -> bool:
 
 
 async def _ground_compose_brief(ctx: RunContext[AppDeps], brief: ComposeBrief) -> ComposeBrief:
-    # Models propose the source policy; the application supplies the deck pages (§3 grounding, rule 2).
+    # Models propose the source policy and which hand-read pages the segment needs; the application
+    # supplies every page's text (§3 grounding, rule 2). The Tutor naming a page it read is a proposal
+    # the service resolves against Postgres, so no page content the Composer may cite is ever authored
+    # by a model -- which is also why required_pages is spent here and never reaches the Composer.
     if brief.source_policy == "general_knowledge" or not ctx.deps.tool_availability.has_source:
-        return brief
+        return brief.model_copy(update={"required_pages": (), "grounding": (), "grounding_omitted_pages": 0})
     # A revision is grounded so the Composer can read the pages behind the citations it is being
     # asked to carry over, so narrow the pack to those sources: the budget truncates on overflow, and
     # an unrelated deck crowding out the cited page is the one thing this grounding exists to prevent.
     cited_sources = tuple({ref.source_id for block in brief.focus_blocks for ref in block.source_refs})
-    slices = await ctx.deps.services.sources.grounding_pack(
+    pack = await ctx.deps.services.sources.grounding_pack(
         study_id=ctx.deps.study.study_id,
         source_ids=cited_sources or None,
+        required_pages=frozenset((ref.source_id, ref.page_number) for ref in brief.required_pages),
     )
-    if not slices:
-        return brief
     grounding = tuple(
         GroundingPage(
             source_ref=SourceRef(source_id=slice_.source_id, page_number=slice_.page_number),
             title=slice_.title,
             content=slice_.content,
         )
-        for slice_ in slices
+        for slice_ in pack.pages
     )
-    return brief.model_copy(update={"grounding": grounding})
+    return brief.model_copy(
+        update={
+            "required_pages": (),
+            "grounding": grounding,
+            "grounding_omitted_pages": pack.omitted_pages,
+        }
+    )
 
 
 async def _attach_planner_grounding(ctx: RunContext[AppDeps], brief: PlanBrief) -> PlanBrief:
     source_ids = tuple(source.id for source in brief.source_manifest)
     if not source_ids:
         return brief
-    slices = await ctx.deps.services.sources.grounding_pack(
+    pack = await ctx.deps.services.sources.grounding_pack(
         study_id=ctx.deps.study.study_id,
         source_ids=source_ids,
     )
-    if not slices:
+    if not pack.pages:
         return brief
     grounding = tuple(
         PlannerGroundingPage(
@@ -813,7 +831,7 @@ async def _attach_planner_grounding(ctx: RunContext[AppDeps], brief: PlanBrief) 
             title=slice_.title,
             content=slice_.content,
         )
-        for slice_ in slices
+        for slice_ in pack.pages
     )
     return brief.model_copy(update={"grounding": grounding})
 

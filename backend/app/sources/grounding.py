@@ -16,13 +16,20 @@ class GroundingSlice:
     content: str
 
 
+@dataclass(frozen=True)
+class GroundingPack:
+    pages: tuple[GroundingSlice, ...]
+    omitted_pages: int
+
+
 async def build_grounding_pack(
     session: AsyncSession,
     study: Study,
     *,
     token_budget: int,
     source_ids: tuple[UUID, ...] | None = None,
-) -> tuple[GroundingSlice, ...]:
+    required_pages: frozenset[tuple[UUID, int]] = frozenset(),
+) -> GroundingPack:
     """Whole-deck pack of ready-source pages, capped at the grounding token budget (§4.7)."""
     ownership = [Source.study_id == study.id]
     if study.topic_id is not None:
@@ -41,17 +48,28 @@ async def build_grounding_pack(
         .order_by(SourcePage.source_id, SourcePage.number)
     )
     if source_ids is not None:
-        statement = statement.where(SourcePage.source_id.in_(source_ids))
+        scope = {*source_ids, *(source_id for source_id, _ in required_pages)}
+        statement = statement.where(SourcePage.source_id.in_(scope))
     rows = (await session.execute(statement)).all()
+
+    # Required pages lead so the budget spends itself on them first: pages arrive in (source, number)
+    # order, so without this the tail of every deck is what silently disappears -- including the page
+    # the Tutor read by hand precisely because the pack had omitted it.
+    ordered = [
+        *(row for row in rows if (row.source_id, row.number) in required_pages),
+        *(row for row in rows if (row.source_id, row.number) not in required_pages),
+    ]
 
     slices: list[GroundingSlice] = []
     spent = 0
-    for source_id, number, title, text, token_count in rows:
+    omitted = 0
+    for source_id, number, title, text, token_count in ordered:
         content = text.strip()
         if not content:
             continue
         if slices and spent + token_count > token_budget:
-            break
+            omitted += 1
+            continue
         slices.append(GroundingSlice(source_id=source_id, page_number=number, title=title, content=content))
         spent += token_count
-    return tuple(slices)
+    return GroundingPack(pages=tuple(slices), omitted_pages=omitted)

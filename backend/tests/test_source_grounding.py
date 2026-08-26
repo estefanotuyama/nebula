@@ -127,14 +127,14 @@ async def test_grounding_pack_contains_the_ready_deck_pages(db_session: AsyncSes
     study_id, source_id, _run = await _ready_study(factory, storage, bus)
 
     service = SourceService(session_factory=factory, storage=storage, grounding_token_budget=12_000)
-    slices = await service.grounding_pack(study_id=study_id)
+    slices = (await service.grounding_pack(study_id=study_id)).pages
 
     assert {slice_.page_number for slice_ in slices} == {1, 2, 3}
     assert all(slice_.source_id == source_id for slice_ in slices)
     assert any("Photosynthesis" in slice_.content for slice_ in slices)
 
     tight = SourceService(session_factory=factory, storage=storage, grounding_token_budget=1)
-    assert len(await tight.grounding_pack(study_id=study_id)) == 1
+    assert len((await tight.grounding_pack(study_id=study_id)).pages) == 1
 
 
 async def test_patch_with_a_nonexistent_source_page_is_rejected(db_session: AsyncSession, tmp_path) -> None:
@@ -365,3 +365,127 @@ async def _owner(factory: async_sessionmaker[AsyncSession], study_id: UUID) -> U
         owner = await session.scalar(select(Study.user_id).where(Study.id == study_id))
     assert owner is not None
     return owner
+
+
+async def test_a_required_page_survives_truncation_and_the_pack_counts_what_it_dropped(
+    db_session: AsyncSession, tmp_path
+) -> None:
+    """The tail of a deck is always what the budget drops, so a page the Tutor read by hand is the
+    page most likely to disappear on its way to the Composer."""
+    factory = _factory(db_session)
+    storage = AssetStorage(str(tmp_path))
+    bus = InMemoryStudyEventBus()
+    study_id, source_id, _run = await _ready_study(factory, storage, bus)
+
+    tight = SourceService(session_factory=factory, storage=storage, grounding_token_budget=1)
+    pack = await tight.grounding_pack(study_id=study_id, required_pages=frozenset({(source_id, 3)}))
+
+    assert [slice_.page_number for slice_ in pack.pages] == [3]
+    assert pack.omitted_pages == 2
+
+    whole = SourceService(session_factory=factory, storage=storage, grounding_token_budget=12_000)
+    assert (await whole.grounding_pack(study_id=study_id)).omitted_pages == 0
+
+
+async def test_a_page_the_tutor_read_by_hand_reaches_the_composer(db_session: AsyncSession, tmp_path) -> None:
+    """The Tutor prompt names read_source_pages as the recovery path for a page the pack omitted.
+    That path only exists if the page it read survives into the brief the Composer receives."""
+    factory = _factory(db_session)
+    storage = AssetStorage(str(tmp_path))
+    bus = InMemoryStudyEventBus()
+    study_id, source_id, run_id = await _ready_study(factory, storage, bus)
+    seen_briefs: list[dict[str, Any]] = []
+
+    def tutor_fn(messages: list[ModelMessage], _: AgentInfo) -> ModelResponse:
+        from app.runs.executor import _tool_return_count
+
+        if _tool_return_count(messages, "read_source_pages") == 0:
+            return ModelResponse(
+                parts=[
+                    ToolCallPart(
+                        tool_name="read_source_pages",
+                        tool_call_id="read",
+                        args={"request": {"source_id": str(source_id), "pages": [3]}},
+                    )
+                ]
+            )
+        if _tool_return_count(messages, "compose_canvas") == 0:
+            return ModelResponse(
+                parts=[
+                    ToolCallPart(
+                        tool_name="compose_canvas",
+                        tool_call_id="compose",
+                        args={
+                            "brief": {
+                                "schema_version": 1,
+                                "objective": "Teach the Calvin cycle from the slide that covers it.",
+                                "depth": "standard",
+                                "audience": {"level": "beginner", "language": "en", "relevant_memory": []},
+                                "constraints": [],
+                                "style_contract": [],
+                                "block_count": {"minimum": 3, "maximum": 5},
+                                "plan_item": None,
+                                "focus_blocks": [],
+                                "source_policy": "grounded",
+                                "required_pages": [{"source_id": str(source_id), "page_number": 3}],
+                            }
+                        },
+                    )
+                ]
+            )
+        return ModelResponse(parts=[TextPart("Grounded in the slide you asked about.")])
+
+    def composer_fn(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        from app.runs.executor import _current_user_prompt
+
+        seen_briefs.append(json.loads(_current_user_prompt(messages) or "{}"))
+        return ModelResponse(
+            parts=[
+                ToolCallPart(
+                    tool_name=info.output_tools[0].name,
+                    tool_call_id="done",
+                    args={
+                        "schema_version": 1,
+                        "claimed_status": "failed",
+                        "claimed_block_ids": [],
+                        "claimed_failures": [],
+                        "addressed_objectives": ["Nothing: the pages did not support it."],
+                    },
+                )
+            ]
+        )
+
+    services = AgentServices(
+        canvas=LifecycleCanvasPatchService(factory),
+        canvas_inspector=CanvasInspectorService(factory),
+        illustrations=LifecycleIllustrationService(factory),
+        memory=MemoryService(session_factory=factory, wake_channel=bus),
+        coverage=CoverageService(session_factory=factory, wake_channel=bus),
+        plans=PlanService(session_factory=factory, wake_channel=bus),
+        # A budget one page of the deck already overruns: without the hand-read page being required,
+        # page 3 is exactly what the tail-first truncation throws away.
+        sources=SourceService(session_factory=factory, storage=storage, grounding_token_budget=1),
+    )
+    deps = AppDeps(
+        study=_snapshot(study_id, (await _owner(factory, study_id))),
+        services=services,
+        run_id=run_id,
+        cancellation=CancellationToken(asyncio.Event(), asyncio.Event()),
+        event_emitter=bus,
+        composer_model=ModelBinding(model=FunctionModel(composer_fn), settings={"thinking": "low"}),
+        planner_model=ModelBinding(model=FunctionModel(composer_fn), settings={"thinking": "xhigh"}),
+        canvas=CanvasRunState(expected_canvas_version=0),
+        tool_availability=ToolAvailability(has_topic=False, has_source=True),
+    )
+
+    await tutor_agent.run(
+        "What does the deck say about the Calvin cycle?", deps=deps, model=FunctionModel(tutor_fn)
+    )
+
+    assert seen_briefs, "the Composer never received a brief"
+    grounding = seen_briefs[0]["grounding"]
+    assert [page["source_ref"]["page_number"] for page in grounding] == [3]
+    assert "Calvin" in grounding[0]["content"], "the page's stored text, not the Tutor's transcription"
+    assert seen_briefs[0]["grounding_omitted_pages"] == 2, (
+        "a Composer told it is limited to its pages must know how many it was not given"
+    )

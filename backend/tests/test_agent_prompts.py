@@ -60,7 +60,7 @@ def test_tutor_prompt_snapshot_and_structure() -> None:
 
 def test_composer_prompt_snapshot_and_structure() -> None:
     assert _digest(COMPOSER_SYSTEM_PROMPT) == (
-        "38540e710e18a38fe314a3df6cd0b85f5ae1fc2ce03a94c4c31cec94df788906"
+        "30a64507440742207b71fd3dadb5685e830dd9f0e6a9e8a7a08ea81dba6b32aa"
     )
     _assert_prompt_contract(COMPOSER_SYSTEM_PROMPT, token_budget=8_000)
 
@@ -318,3 +318,36 @@ def _digest(prompt: str) -> str:
 
 def _estimated_tokens(value: str) -> int:
     return (len(value) + 3) // 4
+
+
+def test_remember_note_states_the_key_format_and_the_upsert_identity() -> None:
+    """concept_key is joined to PlanItem.item_key, which the Planner is bound to emit as English
+    snake_case. A key the Tutor picked in the learner's language never matches, and because the
+    upsert identity is (scope, concept_key, kind) it forks a second note instead of updating one."""
+    description = _tutor_tool("remember_note").description or ""
+
+    assert "snake_case" in description
+    assert "English" in description, "the key is an identifier; the Study's language does not reach it"
+    assert "item_key" in description, "the key the boost joins against has to be nameable"
+    assert all(field in description for field in ("scope", "concept_key", "kind"))
+    assert "duplicate" in description, "a drifting key is a silent fork, not a failed write"
+
+
+def test_the_composer_is_told_that_its_grounding_may_be_a_subset_of_the_deck() -> None:
+    """The pack truncates at a token budget. A Composer told only that it is limited to its pages
+    reports that the deck does not cover chapter 9, honestly and wrongly."""
+    evidence = COMPOSER_SYSTEM_PROMPT.split("<evidence>")[1].split("</evidence>")[0]
+
+    assert "omitted" in evidence
+    assert "selection" in evidence, "the fix is that the pages are a subset, not that they are few"
+
+
+def test_the_brief_tells_the_tutor_how_a_page_it_read_by_hand_reaches_the_composer() -> None:
+    brief = _tutor_tool("compose_canvas").parameters_json_schema["properties"]
+
+    assert "read_source_pages" in (brief["required_pages"].get("description") or ""), (
+        "the recovery path the Tutor prompt names has to be expressible in the brief"
+    )
+    assert "application" in (brief["grounding"].get("description") or ""), (
+        "grounding is filled by the service; a field the model fills and the app discards is a lie"
+    )

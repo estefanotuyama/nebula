@@ -6,7 +6,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.exceptions import BadRequestError, ConflictError, NotFoundError
-from app.sources.grounding import GroundingSlice, build_grounding_pack
+from app.sources.grounding import GroundingPack, build_grounding_pack
 from app.sources.models import Source, SourcePage
 from app.sources.parser import ParseError, sniff_mime
 from app.sources.schemas import (
@@ -111,16 +111,18 @@ class SourceService:
         *,
         study_id: UUID,
         source_ids: tuple[UUID, ...] | None = None,
-    ) -> tuple[GroundingSlice, ...]:
+        required_pages: frozenset[tuple[UUID, int]] = frozenset(),
+    ) -> GroundingPack:
         async with self._session_factory() as session:
             study = await session.get(Study, study_id)
             if study is None:
-                return ()
+                return GroundingPack(pages=(), omitted_pages=0)
             return await build_grounding_pack(
                 session,
                 study,
                 token_budget=self._grounding_token_budget,
                 source_ids=source_ids,
+                required_pages=required_pages,
             )
 
     async def read_pages(

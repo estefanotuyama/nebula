@@ -21,7 +21,7 @@ from app.core.wake_channel import StudyWakeChannel
 from app.memory.schemas import MemoryBasis, MemoryKind, MemoryMutationReceipt, MemoryScope
 from app.plans.schemas import CoverageReceipt, CoverageState
 from app.plans.service import PlanService
-from app.sources.grounding import GroundingSlice
+from app.sources.grounding import GroundingPack
 from app.sources.schemas import SourceAttachReceipt, SourceReadError, SourceReadResult
 
 
@@ -216,7 +216,8 @@ class SourceGroundingService(Protocol):
         *,
         study_id: UUID,
         source_ids: tuple[UUID, ...] | None = None,
-    ) -> tuple[GroundingSlice, ...]: ...
+        required_pages: frozenset[tuple[UUID, int]] = frozenset(),
+    ) -> GroundingPack: ...
 
     async def read_pages(
         self,
