@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import { PhraseMarkdown } from "@/components/Markdown";
+import { Button } from "@/components/ui/button";
 
 import type { CanvasBlock } from "../types";
 import { BLOCK_CARD } from "./containers";
@@ -42,14 +43,9 @@ export function PlanBlock({ block, onAcceptPlan }: PlanBlockProps) {
           <BlockTitle className="mt-2">{optionalString(block.payload, "title")}</BlockTitle>
         </div>
         {canAccept && onAcceptPlan !== undefined ? (
-          <button
-            className="rounded-md bg-brand px-3 py-2 text-sm font-medium text-bg-deep transition-colors hover:bg-brand-strong active:bg-fg-secondary disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-brand"
-            disabled={isAccepting}
-            onClick={() => void accept()}
-            type="button"
-          >
+          <Button disabled={isAccepting} onClick={() => void accept()} surface="canvas">
             {isAccepting ? "Accepting…" : "Accept plan"}
-          </button>
+          </Button>
         ) : null}
       </div>
       <ol className="mt-4 space-y-3">

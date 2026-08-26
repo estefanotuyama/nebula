@@ -2,6 +2,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { ChevronRight } from "lucide-react";
 
 import { PlanStatusIcon } from "@/components/PlanStatusIcon";
+import { Button } from "@/components/ui/button";
 import { createTopicStudy, getTopic, startTopicLesson } from "@/lib/api";
 import { navigate } from "@/lib/navigation";
 
@@ -81,14 +82,12 @@ export function TopicPage({ topicId }: TopicPageProps) {
               New study
             </button>
             {nextItem === null ? null : (
-              <button
-                className="rounded-lg bg-fg px-3 py-1.5 text-sm font-medium text-bg-deep transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+              <Button
                 disabled={launchingId === nextItem.id}
                 onClick={() => openItem(nextItem.id, nextItem.study_id)}
-                type="button"
               >
                 {launchingId === nextItem.id ? "Starting…" : `Continue: ${truncate(nextItem.title, 28)}`}
-              </button>
+              </Button>
             )}
           </div>
         </header>

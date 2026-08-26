@@ -1,6 +1,7 @@
 import { useState, type MouseEvent } from "react";
 
 import { PhraseMarkdown } from "@/components/Markdown";
+import { Button } from "@/components/ui/button";
 
 import type {
   CanvasBlock,
@@ -66,14 +67,14 @@ export function PredictRevealBlock({
           <PhraseMarkdown>{answer}</PhraseMarkdown>
         </div>
       ) : (
-        <button
-          className="mt-4 rounded-md bg-brand px-3 py-2 text-sm font-medium text-bg-deep transition-colors hover:bg-brand-strong active:bg-fg-secondary disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-brand"
+        <Button
+          className="mt-4"
           disabled={isPending || onSubmitInteraction === undefined}
           onClick={reveal}
-          type="button"
+          surface="canvas"
         >
           Reveal answer
-        </button>
+        </Button>
       )}
       {isPending ? <p aria-busy="true" className="mt-3 text-sm text-fg-muted">Revealing answer…</p> : null}
       {submitError === null ? null : <p role="alert" className="mt-3 text-sm text-warning">{submitError}</p>}
