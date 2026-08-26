@@ -890,3 +890,101 @@ async def test_a_composition_that_commits_nothing_hands_the_tutor_a_move_and_not
     assert "brief" in message and "chat" in message, (
         f"a failure with no alternative move leaves the Tutor its own invention: {message}"
     )
+
+
+def _composer_recovering_from_an_oversized_patch(
+    reports: list[dict[str, Any]],
+) -> FunctionModel:
+    """Send one patch too wide, take the retry, then commit the same blocks three at a time."""
+
+    def composer_fn(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        committed = _tool_return_count(messages, "apply_canvas_patch")
+        focus = json.loads(_current_user_prompt(messages) or "{}")["focus_blocks"]
+        retried = bool(_retry_texts(messages))
+
+        def patch(window: list[dict[str, Any]], call_id: str) -> ModelResponse:
+            return ModelResponse(
+                parts=[
+                    ToolCallPart(
+                        tool_name="apply_canvas_patch",
+                        tool_call_id=call_id,
+                        args={
+                            "operations": [
+                                {
+                                    "op": "replace",
+                                    "block_id": block["block_id"],
+                                    "expected_revision": block["revision"],
+                                    "block": {
+                                        "type": "text",
+                                        "content": "Rewritten.",
+                                        "style": "default",
+                                    },
+                                }
+                                for block in window
+                            ]
+                        },
+                    )
+                ]
+            )
+
+        if not retried:
+            return patch(focus, "too-wide")
+        if committed == 0:
+            return patch(focus[:3], "first-half")
+        if committed == 1:
+            return patch(focus[3:6], "second-half")
+        return ModelResponse(
+            parts=[ToolCallPart(tool_name=info.output_tools[0].name, tool_call_id="done", args=COMPLETION)]
+        )
+
+    return FunctionModel(composer_fn)
+
+
+async def test_a_recovered_retry_does_not_report_a_finished_revision_as_partial(
+    db_session: AsyncSession, tmp_path
+) -> None:
+    """record_failure only appends, and nothing clears it, so a slip the model recovered from
+    permanently poisons the report for the whole composition.
+
+    The scenario is the one test_a_revision_wider_than_one_patch_gets_a_sentence_it_can_act_on
+    already sets up -- and that test asserts the retry string and never reads the CompositionReport,
+    which is why this shipped. Both prompts and schemas promise the report is receipts-derived
+    application truth; a status of partial over six rewritten blocks is not.
+    """
+    factory = _factory(db_session)
+    seed = await _seed(factory, block_count=6)
+    services = _services(factory, tmp_path)
+    focus = seed.block_ids[:6]
+    reports: list[dict[str, Any]] = []
+
+    def tutor_fn(messages: list[ModelMessage], _: AgentInfo) -> ModelResponse:
+        if _tool_return_count(messages, "revise_canvas") == 0:
+            return ModelResponse(
+                parts=[
+                    ToolCallPart(
+                        tool_name="revise_canvas",
+                        tool_call_id="revise",
+                        args={
+                            "revision": {
+                                "block_ids": [str(block_id) for block_id in focus],
+                                "instruction": "Simplify all six.",
+                            }
+                        },
+                    )
+                ]
+            )
+        reports.append(_latest_report(messages))
+        return ModelResponse(parts=[TextPart("Rewritten.")])
+
+    await tutor_agent.run(
+        "Simplify all six.",
+        deps=_deps(seed, services, _composer_recovering_from_an_oversized_patch(reports)),
+        model=FunctionModel(tutor_fn),
+    )
+
+    assert reports
+    report = reports[0]
+    assert len(report["block_ids"]) == 6, "every focus block was rewritten across the two patches"
+    assert report["status"] == "completed", (
+        f"a recovered retry is not a partial composition: {report['status']} / {report['failures']}"
+    )

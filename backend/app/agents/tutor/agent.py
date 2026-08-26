@@ -329,12 +329,7 @@ async def quick_block(
     except CancellationRequestedError:
         raise
     except BadRequestError as exc:
-        ctx.deps.record_failure(
-            origin="tutor_quick",
-            code=exc.code,
-            message=exc.message,
-            detail=exc.detail,
-        )
+        # A retry is not an outcome; see apply_canvas_patch's handler.
         raise ModelRetry(
             f"Canvas validation rejected the quick block: {exc.message}{rejected_items(exc)}"
         ) from exc

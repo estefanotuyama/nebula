@@ -79,25 +79,16 @@ async def apply_canvas_patch(
         raise
     except ValidationError as exc:
         # The command is built inside commit_patch, so a payload the schema rejects never reaches the
-        # service and raises no BadRequestError -- it would propagate out of the toolset and kill the
-        # run. PROMPTING.md §90: failed payload validation is a retryable model mistake.
-        ctx.deps.record_failure(
-            origin="composer",
-            code="invalid_patch_payload",
-            message=_first_validation_message(exc),
-            detail=None,
-        )
+        # service and raises no BadRequestError. PROMPTING.md §90: failed payload validation is a
+        # retryable model mistake -- and a retry is not an outcome, so it is not recorded. The
+        # failure list is append-only and feeds the receipts-derived CompositionReport; recording a
+        # slip the model then recovers from reported a finished composition as partial forever.
         raise ModelRetry(
             f"The patch was rejected before it reached the canvas: {_first_validation_message(exc)}. "
             "Commit at most three blocks per call and repeat the call for the rest."
         ) from exc
     except BadRequestError as exc:
-        ctx.deps.record_failure(
-            origin="composer",
-            code=exc.code,
-            message=exc.message,
-            detail=exc.detail,
-        )
+        # Not recorded, for the same reason: the model is being handed this back to fix.
         raise ModelRetry(f"Canvas validation rejected the patch: {exc.message}{rejected_items(exc)}") from exc
     except (ConflictError, NotFoundError) as exc:
         ctx.deps.record_failure(
