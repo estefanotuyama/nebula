@@ -215,7 +215,12 @@ async def _compose(
     placement: Literal["append", "revise"],
     scope: tuple[UUID, ...],
 ) -> CompositionReport:
-    brief = _name_an_empty_canvas(ctx, brief)
+    if placement == "append":
+        # Only an append can obey the naming rule: a revision replaces its focus blocks and nothing
+        # else, so on that placement the constraint orders the one operation apply_canvas_patch's
+        # gate rejects -- and the contract-legal reading left is rewriting the very block the
+        # learner asked to fix into a heading.
+        brief = _name_an_empty_canvas(ctx, brief)
     grounded = await _ground_compose_brief(ctx, brief)
     if isinstance(grounded, CompositionFailure):
         return CompositionReport(

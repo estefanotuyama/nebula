@@ -30,7 +30,7 @@ from app.agents.deps import (
     ToolAvailability,
 )
 from app.agents.models import ModelBinding
-from app.agents.tutor.agent import tutor_agent
+from app.agents.tutor.agent import OPENING_HEADING_CONSTRAINT, tutor_agent
 from app.agents.tutor.schemas import ReviseCanvasArgs
 from app.canvas.models import CanvasBlock
 from app.canvas.service import CanvasInspectorService
@@ -626,6 +626,31 @@ async def test_compose_canvas_cannot_be_handed_a_revise_brief(db_session: AsyncS
     assert not captured, "a revise brief must never reach the Composer through the append-only tool"
     retries = _retry_texts(result.all_messages())
     assert retries and "mode" in retries[0], f"the refusal must name the field that is wrong: {retries}"
+
+
+async def test_a_revision_is_never_told_to_open_the_canvas_with_a_heading(
+    db_session: AsyncSession, tmp_path
+) -> None:
+    """The revise contract forbids appending -- <success> says nothing appended, and
+    apply_canvas_patch rejects every non-replace operation -- while the empty-canvas naming rule ran
+    on both placements. On a heading-less canvas (here: text blocks only) a revise brief carried
+    "open the composition with a heading block", an instruction whose only obedient moves are a
+    rejected append or replacing the very block the learner asked to fix."""
+    factory = _factory(db_session)
+    seed = await _seed(factory)
+    services = _services(factory, tmp_path)
+
+    captured: list[dict[str, Any]] = []
+    await tutor_agent.run(
+        "Simplify the first block.",
+        deps=_deps(seed, services, _composer_capture(captured)),
+        model=_tutor_revising(seed.block_ids[0]),
+    )
+
+    assert captured
+    assert OPENING_HEADING_CONSTRAINT not in captured[0]["constraints"], (
+        "a revise brief must not order the one operation its placement gate rejects"
+    )
 
 
 async def test_a_revision_carries_the_audience_frame_the_composer_is_told_to_honor(
