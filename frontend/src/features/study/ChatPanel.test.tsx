@@ -284,6 +284,20 @@ test("the trip back is only offered while there is something below to reach", ()
   expect(screen.queryByRole("button", { name: "Jump to latest" })).not.toBeInTheDocument();
 });
 
+// Overflow without a tab stop is pointer-only. A settled one-step turn has no RunTrace button, and
+// the composer is a sibling of this region, not a descendant. jsdom does not move scrollTop on
+// Arrow/Page keys, so this asserts the mechanism: the existing scroller is in the tab order.
+test("the transcript scroll region is in the tab order", () => {
+  render(panel(answered));
+
+  const scroller = railScroller();
+  expect(scroller.querySelector("button, a, textarea, [tabindex]")).toBeNull();
+  expect(scroller).toHaveAttribute("tabindex", "0");
+
+  scroller.focus();
+  expect(scroller).toHaveFocus();
+});
+
 test("a running turn can be stopped, and the stop reaches the run's cancel endpoint", async () => {
   let cancelledRunId: string | null = null;
   server.use(
