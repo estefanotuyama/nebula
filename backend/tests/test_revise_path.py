@@ -1,0 +1,371 @@
+import asyncio
+import json
+from datetime import UTC, datetime
+from typing import Any
+from uuid import UUID
+
+from pydantic_ai.messages import (
+    ModelMessage,
+    ModelRequest,
+    ModelResponse,
+    TextPart,
+    ToolCallPart,
+    ToolReturnPart,
+)
+from pydantic_ai.models.function import AgentInfo, FunctionModel
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from app.agents.composer.schemas import CanvasNeighborhood
+from app.agents.deps import (
+    AgentServices,
+    AppDeps,
+    CancellationToken,
+    CanvasRunState,
+    SourceManifestItem,
+    StudySnapshot,
+    ToolAvailability,
+)
+from app.agents.models import ModelBinding
+from app.agents.tutor.agent import tutor_agent
+from app.canvas.models import CanvasBlock
+from app.canvas.service import CanvasInspectorService
+from app.core.models import User
+from app.core.wake_channel import InMemoryStudyEventBus
+from app.memory.service import MemoryService
+from app.plans.service import CoverageService, PlanService
+from app.runs.executor import _current_user_prompt, _tool_return_count
+from app.runs.lifecycle import LifecycleCanvasPatchService, LifecycleIllustrationService
+from app.runs.models import Run
+from app.sources.models import Source, SourcePage
+from app.sources.service import SourceService
+from app.sources.storage import AssetStorage
+from app.studies.models import Study
+
+COMPLETION = {
+    "schema_version": 1,
+    "claimed_status": "completed",
+    "claimed_block_ids": [],
+    "claimed_failures": [],
+    "addressed_objectives": ["Rewrote the requested block."],
+}
+
+
+class Seed:
+    def __init__(
+        self,
+        *,
+        user_id: UUID,
+        study_id: UUID,
+        run_id: UUID,
+        source_id: UUID,
+        block_ids: tuple[UUID, ...],
+    ) -> None:
+        self.user_id = user_id
+        self.study_id = study_id
+        self.run_id = run_id
+        self.source_id = source_id
+        self.block_ids = block_ids
+
+
+def _factory(db_session: AsyncSession) -> async_sessionmaker[AsyncSession]:
+    bind = db_session.bind
+    assert bind is not None
+    return async_sessionmaker(bind, expire_on_commit=False)
+
+
+def _services(factory: async_sessionmaker[AsyncSession], tmp_path: Any) -> AgentServices:
+    bus = InMemoryStudyEventBus()
+    return AgentServices(
+        canvas=LifecycleCanvasPatchService(factory),
+        canvas_inspector=CanvasInspectorService(factory),
+        illustrations=LifecycleIllustrationService(factory),
+        memory=MemoryService(session_factory=factory, wake_channel=bus),
+        coverage=CoverageService(session_factory=factory, wake_channel=bus),
+        plans=PlanService(session_factory=factory, wake_channel=bus),
+        sources=SourceService(
+            session_factory=factory,
+            storage=AssetStorage(str(tmp_path)),
+            grounding_token_budget=12_000,
+        ),
+    )
+
+
+def _deps(seed: Seed, services: AgentServices, composer: FunctionModel) -> AppDeps:
+    return AppDeps(
+        study=StudySnapshot(
+            study_id=seed.study_id,
+            user_id=seed.user_id,
+            topic_id=None,
+            title="Revise path",
+            language="en",
+            canvas_version=len(seed.block_ids),
+            current_date=datetime.now(UTC).date(),
+            thread_summary=None,
+            source_manifest=(
+                SourceManifestItem(id=seed.source_id, filename="deck.pptx", status="ready", page_count=2),
+            ),
+            user_memory=(),
+            topic_memory=(),
+            topic=None,
+            canvas_digest=(),
+            interaction_signals=(),
+            pinned_block=None,
+        ),
+        services=services,
+        run_id=seed.run_id,
+        cancellation=CancellationToken(asyncio.Event(), asyncio.Event()),
+        event_emitter=InMemoryStudyEventBus(),
+        composer_model=ModelBinding(model=composer, settings={"thinking": "low"}),
+        planner_model=ModelBinding(model=composer, settings={"thinking": "xhigh"}),
+        canvas=CanvasRunState(expected_canvas_version=len(seed.block_ids)),
+        tool_availability=ToolAvailability(has_topic=False, has_source=True),
+    )
+
+
+async def _seed(factory: async_sessionmaker[AsyncSession], *, block_count: int = 4) -> Seed:
+    """One study with a ready two-page deck and a canvas whose last block cites page 2."""
+    async with factory() as session, session.begin():
+        user = User()
+        session.add(user)
+        await session.flush()
+        study = Study(
+            user_id=user.id,
+            topic_id=None,
+            title="Revise path",
+            language="en",
+            canvas_version=block_count,
+            last_activity_at=datetime.now(UTC),
+        )
+        session.add(study)
+        await session.flush()
+        run = Run(
+            study_id=study.id,
+            run_seq=1,
+            trigger="message",
+            status="running",
+            model_messages=[],
+            schema_version=1,
+        )
+        source = Source(
+            user_id=user.id,
+            study_id=study.id,
+            filename="deck.pptx",
+            storage_key="deck",
+            mime="application/vnd.openxmlformats-officedocument.presentationml.presentation",
+            bytes=1,
+            content_hash="hash",
+            status="ready",
+            page_count=2,
+            token_count=20,
+        )
+        session.add_all([run, source])
+        await session.flush()
+        session.add_all(
+            [
+                SourcePage(
+                    source_id=source.id,
+                    number=number,
+                    title=f"Slide {number}",
+                    text=f"Deck page {number} explains photosynthesis.",
+                    token_count=10,
+                )
+                for number in (1, 2)
+            ]
+        )
+        blocks = [
+            CanvasBlock(
+                study_id=study.id,
+                position=position,
+                type="text",
+                revision=1,
+                status="active",
+                semantic_label=f"Block {position}",
+                payload={"content": f"Original block {position}.", "style": "default"},
+                source_refs=(
+                    [{"source_id": str(source.id), "page_number": 2}] if position == block_count - 1 else None
+                ),
+            )
+            for position in range(block_count)
+        ]
+        session.add_all(blocks)
+        await session.flush()
+        return Seed(
+            user_id=user.id,
+            study_id=study.id,
+            run_id=run.id,
+            source_id=source.id,
+            block_ids=tuple(block.id for block in blocks),
+        )
+
+
+def _composer_capture(captured: list[dict[str, Any]]) -> FunctionModel:
+    def composer_fn(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        captured.append(json.loads(_current_user_prompt(messages) or "{}"))
+        return ModelResponse(
+            parts=[ToolCallPart(tool_name=info.output_tools[0].name, tool_call_id="done", args=COMPLETION)]
+        )
+
+    return FunctionModel(composer_fn)
+
+
+def _tutor_revising(block_id: UUID) -> FunctionModel:
+    def tutor_fn(messages: list[ModelMessage], _: AgentInfo) -> ModelResponse:
+        if _tool_return_count(messages, "revise_canvas") == 0:
+            return ModelResponse(
+                parts=[
+                    ToolCallPart(
+                        tool_name="revise_canvas",
+                        tool_call_id="revise",
+                        args={
+                            "revision": {
+                                "block_ids": [str(block_id)],
+                                "instruction": "Say this more simply.",
+                            }
+                        },
+                    )
+                ]
+            )
+        return ModelResponse(parts=[TextPart("Rewritten.")])
+
+    return FunctionModel(tutor_fn)
+
+
+async def test_a_revision_derives_its_source_policy_from_its_focus_blocks(
+    db_session: AsyncSession, tmp_path
+) -> None:
+    factory = _factory(db_session)
+    seed = await _seed(factory)
+    services = _services(factory, tmp_path)
+    cited_block_id = seed.block_ids[-1]
+    uncited_block_id = seed.block_ids[0]
+
+    cited: list[dict[str, Any]] = []
+    await tutor_agent.run(
+        "Simplify the cited block.",
+        deps=_deps(seed, services, _composer_capture(cited)),
+        model=_tutor_revising(cited_block_id),
+    )
+
+    uncited: list[dict[str, Any]] = []
+    await tutor_agent.run(
+        "Simplify the uncited block.",
+        deps=_deps(seed, services, _composer_capture(uncited)),
+        model=_tutor_revising(uncited_block_id),
+    )
+
+    assert cited and uncited
+    assert cited[0]["source_policy"] == "grounded", (
+        "a revision of a block that carries source_refs must reach the Composer grounded"
+    )
+    assert {page["source_ref"]["page_number"] for page in cited[0]["grounding"]} == {1, 2}, (
+        "the pages backing the citation must be supplied with the brief"
+    )
+    assert uncited[0]["source_policy"] == "general_knowledge"
+    assert uncited[0]["grounding"] == []
+
+
+async def test_the_composer_can_inspect_the_canvas_it_authors_into(
+    db_session: AsyncSession, tmp_path
+) -> None:
+    factory = _factory(db_session)
+    seed = await _seed(factory, block_count=3)
+    other = await _seed(factory, block_count=2)
+    services = _services(factory, tmp_path)
+    seen_tools: list[set[str]] = []
+    schemas: list[dict[str, Any]] = []
+    neighborhoods: list[CanvasNeighborhood] = []
+
+    def composer_fn(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        seen_tools.append({tool.name for tool in info.function_tools})
+        schemas.extend(
+            tool.parameters_json_schema for tool in info.function_tools if tool.name == "inspect_canvas"
+        )
+        if _tool_return_count(messages, "inspect_canvas") == 0:
+            return ModelResponse(
+                parts=[ToolCallPart(tool_name="inspect_canvas", tool_call_id="look", args={})]
+            )
+        neighborhoods.append(_latest_inspection(messages))
+        return ModelResponse(
+            parts=[ToolCallPart(tool_name=info.output_tools[0].name, tool_call_id="done", args=COMPLETION)]
+        )
+
+    deps = _deps(seed, services, FunctionModel(composer_fn))
+    await tutor_agent.run(
+        "Simplify the middle block.",
+        deps=deps,
+        model=_tutor_revising(seed.block_ids[1]),
+    )
+
+    assert seen_tools and "inspect_canvas" in seen_tools[0], "spec §3 grants the Composer inspect_canvas"
+    assert not schemas[0].get("properties"), "the application scopes the read; the model picks nothing"
+    blocks = neighborhoods[0].blocks
+    assert [block.block_id for block in blocks] == list(seed.block_ids[:2]), (
+        "the neighborhood ends at the composition's landing point"
+    )
+    assert not {block.block_id for block in blocks} & set(other.block_ids), (
+        "the read is scoped to the Composer's own study"
+    )
+
+
+def _latest_inspection(messages: list[ModelMessage]) -> CanvasNeighborhood:
+    for message in reversed(messages):
+        if not isinstance(message, ModelRequest):
+            continue
+        for part in reversed(message.parts):
+            if isinstance(part, ToolReturnPart) and part.tool_name == "inspect_canvas":
+                assert isinstance(part.content, CanvasNeighborhood)
+                return part.content
+    raise AssertionError("inspect_canvas never returned")
+
+
+async def test_a_revision_is_grounded_only_in_the_sources_it_cites(
+    db_session: AsyncSession, tmp_path
+) -> None:
+    factory = _factory(db_session)
+    seed = await _seed(factory)
+    services = _services(factory, tmp_path)
+
+    # A second ready deck the revised block does not cite. The grounding budget truncates on
+    # overflow, so an unrelated deck sharing the pack can crowd out the very page the citation
+    # points at -- which would leave the Composer grounded in name and unable to keep the ref.
+    async with factory() as session:
+        other = Source(
+            user_id=seed.user_id,
+            study_id=seed.study_id,
+            filename="unrelated.pptx",
+            storage_key="unrelated",
+            mime="application/vnd.openxmlformats-officedocument.presentationml.presentation",
+            bytes=1,
+            content_hash="other-hash",
+            status="ready",
+            page_count=2,
+            token_count=20,
+        )
+        session.add(other)
+        await session.flush()
+        session.add_all(
+            [
+                SourcePage(
+                    source_id=other.id,
+                    number=number,
+                    title=f"Unrelated {number}",
+                    text=f"Unrelated page {number} is about mitosis.",
+                    token_count=10,
+                )
+                for number in (1, 2)
+            ]
+        )
+        await session.commit()
+
+    captured: list[dict[str, Any]] = []
+    await tutor_agent.run(
+        "Simplify the cited block.",
+        deps=_deps(seed, services, _composer_capture(captured)),
+        model=_tutor_revising(seed.block_ids[-1]),
+    )
+
+    assert captured
+    grounded_sources = {page["source_ref"]["source_id"] for page in captured[0]["grounding"]}
+    assert grounded_sources == {str(seed.source_id)}, (
+        "a revision must be grounded in the sources its focus blocks cite, and no others"
+    )

@@ -84,9 +84,10 @@ async def compose_canvas(
 ) -> CompositionReport:
     """Delegate one append-only teaching segment.
 
-    Provide a self-contained brief with the audience, objective, grounding, neighborhood, constraints,
-    style contract, and three-to-eight-block envelope. Set placement to append. Returns a
-    receipts-derived report after accepted batches are visible.
+    Provide a self-contained brief with the audience, objective, grounding, constraints, style contract,
+    and three-to-eight-block envelope. Set placement to append; the Composer reads the surrounding canvas
+    itself, so do not narrate it into the brief. Returns a receipts-derived report after accepted batches
+    are visible.
     """
     return await _compose(ctx, brief, placement="append", scope=())
 
@@ -114,6 +115,7 @@ async def revise_canvas(
             message="revise_canvas requires at least one existing block id",
             detail=None,
         )
+    cites_a_source = any(block.source_refs for block in blocks)
     focus_blocks = tuple(
         {
             "block_id": block.id,
@@ -141,7 +143,9 @@ async def revise_canvas(
             "block_count": {"minimum": 1, "maximum": min(3, len(focus_blocks))},
             "plan_item": None,
             "focus_blocks": focus_blocks,
-            "source_policy": "general_knowledge",
+            # A citation may only survive a rewrite if the Composer can read the page behind it:
+            # a grounded policy makes _ground_compose_brief supply those pages (audit C3).
+            "source_policy": "grounded" if cites_a_source else "general_knowledge",
             "grounding": (),
         }
     )
@@ -690,7 +694,14 @@ async def _ground_compose_brief(ctx: RunContext[AppDeps], brief: ComposeBrief) -
     # Models propose the source policy; the application supplies the deck pages (§3 grounding, rule 2).
     if brief.source_policy == "general_knowledge" or not ctx.deps.tool_availability.has_source:
         return brief
-    slices = await ctx.deps.services.sources.grounding_pack(study_id=ctx.deps.study.study_id)
+    # A revision is grounded so the Composer can read the pages behind the citations it is being
+    # asked to carry over, so narrow the pack to those sources: the budget truncates on overflow, and
+    # an unrelated deck crowding out the cited page is the one thing this grounding exists to prevent.
+    cited_sources = tuple({ref.source_id for block in brief.focus_blocks for ref in block.source_refs})
+    slices = await ctx.deps.services.sources.grounding_pack(
+        study_id=ctx.deps.study.study_id,
+        source_ids=cited_sources or None,
+    )
     if not slices:
         return brief
     grounding = tuple(

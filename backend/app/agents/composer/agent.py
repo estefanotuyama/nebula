@@ -3,7 +3,9 @@ from pydantic_ai import Agent, ModelRetry, RunContext, ToolOutput
 from app.agents.composer.prompts import COMPOSER_SYSTEM_PROMPT
 from app.agents.composer.schemas import (
     BlockReceipt,
+    CanvasNeighborhood,
     ComposerCompletion,
+    FocusBlock,
     IllustrationQueueReceipt,
     PatchConflict,
     PatchReceipt,
@@ -16,6 +18,7 @@ from app.canvas.schemas import (
     PatchOperation,
     PatchResult,
     ReplaceOperation,
+    SourceRef,
 )
 from app.core.exceptions import (
     BadRequestError,
@@ -89,6 +92,36 @@ async def apply_canvas_patch(
             detail=exc.detail,
         )
     return _patch_receipt(result)
+
+
+@composer_agent.tool(strict=True)
+async def inspect_canvas(ctx: RunContext[AppDeps]) -> CanvasNeighborhood:
+    """Read the run of canvas blocks ending where this composition lands.
+
+    Takes no arguments: the application scopes the read to this Study and to the blocks under revision,
+    or to the canvas tail for an append. Call it once before authoring, to learn what the canvas already
+    teaches and which section the segment continues. Do not call it to re-read the brief's focus blocks,
+    which already carry their full payloads, and do not call it to discover ids to patch — the brief's
+    canvas scope stays the only scope you may write. Returns the blocks in canvas order with their
+    payloads and source references.
+    """
+    blocks = await ctx.deps.services.canvas_inspector.neighborhood(
+        study_id=ctx.deps.study.study_id,
+        anchor_ids=ctx.deps.composition_scope,
+    )
+    return CanvasNeighborhood(
+        blocks=tuple(
+            FocusBlock(
+                block_id=block.id,
+                type=block.type,
+                revision=block.revision,
+                semantic_label=block.semantic_label,
+                payload=block.payload,
+                source_refs=tuple(SourceRef.model_validate(ref) for ref in block.source_refs or ()),
+            )
+            for block in blocks
+        )
+    )
 
 
 @composer_agent.tool(strict=True, sequential=True)

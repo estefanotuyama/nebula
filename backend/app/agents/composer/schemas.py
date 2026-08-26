@@ -34,6 +34,11 @@ class FocusBlock(Schema):
     source_refs: tuple[SourceRef, ...]
 
 
+class CanvasNeighborhood(Schema):
+    kind: Literal["canvas_neighborhood"] = "canvas_neighborhood"
+    blocks: tuple[FocusBlock, ...]
+
+
 class GroundingPage(Schema):
     source_ref: SourceRef
     title: NonEmptyText | None
@@ -53,7 +58,13 @@ class BlockCountEnvelope(Schema):
 
 class ComposeBrief(Schema):
     schema_version: Literal[1]
-    mode: Literal["compose", "revise"] = "compose"
+    mode: Literal["compose", "revise"] = Field(
+        default="compose",
+        description=(
+            "compose authors a new segment under a three-to-eight block envelope; "
+            "revise rewrites the brief's focus blocks in place and appends nothing."
+        ),
+    )
     objective: NonEmptyText
     depth: Literal["quick", "standard", "deep"]
     audience: AudienceFrame

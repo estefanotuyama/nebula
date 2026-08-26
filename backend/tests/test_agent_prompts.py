@@ -1,5 +1,6 @@
 import contextlib
 import hashlib
+import json
 from typing import Any, cast
 
 from pydantic_ai.models.function import AgentInfo, FunctionModel
@@ -50,7 +51,7 @@ def test_tutor_prompt_snapshot_and_structure() -> None:
 
 def test_composer_prompt_snapshot_and_structure() -> None:
     assert _digest(COMPOSER_SYSTEM_PROMPT) == (
-        "bf8a9bc27988fce222d0d77a646c50211462ddc68f26984e8488817e1f473c1a"
+        "2a298ce7744102bc19523eff1a3c863db3b2652014a5c33d459bead373ea86fc"
     )
     _assert_prompt_contract(COMPOSER_SYSTEM_PROMPT, token_budget=8_000)
 
@@ -94,6 +95,27 @@ def test_compactor_prompt_snapshot_and_structure() -> None:
     # Model-assisted infrastructure (§3): no tool surface, no product identity.
     assert "<tools>" not in COMPACTOR_SYSTEM_PROMPT
     assert "Nebula" not in COMPACTOR_SYSTEM_PROMPT
+
+
+def test_composer_definition_of_done_covers_both_brief_modes() -> None:
+    success = COMPOSER_SYSTEM_PROMPT.split("<success>")[1].split("</success>")[0]
+    # The revise brief caps the envelope at 1-3 and apply_canvas_patch rejects appending (C2).
+    assert "revise" in success
+    assert "mode" in success
+    assert "three-to-eight" in success
+
+
+def test_compose_brief_tells_the_model_what_its_mode_means() -> None:
+    tutor_deps = cast(AppDeps, cast(Any, AppDeps).__new__(AppDeps))
+    object.__setattr__(tutor_deps, "tool_availability", ToolAvailability(has_topic=True, has_source=True))
+    compose = next(
+        tool for tool in _provider_tool_defs(tutor_agent, tutor_deps) if tool.name == "compose_canvas"
+    )
+
+    schema = json.dumps(compose.parameters_json_schema)
+    assert "revise rewrites the brief's focus blocks in place" in schema
+    # The docstring must stop promising a brief field that does not exist (C4).
+    assert "neighborhood" not in (compose.description or "")
 
 
 def test_doctrine_projections_preserve_their_tagged_rules() -> None:

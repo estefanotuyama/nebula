@@ -34,6 +34,8 @@ from app.studies.models import Study
 QUICK_BLOCK_TYPES = frozenset({"text", "callout", "formula", "code", "table", "quiz", "key_points"})
 QUICK_BLOCK_LIMIT = 2
 SEMANTIC_LABEL_LENGTH = 80
+# Matches the spec §3 inspect_canvas ceiling and the digest's individually described tail.
+NEIGHBORHOOD_BLOCK_LIMIT = 10
 
 
 class CanvasInspectorService:
@@ -61,6 +63,25 @@ class CanvasInspectorService:
                 detail={"block_ids": [str(block_id) for block_id in missing_ids]},
             )
         return blocks
+
+    async def neighborhood(self, *, study_id: UUID, anchor_ids: tuple[UUID, ...]) -> tuple[CanvasBlock, ...]:
+        """Read the run of blocks ending at the anchors, or at the canvas tail when there are none."""
+        landing = select(func.max(CanvasBlock.position)).where(CanvasBlock.study_id == study_id)
+        if anchor_ids:
+            landing = landing.where(CanvasBlock.id.in_(anchor_ids))
+        async with self._session_factory() as session:
+            blocks = (
+                await session.scalars(
+                    select(CanvasBlock)
+                    .where(
+                        CanvasBlock.study_id == study_id,
+                        CanvasBlock.position <= landing.scalar_subquery(),
+                    )
+                    .order_by(CanvasBlock.position.desc())
+                    .limit(NEIGHBORHOOD_BLOCK_LIMIT)
+                )
+            ).all()
+        return tuple(reversed(blocks))
 
 
 async def apply_patch(

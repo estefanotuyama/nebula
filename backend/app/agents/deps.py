@@ -153,6 +153,10 @@ class CanvasPatchService(Protocol):
 class CanvasInspectionService(Protocol):
     async def inspect(self, *, study_id: UUID, block_ids: tuple[UUID, ...]) -> tuple[CanvasBlock, ...]: ...
 
+    async def neighborhood(
+        self, *, study_id: UUID, anchor_ids: tuple[UUID, ...]
+    ) -> tuple[CanvasBlock, ...]: ...
+
 
 class IllustrationQueueService(Protocol):
     async def queue_illustration(
