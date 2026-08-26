@@ -67,8 +67,8 @@ export function FlowBlock({ block }: FlowBlockProps) {
         // The rule's one exception (blocks/containers.ts): this frame is filled from bg-elev, at the
         // canvas's own step, so there is no elevation to read and the hairline is its only boundary.
         <div
-          className="w-full overflow-hidden rounded-lg border border-edge bg-bg-elev"
-          style={{ height: `${plan.frameHeight}px` }}
+          className="max-w-full overflow-hidden rounded-lg border border-edge bg-bg-elev"
+          style={{ height: `${plan.frameHeight}px`, width: `${plan.frameWidth}px` }}
         >
           <ReactFlowProvider>
             <ReactFlow

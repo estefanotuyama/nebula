@@ -105,14 +105,35 @@ test("lays a fan-out left-to-right, where top-down is the tighter fit", () => {
   });
 });
 
-test("derives the frame height from the graph rather than a constant", () => {
+test("derives the frame size from the graph rather than a constant", () => {
   const short = planFlow(chain(3).nodes, chain(3).edges, "process", PANE_WIDTH);
   const tall = planFlow(chain(6).nodes, chain(6).edges, "process", PANE_WIDTH);
 
-  // One rank of nodes plus the fit padding and the frame border, against a six-rank column at the
-  // height cap.
-  expect(short).toMatchObject({ frameHeight: 86 });
-  expect(tall).toMatchObject({ frameHeight: 640 });
+  // One rank of nodes plus the fit padding, against a six-rank column at the height cap whose
+  // width is the node, not the pane.
+  expect(short).toMatchObject({ frameHeight: 86, frameWidth: 690 });
+  expect(tall).toMatchObject({ frameHeight: 640, frameWidth: 203 });
+});
+
+// The six-node catalog chain is a 176px-wide column. The frame used to report only a height, and
+// the renderer stretched it with w-full, so the pane's leftover width (~82% at both review
+// viewports) painted as an empty dot grid around a picture that did not need it.
+test("sizes the frame to the drawing rather than stretching it across the pane", () => {
+  const tall = planFlow(chain(6).nodes, chain(6).edges, "process", PANE_WIDTH);
+  if (tall.kind !== "graph") {
+    throw new Error("expected a drawable graph");
+  }
+  expect(tall.frameWidth).toBeLessThan(PANE_WIDTH / 2);
+
+  const short = planFlow(chain(3).nodes, chain(3).edges, "process", PANE_WIDTH);
+  if (short.kind !== "graph") {
+    throw new Error("expected a drawable graph");
+  }
+
+  const { container } = render(<FlowBlock block={flowBlock()} />);
+  const frame = container.querySelector(".react-flow")?.parentElement;
+  expect(frame).not.toHaveClass("w-full");
+  expect(frame?.style.width).toBe(`${short.frameWidth}px`);
 });
 
 test("hands each node the direction, so its handles face the way the graph flows", () => {
@@ -126,11 +147,12 @@ test("hands each node the direction, so its handles face the way the graph flows
   expect(plan.nodes.every((node) => node.data.direction === "TB")).toBe(true);
 });
 
-test("renders the frame at the height the layout asked for", () => {
+test("renders the frame at the size the layout asked for", () => {
   const { container } = render(<FlowBlock block={flowBlock()} />);
 
   const frame = container.querySelector(".react-flow")?.parentElement;
   expect(frame?.style.height).toBe("86px");
+  expect(frame?.style.width).toBe("690px");
 });
 
 test("keeps flow nodes and edges out of the keyboard tab order", () => {

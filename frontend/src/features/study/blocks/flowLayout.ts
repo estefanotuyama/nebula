@@ -15,6 +15,7 @@ export type FlowGraphPlan = {
   direction: "LR" | "TB";
   edges: Edge[];
   frameHeight: number;
+  frameWidth: number;
   kind: "graph";
   nodes: Node<FlowNodeData>[];
   scale: number;
@@ -41,11 +42,14 @@ export const NODE_RENDER_WIDTH = NODE_WIDTH;
 const MAX_FRAME_HEIGHT = 640;
 
 /**
- * Decide how a flow renders, or that it cannot: direction, frame height, and fitted scale.
+ * Decide how a flow renders, or that it cannot: direction, frame size, and fitted scale.
  *
  * Appendix A2 says a diagram must earn its render. This enforces that in the renderer rather than
  * hoping the Composer judges well -- a graph that cannot reach LEGIBLE_SCALE in the space available
  * degrades to the structured summary instead of shrinking into illegibility.
+ *
+ * The frame is the drawing plus padding, not the pane. Reporting only a height left the renderer
+ * to stretch the box with w-full, which painted the leftover width as an empty dot grid.
  */
 export function planFlow(
   blockNodes: Record<string, unknown>[],
@@ -76,6 +80,10 @@ export function planFlow(
     frameHeight: Math.min(
       Math.round(best.layout.height * best.scale) + FRAME_PADDING,
       MAX_FRAME_HEIGHT,
+    ),
+    frameWidth: Math.min(
+      Math.round(best.layout.width * best.scale) + FRAME_PADDING,
+      paneWidth,
     ),
     kind: "graph",
     nodes: best.layout.nodes,

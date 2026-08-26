@@ -17,7 +17,7 @@ export function ImageBlock({ block }: ImageBlockProps) {
     <figure className={`${BLOCK_CARD_BLEED} overflow-hidden`}>
       <img
         alt={altText}
-        className="max-h-[32rem] w-full object-contain"
+        className="max-h-[32rem] max-w-full object-contain"
         src={url}
       />
       <figcaption className="px-4 py-3 text-sm leading-relaxed text-fg-secondary">
