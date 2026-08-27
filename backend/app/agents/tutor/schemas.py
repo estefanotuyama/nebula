@@ -84,6 +84,13 @@ class MarkCoverageArgs(TutorSchema):
 class ReviseCanvasArgs(TutorSchema):
     block_ids: tuple[UUID, ...]
     instruction: NonEmptyText
+    source_policy: Literal["general_knowledge", "grounded", "strict_sources"] = Field(
+        description=(
+            "Whether the learner's sources reach this rewrite: general_knowledge sends no pages, "
+            "grounded sends them and allows supplemental general knowledge, strict_sources sends "
+            "them and forbids anything they do not support."
+        )
+    )
 
     @model_validator(mode="after")
     def cap_block_ids(self) -> "ReviseCanvasArgs":

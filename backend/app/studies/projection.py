@@ -49,10 +49,11 @@ LATEST_CANVAS_BLOCK_COUNT = 12
 RECENT_RUN_LIMIT = 24
 RECENT_TURN_TOKEN_BUDGET = 6_000
 # Measured against the real surface, not assumed: tests/test_agent_prompts.py probes tutor_agent with
-# a FunctionModel and estimates every tool's name, description and schema. All fourteen come to ~5 045
-# and the smallest reachable set -- no Topic, no Source -- to ~4 440, so 3 000 sat under the floor and
-# this reserve understated every projection by more than half its own value.
-ACTIVE_TOOL_SCHEMA_TOKEN_RESERVE = 5_200
+# a FunctionModel and estimates every tool's name, description and schema. All fourteen come to ~5 273
+# once revise_canvas carries source_policy, and the smallest reachable set -- no Topic, no Source --
+# still sits well under this, so 5 200 would understate every projection by the field that lets a
+# rewrite honor strict_sources.
+ACTIVE_TOOL_SCHEMA_TOKEN_RESERVE = 5_400
 PROJECTION_TOKEN_BUDGET = 20_000
 _TERMINAL_RUN_STATUSES = ("completed", "cancelled", "failed")
 

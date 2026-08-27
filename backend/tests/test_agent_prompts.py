@@ -52,7 +52,7 @@ COMPACTOR_SECTIONS = tuple(section for section in REQUIRED_SECTIONS if section !
 
 def test_tutor_prompt_snapshot_and_structure() -> None:
     assert _digest(TUTOR_SYSTEM_PROMPT) == (
-        "92d910435d1cbf99b72401ca93895b3d869a8db82ca8c899707aae134403dc27"
+        "556373458c87fe8f3198ba7e5e008450a070bd9958820b0ac63e55df71eab988"
     )
     # Raised from 2 000 by decisions 1-2 and the thread-summary evidence line, which bought the
     # snapshot's three behavioral fields their first owner (C1), then to 2 250 by the <tools>
@@ -270,12 +270,26 @@ def test_the_brief_tells_the_model_what_its_evidence_and_shape_fields_mean() -> 
 
 def test_the_tutor_prompt_says_who_chooses_whether_the_deck_reaches_the_lesson() -> None:
     tools = TUTOR_SYSTEM_PROMPT.split("<tools>")[1].split("</tools>")[0]
+    policy = next(sentence for sentence in tools.replace("\n", " ").split(".") if "source_policy" in sentence)
 
     assert "source_policy" in tools
     assert all(value in tools for value in ("grounded", "strict_sources", "general_knowledge"))
+    assert "revise_canvas" in policy, (
+        "naming only the brief leaves the rewrite path as the application-inferred policy it used to be"
+    )
     assert "pages already reach the Composer" not in TUTOR_SYSTEM_PROMPT, (
         "the pages reach the Composer only under a policy the Tutor picks; stating it as a fact is false"
     )
+
+
+def test_revise_canvas_offers_the_tutor_the_same_source_policies_as_a_composition() -> None:
+    """The only in-place edit used to omit source_policy and infer grounded from citations."""
+    schema = json.dumps(_tutor_tool("revise_canvas").parameters_json_schema)
+    description = _tutor_tool("revise_canvas").description or ""
+
+    assert "source_policy" in schema
+    assert "strict_sources" in schema
+    assert "source_policy" in description
 
 
 def test_no_prompt_advertises_an_insert_no_agent_can_reach() -> None:
@@ -333,7 +347,7 @@ def test_the_composer_is_told_what_the_briefs_shape_and_policy_fields_mean() -> 
 
     for field in ("depth", "block_count", "constraints", "style_contract", "plan_item"):
         assert field in rules, f"{field} arrives as raw JSON with nothing saying it binds"
-    assert "general_knowledge" in rules, "revise_canvas auto-selects general_knowledge and no rule named it"
+    assert "general_knowledge" in rules, "a rewrite may arrive under general_knowledge and no rule named it"
 
 
 def test_a_strict_brief_is_not_told_to_teach_outside_the_deck() -> None:
