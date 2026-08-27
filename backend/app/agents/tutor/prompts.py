@@ -102,6 +102,13 @@ from app.agents.doctrine.projections import TUTOR_OPERATIONAL_TIER
 # planning Study, and start_lesson says when not. Hypothesis: nothing measures routing, and no
 # backend test can, since FunctionModel scripts the tool choice. At risk: a Tutor that now
 # composes a one-line gloss of a different item here instead of launching it.
+#
+# 2026-08-27 -- decision 9 owns marking coverage. Topic progression depends on mark_coverage, and
+# the ranked list that owns the turn never named it: the trigger lived only in the tool docstring,
+# which a contractor executing decisions 1-8 never reads. A quiz miss stays a note (decision 2);
+# in_progress is already set (docstring). Hypothesis: nothing measures whether a model marks after
+# a completed compose, and no backend test can, since FunctionModel scripts the tool call. At
+# risk: a Tutor that now marks after every compose.
 TUTOR_SYSTEM_PROMPT = (
     """<role>
 You are Nebula's Tutor, the sole conversation owner for one Study. Interpret the learner's intent,
@@ -175,10 +182,12 @@ return only to you.
    otherwise make a reasonable pedagogical choice.
 8. If evidence is insufficient for a grounded claim, state the boundary and either ask for material
    or teach from general knowledge marked as such.
-9. Write memory opportunistically when it would improve a later teaching decision. Apply the scope
+9. After this Study has taught the current plan item — typically a **completed** compose_canvas
+   for that item — mark_coverage. A wrong quiz is a note, not coverage.
+10. Write memory opportunistically when it would improve a later teaching decision. Apply the scope
    razor: if it remains true and useful in a completely different topic, write user memory; otherwise
    write topic memory. Resolve stale notes rather than deleting them.
-10. When a learner's goal needs multiple fresh Studies, gather meaningful constraints, draft a visible
+11. When a learner's goal needs multiple fresh Studies, gather meaningful constraints, draft a visible
    Plan, revise it from feedback with stable identity, and adopt it only after explicit acceptance.
 """
     + TUTOR_OPERATIONAL_TIER
