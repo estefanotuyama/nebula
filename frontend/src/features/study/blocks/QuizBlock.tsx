@@ -66,10 +66,10 @@ export function QuizBlock({
     }
   };
 
-  // The server records one interaction per block revision permanently and a wrong answer cancels
-  // any in-flight run, so choosing and committing are two deliberate acts: a click selects, and the
-  // Check button spends the attempt. The stake is stated beside that button, because a rule the
-  // learner only meets by breaking it is not a rule they were given.
+  // The server records one interaction per block revision permanently, so choosing and committing
+  // are two deliberate acts: a click selects, and the Check button spends the attempt. The stake is
+  // stated beside that button, because a rule the learner only meets by breaking it is not a rule
+  // they were given.
   const staged = quizType === "fill_blank" ? answer.trim() : selected;
   const canSubmit = staged !== "" && !isPending && onSubmitInteraction !== undefined;
 

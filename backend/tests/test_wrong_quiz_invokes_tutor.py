@@ -1,15 +1,4 @@
-"""
-Regression test: wrong closed-quiz answer invokes the tutor and persists assistant message.
-
-This test verifies that when a wrong answer is submitted via POST /studies/{id}/interactions
-(kind=quiz_answer, correct=false), the system:
-1. Creates a Run(trigger=interaction) with start_run_id set
-2. Executes the run through the fake executor
-3. Invokes the fake tutor model
-4. Persists an assistant message in the database
-
-This is a regression test ensuring the interaction -> run -> model -> message path works end-to-end.
-"""
+"""A wrong closed-quiz answer queues a signal; the next learner turn still reaches the tutor."""
 
 import json
 from datetime import UTC, datetime
@@ -36,7 +25,7 @@ from app.runs.executor import FakeRunExecutor, PydanticRunExecutor
 from app.runs.lifecycle import RunLifecycle
 from app.runs.live_chat import LiveChatHub
 from app.runs.models import Run
-from app.runs.schemas import QuizAnswerCommand, QuizAnswerPayload
+from app.runs.schemas import QuizAnswerCommand, QuizAnswerPayload, SendMessageCommand
 from app.runs.tasks import RunControl
 from app.studies.models import Study, StudyMessage
 
@@ -88,19 +77,9 @@ async def seed_study_with_quiz(
     return user_id, study_id, quiz_id
 
 
-async def test_wrong_closed_quiz_answer_invokes_tutor_and_persists_message(
+async def test_wrong_closed_quiz_does_not_append_until_the_learner_asks(
     db_session: AsyncSession,
 ) -> None:
-    """
-    Regression: wrong quiz answer via interactions endpoint invokes tutor and creates message.
-
-    Verifies the full path:
-    1. POST /studies/{id}/interactions with kind=quiz_answer, wrong answer
-    2. Creates Run(trigger=interaction) with immediate start
-    3. Executes through FakeRunExecutor
-    4. Tutor model is invoked
-    5. Assistant message persists to database
-    """
     user_id, study_id, quiz_id = await seed_study_with_quiz(db_session)
     factory = session_factory(db_session)
 
@@ -122,58 +101,82 @@ async def test_wrong_closed_quiz_answer_invokes_tutor_and_persists_message(
         ),
     )
 
-    assert submitted.start_run_id is not None, "wrong answer starts immediate run"
-    assert submitted.receipt.state["correct"] is False, "answer was graded as incorrect"
-
-    await lifecycle.execute_run(submitted.start_run_id, RunControl(), FakeRunExecutor())
+    assert submitted.start_run_id is None, "a miss must not start a compose pass of its own"
+    assert submitted.receipt.state["correct"] is False
 
     async with factory() as session:
-        messages = await session.scalars(
-            select(StudyMessage).where(StudyMessage.study_id == study_id).order_by(StudyMessage.seq)
+        messages = list(await session.scalars(select(StudyMessage).where(StudyMessage.study_id == study_id)))
+        types = list(
+            await session.scalars(
+                select(CanvasBlock.type)
+                .where(CanvasBlock.study_id == study_id)
+                .order_by(CanvasBlock.position)
+            )
         )
-        message_list = list(messages)
+    assert messages == []
+    assert types == ["quiz"]
 
-    assistant_messages = [m for m in message_list if m.role == "assistant"]
-    assert len(assistant_messages) > 0, (
-        "tutor must speak after wrong quiz answer: "
-        "FakeRunExecutor should invoke fake tutor model and persist assistant message"
+    turn = await lifecycle.send_message(
+        user_id=user_id,
+        study_id=study_id,
+        command=SendMessageCommand(content="Why was that wrong?", client_message_id=uuid4()),
     )
-    assert assistant_messages[0].run_id == submitted.start_run_id, (
-        "assistant message should be from the interaction-triggered run"
-    )
+    await lifecycle.execute_run(turn.receipt.run_id, RunControl(), FakeRunExecutor())
+
+    async with factory() as session:
+        assistant_messages = list(
+            await session.scalars(
+                select(StudyMessage).where(
+                    StudyMessage.study_id == study_id,
+                    StudyMessage.role == "assistant",
+                )
+            )
+        )
+        types = list(
+            await session.scalars(
+                select(CanvasBlock.type)
+                .where(CanvasBlock.study_id == study_id)
+                .order_by(CanvasBlock.position)
+            )
+        )
+    assert assistant_messages, "the tutor may still respond once the learner asks"
+    assert assistant_messages[0].run_id == turn.receipt.run_id
+    assert types[0] == "quiz"
+    assert "heading" in types
 
 
-async def test_empty_study_interaction_turn_still_calls_the_model(
+async def test_empty_study_next_turn_still_calls_the_model_with_the_miss(
     db_session: AsyncSession,
 ) -> None:
     user_id, study_id, quiz_id = await seed_study_with_quiz(db_session)
     factory = session_factory(db_session)
     lifecycle = _lifecycle(factory)
-    run_id = await _submit_wrong_quiz(lifecycle, user_id=user_id, study_id=study_id, quiz_id=quiz_id)
+    run_id = await _ask_after_wrong_quiz(lifecycle, user_id=user_id, study_id=study_id, quiz_id=quiz_id)
     context = await lifecycle._execution_context(run_id)
     assert context is not None
-    assert context.projection.user_prompt is None
-    assert isinstance(context.projection.message_history[-1], ModelRequest)
+    assert context.projection.user_prompt == "Why was that wrong?"
 
     captured = await _execute_scripted_tutor(lifecycle, run_id)
-    _assert_new_model_call_sees_the_miss(captured, prior_user_text=None)
+    _assert_new_model_call_sees_the_miss(captured, expected_user_texts=("Why was that wrong?",))
 
 
-async def test_interaction_turn_after_a_model_response_calls_the_model(
+async def test_next_turn_after_a_model_response_calls_the_model_with_the_miss(
     db_session: AsyncSession,
 ) -> None:
     user_id, study_id, quiz_id = await seed_study_with_quiz(db_session)
     await seed_prior_completed_turn(db_session, study_id=study_id)
     factory = session_factory(db_session)
     lifecycle = _lifecycle(factory)
-    run_id = await _submit_wrong_quiz(lifecycle, user_id=user_id, study_id=study_id, quiz_id=quiz_id)
+    run_id = await _ask_after_wrong_quiz(lifecycle, user_id=user_id, study_id=study_id, quiz_id=quiz_id)
     context = await lifecycle._execution_context(run_id)
     assert context is not None
-    assert context.projection.user_prompt is None
-    assert isinstance(context.projection.message_history[-1], ModelResponse)
+    assert context.projection.user_prompt == "Why was that wrong?"
 
     captured = await _execute_scripted_tutor(lifecycle, run_id)
-    _assert_new_model_call_sees_the_miss(captured, prior_user_text="Teach me locks")
+    _assert_new_model_call_sees_the_miss(
+        captured,
+        expected_user_texts=("Teach me locks", "Why was that wrong?"),
+    )
 
 
 def _lifecycle(factory: async_sessionmaker[AsyncSession]) -> RunLifecycle:
@@ -184,7 +187,7 @@ def _lifecycle(factory: async_sessionmaker[AsyncSession]) -> RunLifecycle:
     )
 
 
-async def _submit_wrong_quiz(
+async def _ask_after_wrong_quiz(
     lifecycle: RunLifecycle,
     *,
     user_id: UUID,
@@ -202,8 +205,13 @@ async def _submit_wrong_quiz(
             payload=QuizAnswerPayload(answer="Semaphore"),
         ),
     )
-    assert submitted.start_run_id is not None, "wrong answer starts immediate run"
-    return submitted.start_run_id
+    assert submitted.start_run_id is None, "a miss must not start a compose pass of its own"
+    turn = await lifecycle.send_message(
+        user_id=user_id,
+        study_id=study_id,
+        command=SendMessageCommand(content="Why was that wrong?", client_message_id=uuid4()),
+    )
+    return turn.receipt.run_id
 
 
 async def seed_prior_completed_turn(session: AsyncSession, *, study_id: UUID) -> None:
@@ -262,9 +270,9 @@ async def _execute_scripted_tutor(lifecycle: RunLifecycle, run_id: UUID) -> list
 def _assert_new_model_call_sees_the_miss(
     captured: list[list[ModelMessage]],
     *,
-    prior_user_text: str | None,
+    expected_user_texts: tuple[str, ...],
 ) -> None:
-    assert captured, "the repair turn must make a new model call"
+    assert captured, "the follow-up turn must make a new model call"
     messages = captured[0]
     signals = _study_snapshot(messages)["interaction_signals"]
     assert isinstance(signals, list) and signals, "the attempt owner must reach the model"
@@ -279,10 +287,10 @@ def _assert_new_model_call_sees_the_miss(
     assert state["correct_answer"] == "Mutex"
     assert state["explanation"] == "A mutex has one owner at a time."
     user_texts = _user_prompt_texts(messages)
-    if prior_user_text is not None:
-        assert prior_user_text in user_texts
-        user_texts = [text for text in user_texts if text != prior_user_text]
-    assert all(not text.strip() for text in user_texts), "do not fake a learner sentence"
+    for expected in expected_user_texts:
+        assert expected in user_texts
+    leftover = [text for text in user_texts if text not in expected_user_texts]
+    assert all(not text.strip() for text in leftover), "do not fake a learner sentence"
 
 
 def _study_snapshot(messages: list[ModelMessage]) -> dict[str, object]:

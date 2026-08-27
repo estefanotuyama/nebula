@@ -557,7 +557,10 @@ def _interaction_outcome(
         if quiz.correct_answer is None:
             raise RuntimeError("closed quiz is missing a correct answer")
         correct = command.payload.answer.strip().lower() == quiz.correct_answer.strip().lower()
-        return {"answer": command.payload.answer, "correct": correct}, ("queued" if correct else "immediate")
+        # §3's table says a miss is an immediate repair turn. Check already revealed the
+        # answer; composing now appends a chapter with no chrome that the tutor is responding.
+        # The miss stays queued for the next learner-initiated turn.
+        return {"answer": command.payload.answer, "correct": correct}, "queued"
     if block.type != "predict_reveal":
         raise BadRequestError("predict_reveal_flip requires a predict_reveal block")
     PredictRevealBlock.model_validate(payload)

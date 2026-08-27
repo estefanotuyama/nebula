@@ -156,8 +156,8 @@ test("waits for the durable predict-reveal acknowledgement before showing the an
 });
 
 test("a quiz option selects, and only a second deliberate action submits it", async () => {
-  // The server records one interaction per block revision permanently and a wrong answer cancels
-  // any in-flight run, so the first click may not be the one that spends the attempt.
+  // The server records one interaction per block revision permanently, so the first click may not
+  // be the one that spends the attempt.
   let submissions = 0;
   server.use(
     http.post("/studies/study-1/interactions", () => {
