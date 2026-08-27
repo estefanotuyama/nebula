@@ -1,4 +1,4 @@
-import { renderHook } from "@testing-library/react";
+import { act, renderHook } from "@testing-library/react";
 
 import { useFollowLatest } from "./useFollowLatest";
 
@@ -114,4 +114,38 @@ test("a pane that grew below the fold still announces it", () => {
   rerender();
 
   expect(result.current.hasNewBelow).toBe(true);
+});
+
+test("a reader standing at the bottom is followed onto new content", () => {
+  const pane = { scrollHeight: 5881, scrollTop: 5029, clientHeight: 852, offsetWidth: 995 };
+  const { rerender } = openPane(pane);
+
+  pane.scrollHeight = 6487;
+  rerender();
+
+  expect(pane.scrollTop).toBe(6487);
+});
+
+test("a new hold token does not follow the next growth from the bottom", () => {
+  const pane = { scrollHeight: 5881, scrollTop: 5029, clientHeight: 852, offsetWidth: 995 };
+  const ref = { current: stubPane(pane) };
+  const { result, rerender } = renderHook(
+    ({ token }: { token: string }) => useFollowLatest(ref, false, token),
+    { initialProps: { token: "" } },
+  );
+
+  rerender({ token: "event-quiz-1" });
+  pane.scrollHeight = 6487;
+  rerender({ token: "event-quiz-1" });
+
+  expect(pane.scrollTop).toBe(5029);
+  expect(result.current.hasNewBelow).toBe(true);
+
+  act(() => {
+    result.current.jumpToLatest();
+  });
+  pane.scrollHeight = 7200;
+  rerender({ token: "event-quiz-1" });
+
+  expect(pane.scrollTop).toBe(7200);
 });

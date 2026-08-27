@@ -8,7 +8,7 @@ import type { StudyStreamState } from "@/lib/stream/state";
 
 import { StudyShell } from "./StudyShell";
 import { StudyContext, type StudyContextValue } from "./studyContext";
-import type { CanvasBlock, SourceStatusView, TopicStripView } from "./types";
+import type { CanvasBlock, InteractionProjection, SourceStatusView, TopicStripView } from "./types";
 
 function textBlock(): CanvasBlock {
   return {
@@ -98,6 +98,41 @@ function analogyBlock(): CanvasBlock {
   };
 }
 
+function quizBlock(): CanvasBlock {
+  return {
+    id: "quiz-1",
+    position: 0,
+    type: "quiz",
+    revision: 1,
+    status: "active",
+    semantic_label: "Quiz",
+    payload: {
+      question: "Which lock has one owner?",
+      quiz_type: "multiple_choice",
+      options: ["Mutex", "Semaphore"],
+      explanation: "A mutex has one owner at a time.",
+    },
+    source_refs: [],
+    degraded_from: null,
+  };
+}
+
+function missedQuiz(blockId: string): InteractionProjection {
+  return {
+    event_id: "event-quiz-1",
+    block_id: blockId,
+    block_revision: 1,
+    kind: "quiz_answer",
+    state: {
+      answered: true,
+      answer: "Semaphore",
+      correct: false,
+      revealed: true,
+      correct_answer: "Mutex",
+    },
+  };
+}
+
 function shell(state: StudyStreamState, overrides: Partial<StudyContextValue> = {}) {
   const value: StudyContextValue = {
     state,
@@ -152,6 +187,15 @@ function canvasScroller(): HTMLElement {
     throw new Error("canvas scroll pane missing");
   }
   return pane;
+}
+
+function stubBlockInView(pane: HTMLElement, blockId: string): void {
+  const node = pane.querySelector(`[data-block-id="${CSS.escape(blockId)}"]`);
+  if (!(node instanceof HTMLElement)) {
+    throw new Error(`block ${blockId} missing`);
+  }
+  pane.getBoundingClientRect = () => new DOMRect(0, 0, 800, 852);
+  node.getBoundingClientRect = () => new DOMRect(0, 400, 800, 300);
 }
 
 test("renders the split layout with the chat rail left of the canvas", () => {
@@ -663,6 +707,33 @@ test("the canvas opens at the top of the lesson and then follows from its own bo
 
   expect(canvas.top).toBe(5635);
   expect(screen.queryByRole("button", { name: "Jump to latest" })).not.toBeInTheDocument();
+});
+
+// Missing a closed quiz is supposed to invoke the tutor. The harm is scroll: the learner is at the
+// bottom, the verdict paints in place, compose appends, follow pins to the new bottom, and the
+// graded quiz leaves the viewport with no Jump to latest (follow succeeded). UX.md §7.4: the
+// answered quiz keeps the answer and explanation on screen. Same geometry as the test above.
+test("a graded quiz at the bottom stays on screen when the tutor appends", () => {
+  const quiz = quizBlock();
+  const interaction = missedQuiz(quiz.id);
+  const { rerender } = render(shell(streamState([quiz])));
+  const canvas = stubScroller(canvasScroller(), 852, 5881);
+  rerender(shell(streamState([quiz])));
+
+  canvas.top = 5029;
+  stubBlockInView(canvasScroller(), quiz.id);
+  rerender(shell(streamState([quiz], { interactions: [interaction] })));
+  expect(canvas.top).toBe(5029);
+  expect(screen.getByText("Not quite")).toBeInTheDocument();
+  expect(screen.getByText("A mutex has one owner at a time.")).toBeInTheDocument();
+
+  canvas.height = 6487;
+  rerender(
+    shell(streamState([quiz, groundedBlock()], { interactions: [interaction] })),
+  );
+
+  expect(canvas.top).toBe(5029);
+  expect(screen.getByRole("button", { name: "Jump to latest" })).toBeInTheDocument();
 });
 
 // The composer already accepts a focus signal, wired to the sidebar's "New study" and to nothing

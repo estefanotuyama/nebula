@@ -62,6 +62,10 @@ export type FollowLatest = {
   jumpToLatest: () => void;
 };
 
+export function isAtBottom(pane: HTMLElement): boolean {
+  return pane.scrollHeight - pane.scrollTop - pane.clientHeight <= BOTTOM_SLACK_PX;
+}
+
 /**
  * Watch a scrolling pane for content that lands below its fold.
  *
@@ -73,6 +77,10 @@ export type FollowLatest = {
  * `openAtBottom` is the whole difference between the two: the rail is a transcript, so it opens on
  * its latest turn; the canvas is a document, so it opens at the beginning.
  *
+ * `holdToken` is the canvas's exception: a new value means the learner just established a reading
+ * position (an in-view quiz answer) even at the bottom, so the next append is announced rather than
+ * followed. The rail never passes one.
+ *
  * Nobody who scrolled up is ever moved. The decision is made from the height the pane had *before*
  * this render, which against an unchanged `scrollTop` says exactly where the learner was standing
  * when the content arrived.
@@ -80,12 +88,15 @@ export type FollowLatest = {
 export function useFollowLatest(
   ref: RefObject<HTMLElement | null>,
   openAtBottom: boolean,
+  holdToken = "",
 ): FollowLatest {
   const [hasNewBelow, setHasNewBelow] = useState(false);
   const measuredHeight = useRef(0);
   const measuredWidth = useRef(0);
   const foldNode = useRef<HTMLElement | null>(null);
   const foldTop = useRef(0);
+  const prevHoldToken = useRef(holdToken);
+  const holdFollow = useRef(false);
 
   const jumpToLatest = useCallback(() => {
     const element = ref.current;
@@ -126,6 +137,8 @@ export function useFollowLatest(
     const width = element.offsetWidth;
     const reflowed = width !== measuredWidth.current;
     measuredWidth.current = width;
+    const tokenChanged = holdToken !== prevHoldToken.current;
+    prevHoldToken.current = holdToken;
     try {
       // A pane that measured zero was not laid out yet, so its first real measurement is the pane
       // opening rather than growing: a transcript opens on its latest turn, a document at its top,
@@ -139,7 +152,8 @@ export function useFollowLatest(
       if (height <= previous) {
         return;
       }
-      if (previous - element.scrollTop - element.clientHeight <= BOTTOM_SLACK_PX) {
+      const atBottom = previous - element.scrollTop - element.clientHeight <= BOTTOM_SLACK_PX;
+      if (atBottom && !holdFollow.current) {
         element.scrollTop = height;
         return;
       }
@@ -155,17 +169,24 @@ export function useFollowLatest(
       // a callout expanding. The node that sat on the fold moves down by the whole delta iff every
       // new pixel was above it. offsetTop, not getBoundingClientRect: canvas blocks use
       // layout="position", whose FLIP transform runs in a child useLayoutEffect and would still
-      // report the old visual top.
+      // report the old visual top. Do not consume a hold here: the verdict that armed it is this
+      // class of growth, and the append it is holding is still ahead.
       const anchor = foldNode.current;
       if (anchor !== null && element.contains(anchor)) {
         if (layoutY(anchor, element) - foldTop.current >= height - previous) {
           return;
         }
       }
+      if (holdFollow.current) {
+        holdFollow.current = false;
+      }
       if (height - element.clientHeight > BOTTOM_SLACK_PX) {
         setHasNewBelow(true);
       }
     } finally {
+      if (tokenChanged) {
+        holdFollow.current = true;
+      }
       const node = nodeAtFold(element);
       foldNode.current = node;
       foldTop.current = node === null ? 0 : layoutY(node, element);

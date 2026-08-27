@@ -1,17 +1,19 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
+  type RefObject,
 } from "react";
 import { FileQuestion, List, PanelLeft, X } from "lucide-react";
 
 import { useAppShell } from "@/components/appShellContext";
 import { startTopicLesson } from "@/lib/api";
 import { navigate } from "@/lib/navigation";
-import { useFollowLatest } from "@/lib/useFollowLatest";
+import { isAtBottom, useFollowLatest } from "@/lib/useFollowLatest";
 
 import { Canvas } from "./canvas/Canvas";
 import { ChatPanel } from "./ChatPanel";
@@ -140,8 +142,10 @@ export function StudyShell() {
   const resizeCleanupRef = useRef<(() => void) | null>(null);
   // A document opens at its beginning, which is the whole of what the canvas asks the hook for.
   // Following is the hook's own rule and is the same on both panes: from the bottom edge, where the
-  // learner has no reading position to protect, and never from anywhere else.
-  const canvasFollow = useFollowLatest(canvasRef, false);
+  // learner has no reading position to protect, and never from anywhere else — except an in-view
+  // quiz answer, which is a reading position even there (UX.md §7.4).
+  const followHoldToken = useFollowHoldToken(canvasRef, state.interactions);
+  const canvasFollow = useFollowLatest(canvasRef, false, followHoldToken);
   // The composer already took a focus signal, wired to "New study" and to nothing else, so pinning
   // a block put a chip in the composer and left the caret wherever it was.
   const [pinFocusSignal, setPinFocusSignal] = useState<number | undefined>(undefined);
@@ -511,6 +515,43 @@ function CanvasEmptyState({ runActive, conversationStarted, parsingSource }: Can
 
 function isParsing(source: SourceStatusView): boolean {
   return source.status === "uploaded" || source.status === "parsing";
+}
+
+function useFollowHoldToken(
+  paneRef: RefObject<HTMLElement | null>,
+  interactions: readonly { event_id: string; block_id: string }[],
+): string {
+  const [token, setToken] = useState("");
+  // Restore is not a new answer: only interactions that arrive after mount arm a hold.
+  const seenIds = useRef(new Set(interactions.map((item) => item.event_id)));
+
+  useLayoutEffect(() => {
+    const pane = paneRef.current;
+    if (pane === null) {
+      return;
+    }
+    for (const interaction of interactions) {
+      if (seenIds.current.has(interaction.event_id)) {
+        continue;
+      }
+      seenIds.current.add(interaction.event_id);
+      if (blockIntersectsPane(pane, interaction.block_id) && isAtBottom(pane)) {
+        setToken(interaction.event_id);
+      }
+    }
+  }, [interactions, paneRef]);
+
+  return token;
+}
+
+function blockIntersectsPane(pane: HTMLElement, blockId: string): boolean {
+  const node = pane.querySelector(`[data-block-id="${CSS.escape(blockId)}"]`);
+  if (!(node instanceof HTMLElement)) {
+    return false;
+  }
+  const paneBox = pane.getBoundingClientRect();
+  const nodeBox = node.getBoundingClientRect();
+  return nodeBox.bottom > paneBox.top && nodeBox.top < paneBox.bottom;
 }
 
 function readStoredRailWidth(): number {
