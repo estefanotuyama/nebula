@@ -77,7 +77,7 @@ def test_tutor_prompt_snapshot_and_structure() -> None:
 
 def test_composer_prompt_snapshot_and_structure() -> None:
     assert _digest(COMPOSER_SYSTEM_PROMPT) == (
-        "3e36a72d539dbe2f650ce25c3407427053f8b984be3ce5d80267ee2513f46d07"
+        "98050ad2ad8fbdd1881e609b05a95ee396e92132a4f62c0373a0b8cdcda76824"
     )
     _assert_prompt_contract(COMPOSER_SYSTEM_PROMPT, token_budget=8_000)
 
@@ -306,6 +306,34 @@ def test_the_composer_is_told_what_the_briefs_shape_and_policy_fields_mean() -> 
     for field in ("depth", "block_count", "constraints", "style_contract", "plan_item"):
         assert field in rules, f"{field} arrives as raw JSON with nothing saying it binds"
     assert "general_knowledge" in rules, "revise_canvas auto-selects general_knowledge and no rule named it"
+
+
+def test_a_strict_brief_is_not_told_to_teach_outside_the_deck() -> None:
+    """Decision 7 forbids unsupported supplemental under strict_sources. PED-COMPLETE-01 is
+    concatenated after it and, unqualified, tells the Composer to teach a prerequisite the brief
+    does not contain. Recency-sensitive models read that line last, so a learner who asked to stay
+    inside the deck can still get a general-knowledge fill."""
+    decisions = COMPOSER_SYSTEM_PROMPT.split("<decisions>")[1].split("<teaching_doctrine>")[0]
+    doctrine = COMPOSER_SYSTEM_PROMPT.split("<teaching_doctrine>")[1].split("</teaching_doctrine>")[0]
+    complete = " ".join(
+        next(chunk for chunk in doctrine.split("PED-") if chunk.startswith("COMPLETE-01 —")).split()
+    )
+
+    assert "strict_sources" in decisions
+    assert "unsupported supplemental" in decisions
+    assert COMPOSER_SYSTEM_PROMPT.index("unsupported supplemental") < COMPOSER_SYSTEM_PROMPT.index(
+        "PED-COMPLETE-01"
+    )
+    if "teach the smallest prerequisite" not in complete:
+        return
+    after_gap = complete.split("teach the smallest prerequisite", 1)[1]
+    assert "strict_sources" in after_gap, (
+        "the gap-filling line is what recency-sensitive models read last; without naming the "
+        "policy it still tells a strict brief to teach outside the deck"
+    )
+    assert "not a block to author" in after_gap, (
+        "naming the policy without forbidding the ungrounded fill still licenses it"
+    )
 
 
 def test_the_composers_definition_of_done_uses_the_briefs_envelope_not_a_constant() -> None:
