@@ -140,8 +140,8 @@ export function ChatPanel({
   const showActiveTurn =
     activeRunId !== null &&
     !state.messages.some((message) => message.role === "assistant" && message.run_id === activeRunId);
-  // A lesson launched from a topic fills the canvas without anyone speaking, so the rail is empty
-  // in normal use, not only before the first message.
+  // Two empty rails: an unstarted study vs a taught canvas with no transcript. §7.3.
+  const lessonOnCanvas = state.blocks.length > 0;
   const railEmpty =
     state.messages.length === 0 &&
     !showActiveTurn &&
@@ -164,7 +164,11 @@ export function ChatPanel({
           tabIndex={0}
         >
           {!railEmpty ? null : (
-            <p className="text-sm text-fg-muted">Your conversation with the tutor appears here.</p>
+            <p className="text-sm text-fg-muted">
+              {lessonOnCanvas
+                ? "Questions about this lesson appear here."
+                : "Your conversation with the tutor appears here."}
+            </p>
           )}
           {state.messages.map((message) =>
             message.role === "user" ? (
@@ -224,8 +228,9 @@ export function ChatPanel({
         <JumpToLatest onClick={follow.jumpToLatest} show={follow.hasNewBelow} />
       </div>
       <div className="p-3">
+        {/* A taught canvas is already a lesson; autofocus is the unstarted orientation. §7.3. */}
         <Composer
-          autoFocus={state.messages.length === 0}
+          autoFocus={!lessonOnCanvas && state.messages.length === 0}
           busy={isSending}
           chips={chips}
           focusSignal={composerFocusSignal}

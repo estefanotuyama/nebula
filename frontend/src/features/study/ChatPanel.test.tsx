@@ -8,7 +8,25 @@ import { HttpError } from "@/lib/api";
 import type { StudyStreamState } from "@/lib/stream/state";
 
 import { ChatPanel } from "./ChatPanel";
-import type { RunView, StudyMessage } from "./types";
+import type { CanvasBlock, RunView, StudyMessage } from "./types";
+
+function taughtBlock(): CanvasBlock {
+  return {
+    id: "block-1",
+    position: 0,
+    type: "heading",
+    revision: 1,
+    status: "active",
+    semantic_label: "Atomicity",
+    payload: { level: 1, text: "Atomicity" },
+    source_refs: [],
+    degraded_from: null,
+  };
+}
+
+function composer(): HTMLElement {
+  return screen.getByRole("textbox", { name: "Ask a question or continue the lesson" });
+}
 
 function message(role: "user" | "assistant", content: string): StudyMessage {
   return {
@@ -202,17 +220,39 @@ test("shows where a failed run died inside the failure it reports", () => {
   expect(screen.getByText("Failed here")).toBeInTheDocument();
 });
 
-test("the empty rail says what the space is for", () => {
-  // Four of seven seeded studies opened into a void beside a canvas that does have a designed
-  // empty state; the messages list had no fallback at all.
+test("an unstarted study invites a conversation and focuses the composer", () => {
+  // The empty canvas + empty chat is the one case that is still an unstarted conversation.
   render(panel(streamState()));
 
   expect(screen.getByText("Your conversation with the tutor appears here.")).toBeInTheDocument();
+  expect(screen.queryByText("Questions about this lesson appear here.")).not.toBeInTheDocument();
+  expect(composer()).toHaveFocus();
+});
+
+test("a taught canvas with no transcript is not an unstarted conversation", () => {
+  // Seeded Atomicity / B-trees restore this way: full canvas, messages.length === 0. The rail
+  // that says the conversation has not begun, with the caret already in the composer, is the
+  // orientation of a study nobody has taught.
+  render(panel(streamState({ blocks: [taughtBlock()] })));
+
+  expect(screen.getByText("Questions about this lesson appear here.")).toBeInTheDocument();
+  expect(screen.queryByText("Your conversation with the tutor appears here.")).not.toBeInTheDocument();
+  expect(composer()).not.toHaveFocus();
 });
 
 test("the invitation goes away as soon as there is a conversation", () => {
   render(panel(streamState({ messages: [message("user", "Teach me locks")] })));
 
+  expect(screen.queryByText("Your conversation with the tutor appears here.")).not.toBeInTheDocument();
+  expect(screen.queryByText("Questions about this lesson appear here.")).not.toBeInTheDocument();
+});
+
+test("a taught canvas drops its caption once someone has spoken", () => {
+  render(
+    panel(streamState({ blocks: [taughtBlock()], messages: [message("user", "Why atomicity?")] })),
+  );
+
+  expect(screen.queryByText("Questions about this lesson appear here.")).not.toBeInTheDocument();
   expect(screen.queryByText("Your conversation with the tutor appears here.")).not.toBeInTheDocument();
 });
 
