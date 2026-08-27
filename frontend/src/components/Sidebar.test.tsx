@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { http, HttpResponse } from "msw";
 
+import { HomePage } from "@/pages/HomePage";
 import { server } from "@/test/server";
 
 import { AppShell, type AppRoute } from "./AppShell";
@@ -182,7 +183,7 @@ test("the overlay sidebar takes focus, keeps it, and gives it back", async () =>
   expect(drawer).toContainElement(document.activeElement as HTMLElement);
 
   const first = screen.getByRole("button", { name: "Nebula" });
-  const last = screen.getByRole("button", { name: "Delete study Sorting basics" });
+  const last = screen.getByRole("button", { name: /^Sorting basics/ });
   last.focus();
   fireEvent.keyDown(document, { key: "Tab" });
   expect(first).toHaveFocus();
@@ -440,8 +441,9 @@ test("the first tab stop bypasses the library instead of walking it", async () =
   renderShell();
   await screen.findByText("Sorting basics");
 
-  // Every study contributes three stops (open, rename, delete) ahead of the page's own content, so
-  // the walk grows with use. WCAG 2.4.1 asks for a way past a repeated block; there was none.
+  // Every study used to contribute three stops (open, rename, delete) ahead of the page's own
+  // content. The actions left the highway; the walk still grows with use. WCAG 2.4.1 asks for a
+  // way past a repeated block; there was none.
   const focusable = [
     ...document.querySelectorAll('a[href], button, input, [tabindex]:not([tabindex="-1"])'),
   ];
@@ -454,4 +456,63 @@ test("the first tab stop bypasses the library instead of walking it", async () =
   expect(skip.getAttribute("href")).toBe("#page-content");
   expect(target?.tabIndex).toBe(-1);
   expect(target?.textContent).toContain("content");
+});
+
+function sequentialStops(): HTMLElement[] {
+  return [...document.querySelectorAll<HTMLElement>("a[href], button, input, textarea, select, [tabindex]")].filter(
+    (element) => element.tabIndex >= 0 && !element.hasAttribute("disabled"),
+  );
+}
+
+// Skip-to-content is the first stop and only shortens *forward* travel. Home autofocuses the
+// composer, so the hole was reverse: Shift+Tab from the prompt landed on Delete of the last
+// Recents row, and every row was three sequential stops (open, rename, delete).
+test("Shift+Tab from the home composer does not land on a Delete control", async () => {
+  server.use(http.get("/library", () => HttpResponse.json(library)));
+  window.localStorage.removeItem("nebula.sidebar.collapsed");
+  const client = new QueryClient();
+  render(
+    <QueryClientProvider client={client}>
+      <AppShell route={{ name: "home" }}>
+        <HomePage />
+      </AppShell>
+    </QueryClientProvider>,
+  );
+
+  await screen.findByText("Sorting basics");
+  const composer = screen.getByRole("textbox", { name: "Ask a question or name a topic" });
+  composer.focus();
+  expect(composer).toHaveFocus();
+
+  const rename = screen.getByRole("button", { name: "Rename study Sorting basics" });
+  const trash = screen.getByRole("button", { name: "Delete study Sorting basics" });
+  const topicTrash = screen.getByRole("button", { name: "Delete topic Algorithms" });
+  const stops = sequentialStops();
+  const previous = stops[stops.indexOf(composer) - 1];
+  expect(previous).toBeDefined();
+  expect(previous).not.toHaveAccessibleName(/^Delete /);
+  expect(previous).toHaveAccessibleName(/^Sorting basics/);
+  expect(stops).not.toContain(rename);
+  expect(stops).not.toContain(trash);
+  expect(stops).not.toContain(topicTrash);
+});
+
+test("library row actions stay off the tab highway and are reached with arrows", async () => {
+  server.use(http.get("/library", () => HttpResponse.json(library)));
+  renderShell();
+
+  await screen.findByText("Sorting basics");
+  const open = screen.getByRole("button", { name: /^Sorting basics/ });
+  const rename = screen.getByRole("button", { name: "Rename study Sorting basics" });
+  const trash = screen.getByRole("button", { name: "Delete study Sorting basics" });
+
+  open.focus();
+  fireEvent.keyDown(open, { key: "ArrowRight" });
+  expect(rename).toHaveFocus();
+  fireEvent.keyDown(rename, { key: "ArrowRight" });
+  expect(trash).toHaveFocus();
+  fireEvent.keyDown(trash, { key: "ArrowRight" });
+  expect(open).toHaveFocus();
+  fireEvent.keyDown(open, { key: "ArrowLeft" });
+  expect(trash).toHaveFocus();
 });
