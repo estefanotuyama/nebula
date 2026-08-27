@@ -111,7 +111,7 @@ def test_planner_prompt_snapshot_and_structure() -> None:
 
 def test_compactor_prompt_snapshot_and_structure() -> None:
     assert _digest(COMPACTOR_SYSTEM_PROMPT) == (
-        "fc865b4aee34c3724896a70f0820e54015a349483f32a7f7c71f0d08cea65bde"
+        "41968b1d73868ace64f26c9a9198096e6496890e2297d4583e812b36773342a1"
     )
     _assert_prompt_contract(
         COMPACTOR_SYSTEM_PROMPT,
@@ -209,6 +209,34 @@ def test_compactor_and_tutor_share_one_open_loop_definition() -> None:
     assert "raised but not resolved" not in COMPACTOR_SYSTEM_PROMPT, (
         "that phrase is a still-waiting ask, which the Tutor is told never to answer"
     )
+
+
+def test_compactor_open_loops_qualifies_carry_and_omit() -> None:
+    """Carry-every and do-not-record-an-ask fight unless one decision names both sides. The
+    invariant kept every still-open loop; decision 5 dropped pending asks; nothing showed what
+    belongs. Unqualified, an unanswered ask in the folded window is both continuity not to lose
+    and a pending request not to record."""
+    invariants = " ".join(COMPACTOR_SYSTEM_PROMPT.split("<invariants>")[1].split("</invariants>")[0].split())
+    decision_5 = " ".join(
+        COMPACTOR_SYSTEM_PROMPT.split("<decisions>")[1].split("</decisions>")[0].split("5. ")[1].split()
+    )
+
+    carry_in_invariants = "every still-open loop" in invariants.lower()
+    omit_in_decision = "do not record an ask" in decision_5.lower()
+    assert not (carry_in_invariants and omit_in_decision), (
+        "carry-every in <invariants> and do-not-record-an-ask in decision 5 sit unqualified "
+        "next to each other"
+    )
+
+    assert "open loop" in decision_5.lower()
+    assert "pending request" in decision_5.lower()
+    assert "continuity" in decision_5.lower()
+    assert "do not record an ask" in decision_5.lower()
+    assert decision_5.count("→") >= 2, (
+        "a contrastive pair has to show a loop that belongs and an ask that does not"
+    )
+    assert "open_loops" in decision_5
+    assert "not an open loop" in decision_5.lower()
 
 
 def test_composer_definition_of_done_covers_both_brief_modes() -> None:
