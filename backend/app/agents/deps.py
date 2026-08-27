@@ -277,6 +277,7 @@ class CanvasRunState:
     expected_canvas_version: int
     committed: list[CommittedPatch] = field(default_factory=list)
     failures: list[PatchFailure] = field(default_factory=list)
+    queued_illustration_ids: list[UUID] = field(default_factory=list)
     _command_ids: set[UUID] = field(default_factory=set)
     _call_sequence: int = 0
     _lock: asyncio.Lock = field(default_factory=asyncio.Lock)
@@ -335,6 +336,8 @@ class AppDeps:
                 self.canvas.expected_canvas_version,
                 result.canvas_version,
             )
+            if result.block_id not in self.canvas.queued_illustration_ids:
+                self.canvas.queued_illustration_ids.append(result.block_id)
             if result.job_id not in self.launched_job_ids:
                 self.launched_job_ids.append(result.job_id)
             return result
