@@ -49,6 +49,15 @@ const SERIES_SWATCH_CLASSES = ["bg-brand", "bg-info", "bg-correct", "bg-warning"
 const AXIS_COLOR = "var(--fg-muted)";
 const GRID_COLOR = "var(--edge-faint)";
 const MAX_X_AXIS_TICKS = 8;
+// Recharts DefaultTooltipContent uses entry.color (Line stroke defaults to #3182bd) and
+// falls back to #000. itemStyle wins, so chrome has to be stated here -- CSS on the mark
+// never reaches the tooltip item.
+const TOOLTIP_CONTENT_STYLE = {
+  background: "var(--surface-2)",
+  border: "1px solid var(--edge)",
+  color: "var(--fg)",
+};
+const TOOLTIP_ITEM_STYLE = { color: "var(--fg)" };
 // Recharts draws an axis title inside the axis band, so a labelled axis needs a band to hold it.
 const LABELLED_X_AXIS_HEIGHT = 46;
 const LABELLED_Y_AXIS_WIDTH = 76;
@@ -178,13 +187,7 @@ function CartesianSeries({
             tickLine={{ stroke: AXIS_COLOR }}
             width={yLabel === undefined ? undefined : LABELLED_Y_AXIS_WIDTH}
           />
-          <Tooltip
-            contentStyle={{
-              background: "var(--surface-2)",
-              border: "1px solid var(--edge)",
-              color: "var(--fg)",
-            }}
-          />
+          <Tooltip contentStyle={TOOLTIP_CONTENT_STYLE} itemStyle={TOOLTIP_ITEM_STYLE} />
           {series.map((entry, index) => (
             <Bar
               activeBar={{ className: seriesFillClass(index) }}
@@ -224,13 +227,7 @@ function CartesianSeries({
           tickLine={{ stroke: AXIS_COLOR }}
           width={yLabel === undefined ? undefined : LABELLED_Y_AXIS_WIDTH}
         />
-        <Tooltip
-          contentStyle={{
-            background: "var(--surface-2)",
-            border: "1px solid var(--edge)",
-            color: "var(--fg)",
-          }}
-        />
+        <Tooltip contentStyle={TOOLTIP_CONTENT_STYLE} itemStyle={TOOLTIP_ITEM_STYLE} />
         {series.map((entry, index) => (
           // Recharts Line.defaultProps: activeDot true and stroke #3182bd. Resting dots
           // already take the series token; hover must too, or library-default blue leaks.
@@ -285,12 +282,9 @@ function ScatterSeries({
           width={yLabel === undefined ? undefined : LABELLED_Y_AXIS_WIDTH}
         />
         <Tooltip
-          contentStyle={{
-            background: "var(--surface-2)",
-            border: "1px solid var(--edge)",
-            color: "var(--fg)",
-          }}
+          contentStyle={TOOLTIP_CONTENT_STYLE}
           cursor={{ style: { stroke: "var(--edge)" } }}
+          itemStyle={TOOLTIP_ITEM_STYLE}
         />
         {series.map((entry, index) => (
           <Scatter
