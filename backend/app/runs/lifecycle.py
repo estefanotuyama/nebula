@@ -11,7 +11,12 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.agents.deps import AgentServices, CancellationToken
 from app.agents.tutor.prompts import TUTOR_SYSTEM_PROMPT
 from app.canvas.schemas import IllustrationBlock, PatchCommand, PatchResult, QueueIllustrationResult
-from app.canvas.service import CanvasInspectorService, apply_patch, queue_illustration
+from app.canvas.service import (
+    CanvasInspectorService,
+    apply_patch,
+    fail_stranded_drafting_plans,
+    queue_illustration,
+)
 from app.core.exceptions import CancellationRequestedError, ConflictError
 from app.core.wake_channel import StudyWakeChannel
 from app.memory.schemas import MemoryUndoReceipt
@@ -416,6 +421,11 @@ class RunLifecycle:
                     )
                 )
                 changed_studies.add(run.study_id)
+            await fail_stranded_drafting_plans(
+                session,
+                run_ids={run.id for run in runs},
+                event_counters=counters,
+            )
         for study_id in changed_studies:
             await self._wake_channel.poke(study_id)
 
@@ -510,6 +520,14 @@ class RunLifecycle:
                 await consume_claimed_interactions(session, run_id=run.id)
             else:
                 await release_claimed_interactions(session, run_id=run.id)
+
+            event_counters = {study.id: event_seq - 1}
+            await fail_stranded_drafting_plans(
+                session,
+                run_ids={run.id},
+                event_counters=event_counters,
+            )
+            event_seq = event_counters[study.id] + 1
 
             acquired_title = await acquired_study_title(session, study)
             if acquired_title is not None:

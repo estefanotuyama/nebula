@@ -613,6 +613,8 @@ async def draft_plan(
             canvas_version=committed.canvas_version,
             event_seq=committed.event_seq,
         )
+    except CancellationRequestedError:
+        raise
     except (ConflictError, NotFoundError) as exc:
         return _plan_error(exc)
 

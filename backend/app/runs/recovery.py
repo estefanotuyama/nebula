@@ -8,6 +8,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.canvas.models import CanvasBlock, IllustrationJob
+from app.canvas.service import fail_stranded_drafting_plans
 from app.core.wake_channel import StudyWakeChannel
 from app.runs.models import InteractionEvent, Run, RunEvent
 from app.sources.models import Source
@@ -154,6 +155,11 @@ async def startup_sweep(
             for event in claimed_events:
                 event.claimed_by_run_id = None
                 event.claimed_at = None
+            await fail_stranded_drafting_plans(
+                session,
+                run_ids=interrupted_run_ids,
+                event_counters=counters,
+            )
         for study_id, study_runs in runs_by_study.items():
             queued = min(
                 (run for run in study_runs if run.status == "queued"),
