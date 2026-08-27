@@ -287,6 +287,7 @@ function SidebarRow({
   return (
     <li
       className={`flex items-center rounded-[7px] pr-1 ${active ? "bg-surface-2" : "hover:bg-surface-2"}`}
+      onKeyDown={moveAlongRow}
     >
       <button
         className={`min-w-0 flex-1 px-2 py-1.5 text-left text-[13px] transition-colors ${
@@ -320,6 +321,24 @@ function SidebarRow({
   );
 }
 
+function moveAlongRow(event: KeyboardEvent<HTMLLIElement>) {
+  if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") {
+    return;
+  }
+  const target = (event.target as HTMLElement).closest("button");
+  if (target === null || !event.currentTarget.contains(target)) {
+    return;
+  }
+  const stops = [...event.currentTarget.querySelectorAll("button")];
+  const index = stops.indexOf(target);
+  if (index === -1) {
+    return;
+  }
+  event.preventDefault();
+  const delta = event.key === "ArrowRight" ? 1 : -1;
+  stops[(index + delta + stops.length) % stops.length]?.focus();
+}
+
 type RowActionProps = {
   label: string;
   onClick: () => void;
@@ -332,6 +351,10 @@ function RowAction({ label, onClick, children }: RowActionProps) {
       aria-label={label}
       className="flex size-6 shrink-0 items-center justify-center rounded-md text-fg-muted hover:bg-surface-2 hover:text-fg"
       onClick={onClick}
+      // Visible at rest (UX.md 2026-08-27) but not a sequential stop: reverse-tab from the
+      // autofocused home composer landed on Delete of the last Recents row, and every row was
+      // three highway stops. Left/Right from the title reaches these.
+      tabIndex={-1}
       type="button"
     >
       {children}

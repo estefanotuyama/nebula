@@ -55,5 +55,6 @@ export function useModalFocus(container: RefObject<HTMLElement | null>, open: bo
 }
 
 function focusables(element: HTMLElement): HTMLElement[] {
-  return [...element.querySelectorAll<HTMLElement>(FOCUSABLE)];
+  // `button` matches every enabled button, including those taken off the highway with tabindex=-1.
+  return [...element.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((node) => node.tabIndex >= 0);
 }

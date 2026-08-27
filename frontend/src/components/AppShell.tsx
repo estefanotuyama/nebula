@@ -177,8 +177,8 @@ export function AppShell({ route, children }: { route: AppRoute; children: React
         </div>
       ) : (
         <div className="flex h-dvh">
-          {/* The only layout that walks the library before the page's own content: three stops per
-              study, growing with every study, which WCAG 2.4.1 asks for a way past. The overlay and
+          {/* The only layout that walks the library before the page's own content: one stop per
+              row, growing with every study, which WCAG 2.4.1 asks for a way past. The overlay and
               collapsed layouts put nothing in front of the content, so neither needs the link. */}
           <SkipToContent />
           {renderSidebar("docked")}
