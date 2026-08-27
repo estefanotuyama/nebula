@@ -38,8 +38,8 @@ test("renders Recents and Topics sections from library data", async () => {
 
 test("the trash icon asks before it deletes, and the answer can be no", async () => {
   // The only recovery the product has is an 8s toast: no trash route exists, /library filters
-  // deleted rows out, and GET /studies/{id} 404s afterwards. A hover-revealed icon 8px from the
-  // row that opens the study must therefore not be the whole gesture.
+  // deleted rows out, and GET /studies/{id} 404s afterwards. An icon beside the row that opens
+  // the study must therefore not be the whole gesture.
   let deleted = false;
   server.use(
     http.get("/library", () => HttpResponse.json(library)),
@@ -281,6 +281,23 @@ test("Recents tells same-titled studies apart by when each was last active", asy
   expect(screen.getByRole("button", { name: "Untitled study 9m" })).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Untitled study 3h" })).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Untitled study 2d" })).toBeInTheDocument();
+});
+
+test("library row actions are visible at rest, not only on group hover", async () => {
+  server.use(http.get("/library", () => HttpResponse.json(library)));
+  renderShell();
+
+  await screen.findByText("Sorting basics");
+  const rename = screen.getByRole("button", { name: "Rename study Sorting basics" });
+  const trash = screen.getByRole("button", { name: "Delete study Sorting basics" });
+  const topicTrash = screen.getByRole("button", { name: "Delete topic Algorithms" });
+  for (const action of [rename, trash, topicTrash]) {
+    expect(action).not.toHaveClass("opacity-0");
+    expect(action).not.toHaveClass("group-hover:opacity-100");
+    action.focus();
+    expect(action).toHaveFocus();
+    expect(action).not.toHaveClass("opacity-0");
+  }
 });
 
 test("a study can be renamed from the row it lives on, and Escape abandons it", async () => {
