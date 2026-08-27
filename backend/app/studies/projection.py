@@ -35,7 +35,7 @@ from app.memory.service import (
 )
 from app.plans.models import Plan, PlanItem, PlanItemCoverage, PlanVersion
 from app.plans.schemas import PlanSnapshot
-from app.runs.interactions import interaction_state
+from app.runs.interactions import tutor_interaction_state
 from app.runs.models import InteractionEvent, Run
 from app.sources.models import Source
 from app.studies.models import Study, StudyMessage
@@ -97,11 +97,12 @@ async def build_study_projection(
             block_revision=event.block_revision,
             kind=cast(Literal["quiz_answer", "predict_reveal_flip"], event.kind),
             delivery=cast(Literal["queued", "immediate"], event.delivery),
-            state=interaction_state(event),
+            state=tutor_interaction_state(event, block),
         )
-        for event in (
-            await session.scalars(
-                select(InteractionEvent)
+        for event, block in (
+            await session.execute(
+                select(InteractionEvent, CanvasBlock)
+                .join(CanvasBlock, CanvasBlock.id == InteractionEvent.block_id)
                 .where(InteractionEvent.claimed_by_run_id == run.id)
                 .order_by(InteractionEvent.occurred_at, InteractionEvent.event_id)
             )

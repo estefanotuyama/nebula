@@ -268,7 +268,16 @@ def _assert_new_model_call_sees_the_miss(
     messages = captured[0]
     signals = _study_snapshot(messages)["interaction_signals"]
     assert isinstance(signals, list) and signals, "the attempt owner must reach the model"
-    assert signals[0]["state"]["correct"] is False
+    state = signals[0]["state"]
+    assert isinstance(state, dict)
+    assert state["correct"] is False
+    # Decision 2 teaches the distinction the chosen answer missed; those fields are the card the
+    # learner just saw. They live on the block, not on the attempt row, and the digest does not
+    # carry them.
+    assert state["question"] == "Which lock has one owner?"
+    assert state["options"] == ["Mutex", "Semaphore"]
+    assert state["correct_answer"] == "Mutex"
+    assert state["explanation"] == "A mutex has one owner at a time."
     user_texts = _user_prompt_texts(messages)
     if prior_user_text is not None:
         assert prior_user_text in user_texts
