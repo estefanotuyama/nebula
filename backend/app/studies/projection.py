@@ -564,6 +564,7 @@ def _collapse_stable_regions(
                 section=section,
                 block_count=len(stable),
                 block_types=tuple(dict.fromkeys(row[2] for row, _ in stable)),
+                semantic_labels=tuple(row[5] for row, _ in stable),
             )
         )
         stable.clear()

@@ -52,7 +52,7 @@ COMPACTOR_SECTIONS = tuple(section for section in REQUIRED_SECTIONS if section !
 
 def test_tutor_prompt_snapshot_and_structure() -> None:
     assert _digest(TUTOR_SYSTEM_PROMPT) == (
-        "ab1800258f44ac3a516b9e67de53405d235042ce8130c05e7a8dd14d29a91835"
+        "92d910435d1cbf99b72401ca93895b3d869a8db82ca8c899707aae134403dc27"
     )
     # Raised from 2 000 by decisions 1-2 and the thread-summary evidence line, which bought the
     # snapshot's three behavioral fields their first owner (C1), then to 2 250 by the <tools>
@@ -739,7 +739,8 @@ def test_the_tutor_is_told_that_a_collapsed_digest_region_has_no_ids_to_address(
     """Past CANVAS_COLLAPSE_THRESHOLD blocks, stable runs collapse into CanvasSectionDigest entries and
     their block ids leave the window. inspect_canvas and revise_canvas take ids only and no tool
     resolves a position or a section to one, so a learner pointing at an old block reaches a Tutor with
-    no id and, until this rule, no account of why."""
+    no id and, until this rule, no account of why. The section still names what those blocks taught.
+    """
     evidence = " ".join(TUTOR_SYSTEM_PROMPT.split("<evidence>")[1].split("</evidence>")[0].split())
     collapsed = [line for line in evidence.split("- ") if "section" in line]
 
@@ -747,6 +748,9 @@ def test_the_tutor_is_told_that_a_collapsed_digest_region_has_no_ids_to_address(
         "if a section entry ever carries its ids, this rule is the thing to delete"
     )
     assert len(collapsed) == 1, "the digest's one lossy shape is named nowhere the Tutor reads"
+    assert "taught" in collapsed[0], (
+        "ids leave; the teaching residue does not. Without this, the section is an opaque count"
+    )
     assert "pin" in collapsed[0], (
         "the pin is the only path that still resolves such a block, because the learner knows which"
     )

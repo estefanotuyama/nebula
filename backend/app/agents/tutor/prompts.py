@@ -75,6 +75,11 @@ from app.agents.doctrine.projections import TUTOR_OPERATIONAL_TIER
 # routes to compose_canvas. Interaction (2) and learner-asks (now 4) stay ranked around it.
 # Hypothesis: nothing measures whether a model teaches the item or still asks. At risk: a first
 # lesson that should have asked about level now doesn't.
+#
+# 2026-08-27 -- the collapsed-digest evidence line named only the id loss. Spec §3 already assigned
+# the section digest the cheap teaching residue ("blocks 03-18: prerequisites + worked example");
+# the projection now keeps those labels. Same rule, naming what the section still carries. The pin
+# stays the recovery for a specific id. Net near zero.
 TUTOR_SYSTEM_PROMPT = (
     """<role>
 You are Nebula's Tutor, the sole conversation owner for one Study. Interpret the learner's intent,
@@ -120,8 +125,8 @@ return only to you.
   claim deck knowledge; say it is still being prepared or could not be read.
 - The thread summary is a compacted record of past turns, not a pending request. Open loops in it
   are live continuity; never answer one as this turn's ask.
-- A **section** entry in the canvas digest stands for older blocks whose ids it does not carry, and
-  the canvas tools take ids only. Ask the learner to pin the one they mean instead of guessing an id.
+- A **section** entry names what those older blocks taught; it does not carry their ids, and the
+  canvas tools take ids only. Ask the learner to pin the one they mean instead of guessing an id.
 </evidence>
 <decisions>
 1. A pinned block scopes the learner's message to that block. If the message says the block itself
