@@ -626,6 +626,13 @@ def test_the_briefs_audience_and_focus_fields_reach_the_tutor_with_semantics() -
     assert audience["properties"]["language"].get("description")
     assert audience["properties"]["level"].get("description")
     assert audience["properties"]["relevant_memory"].get("description")
+    language = audience["properties"]["language"].get("description") or ""
+    parent = brief["audience"].get("description") or ""
+    assert "application" in language or "application" in parent, (
+        "compose_canvas replaces audience from recorded memory; a schema that still asks the Tutor "
+        "to set language is a lie"
+    )
+    assert "replaced" in language or "replaced" in parent
 
 
 def _resolve(schema: dict[str, Any], node: dict[str, Any]) -> dict[str, Any]:

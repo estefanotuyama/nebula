@@ -56,7 +56,8 @@ from app.core.exceptions import (
     QuickBlockLimitError,
     rejected_items,
 )
-from app.memory.schemas import MemoryMutationReceipt
+from app.memory.schemas import LearnerNoteView, MemoryMutationReceipt
+from app.memory.service import LANGUAGE_NOTE_KEY
 from app.plans.schemas import (
     AdoptionReceipt,
     CoverageReceipt,
@@ -66,6 +67,7 @@ from app.plans.schemas import (
     TopicReceipt,
 )
 from app.sources.schemas import SourceAttachReceipt, SourceReadError, SourceReadResult
+from app.studies.models import UNDETERMINED_LANGUAGE
 
 # 2026-08-26 -- the two app-authored composition failures gained the imperative every other
 # app-authored refusal on this surface already ends in (ACCEPTANCE_NEXT_STEP, PATCH_CONFLICT_NEXT_STEP).
@@ -130,17 +132,18 @@ async def compose_canvas(
 ) -> CompositionReport:
     """Delegate one append-only teaching segment.
 
-    Provide a self-contained brief with the audience, objective, depth, source policy, constraints,
+    Provide a self-contained brief with the objective, depth, source policy, constraints,
     style contract, three-to-eight-block envelope, and no focus blocks. This tool only appends, and
     nothing deletes an appended block; an existing block is rewritten through revise_canvas instead.
     The Composer reads the surrounding canvas itself, so do not narrate it into the brief, and the
-    application attaches the source pages the policy calls for. Returns a receipts-derived report
-    after accepted batches are visible.
+    application attaches the source pages the policy calls for and the audience from recorded
+    learner memory. Returns a receipts-derived report after accepted batches are visible.
     """
     # An append has nothing in focus, and the field is required, so a model fills it by inventing a
     # block -- whose citations would then narrow the whole-deck grounding pack below.
     # PROMPTING.md §7: a brief carries the audience frame. The Composer never sees the snapshot, so
-    # language and memory the Tutor omitted from this brief would otherwise never arrive.
+    # language and memory would otherwise never arrive. The frame is taken from the live snapshot,
+    # which remember_note updates this turn -- not from the Tutor's placeholder.
     return await _compose(
         ctx,
         brief.model_copy(update={"focus_blocks": (), "audience": _audience_frame(ctx)}),
@@ -194,7 +197,7 @@ async def revise_canvas(
             "depth": "standard",
             # PROMPTING.md §7: a brief carries the audience frame. The Composer is told constraints
             # and memory are commitments already made to the learner, so a rewrite that arrives
-            # without them is a rewrite licensed to undo them.
+            # without them is a rewrite licensed to undo them. Same live snapshot as compose_canvas.
             "audience": _audience_frame(ctx),
             "constraints": ("Preserve the requested block identities.",),
             "style_contract": (),
@@ -454,12 +457,13 @@ async def remember_note(
     same thing, because memory relevance is ranked by matching them. One key is reserved: scope user,
     kind preference, concept_key "language", whose observation names the language the learner writes in
     and its variety, such as "Brazilian Portuguese (pt-BR)". That note is the only record of it, and
-    every plan, lesson and summary authored for this learner is written in what it says. Pass the
-    observation and whether the learner stated it or it was inferred. Returns the updated note and an
-    undo event id after the visible update commits.
+    every plan, lesson and summary authored for this learner is written in what it says, including a
+    composition or plan drafted later this turn. Pass the observation and whether the learner stated
+    it or it was inferred. Returns the updated note and an undo event id after the visible update
+    commits.
     """
     try:
-        return await ctx.deps.services.memory.remember_note(
+        receipt = await ctx.deps.services.memory.remember_note(
             study_id=ctx.deps.study.study_id,
             user_id=ctx.deps.study.user_id,
             run_id=ctx.deps.run_id,
@@ -471,6 +475,8 @@ async def remember_note(
         )
     except (ConflictError, NotFoundError) as exc:
         return _inspection_error(exc)
+    _sync_audience_language(ctx, receipt.note)
+    return receipt
 
 
 @tutor_toolset.tool(strict=True, sequential=True)
@@ -484,7 +490,7 @@ async def resolve_note(
     undo event id after the visible update commits, or a non-retryable state error.
     """
     try:
-        return await ctx.deps.services.memory.resolve_note(
+        receipt = await ctx.deps.services.memory.resolve_note(
             study_id=ctx.deps.study.study_id,
             user_id=ctx.deps.study.user_id,
             run_id=ctx.deps.run_id,
@@ -493,6 +499,8 @@ async def resolve_note(
         )
     except (ConflictError, NotFoundError) as exc:
         return _inspection_error(exc)
+    _sync_audience_language(ctx, receipt.note)
+    return receipt
 
 
 @tutor_toolset.tool(strict=True, sequential=True)
@@ -539,6 +547,16 @@ def _audience_frame(ctx: RunContext[AppDeps]) -> AudienceFrame:
         language=ctx.deps.study.language,
         relevant_memory=_relevant_memory(ctx),
     )
+
+
+def _sync_audience_language(ctx: RunContext[AppDeps], note: LearnerNoteView) -> None:
+    # The projection snapshot is bound once per run. A language note committed this turn has to
+    # reach compose_canvas and draft_plan in the same run, or the first lesson is written in
+    # whatever the snapshot still says -- undetermined, which the Composer treats as the language
+    # of the material. OPENING_HEADING_CONSTRAINT is English.
+    if note.scope != "user" or note.kind != "preference" or note.concept_key.casefold() != LANGUAGE_NOTE_KEY:
+        return
+    ctx.deps.study.language = note.observation if note.status == "active" else UNDETERMINED_LANGUAGE
 
 
 @tutor_toolset.tool(strict=True, sequential=True)
