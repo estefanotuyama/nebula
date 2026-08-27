@@ -23,6 +23,7 @@ import { TopicStrip } from "./TopicStrip";
 import type { SourceStatusView, TopicStripView } from "./types";
 
 const RAIL_STORAGE_KEY = "nebula.study.rail-width";
+const CANVAS_ID = "study-canvas";
 const DEFAULT_RAIL_WIDTH = 35;
 const MIN_RAIL_WIDTH = 25;
 const MAX_RAIL_WIDTH = 50;
@@ -251,6 +252,7 @@ export function StudyShell() {
 
   return (
     <main aria-label="Study" className="flex h-dvh flex-col overflow-hidden bg-bg">
+      <SkipToCanvas />
       <TopBar
         groundedSourceCount={groundedSourceCount}
         hasBlocks={state.blocks.length > 0}
@@ -300,10 +302,12 @@ export function StudyShell() {
           />
         </div>
         <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
-          {/* Overflow is pointer-only unless this region can take focus. Gutter pins are in the
-              tab order, but walking every "Ask about this" button is not a reading path. WCAG 2.1.1. */}
+          {/* Overflow is pointer-only unless this region can take focus. Gutter pins leave the
+              sequential walk; Left/Right from this pane reaches them. WCAG 2.1.1. */}
           <div
             className="min-h-0 flex-1 overflow-y-auto bg-bg"
+            id={CANVAS_ID}
+            onKeyDown={moveAlongGutterPins}
             onScroll={canvasFollow.onScroll}
             ref={canvasRef}
             tabIndex={0}
@@ -590,3 +594,45 @@ function keyedRailWidth(key: string, current: number): number | null {
       return null;
   }
 }
+
+function moveAlongGutterPins(event: ReactKeyboardEvent<HTMLDivElement>) {
+  if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") {
+    return;
+  }
+  const target = event.target as HTMLElement;
+  if (target.closest("input, textarea, select") !== null) {
+    return;
+  }
+  const pins = [
+    ...event.currentTarget.querySelectorAll<HTMLButtonElement>(
+      'button[aria-label="Ask about this"]',
+    ),
+  ];
+  if (pins.length === 0) {
+    return;
+  }
+  const onScroller = target === event.currentTarget;
+  const index = pins.indexOf(target as HTMLButtonElement);
+  if (!onScroller && index === -1) {
+    return;
+  }
+  event.preventDefault();
+  if (onScroller) {
+    pins[event.key === "ArrowRight" ? 0 : pins.length - 1]?.focus();
+    return;
+  }
+  const delta = event.key === "ArrowRight" ? 1 : -1;
+  pins[(index + delta + pins.length) % pins.length]?.focus();
+}
+
+function SkipToCanvas() {
+  return (
+    <a
+      className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-50 focus:rounded-md focus:border focus:border-edge focus:bg-surface-2 focus:px-3 focus:py-2 focus:text-sm focus:text-fg"
+      href={`#${CANVAS_ID}`}
+    >
+      Skip to canvas
+    </a>
+  );
+}
+

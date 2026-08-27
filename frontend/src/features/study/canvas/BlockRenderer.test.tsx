@@ -475,7 +475,7 @@ test("keeps illustration pending, degraded, and failed states visible", () => {
   );
 });
 
-test("the block action pins the block and is reachable by keyboard", () => {
+test("the block action pins the block and stays off the tab highway", () => {
   const pinned: string[] = [];
   render(
     <BlockRenderer
@@ -484,12 +484,13 @@ test("the block action pins the block and is reachable by keyboard", () => {
     />,
   );
 
-  // jsdom never synthesizes a click from Enter on a native button, so the keyboard path is asserted
-  // in its two halves: the control takes focus in the normal tab order, and activating it pins.
+  // Recents' row actions: visible, clickable, not a sequential stop. jsdom never synthesizes a
+  // click from Enter on a native button, so activation is asserted by click; Tab-order is the
+  // tabindex.
   const action = screen.getByRole("button", { name: "Ask about this" });
   action.focus();
   expect(action).toHaveFocus();
-  expect(action).not.toHaveAttribute("tabindex");
+  expect(action).toHaveAttribute("tabindex", "-1");
   fireEvent.click(action);
 
   expect(pinned).toEqual(["text-active"]);
