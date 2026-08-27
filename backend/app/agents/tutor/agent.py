@@ -138,9 +138,10 @@ async def compose_canvas(
     nothing deletes an appended block; an existing block is rewritten through revise_canvas instead.
     Do not use it to teach a plan item onto a planning Study.
     The Composer reads the surrounding canvas itself, so do not narrate it into the brief, and the
-    application attaches the source pages the policy calls for and the audience from recorded
-    learner memory, or returns a grounding_unavailable failure when the policy needs pages and
-    none are available. Returns a receipts-derived report after accepted batches are visible.
+    application attaches the source pages the policy calls for — using the current assignment's
+    mapped pages as the selector when it named any — and the audience from recorded learner memory,
+    or returns a grounding_unavailable failure when the policy needs pages and none are available.
+    Returns a receipts-derived report after accepted batches are visible.
     """
     # An append has nothing in focus, and the field is required, so a model fills it by inventing a
     # block -- whose citations would then narrow the whole-deck grounding pack below.
@@ -903,6 +904,17 @@ def _canvas_has_heading(digest: tuple[CanvasDigestEntry, ...]) -> bool:
     )
 
 
+def _assignment_page_refs(ctx: RunContext[AppDeps]) -> frozenset[tuple[UUID, int]]:
+    topic = ctx.deps.study.topic
+    if topic is None or topic.current_assignment is None:
+        return frozenset()
+    return frozenset(
+        (page_range.source_id, number)
+        for page_range in topic.current_assignment.page_ranges
+        for number in range(page_range.start_page, page_range.end_page + 1)
+    )
+
+
 async def _ground_compose_brief(
     ctx: RunContext[AppDeps], brief: ComposeBrief
 ) -> ComposeBrief | CompositionFailure:
@@ -920,11 +932,16 @@ async def _ground_compose_brief(
     cited_pages = frozenset(
         (ref.source_id, ref.page_number) for block in brief.focus_blocks for ref in block.source_refs
     )
+    # Compose on a plan-item Study: the assignment's page_ranges are the pack, not a pin in front of
+    # the truncated whole-deck prefix. Empty ranges (planner rule 19) keep the whole-deck pack.
+    assignment_pages = _assignment_page_refs(ctx) if brief.mode == "compose" else frozenset()
     pack = await ctx.deps.services.sources.grounding_pack(
         study_id=ctx.deps.study.study_id,
         source_ids=tuple({source_id for source_id, _ in cited_pages}) or None,
         required_pages=cited_pages
-        | frozenset((ref.source_id, ref.page_number) for ref in brief.required_pages),
+        | frozenset((ref.source_id, ref.page_number) for ref in brief.required_pages)
+        | assignment_pages,
+        required_only=bool(assignment_pages),
     )
     if not pack.pages:
         return _ungrounded(brief)

@@ -30,6 +30,7 @@ async def build_grounding_pack(
     token_budget: int,
     source_ids: tuple[UUID, ...] | None = None,
     required_pages: frozenset[tuple[UUID, int]] = frozenset(),
+    required_only: bool = False,
 ) -> GroundingPack:
     """Whole-deck pack of ready-source pages, capped at the grounding token budget (§4.7)."""
     ownership = [Source.study_id == study.id]
@@ -52,6 +53,10 @@ async def build_grounding_pack(
         scope = {*source_ids, *(source_id for source_id, _ in required_pages)}
         statement = statement.where(SourcePage.source_id.in_(scope))
     rows = (await session.execute(statement)).all()
+    if required_only:
+        # The caller named the candidate set (plan-item page ranges). Leaving the rest of the deck
+        # in would spend the budget on the truncated prefix the selector exists to replace.
+        rows = [row for row in rows if (row.source_id, row.number) in required_pages]
 
     # Required pages lead so the budget spends itself on them first: pages arrive in (source, number)
     # order, so without this the tail of every deck is what silently disappears -- including the page
