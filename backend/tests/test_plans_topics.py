@@ -435,10 +435,14 @@ async def test_start_lesson_creates_a_fresh_assigned_study_and_is_idempotent(
             system_prompt=TUTOR_SYSTEM_PROMPT,
         )
 
+    launched_item = stored.snapshot.items[1]
+    key_cased = launched_item.item_key.replace("_", " ").title()
     assert launch == retry
     assert launch.study_id != study_id
     assert lesson is not None
-    assert lesson.plan_item_id == stored.snapshot.items[1].plan_item_id
+    assert lesson.plan_item_id == launched_item.plan_item_id
+    assert lesson.title == launched_item.title
+    assert lesson.title != key_cased, "the study name is the plan title, not a title-cased item_key"
     assert coverage is not None
     assert coverage.state == "in_progress"
     assert projection is not None
@@ -529,7 +533,9 @@ async def test_start_lesson_reuses_an_empty_assigned_study(db_session: AsyncSess
         new_topic=None,
         plan_item_id=None,
     )
-    item_id = stored.snapshot.items[0].plan_item_id
+    launched_item = stored.snapshot.items[1]
+    item_id = launched_item.plan_item_id
+    key_cased = launched_item.item_key.replace("_", " ").title()
     first = await service.start_lesson(
         user_id=user_id,
         topic_id=adoption.topic_id,
@@ -543,6 +549,8 @@ async def test_start_lesson_reuses_an_empty_assigned_study(db_session: AsyncSess
         lesson = await session.get(Study, first.study_id)
         assert lesson is not None
         assert lesson.canvas_version == 0
+        # Continue on an unfilled lesson reuses this row; the name must become the plan title.
+        lesson.title = key_cased
     second = await service.start_lesson(
         user_id=user_id,
         topic_id=adoption.topic_id,
@@ -557,6 +565,8 @@ async def test_start_lesson_reuses_an_empty_assigned_study(db_session: AsyncSess
     assert second.study_id == first.study_id
     assert second.run_id != first.run_id
     assert len(assigned) == 1
+    assert assigned[0].title == launched_item.title
+    assert assigned[0].title != key_cased
     assert follow_on is not None
     assert follow_on.study_id == first.study_id
     assert follow_on.trigger == "lesson_start"
