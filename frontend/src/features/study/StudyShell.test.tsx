@@ -594,6 +594,7 @@ test("coverage caption opens the plan flyout", async () => {
               page_ranges: [],
               state: "in_progress",
               study_id: "study-1",
+              has_canvas: true,
             },
           ],
         },

@@ -27,6 +27,7 @@ function dashboard(overrides: Partial<TopicDashboard> = {}): TopicDashboard {
           page_ranges: [],
           state: "covered",
           study_id: "study-1",
+          has_canvas: true,
         },
         {
           id: "item-2",
@@ -37,12 +38,24 @@ function dashboard(overrides: Partial<TopicDashboard> = {}): TopicDashboard {
           page_ranges: [],
           state: "not_started",
           study_id: null,
+          has_canvas: false,
         },
       ],
     },
     next_plan_item_id: "item-2",
     studies: [],
     ...overrides,
+  };
+}
+
+function lessonLaunch() {
+  return {
+    kind: "lesson_launch",
+    topic_id: "topic-1",
+    study_id: "study-9",
+    plan_item_id: "item-2",
+    run_id: "run-9",
+    route: "/studies/study-9",
   };
 }
 
@@ -58,16 +71,7 @@ function renderTopic() {
 test("shows progress math and the continue button, and routes rows by started state", async () => {
   server.use(
     http.get("/topics/topic-1", () => HttpResponse.json(dashboard())),
-    http.post("/topics/topic-1/lessons", () =>
-      HttpResponse.json({
-        kind: "lesson_launch",
-        topic_id: "topic-1",
-        study_id: "study-9",
-        plan_item_id: "item-2",
-        run_id: "run-9",
-        route: "/studies/study-9",
-      }),
-    ),
+    http.post("/topics/topic-1/lessons", () => HttpResponse.json(lessonLaunch())),
   );
   renderTopic();
 
@@ -83,21 +87,119 @@ test("shows progress math and the continue button, and routes rows by started st
 test("an unstarted plan row starts a lesson", async () => {
   server.use(
     http.get("/topics/topic-1", () => HttpResponse.json(dashboard())),
-    http.post("/topics/topic-1/lessons", () =>
-      HttpResponse.json({
-        kind: "lesson_launch",
-        topic_id: "topic-1",
-        study_id: "study-9",
-        plan_item_id: "item-2",
-        run_id: "run-9",
-        route: "/studies/study-9",
-      }),
-    ),
+    http.post("/topics/topic-1/lessons", () => HttpResponse.json(lessonLaunch())),
   );
   renderTopic();
 
   fireEvent.click(await screen.findByRole("button", { name: /Start lesson.*Application/ }));
   await waitFor(() => expect(window.location.pathname).toBe("/studies/study-9"));
+});
+
+test("continue starts a lesson when the next item's study has no canvas", async () => {
+  const plan = dashboard().accepted_plan;
+  if (plan === null) {
+    throw new Error("expected a plan");
+  }
+  let startedFor: unknown;
+  server.use(
+    http.get("/topics/topic-1", () =>
+      HttpResponse.json(
+        dashboard({
+          accepted_plan: {
+            ...plan,
+            items: [
+              plan.items[0],
+              {
+                ...plan.items[1],
+                state: "in_progress",
+                study_id: "study-empty",
+                has_canvas: false,
+              },
+            ],
+          },
+        }),
+      ),
+    ),
+    http.post("/topics/topic-1/lessons", async ({ request }) => {
+      startedFor = await request.json();
+      return HttpResponse.json(lessonLaunch());
+    }),
+  );
+  renderTopic();
+
+  fireEvent.click(await screen.findByRole("button", { name: "Continue: Application" }));
+  await waitFor(() => expect(window.location.pathname).toBe("/studies/study-9"));
+  expect(startedFor).toMatchObject({ plan_item_id: "item-2" });
+});
+
+test("a plan row with an assigned study and no canvas starts a lesson", async () => {
+  const plan = dashboard().accepted_plan;
+  if (plan === null) {
+    throw new Error("expected a plan");
+  }
+  let startedFor: unknown;
+  server.use(
+    http.get("/topics/topic-1", () =>
+      HttpResponse.json(
+        dashboard({
+          accepted_plan: {
+            ...plan,
+            items: [
+              plan.items[0],
+              {
+                ...plan.items[1],
+                state: "in_progress",
+                study_id: "study-empty",
+                has_canvas: false,
+              },
+            ],
+          },
+        }),
+      ),
+    ),
+    http.post("/topics/topic-1/lessons", async ({ request }) => {
+      startedFor = await request.json();
+      return HttpResponse.json(lessonLaunch());
+    }),
+  );
+  renderTopic();
+
+  fireEvent.click(await screen.findByRole("button", { name: /Open study.*Application/ }));
+  await waitFor(() => expect(window.location.pathname).toBe("/studies/study-9"));
+  expect(startedFor).toMatchObject({ plan_item_id: "item-2" });
+});
+
+test("continue opens the existing study when it already has a canvas", async () => {
+  const plan = dashboard().accepted_plan;
+  if (plan === null) {
+    throw new Error("expected a plan");
+  }
+  let started = false;
+  server.use(
+    http.get("/topics/topic-1", () =>
+      HttpResponse.json(
+        dashboard({
+          next_plan_item_id: "item-1",
+          accepted_plan: {
+            ...plan,
+            items: [
+              { ...plan.items[0], state: "in_progress", has_canvas: true },
+              plan.items[1],
+            ],
+          },
+        }),
+      ),
+    ),
+    http.post("/topics/topic-1/lessons", () => {
+      started = true;
+      return HttpResponse.json(lessonLaunch());
+    }),
+  );
+  renderTopic();
+
+  fireEvent.click(await screen.findByRole("button", { name: "Continue: Foundation" }));
+  expect(window.location.pathname).toBe("/studies/study-1");
+  expect(started).toBe(false);
 });
 
 test("shows the empty-plan invitation and no continue button when there is no plan", async () => {

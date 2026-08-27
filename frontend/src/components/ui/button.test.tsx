@@ -206,6 +206,7 @@ function dashboard(): TopicDashboard {
           page_ranges: [],
           state: "covered",
           study_id: "study-1",
+          has_canvas: true,
         },
         {
           id: "item-2",
@@ -216,6 +217,7 @@ function dashboard(): TopicDashboard {
           page_ranges: [],
           state: "not_started",
           study_id: null,
+          has_canvas: false,
         },
       ],
     },

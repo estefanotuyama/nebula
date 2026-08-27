@@ -54,12 +54,12 @@ export function TopicPage({ topicId }: TopicPageProps) {
   const total = plan?.items.length ?? 0;
   const launchingId = launchLesson.isPending ? launchLesson.variables : undefined;
 
-  const openItem = (planItemId: string, studyId: string | null) => {
-    if (studyId !== null) {
-      navigate(`/studies/${studyId}`);
+  const continueLesson = (item: TopicPlanItem) => {
+    if (item.study_id !== null && item.has_canvas) {
+      navigate(`/studies/${item.study_id}`);
       return;
     }
-    launchLesson.mutate(planItemId);
+    launchLesson.mutate(item.id);
   };
 
   return (
@@ -84,7 +84,7 @@ export function TopicPage({ topicId }: TopicPageProps) {
             {nextItem === null ? null : (
               <Button
                 disabled={launchingId === nextItem.id}
-                onClick={() => openItem(nextItem.id, nextItem.study_id)}
+                onClick={() => continueLesson(nextItem)}
               >
                 {launchingId === nextItem.id ? "Starting…" : `Continue: ${truncate(nextItem.title, 28)}`}
               </Button>
@@ -136,7 +136,7 @@ export function TopicPage({ topicId }: TopicPageProps) {
                       isNext={item.id === nextItem?.id}
                       item={item}
                       key={item.id}
-                      onOpen={() => openItem(item.id, item.study_id)}
+                      onOpen={() => continueLesson(item)}
                       starting={launchingId === item.id}
                     />
                   ))}
