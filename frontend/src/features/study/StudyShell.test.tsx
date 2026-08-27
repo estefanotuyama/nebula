@@ -84,6 +84,33 @@ function groundedBlock(): CanvasBlock {
   };
 }
 
+function planBlock(): CanvasBlock {
+  return {
+    id: "plan-block",
+    position: 0,
+    type: "plan",
+    revision: 1,
+    status: "active",
+    semantic_label: "Transaction foundations",
+    payload: {
+      plan_id: "plan-1",
+      version: 1,
+      status: "validated",
+      title: "Transaction foundations",
+      items: [
+        {
+          item_key: "foundation",
+          title: "Foundation",
+          objective: "Explain transaction boundaries.",
+          status: "not_started",
+        },
+      ],
+    },
+    source_refs: [],
+    degraded_from: null,
+  };
+}
+
 function analogyBlock(): CanvasBlock {
   return {
     id: "block-3",
@@ -482,6 +509,24 @@ test("the memory toast also lapses on its own, like the undo toast it copies", (
   } finally {
     vi.useRealTimers();
   }
+});
+
+test("Accept plan is offered on a validated plan that is not yet a Topic", () => {
+  render(shell(streamState([planBlock()])));
+  expect(screen.getByRole("button", { name: "Accept plan" })).toBeInTheDocument();
+});
+
+test("Accept plan is gone once the plan is a Topic, and the rail chip is the next step", () => {
+  render(
+    shell(
+      streamState([planBlock()], {
+        topic: topicStrip(),
+        action_chips: [{ kind: "start_first_lesson", label: "Start first lesson", target_id: "topic-1" }],
+      }),
+    ),
+  );
+  expect(screen.queryByRole("button", { name: "Accept plan" })).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Start first lesson" })).toBeInTheDocument();
 });
 
 test("hides the coverage caption when the topic has no plan items", () => {
