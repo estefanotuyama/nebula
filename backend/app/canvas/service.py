@@ -1,4 +1,4 @@
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from datetime import UTC, datetime
 from typing import Any, cast
 from uuid import UUID, uuid4
@@ -295,6 +295,65 @@ async def queue_illustration(
     if should_poke:
         await wake_channel.poke(study_id)
     return result
+
+
+# apply_patch rejects cancel_requested runs and _replace_row always writes status=active.
+async def fail_stranded_drafting_plans(
+    session: AsyncSession,
+    *,
+    run_ids: Collection[UUID],
+    event_counters: dict[UUID, int],
+) -> None:
+    if not run_ids:
+        return
+    blocks = tuple(
+        (
+            await session.scalars(
+                select(CanvasBlock)
+                .where(
+                    CanvasBlock.created_by_run_id.in_(tuple(run_ids)),
+                    CanvasBlock.type == "plan",
+                    CanvasBlock.status != "failed",
+                    CanvasBlock.payload["status"].astext == "drafting",
+                )
+                .order_by(CanvasBlock.study_id, CanvasBlock.position)
+            )
+        ).all()
+    )
+    if not blocks:
+        return
+    studies = {
+        study.id: study
+        for study in (
+            await session.scalars(select(Study).where(Study.id.in_({block.study_id for block in blocks})))
+        ).all()
+    }
+    blocks_by_run: dict[UUID, list[CanvasBlock]] = {}
+    for block in blocks:
+        run_id = block.created_by_run_id
+        if run_id is None:
+            continue
+        block.revision += 1
+        block.status = "failed"
+        blocks_by_run.setdefault(run_id, []).append(block)
+    for run_id, run_blocks in blocks_by_run.items():
+        study = studies[run_blocks[0].study_id]
+        study.canvas_version += 1
+        event_counters[study.id] += 1
+        session.add(
+            RunEvent(
+                study_id=study.id,
+                event_seq=event_counters[study.id],
+                run_id=run_id,
+                kind="canvas.patch",
+                payload={
+                    "command_id": str(uuid4()),
+                    "canvas_version": study.canvas_version,
+                    "origin": "plan_projection",
+                    "operations": [{"op": "replace", "block": _event_block(block)} for block in run_blocks],
+                },
+            )
+        )
 
 
 async def _load_and_validate_job(
