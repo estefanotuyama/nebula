@@ -342,6 +342,14 @@ test("renders numeric Cartesian axes with authored labels and legible tick densi
       "var(--brand)",
     );
     expect(chart.querySelector(".recharts-line-dot")).toHaveClass("fill-brand", "stroke-brand");
+    fireEvent.mouseOver(chart.querySelector(".recharts-surface")!, {
+      clientX: 200,
+      clientY: 100,
+    });
+    expect(chart.querySelector(".recharts-active-dot .recharts-dot")).toHaveClass(
+      "fill-brand",
+      "stroke-brand",
+    );
     // Scoped to the plot: the block also renders its points as a table, whose first column header
     // is the same x label.
     expect(within(chart).getByText("Input")).toBeInTheDocument();

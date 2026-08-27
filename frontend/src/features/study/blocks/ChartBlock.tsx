@@ -187,6 +187,7 @@ function CartesianSeries({
           />
           {series.map((entry, index) => (
             <Bar
+              activeBar={{ className: seriesFillClass(index) }}
               className={seriesFillClass(index)}
               dataKey={`series-${index}`}
               key={entry.label}
@@ -231,10 +232,13 @@ function CartesianSeries({
           }}
         />
         {series.map((entry, index) => (
+          // Recharts Line.defaultProps: activeDot true and stroke #3182bd. Resting dots
+          // already take the series token; hover must too, or library-default blue leaks.
           <Line
+            activeDot={{ className: seriesMarkerClass(index) }}
             className={lineSeriesClass(index)}
             dataKey={`series-${index}`}
-            dot={{ className: `${seriesFillClass(index)} ${strokeClass(index)}` }}
+            dot={{ className: seriesMarkerClass(index) }}
             isAnimationActive={false}
             key={entry.label}
             name={entry.label}
@@ -290,6 +294,7 @@ function ScatterSeries({
         />
         {series.map((entry, index) => (
           <Scatter
+            activeShape={{ className: seriesFillClass(index) }}
             className={seriesFillClass(index)}
             data={entry.points}
             key={entry.label}
@@ -334,6 +339,10 @@ function seriesFillClass(index: number): string {
 
 function strokeClass(index: number): string {
   return STROKE_CLASSES[index % STROKE_CLASSES.length];
+}
+
+function seriesMarkerClass(index: number): string {
+  return `${seriesFillClass(index)} ${strokeClass(index)}`;
 }
 
 function chartSeries(value: unknown): Series[] {
