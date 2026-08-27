@@ -14,7 +14,7 @@ import { QuizBlock } from "./QuizBlock";
 import { TableBlock } from "./TableBlock";
 import { TimelineBlock } from "./TimelineBlock";
 import { WorkedExampleBlock } from "./WorkedExampleBlock";
-import { BLOCK_EYEBROW, BLOCK_TITLE } from "./typography";
+import { BLOCK_EYEBROW, BLOCK_SUBTITLE, BLOCK_TITLE } from "./typography";
 
 const TITLE = "The one shared tier";
 
@@ -95,17 +95,22 @@ const EYEBROWS = [
     "Check yourself",
     <QuizBlock block={block("quiz", { question: TITLE, quiz_type: "open", options: [] })} />,
   ],
-  [
-    "worked_example",
-    "Step one",
-    <WorkedExampleBlock
-      block={block("worked_example", { title: TITLE, subgoals: [{ label: "Step one", steps: [] }] })}
-    />,
-  ],
 ] as const;
 
 test.each(EYEBROWS)("the %s block's eyebrow resolves through the shared tier", (_type, label, element) => {
   render(element);
 
   expect(screen.getByText(label)).toHaveClass(BLOCK_EYEBROW);
+});
+
+// UX.md 7.4: a subgoal names a part inside the block, so it is a subtitle. Eyebrow is a fixed
+// kind-word the renderer supplies, never model text.
+test("a worked-example subgoal is a subtitle", () => {
+  render(
+    <WorkedExampleBlock
+      block={block("worked_example", { title: TITLE, subgoals: [{ label: "Step one", steps: [] }] })}
+    />,
+  );
+
+  expect(screen.getByText("Step one")).toHaveClass(BLOCK_SUBTITLE);
 });
