@@ -523,6 +523,7 @@ class PlanService:
         topic_id: UUID,
         plan_item_id: UUID | None,
         client_request_id: UUID,
+        study_id: UUID | None = None,
     ) -> LessonLaunch:
         wake_ids: list[UUID] = []
         async with self._session_factory() as session, session.begin():
@@ -560,6 +561,15 @@ class PlanService:
                 snapshot=snapshot,
                 requested_id=plan_item_id,
             )
+            already = await self._launch_if_already_this_study(
+                session,
+                user_id=user_id,
+                topic_id=topic.id,
+                study_id=study_id,
+                item_id=item.id,
+            )
+            if already is not None:
+                return already
             # The learner already saw this title on the Topic. item_key is an identity slug;
             # title-casing it minted names like "Levels" that chrome never replaced.
             lesson_title = next(
@@ -660,6 +670,44 @@ class PlanService:
         for wake_id in wake_ids:
             await self._wake_channel.poke(wake_id)
         return launch
+
+    # Same Study, same item: empty-assigned reuse still queues a follow-up compose. Return this route.
+    async def _launch_if_already_this_study(
+        self,
+        session: AsyncSession,
+        *,
+        user_id: UUID,
+        topic_id: UUID,
+        study_id: UUID | None,
+        item_id: UUID,
+    ) -> LessonLaunch | None:
+        if study_id is None:
+            return None
+        current = await session.scalar(
+            select(Study)
+            .where(
+                Study.id == study_id,
+                Study.user_id == user_id,
+                Study.topic_id == topic_id,
+                Study.plan_item_id == item_id,
+                Study.deleted_at.is_(None),
+            )
+            .with_for_update()
+        )
+        if current is None:
+            return None
+        run = await session.scalar(
+            select(Run).where(Run.study_id == current.id).order_by(Run.run_seq.desc()).limit(1)
+        )
+        if run is None:
+            raise RuntimeError("an assigned lesson study requires a run")
+        return LessonLaunch(
+            topic_id=topic_id,
+            study_id=current.id,
+            plan_item_id=item_id,
+            run_id=run.id,
+            route=f"/studies/{current.id}",
+        )
 
     async def _launch_into_empty_assigned(
         self,

@@ -52,7 +52,7 @@ COMPACTOR_SECTIONS = tuple(section for section in REQUIRED_SECTIONS if section !
 
 def test_tutor_prompt_snapshot_and_structure() -> None:
     assert _digest(TUTOR_SYSTEM_PROMPT) == (
-        "89ada74e022b7000f80d229ab259e698f0885dd943b7045b8a09a13422d5ae16"
+        "1f89ab0b8967cf14b9279e26dd161a8e9c53854bdded042815780ae5dad898f3"
     )
     # Raised from 2 000 by decisions 1-2 and the thread-summary evidence line, which bought the
     # snapshot's three behavioral fields their first owner (C1), then to 2 250 by the <tools>
@@ -215,16 +215,22 @@ def test_first_lesson_on_an_assigned_study_does_not_relaunch() -> None:
     """Start lesson mints a Study and injects current_assignment into an empty, no-message run.
     Decision 3 owns that turn as compose_canvas. After the planning-canvas fix, <tools> sent every
     plan-item teaching to start_lesson and compose_canvas forbade teaching a plan item on this Study,
-    so the same turn launched a duplicate. start_lesson has no when-not; _lesson_item treats
-    in_progress as startable; nothing deletes. FunctionModel scripts the tool choice, so the prompt
-    is the owner."""
+    so the same turn launched a duplicate. Decision 4 still fired start_lesson for this Study's
+    assignment because the when-not lived in the docstring. FunctionModel scripts the tool choice,
+    so the ranked list has to name the exception the way <tools> already does."""
     lesson_start = _tutor_decision(3)
+    plan_item = _tutor_decision(4)
     tools = " ".join(TUTOR_SYSTEM_PROMPT.split("<tools>")[1].split("</tools>")[0].split())
     compose = _tutor_tool("compose_canvas").description or ""
     start = _tutor_tool("start_lesson").description or ""
 
     assert "compose_canvas" in lesson_start
     assert "start_lesson" in lesson_start, "the failure this closes is a first lesson that relaunches"
+
+    assert "current_assignment" in plan_item, (
+        "a contractor executing decisions 1-11 never opens the docstring; the ranked rule has to "
+        "name the exception the way <tools> already does"
+    )
 
     assert "Teaching a plan item routes to start_lesson" not in tools, (
         "unqualified, that ranking outranks decision 3 on the first-lesson turn"
