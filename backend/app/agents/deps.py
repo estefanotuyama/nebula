@@ -227,6 +227,7 @@ class SourceGroundingService(Protocol):
         study_id: UUID,
         source_ids: tuple[UUID, ...] | None = None,
         required_pages: frozenset[tuple[UUID, int]] = frozenset(),
+        required_only: bool = False,
     ) -> GroundingPack: ...
 
     async def read_pages(

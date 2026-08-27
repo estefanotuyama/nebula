@@ -112,6 +112,7 @@ class SourceService:
         study_id: UUID,
         source_ids: tuple[UUID, ...] | None = None,
         required_pages: frozenset[tuple[UUID, int]] = frozenset(),
+        required_only: bool = False,
     ) -> GroundingPack:
         async with self._session_factory() as session:
             study = await session.get(Study, study_id)
@@ -123,6 +124,7 @@ class SourceService:
                 token_budget=self._grounding_token_budget,
                 source_ids=source_ids,
                 required_pages=required_pages,
+                required_only=required_only,
             )
 
     async def read_pages(
