@@ -952,12 +952,13 @@ async def test_an_appended_composition_never_narrows_its_grounding_to_an_invente
     )
 
 
+@pytest.mark.parametrize("source_policy", ["strict_sources", "grounded"])
 async def test_a_source_policy_never_reaches_the_composer_without_the_pages_it_names(
-    db_session: AsyncSession, tmp_path
+    db_session: AsyncSession, tmp_path, source_policy: str
 ) -> None:
-    """The Composer's rule for strict_sources is to author only source-grounded blocks. With the
-    grounding stripped that means author nothing, and the Tutor is told the composition failed
-    without ever being told the pages were missing."""
+    """A policy that needs pages and is given none used to either fail without a cause
+    (strict_sources) or rewrite grounded into a successful general_knowledge lesson the Tutor
+    then announced as using the deck."""
     factory = _factory(db_session)
     seed = await _seed(factory)
     services = _services(factory, tmp_path)
@@ -975,41 +976,55 @@ async def test_a_source_policy_never_reaches_the_composer_without_the_pages_it_n
             source_manifest=parsing_manifest,
             has_source=False,
         ),
-        model=_tutor_composing(_grounded_brief("strict_sources")),
+        model=_tutor_composing(_grounded_brief(source_policy)),
     )
 
-    assert not captured, "a strict-sources brief with no pages is a composition that can only fail"
-    reports = [
-        part.content
-        for message in result.all_messages()
-        if isinstance(message, ModelRequest)
-        for part in message.parts
-        if isinstance(part, ToolReturnPart) and part.tool_name == "compose_canvas"
-    ]
-    assert reports and isinstance(reports[0], CompositionReport)
-    codes = {failure.code for failure in reports[0].failures}
+    assert not captured, "a brief that needs pages and has none is a composition that can only fail"
+    report = _compose_report(result.all_messages())
+    codes = {failure.code for failure in report.failures}
+    assert report.status == "failed"
     assert codes == {"grounding_unavailable"}, (
-        f"the Tutor owns the conversation and must be told why nothing was authored: {reports[0]}"
+        f"the Tutor owns the conversation and must be told why nothing was authored: {report}"
     )
+    assert "general_knowledge" in report.failures[0].message
 
-    relaxed: list[dict[str, Any]] = []
-    await tutor_agent.run(
-        "Teach me, leaning on my deck.",
-        deps=_deps(
-            seed,
-            services,
-            _composer_capture(relaxed),
-            source_manifest=parsing_manifest,
-            has_source=False,
-        ),
+
+async def test_a_ready_deck_of_blank_pages_cannot_silently_ground(db_session: AsyncSession, tmp_path) -> None:
+    """Blank extracted pages used to be skipped without counting as omitted, so a ready deck of
+    empty slides still read as page_count=N, omitted=0. grounded then rewrote itself to
+    general_knowledge and the CompositionReport looked completed, which is how the Tutor told
+    the learner the deck was used."""
+    factory = _factory(db_session)
+    seed = await _seed(factory)
+    async with factory() as session, session.begin():
+        pages = (
+            await session.scalars(select(SourcePage).where(SourcePage.source_id == seed.source_id))
+        ).all()
+        for page in pages:
+            page.text = "  \n"
+        page_count = len(pages)
+    assert page_count == 2
+
+    services = _services(factory, tmp_path)
+    pack = await services.sources.grounding_pack(study_id=seed.study_id)
+    assert pack.pages == ()
+    assert pack.omitted_pages == page_count, (
+        "blank slides that never entered the pack must not look like a fully grounded deck"
+    )
+    assert pack.omitted == ((seed.source_id, 1), (seed.source_id, 2))
+
+    captured: list[dict[str, Any]] = []
+    result = await tutor_agent.run(
+        "Teach me from my deck.",
+        deps=_deps(seed, services, _composer_capture(captured)),
         model=_tutor_composing(_grounded_brief("grounded")),
     )
 
-    assert relaxed
-    assert relaxed[0]["grounding"] == []
-    assert relaxed[0]["source_policy"] == "general_knowledge", (
-        "a policy that promises pages the brief does not carry is a policy the Composer cannot honor"
-    )
+    assert not captured, "an empty pack must not reach the Composer as general_knowledge"
+    report = _compose_report(result.all_messages())
+    assert report.status == "failed"
+    assert {failure.code for failure in report.failures} == {"grounding_unavailable"}
+    assert "general_knowledge" in report.failures[0].message
 
 
 def _grounded_brief(source_policy: str) -> dict[str, Any]:
@@ -1026,6 +1041,17 @@ def _grounded_brief(source_policy: str) -> dict[str, Any]:
         "source_policy": source_policy,
         "grounding": [],
     }
+
+
+def _compose_report(messages: list[ModelMessage]) -> CompositionReport:
+    for message in reversed(messages):
+        if not isinstance(message, ModelRequest):
+            continue
+        for part in reversed(message.parts):
+            if isinstance(part, ToolReturnPart) and part.tool_name == "compose_canvas":
+                assert isinstance(part.content, CompositionReport)
+                return part.content
+    raise AssertionError("compose_canvas never returned")
 
 
 def _latest_report(messages: list[ModelMessage]) -> dict[str, Any]:
