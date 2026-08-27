@@ -560,7 +560,19 @@ class PlanService:
                 snapshot=snapshot,
                 requested_id=plan_item_id,
             )
-            reused = await self._launch_into_empty_assigned(session, topic_id=topic.id, item_id=item.id)
+            # The learner already saw this title on the Topic. item_key is an identity slug;
+            # title-casing it minted names like "Levels" that chrome never replaced.
+            lesson_title = next(
+                (
+                    snapshot_item.title
+                    for snapshot_item in snapshot.items
+                    if snapshot_item.plan_item_id == item.id
+                ),
+                item.item_key.replace("_", " ").title(),
+            )
+            reused = await self._launch_into_empty_assigned(
+                session, topic_id=topic.id, item_id=item.id, title=lesson_title
+            )
             if reused is not None:
                 launch = reused
                 wake_ids.append(launch.study_id)
@@ -571,7 +583,7 @@ class PlanService:
                     topic_id=topic.id,
                     plan_item_id=item.id,
                     client_request_id=client_request_id,
-                    title=item.item_key.replace("_", " ").title(),
+                    title=lesson_title,
                     language=UNDETERMINED_LANGUAGE,
                     canvas_version=0,
                     last_activity_at=now,
@@ -655,6 +667,7 @@ class PlanService:
         *,
         topic_id: UUID,
         item_id: UUID,
+        title: str,
     ) -> LessonLaunch | None:
         assigned = await session.scalar(
             select(Study)
@@ -701,6 +714,7 @@ class PlanService:
                     payload=run_started_payload(live),
                 )
             )
+        assigned.title = title
         assigned.last_activity_at = now
         return LessonLaunch(
             topic_id=topic_id,
