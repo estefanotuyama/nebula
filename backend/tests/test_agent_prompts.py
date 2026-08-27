@@ -52,7 +52,7 @@ COMPACTOR_SECTIONS = tuple(section for section in REQUIRED_SECTIONS if section !
 
 def test_tutor_prompt_snapshot_and_structure() -> None:
     assert _digest(TUTOR_SYSTEM_PROMPT) == (
-        "550709f9b06044c845c2b1b972b018ed0e85fdf8f6c861341eb60203174726b4"
+        "726b78bc5a60e6a3fa1ca9f984cf34e39e0ea6d5ad0ee135742f145c06a62db6"
     )
     # Raised from 2 000 by decisions 1-2 and the thread-summary evidence line, which bought the
     # snapshot's three behavioral fields their first owner (C1), then to 2 250 by the <tools>
@@ -73,7 +73,8 @@ def test_tutor_prompt_snapshot_and_structure() -> None:
     # contradicting each other; the ceiling is spent. Now past it: decision 3 owns the lesson-start
     # triple (current_assignment, empty canvas, no learner message) that had no teaching owner.
     # Now 2 550: teaching a plan item had to outrank generic compose, because compose_canvas only
-    # appends and nothing deletes.
+    # appends and nothing deletes. The first-lesson exception (this Study's current_assignment
+    # composes here; do not start_lesson) fits in the same ceiling.
     _assert_prompt_contract(TUTOR_SYSTEM_PROMPT, token_budget=2_550)
 
 
@@ -207,6 +208,38 @@ def test_teaching_a_plan_item_does_not_compose_onto_the_planning_study() -> None
     assert "nothing deletes" in compose, (
         "the append-only tool has to say the wrong append cannot be taken back"
     )
+
+
+def test_first_lesson_on_an_assigned_study_does_not_relaunch() -> None:
+    """Start lesson mints a Study and injects current_assignment into an empty, no-message run.
+    Decision 3 owns that turn as compose_canvas. After the planning-canvas fix, <tools> sent every
+    plan-item teaching to start_lesson and compose_canvas forbade teaching a plan item on this Study,
+    so the same turn launched a duplicate. start_lesson has no when-not; _lesson_item treats
+    in_progress as startable; nothing deletes. FunctionModel scripts the tool choice, so the prompt
+    is the owner."""
+    lesson_start = _tutor_decision(3)
+    tools = " ".join(TUTOR_SYSTEM_PROMPT.split("<tools>")[1].split("</tools>")[0].split())
+    compose = _tutor_tool("compose_canvas").description or ""
+    start = _tutor_tool("start_lesson").description or ""
+
+    assert "compose_canvas" in lesson_start
+    assert "start_lesson" in lesson_start, "the failure this closes is a first lesson that relaunches"
+
+    assert "Teaching a plan item routes to start_lesson" not in tools, (
+        "unqualified, that ranking outranks decision 3 on the first-lesson turn"
+    )
+    assert "current_assignment" in tools, (
+        "the exception has to name the snapshot field the first-lesson turn is gated on"
+    )
+    assert tools.index("current_assignment") < tools.index("start_lesson") < tools.index("compose_canvas"), (
+        "launching a different item still outranks generic compose; this Study's assignment is the exception"
+    )
+
+    assert "planning" in compose, "the when-not is the planning Study, not this Study's assignment"
+    assert "on this Study" not in compose, "that when-not forbids composing the first lesson here"
+
+    assert "Do not use it" in start, "a tool with no when-not-to-call gets called anyway"
+    assert "already" in start, "the when-not is this Study already being that lesson, not a Topic mood"
 
 
 def test_the_one_owner_table_names_an_owner_for_the_behavioral_snapshot_fields() -> None:

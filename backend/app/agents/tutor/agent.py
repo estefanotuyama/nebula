@@ -136,7 +136,7 @@ async def compose_canvas(
     Provide a self-contained brief with the objective, depth, source policy, constraints,
     style contract, three-to-eight-block envelope, and no focus blocks. This tool only appends, and
     nothing deletes an appended block; an existing block is rewritten through revise_canvas instead.
-    Do not use it to teach a plan item on this Study.
+    Do not use it to teach a plan item onto a planning Study.
     The Composer reads the surrounding canvas itself, so do not narrate it into the brief, and the
     application attaches the source pages the policy calls for and the audience from recorded
     learner memory, or returns a grounding_unavailable failure when the policy needs pages and
@@ -814,8 +814,9 @@ async def start_lesson(
 ) -> LessonLaunch | PlanToolError:
     """Launch the next or requested plan item in a fresh Study.
 
-    Use for a Topic only. Pass a plan item id when the learner chose one; otherwise the service resolves
-    the next uncovered item. The return contains the new Study route and never repurposes this Study.
+    Use for a Topic only. Do not use it if this Study already is that lesson. Pass a plan item id when
+    the learner chose one; otherwise the service resolves the next uncovered item. The return contains
+    the new Study route and never repurposes this Study.
     """
     # The same Topic the filter used to offer this tool. The projection snapshot is bound once per run
     # and cannot see an adoption from earlier in this turn, which is the one turn that reaches here.
