@@ -5,7 +5,7 @@ from typing import Literal, cast
 from uuid import UUID
 
 from pydantic_ai import ModelMessage, ModelRequest, SystemPromptPart
-from pydantic_ai.messages import ModelMessagesTypeAdapter
+from pydantic_ai.messages import ModelMessagesTypeAdapter, UserPromptPart
 from sqlalchemy import and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -51,6 +51,7 @@ RECENT_TURN_TOKEN_BUDGET = 6_000
 # this reserve understated every projection by more than half its own value.
 ACTIVE_TOOL_SCHEMA_TOKEN_RESERVE = 5_000
 PROJECTION_TOKEN_BUDGET = 20_000
+_TERMINAL_RUN_STATUSES = ("completed", "cancelled", "failed")
 
 CanvasDigestRow = tuple[UUID, int, str, int, str, str]
 
@@ -351,27 +352,46 @@ async def recent_tail_run_tokens(
     study_id: UUID,
     summary_through_run_seq: int | None,
 ) -> tuple[tuple[int, int], ...]:
-    """Return (run_seq, token estimate) per completed post-summary run, oldest first.
+    """Return (run_seq, token estimate) per terminal post-summary run, oldest first.
 
     §4.5 compaction trigger: the projection tail is what actually grows, so its own
     character-based estimate — not whole-run provider usage — is the trigger signal.
     """
     rows = (
         await session.execute(
-            select(Run.run_seq, Run.model_messages, Run.schema_version)
+            select(
+                Run.run_seq,
+                Run.status,
+                Run.model_messages,
+                Run.schema_version,
+                StudyMessage.content,
+            )
+            .outerjoin(
+                StudyMessage,
+                and_(StudyMessage.run_id == Run.id, StudyMessage.role == "user"),
+            )
             .where(
                 Run.study_id == study_id,
                 Run.run_seq > (summary_through_run_seq or 0),
-                Run.status == "completed",
+                # Cancelled/failed user turns are spliced into the next projection; if the
+                # fold skipped them, summary_through_run_seq would jump past a turn the
+                # summary never saw.
+                Run.status.in_(_TERMINAL_RUN_STATUSES),
             )
             .order_by(Run.run_seq)
         )
     ).all()
     estimates: list[tuple[int, int]] = []
-    for seq, payload, schema_version in rows:
-        if schema_version != 1:
-            raise RuntimeError(f"Unsupported run model_messages schema version: {schema_version}")
-        estimates.append((cast(int, seq), _estimate_tokens(json.dumps(payload, separators=(",", ":")))))
+    for seq, status, payload, schema_version, user_content in rows:
+        turn = _turn_from_run(
+            status=status,
+            payload=payload,
+            schema_version=schema_version,
+            user_content=user_content,
+        )
+        if turn is None:
+            continue
+        estimates.append((cast(int, seq), _estimate_tokens(json.dumps(turn, separators=(",", ":")))))
     return tuple(estimates)
 
 
@@ -384,12 +404,16 @@ async def _recent_turns(
 ) -> list[list[dict[str, object]]]:
     rows = (
         await session.execute(
-            select(Run.model_messages, Run.schema_version)
+            select(Run.status, Run.model_messages, Run.schema_version, StudyMessage.content)
+            .outerjoin(
+                StudyMessage,
+                and_(StudyMessage.run_id == Run.id, StudyMessage.role == "user"),
+            )
             .where(
                 Run.study_id == study_id,
                 Run.run_seq < run_seq,
                 Run.run_seq > (summary_through_run_seq or 0),
-                Run.status == "completed",
+                Run.status.in_(_TERMINAL_RUN_STATUSES),
             )
             .order_by(Run.run_seq.desc())
             .limit(RECENT_RUN_LIMIT)
@@ -397,16 +421,50 @@ async def _recent_turns(
     ).all()
     selected: list[list[dict[str, object]]] = []
     selected_tokens = 0
-    for payload, schema_version in rows:
-        if schema_version != 1:
-            raise RuntimeError(f"Unsupported run model_messages schema version: {schema_version}")
-        turn = cast(list[dict[str, object]], payload)
+    for status, payload, schema_version, user_content in rows:
+        turn = _turn_from_run(
+            status=status,
+            payload=payload,
+            schema_version=schema_version,
+            user_content=user_content,
+        )
+        if turn is None:
+            continue
         turn_tokens = _estimate_tokens(json.dumps(turn, separators=(",", ":")))
         if selected and selected_tokens + turn_tokens > RECENT_TURN_TOKEN_BUDGET:
             break
         selected.append(turn)
         selected_tokens += turn_tokens
     return selected
+
+
+def _turn_from_run(
+    *,
+    status: str,
+    payload: object,
+    schema_version: int,
+    user_content: str | None,
+) -> list[dict[str, object]] | None:
+    if schema_version != 1:
+        raise RuntimeError(f"Unsupported run model_messages schema version: {schema_version}")
+    if status == "completed":
+        return cast(list[dict[str, object]], payload)
+    # Dead runs keep the learner's StudyMessage but not a framework log. Splicing only
+    # completed model_messages would drop that turn from every later projection.
+    if user_content is None:
+        return None
+    return _user_prompt_turn(user_content)
+
+
+def _user_prompt_turn(content: str) -> list[dict[str, object]]:
+    return cast(
+        list[dict[str, object]],
+        json.loads(
+            ModelMessagesTypeAdapter.dump_json(
+                [ModelRequest(parts=[UserPromptPart(content=content)])]
+            ).decode()
+        ),
+    )
 
 
 def _projection_from_parts(

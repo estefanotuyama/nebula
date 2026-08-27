@@ -9,6 +9,7 @@ from pydantic_ai.messages import (
     ModelResponse,
     ToolCallPart,
     ToolReturnPart,
+    UserPromptPart,
 )
 from pydantic_ai.models.function import (
     AgentInfo,
@@ -22,12 +23,22 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.agents.composer.schemas import CompositionReport
+from app.agents.deps import AgentServices, CancellationToken
 from app.agents.models import AgentModelBindings, ModelBinding
 from app.agents.tutor.prompts import TUTOR_SYSTEM_PROMPT
 from app.canvas.models import CanvasBlock
+from app.core.exceptions import CancellationRequestedError
 from app.core.models import User
-from app.core.wake_channel import InMemoryStudyEventBus
-from app.runs.executor import FakeRunExecutor, PydanticRunExecutor
+from app.core.wake_channel import InMemoryStudyEventBus, StudyWakeChannel
+from app.runs.executor import (
+    FakeRunExecutor,
+    PydanticRunExecutor,
+    RunExecutionContext,
+    RunExecutionResult,
+    RunPhaseSink,
+    TextSink,
+    ToolActivitySink,
+)
 from app.runs.lifecycle import RunLifecycle
 from app.runs.live_chat import LiveChatHub
 from app.runs.models import Run, RunEvent
@@ -35,7 +46,7 @@ from app.runs.schemas import SendMessageCommand
 from app.runs.stream import StudyEventStreamer
 from app.runs.tasks import RunControl
 from app.studies.models import StudyMessage
-from app.studies.projection import build_study_projection
+from app.studies.projection import StudyProjection, build_study_projection
 from app.studies.service import get_study_restore
 
 
@@ -52,6 +63,44 @@ async def seed_user(db_session: AsyncSession) -> UUID:
     user_id = user.id
     await db_session.commit()
     return user_id
+
+
+class _SinkThenStopExecutor:
+    def __init__(self, text: str, *, error: BaseException) -> None:
+        self._text = text
+        self._error = error
+        self.started = asyncio.Event()
+        self.release = asyncio.Event()
+
+    async def execute(
+        self,
+        context: RunExecutionContext,
+        *,
+        services: AgentServices,
+        event_emitter: StudyWakeChannel,
+        cancellation: CancellationToken,
+        text_sink: TextSink,
+        tool_activity_sink: ToolActivitySink,
+        phase_sink: RunPhaseSink,
+    ) -> RunExecutionResult:
+        del context, services, event_emitter, cancellation, tool_activity_sink, phase_sink
+        await text_sink(self._text)
+        self.started.set()
+        await self.release.wait()
+        raise self._error
+
+
+def _learner_turns(projection: StudyProjection) -> list[str]:
+    texts: list[str] = []
+    for message in projection.message_history[1:]:
+        if not isinstance(message, ModelRequest):
+            continue
+        texts.extend(
+            part.content
+            for part in message.parts
+            if isinstance(part, UserPromptPart) and isinstance(part.content, str)
+        )
+    return texts
 
 
 async def test_tutor_reasoning_stream_sets_phase_without_exposing_content(
@@ -443,6 +492,101 @@ async def test_projection_splices_completed_model_messages_as_one_whole_turn(
     expected_turn = ModelMessagesTypeAdapter.validate_python(first_run.model_messages)
     assert list(projection.message_history[1:]) == expected_turn
     assert projection.user_prompt == "Now connect that to isolation levels"
+
+
+async def test_projection_keeps_cancelled_user_message_on_mid_run_redirect(
+    db_session: AsyncSession,
+) -> None:
+    user_id = await seed_user(db_session)
+    factory = session_factory(db_session)
+    lifecycle = RunLifecycle(
+        session_factory=factory,
+        wake_channel=InMemoryStudyEventBus(),
+        live_chat=LiveChatHub(),
+    )
+    created = await lifecycle.create_study(user_id=user_id, message="Teach me calculus")
+    leaked = "PARTIAL_ASSISTANT_TRACE_MUST_NOT_LEAK"
+    control = RunControl()
+    executor = _SinkThenStopExecutor(leaked, error=CancellationRequestedError("cancelled"))
+    execution = asyncio.create_task(lifecycle.execute_run(created.run_id, control, executor))
+    await asyncio.wait_for(executor.started.wait(), timeout=2)
+    submitted = await lifecycle.send_message(
+        user_id=user_id,
+        study_id=created.study_id,
+        command=SendMessageCommand(content="Start with limits instead", client_message_id=uuid4()),
+    )
+    control.cancel_requested.set()
+    executor.release.set()
+    promoted = await execution
+
+    assert submitted.cancel_run_id == created.run_id
+    assert promoted.run_ids == (submitted.receipt.run_id,)
+
+    async with factory() as session:
+        dead = await session.get(Run, created.run_id)
+        assistant = await session.scalar(
+            select(StudyMessage).where(
+                StudyMessage.run_id == created.run_id,
+                StudyMessage.role == "assistant",
+            )
+        )
+        projection = await build_study_projection(
+            session,
+            run_id=submitted.receipt.run_id,
+            system_prompt=TUTOR_SYSTEM_PROMPT,
+        )
+
+    assert dead is not None and dead.status == "cancelled"
+    assert assistant is None
+    assert projection is not None
+    history = ModelMessagesTypeAdapter.dump_json(list(projection.message_history)).decode()
+    assert _learner_turns(projection) == ["Teach me calculus"]
+    assert leaked not in history
+    assert projection.user_prompt == "Start with limits instead"
+
+
+async def test_projection_keeps_failed_user_message_without_assistant_trace(
+    db_session: AsyncSession,
+) -> None:
+    user_id = await seed_user(db_session)
+    factory = session_factory(db_session)
+    lifecycle = RunLifecycle(
+        session_factory=factory,
+        wake_channel=InMemoryStudyEventBus(),
+        live_chat=LiveChatHub(),
+    )
+    created = await lifecycle.create_study(user_id=user_id, message="Teach me calculus")
+    leaked = "FAILED_ASSISTANT_TRACE_MUST_NOT_LEAK"
+    executor = _SinkThenStopExecutor(leaked, error=RuntimeError("tutor exploded"))
+    executor.release.set()
+    await lifecycle.execute_run(created.run_id, RunControl(), executor)
+    submitted = await lifecycle.send_message(
+        user_id=user_id,
+        study_id=created.study_id,
+        command=SendMessageCommand(content="Try again from first principles", client_message_id=uuid4()),
+    )
+
+    async with factory() as session:
+        dead = await session.get(Run, created.run_id)
+        assistant = await session.scalar(
+            select(StudyMessage).where(
+                StudyMessage.run_id == created.run_id,
+                StudyMessage.role == "assistant",
+            )
+        )
+        projection = await build_study_projection(
+            session,
+            run_id=submitted.receipt.run_id,
+            system_prompt=TUTOR_SYSTEM_PROMPT,
+        )
+
+    assert dead is not None and dead.status == "failed"
+    assert assistant is None
+    assert projection is not None
+    history = ModelMessagesTypeAdapter.dump_json(list(projection.message_history)).decode()
+    assert _learner_turns(projection) == ["Teach me calculus"]
+    assert leaked not in history
+    assert projection.user_prompt == "Try again from first principles"
 
 
 async def test_fake_model_reload_mid_composition_restores_and_replays_exactly(
