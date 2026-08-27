@@ -16,6 +16,7 @@ from pydantic_ai.messages import (
     ToolReturnPart,
 )
 from pydantic_ai.models.function import AgentInfo, FunctionModel
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.agents.composer.schemas import CanvasNeighborhood, CompositionReport
@@ -679,6 +680,68 @@ async def test_a_revision_is_never_told_to_open_the_canvas_with_a_heading(
     assert captured
     assert OPENING_HEADING_CONSTRAINT not in captured[0]["constraints"], (
         "a revise brief must not order the one operation its placement gate rejects"
+    )
+
+
+async def test_a_revision_cannot_queue_an_illustration(db_session: AsyncSession, tmp_path) -> None:
+    """queue_illustration always appends a placeholder, and there is no canvas delete, so a
+    revise that 'adds intuition' used to leave a permanent extra block. apply_canvas_patch already
+    rejects append-on-revise; this tool must hit the same wall."""
+    factory = _factory(db_session)
+    seed = await _seed(factory)
+    services = _services(factory, tmp_path)
+    retries: list[str] = []
+
+    def composer_fn(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        retries.extend(text for text in _retry_texts(messages) if text not in retries)
+        if _tool_return_count(messages, "queue_illustration") == 0 and not retries:
+            return ModelResponse(
+                parts=[
+                    ToolCallPart(
+                        tool_name="queue_illustration",
+                        tool_call_id="illustration",
+                        args={
+                            "request": {
+                                "schema_version": 1,
+                                "title": "The core intuition",
+                                "alt_text": "An intuition diagram of the core idea.",
+                                "description": "A visual metaphor for the mechanism.",
+                                "intuition": "A ball rolling downhill.",
+                                "audience": {"level": "beginner", "language": "en"},
+                                "constraints": [],
+                            },
+                            "fallback": {
+                                "type": "text",
+                                "content": "The mechanism settles like a ball into its lowest point.",
+                                "style": "default",
+                            },
+                        },
+                    )
+                ]
+            )
+        return ModelResponse(
+            parts=[ToolCallPart(tool_name=info.output_tools[0].name, tool_call_id="done", args=COMPLETION)]
+        )
+
+    await tutor_agent.run(
+        "Add an intuition drawing to the first block.",
+        deps=_deps(seed, services, FunctionModel(composer_fn)),
+        model=_tutor_revising(seed.block_ids[0]),
+    )
+
+    async with factory() as session:
+        types = list(
+            await session.scalars(
+                select(CanvasBlock.type)
+                .where(CanvasBlock.study_id == seed.study_id)
+                .order_by(CanvasBlock.position)
+            )
+        )
+    assert "illustration" not in types, f"a revise queued a placeholder the canvas cannot delete: {types}"
+    assert types == ["text"] * len(seed.block_ids), f"the canvas must still be the original blocks: {types}"
+    assert retries, "the placement gate must refuse the queue, not silently skip it"
+    assert "apply_canvas_patch" in retries[0], (
+        f"the refusal must name the tool that can rewrite a focus block: {retries}"
     )
 
 
