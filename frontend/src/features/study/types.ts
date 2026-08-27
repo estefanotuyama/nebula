@@ -128,6 +128,7 @@ export type TopicStripView = {
   goal: string;
   current_plan_item_id: string | null;
   current_item_title: string | null;
+  current_item_covered: boolean;
   covered_item_count: number;
   plan_item_count: number;
 };

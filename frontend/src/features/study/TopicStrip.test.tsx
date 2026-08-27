@@ -13,6 +13,7 @@ const topic: TopicStripView = {
   goal: "Understand isolation",
   current_plan_item_id: "item-1",
   current_item_title: "What a transaction promises",
+  current_item_covered: true,
   covered_item_count: 1,
   plan_item_count: 3,
 };

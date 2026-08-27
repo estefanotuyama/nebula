@@ -349,6 +349,7 @@ async def _topic_view(
             goal=row.goal,
             current_plan_item_id=None,
             current_item_title=None,
+            current_item_covered=False,
             covered_item_count=0,
             plan_item_count=0,
         )
@@ -381,6 +382,7 @@ async def _topic_view(
         goal=row.goal,
         current_plan_item_id=plan_item_id,
         current_item_title=current_item.title if current_item is not None else None,
+        current_item_covered=plan_item_id is not None and coverage.get(plan_item_id) == "covered",
         covered_item_count=sum(state == "covered" for state in coverage.values()),
         plan_item_count=len(snapshot.items),
     )

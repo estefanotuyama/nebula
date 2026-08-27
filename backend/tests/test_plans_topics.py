@@ -510,6 +510,87 @@ async def test_dashboard_marks_an_unfilled_lesson_as_having_no_canvas(
     assert taught_item.has_canvas is True
 
 
+async def test_dashboard_points_a_covered_item_at_the_taught_study_not_an_empty_twin(
+    db_session: AsyncSession,
+) -> None:
+    """A Covered row must not open a blank canvas while the lesson that taught it still exists.
+
+    start_lesson mints a new study when the assigned one already has a canvas, so a later empty
+    twin can be the most recently active row. The dashboard used to hand that twin to the topic
+    page, which then launched into it.
+    """
+    user_id, study_id = await seed_study(db_session)
+    factory = session_factory(db_session)
+    service = PlanService(session_factory=factory, wake_channel=InMemoryStudyEventBus())
+    plan_id = await service.create_draft(study_id=study_id, user_id=user_id)
+    stored = await service.store_draft(
+        study_id=study_id,
+        user_id=user_id,
+        plan_id=plan_id,
+        expected_version=0,
+        goal="Understand transactions",
+        draft=draft(),
+        source_ids=(),
+    )
+    adoption = await service.adopt(
+        study_id=study_id,
+        user_id=user_id,
+        plan_id=plan_id,
+        version=stored.version,
+        topic_id=None,
+        new_topic=None,
+        plan_item_id=None,
+    )
+    item_id = stored.snapshot.items[0].plan_item_id
+    taught = await service.start_lesson(
+        user_id=user_id,
+        topic_id=adoption.topic_id,
+        plan_item_id=item_id,
+        client_request_id=uuid4(),
+    )
+    async with factory() as session, session.begin():
+        lesson = await session.get(Study, taught.study_id)
+        assert lesson is not None
+        lesson.canvas_version = 1
+        coverage = await session.get(PlanItemCoverage, item_id)
+        assert coverage is not None
+        coverage.state = "covered"
+    empty = await service.start_lesson(
+        user_id=user_id,
+        topic_id=adoption.topic_id,
+        plan_item_id=item_id,
+        client_request_id=uuid4(),
+    )
+    async with factory() as session, session.begin():
+        coverage = await session.get(PlanItemCoverage, item_id)
+        assert coverage is not None
+        coverage.state = "covered"
+
+    async with factory() as session:
+        dashboard = await get_topic_dashboard(session=session, user_id=user_id, topic_id=adoption.topic_id)
+        assigned = (
+            await session.scalars(
+                select(Study).where(Study.plan_item_id == item_id, Study.deleted_at.is_(None))
+            )
+        ).all()
+    restore = await get_study_restore(
+        session_factory=factory,
+        live_chat=LiveChatHub(),
+        user_id=user_id,
+        study_id=taught.study_id,
+    )
+
+    assert empty.study_id != taught.study_id
+    assert len(assigned) == 2
+    assert dashboard.accepted_plan is not None
+    covered = next(item for item in dashboard.accepted_plan.items if item.id == item_id)
+    assert covered.state == "covered"
+    assert covered.study_id == taught.study_id
+    assert covered.has_canvas is True
+    assert restore.topic is not None
+    assert restore.topic.current_item_covered is True
+
+
 async def test_start_lesson_reuses_an_empty_assigned_study(db_session: AsyncSession) -> None:
     user_id, study_id = await seed_study(db_session)
     factory = session_factory(db_session)
