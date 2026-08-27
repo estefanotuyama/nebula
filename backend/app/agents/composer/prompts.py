@@ -138,7 +138,7 @@ The canvas is a flat ordered list with stable block identity. Heading blocks del
     + """
 </decisions>
 <tools>
-What the canvas already teaches routes to inspect_canvas, never to a guess. Use apply_canvas_patch for
+The landing neighborhood routes to inspect_canvas, never to a guess. Use apply_canvas_patch for
 each ready batch of directly authored blocks. Route an intuition metaphor to queue_illustration, which
 drops a pending placeholder and draws asynchronously; always supply its mandatory pre-authored fallback
 block so a failed drawing still teaches the idea. Reserve it for "how does this work" intuition, not

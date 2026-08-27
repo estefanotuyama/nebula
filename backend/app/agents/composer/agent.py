@@ -110,14 +110,14 @@ async def apply_canvas_patch(
 
 @composer_agent.tool(strict=True)
 async def inspect_canvas(ctx: RunContext[AppDeps]) -> CanvasNeighborhood:
-    """Read the run of canvas blocks ending where this composition lands.
+    """Read at most ten canvas blocks ending where this composition lands.
 
     Takes no arguments: the application scopes the read to this Study and to the blocks under revision,
-    or to the canvas tail for an append. Call it once before authoring, to learn what the canvas already
-    teaches and which section the segment continues. Do not call it to re-read the brief's focus blocks,
-    which already carry their full payloads, and do not call it to discover ids to patch — the brief's
-    canvas scope stays the only scope you may write. Returns the blocks in canvas order with their
-    payloads and source references.
+    or to the canvas tail for an append. Call it once before authoring, to see at most ten blocks ending
+    where this segment lands and which section it continues. Do not call it to re-read the brief's focus
+    blocks, which already carry their full payloads, and do not call it to discover ids to patch — the
+    brief's canvas scope stays the only scope you may write. Returns the blocks in canvas order with
+    their payloads and source references.
     """
     blocks = await ctx.deps.services.canvas_inspector.neighborhood(
         study_id=ctx.deps.study.study_id,
