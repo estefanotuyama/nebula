@@ -44,7 +44,7 @@ from app.runs.models import Run
 from app.sources.models import Source, SourcePage
 from app.sources.service import SourceService
 from app.sources.storage import AssetStorage
-from app.studies.models import Study
+from app.studies.models import UNDETERMINED_LANGUAGE, Study
 
 COMPLETION = {
     "schema_version": 1,
@@ -435,6 +435,35 @@ def _tutor_composing(brief: dict[str, Any]) -> FunctionModel:
     return FunctionModel(tutor_fn)
 
 
+def _tutor_recording_language_then_composing(brief: dict[str, Any], *, observation: str) -> FunctionModel:
+    def tutor_fn(messages: list[ModelMessage], _: AgentInfo) -> ModelResponse:
+        if _tool_return_count(messages, "remember_note") == 0:
+            return ModelResponse(
+                parts=[
+                    ToolCallPart(
+                        tool_name="remember_note",
+                        tool_call_id="lang",
+                        args={
+                            "note": {
+                                "scope": "user",
+                                "kind": "preference",
+                                "concept_key": "language",
+                                "observation": observation,
+                                "basis": "stated",
+                            }
+                        },
+                    )
+                ]
+            )
+        if _tool_return_count(messages, "compose_canvas") == 0 and not _retry_texts(messages):
+            return ModelResponse(
+                parts=[ToolCallPart(tool_name="compose_canvas", tool_call_id="c", args={"brief": brief})]
+            )
+        return ModelResponse(parts=[TextPart("Done.")])
+
+    return FunctionModel(tutor_fn)
+
+
 def _retry_texts(messages: list[ModelMessage]) -> list[str]:
     return [
         str(part.content)
@@ -693,6 +722,39 @@ async def test_a_new_composition_carries_the_audience_frame_the_composer_is_told
     assert audience["relevant_memory"] == ["Prefers a concrete example before notation."], (
         "the Composer is told the audience frame is a commitment already made to the learner; "
         "an empty one is a commitment silently dropped"
+    )
+
+
+async def test_a_language_note_recorded_this_turn_reaches_the_composer(
+    db_session: AsyncSession, tmp_path
+) -> None:
+    """compose_canvas replaces audience from the projection snapshot, which is built once per run.
+    A first-turn remember_note therefore never reached the Composer: the frame stayed undetermined,
+    the Tutor-authored brief still said English, OPENING_HEADING_CONSTRAINT is English, and the
+    Composer writes in the language of the material."""
+    factory = _factory(db_session)
+    seed = await _seed(factory)
+    services = _services(factory, tmp_path)
+
+    captured: list[dict[str, Any]] = []
+    await tutor_agent.run(
+        "Me ensine fotossíntese.",
+        deps=_deps(
+            seed,
+            services,
+            _composer_capture(captured),
+            language=UNDETERMINED_LANGUAGE,
+        ),
+        model=_tutor_recording_language_then_composing(
+            _grounded_brief("general_knowledge"),
+            observation="Brazilian Portuguese (pt-BR)",
+        ),
+    )
+
+    assert captured
+    assert captured[0]["audience"]["language"] == "Brazilian Portuguese (pt-BR)", (
+        "a language recorded this turn must reach the Composer for this composition, not the "
+        f"frozen snapshot or the brief's English fill: got {captured[0]['audience']['language']!r}"
     )
 
 

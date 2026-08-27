@@ -83,9 +83,11 @@ class AudienceFrame(Schema):
     )
     language: NonEmptyText = Field(
         description=(
-            "The language to write the segment in, named plainly and with its variety when that "
-            'matters, such as Brazilian Portuguese rather than Portuguese. Use "undetermined" only '
-            "when the learner has given no language signal at all."
+            "Supplied by the application from the learner's recorded language, including a note "
+            "written this turn; anything set here is replaced. The value is the language the "
+            "segment is written in, named plainly and with its variety when that matters, such as "
+            'Brazilian Portuguese rather than Portuguese. "undetermined" means the learner has '
+            "given no language signal at all."
         )
     )
     relevant_memory: tuple[NonEmptyText, ...] = Field(
@@ -149,7 +151,12 @@ class ComposeBrief(Schema):
             "deep adds mechanism, edge cases, and transfer."
         )
     )
-    audience: AudienceFrame
+    audience: AudienceFrame = Field(
+        description=(
+            "Supplied by the application from recorded learner memory, including a language note "
+            "written this turn. Leave a placeholder: anything written here is replaced."
+        ),
+    )
     constraints: tuple[NonEmptyText, ...] = Field(
         description=(
             "Requirements the segment must satisfy: what to cover or leave out, and scope the "
