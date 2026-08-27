@@ -165,6 +165,9 @@ function BlockActions({
         aria-label="Ask about this"
         className="flex size-7 items-center justify-center rounded-md text-fg-muted hover:bg-surface-2 hover:text-fg"
         onClick={() => onPinBlock(blockId)}
+        // Visible at rest (UX.md 2026-08-27) but not a sequential stop: a taught canvas can
+        // put a dozen of these ahead of Check. Left/Right from the canvas pane reaches them.
+        tabIndex={-1}
         title="Ask about this"
         type="button"
       >

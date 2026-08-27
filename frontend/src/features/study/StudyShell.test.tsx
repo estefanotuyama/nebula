@@ -216,6 +216,12 @@ function canvasScroller(): HTMLElement {
   return pane;
 }
 
+function sequentialStops(): HTMLElement[] {
+  return [...document.querySelectorAll<HTMLElement>("a[href], button, input, textarea, select, [tabindex]")].filter(
+    (element) => element.tabIndex >= 0 && !element.hasAttribute("disabled"),
+  );
+}
+
 function stubBlockInView(pane: HTMLElement, blockId: string): void {
   const node = pane.querySelector(`[data-block-id="${CSS.escape(blockId)}"]`);
   if (!(node instanceof HTMLElement)) {
@@ -823,19 +829,63 @@ test("a graded quiz at the bottom stays on screen when the tutor appends", () =>
   expect(screen.getByRole("button", { name: "Jump to latest" })).toBeInTheDocument();
 });
 
-// Overflow without a tab stop is pointer-only. Gutter pins are in the tab order, but they are a
-// reference path, not a reading path — Page Down has to land on the scroller itself. jsdom does
-// not move scrollTop on Arrow/Page keys, so this asserts the mechanism.
+// Overflow without a tab stop is pointer-only. Gutter pins leave the sequential walk; Page Down
+// still has to land on the scroller itself. jsdom does not move scrollTop on Arrow/Page keys, so
+// this asserts the mechanism.
 test("the canvas scroll region is in the tab order", () => {
   render(shell(streamState([textBlock()])));
 
   const scroller = canvasScroller();
   expect(scroller).toHaveClass("overflow-y-auto");
   expect(scroller).toHaveAttribute("tabindex", "0");
+  expect(scroller).toHaveAttribute("id", "study-canvas");
   expect(screen.getAllByRole("button", { name: "Ask about this" }).length).toBeGreaterThan(0);
 
   scroller.focus();
   expect(scroller).toHaveFocus();
+});
+
+test("Ask about this is not a sequential stop ahead of Check", () => {
+  render(shell(streamState([textBlock(), { ...quizBlock(), id: "quiz-1", position: 1 }])));
+
+  const pins = screen.getAllByRole("button", { name: "Ask about this" });
+  expect(pins.length).toBe(2);
+  fireEvent.click(screen.getByRole("radio", { name: "Mutex" }));
+  const check = screen.getByRole("button", { name: "Check" });
+  const mutex = screen.getByRole("radio", { name: "Mutex" });
+  const stops = sequentialStops();
+
+  for (const pin of pins) {
+    expect(pin).toHaveAttribute("tabindex", "-1");
+    expect(stops).not.toContain(pin);
+  }
+  const canvasAt = stops.indexOf(canvasScroller());
+  expect(canvasAt).toBeGreaterThanOrEqual(0);
+  expect(stops.indexOf(mutex)).toBeGreaterThan(canvasAt);
+  expect(stops.indexOf(check)).toBeGreaterThan(stops.indexOf(mutex));
+});
+
+test("Left/Right from the canvas pane reaches Ask about this", () => {
+  render(shell(streamState([textBlock(), groundedBlock()])));
+
+  const scroller = canvasScroller();
+  const pins = screen.getAllByRole("button", { name: "Ask about this" });
+  scroller.focus();
+  fireEvent.keyDown(scroller, { key: "ArrowRight" });
+  expect(pins[0]).toHaveFocus();
+  fireEvent.keyDown(pins[0], { key: "ArrowRight" });
+  expect(pins[1]).toHaveFocus();
+  fireEvent.keyDown(pins[1], { key: "ArrowLeft" });
+  expect(pins[0]).toHaveFocus();
+});
+
+test("Skip to canvas is the study route's first stop", () => {
+  render(shell(streamState([textBlock()])));
+
+  const skip = screen.getByRole("link", { name: "Skip to canvas" });
+  expect(sequentialStops()[0]).toBe(skip);
+  expect(skip.getAttribute("href")).toBe("#study-canvas");
+  expect(canvasScroller().tabIndex).toBe(0);
 });
 
 // Pinning re-renders the canvas without appending. Motion layout="position" can spike
