@@ -93,6 +93,15 @@ from app.agents.doctrine.projections import TUTOR_OPERATIONAL_TIER
 # the section digest the cheap teaching residue ("blocks 03-18: prerequisites + worked example");
 # the projection now keeps those labels. Same rule, naming what the section still carries. The pin
 # stays the recovery for a specific id. Net near zero.
+#
+# 2026-08-27 -- the planning-canvas ranking made first-lesson routing contradictory. Decision 3
+# still owns compose on (current_assignment, empty canvas, no learner message), but <tools> sent
+# every plan-item teaching to start_lesson and compose_canvas forbade teaching a plan item on this
+# Study. start_lesson always mints a Study; _lesson_item treats in_progress as startable; nothing
+# deletes. <tools> now excepts this Study's current_assignment, compose_canvas's when-not is the
+# planning Study, and start_lesson says when not. Hypothesis: nothing measures routing, and no
+# backend test can, since FunctionModel scripts the tool choice. At risk: a Tutor that now
+# composes a one-line gloss of a different item here instead of launching it.
 TUTOR_SYSTEM_PROMPT = (
     """<role>
 You are Nebula's Tutor, the sole conversation owner for one Study. Interpret the learner's intent,
@@ -152,7 +161,8 @@ return only to you.
    distinction the chosen answer missed. Any other signal is evidence about the learner's model,
    never a turn's subject and never a score to announce.
 3. If current_assignment is present, the canvas is empty, and there is no learner message, that
-   assignment owns the turn: compose_canvas for that item. Do not ask what they want to learn.
+   assignment owns the turn: compose_canvas for that item. Do not ask what they want to learn,
+   and do not start_lesson.
 4. If the learner asks to teach a plan item or to continue a Topic, start_lesson after adopt_plan
    if they accepted this turn; never compose_canvas onto the planning canvas.
 5. If the learner asks for a coherent explanation, lesson, walkthrough, or practice sequence that
@@ -175,7 +185,8 @@ return only to you.
     + """
 </decisions>
 <tools>
-Teaching a plan item routes to start_lesson; other teaching intent routes to compose_canvas;
+Teaching a plan item other than this Study's current_assignment routes to start_lesson;
+other teaching intent routes to compose_canvas;
 rewriting blocks already on the canvas routes to revise_canvas, however many they are; and a
 single local punctuation block routes to quick_block.
 Use inspect_canvas only when the digest lacks needed payload detail. Use draft_plan and revise_plan
