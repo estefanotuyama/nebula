@@ -523,7 +523,8 @@ def test_every_role_that_writes_learner_facing_text_knows_what_undetermined_mean
 def test_the_briefs_audience_and_focus_fields_reach_the_tutor_with_semantics() -> None:
     """focus_blocks is required, carries no payload in the digest, and the append path derives the
     grounding scope from it -- so a Tutor guessing at it narrows the deck. language is the field three
-    sub-agent prompts pin their output language to."""
+    sub-agent prompts pin their output language to; level and relevant_memory are the other two
+    audience fields and had no semantics at all."""
     compose = _tutor_tool("compose_canvas")
     brief = compose.parameters_json_schema["properties"]
 
@@ -531,6 +532,8 @@ def test_the_briefs_audience_and_focus_fields_reach_the_tutor_with_semantics() -
     assert "focus" in (compose.description or ""), "the docstring lists what to provide and omitted it"
     audience = _resolve(compose.parameters_json_schema, brief["audience"])
     assert audience["properties"]["language"].get("description")
+    assert audience["properties"]["level"].get("description")
+    assert audience["properties"]["relevant_memory"].get("description")
 
 
 def _resolve(schema: dict[str, Any], node: dict[str, Any]) -> dict[str, Any]:

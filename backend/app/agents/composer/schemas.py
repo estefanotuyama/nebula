@@ -75,7 +75,12 @@ class Schema(BaseModel):
 
 
 class AudienceFrame(Schema):
-    level: Literal["beginner", "intermediate", "advanced", "mixed"]
+    level: Literal["beginner", "intermediate", "advanced", "mixed"] = Field(
+        description=(
+            "How much of this material the learner already knows: beginner has little, intermediate "
+            "has some, advanced has fluency. Use mixed when that has not been recorded."
+        )
+    )
     language: NonEmptyText = Field(
         description=(
             "The language to write the segment in, named plainly and with its variety when that "
@@ -83,7 +88,12 @@ class AudienceFrame(Schema):
             "when the learner has given no language signal at all."
         )
     )
-    relevant_memory: tuple[NonEmptyText, ...]
+    relevant_memory: tuple[NonEmptyText, ...] = Field(
+        description=(
+            "Observations already recorded about this learner that this segment must honor, such as "
+            "a preference or a prior misconception. Leave it empty when none apply."
+        )
+    )
 
 
 class PlanItemContext(Schema):

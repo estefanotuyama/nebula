@@ -653,6 +653,49 @@ async def test_a_revision_is_never_told_to_open_the_canvas_with_a_heading(
     )
 
 
+async def test_a_new_composition_carries_the_audience_frame_the_composer_is_told_to_honor(
+    db_session: AsyncSession, tmp_path
+) -> None:
+    """PROMPTING.md §7: a brief carries the audience frame -- level, language, relevant memory.
+    compose_canvas used to pass the Tutor's audience through, so empty memory in the brief reached
+    the Composer as an empty frame; the snapshot that holds the notes never does."""
+    factory = _factory(db_session)
+    seed = await _seed(factory)
+    services = _services(factory, tmp_path)
+    memory = (
+        MemoryProjection(
+            id=uuid4(),
+            concept_key="explanation_style",
+            kind="preference",
+            observation="Prefers a concrete example before notation.",
+            basis="stated",
+            status="active",
+        ),
+    )
+
+    captured: list[dict[str, Any]] = []
+    await tutor_agent.run(
+        "Me ensine fotossíntese.",
+        deps=_deps(
+            seed,
+            services,
+            _composer_capture(captured),
+            language="Brazilian Portuguese (pt-BR)",
+            user_memory=memory,
+        ),
+        model=_tutor_composing(_grounded_brief("general_knowledge")),
+    )
+
+    assert captured
+    audience = captured[0]["audience"]
+    assert audience["language"] == "Brazilian Portuguese (pt-BR)"
+    assert audience["level"] == "mixed"
+    assert audience["relevant_memory"] == ["Prefers a concrete example before notation."], (
+        "the Composer is told the audience frame is a commitment already made to the learner; "
+        "an empty one is a commitment silently dropped"
+    )
+
+
 async def test_a_revision_carries_the_audience_frame_the_composer_is_told_to_honor(
     db_session: AsyncSession, tmp_path
 ) -> None:
