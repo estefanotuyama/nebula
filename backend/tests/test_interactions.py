@@ -21,7 +21,6 @@ from app.runs.executor import (
 from app.runs.lifecycle import RunLifecycle
 from app.runs.live_chat import LiveChatHub
 from app.runs.models import InteractionEvent, Run, RunEvent
-from app.runs.recovery import startup_sweep
 from app.runs.schemas import (
     PredictRevealFlipCommand,
     PredictRevealFlipPayload,
@@ -49,28 +48,6 @@ class TextOnlyExecutor:
         del context, services, event_emitter, cancellation, tool_activity_sink, phase_sink
         await text_sink("Recorded")
         return RunExecutionResult(assistant_text="Recorded", model_messages=[], usage={})
-
-
-class FailingInteractionExecutor:
-    def __init__(self) -> None:
-        self.signal_event_ids: tuple[UUID, ...] = ()
-
-    async def execute(
-        self,
-        context: RunExecutionContext,
-        *,
-        services: AgentServices,
-        event_emitter: StudyWakeChannel,
-        cancellation: CancellationToken,
-        text_sink: TextSink,
-        tool_activity_sink: ToolActivitySink,
-        phase_sink: RunPhaseSink,
-    ) -> RunExecutionResult:
-        del services, event_emitter, cancellation, text_sink, tool_activity_sink, phase_sink
-        self.signal_event_ids = tuple(
-            signal.event_id for signal in context.projection.snapshot.interaction_signals
-        )
-        raise RuntimeError("crash simulation")
 
 
 def session_factory(db_session: AsyncSession) -> async_sessionmaker[AsyncSession]:
@@ -338,7 +315,54 @@ async def test_queued_interaction_is_claimed_for_the_next_run_and_consumed_on_co
         assert event.consumed_at is not None
 
 
-async def test_urgent_interaction_releases_failed_claim_and_startup_rescans(
+async def test_wrong_closed_quiz_does_not_start_an_immediate_run(
+    db_session: AsyncSession,
+) -> None:
+    # FakeRunExecutor's first tutor call is compose_canvas, which appends a new chapter.
+    # A miss must not take that path: Check already revealed the answer.
+    user_id, study_id, quiz_id, _ = await seed_study(db_session)
+    factory = session_factory(db_session)
+    lifecycle = RunLifecycle(
+        session_factory=factory,
+        wake_channel=InMemoryStudyEventBus(),
+        live_chat=LiveChatHub(),
+    )
+    submitted = await lifecycle.submit_interaction(
+        user_id=user_id,
+        study_id=study_id,
+        command=QuizAnswerCommand(
+            event_id=uuid4(),
+            block_id=quiz_id,
+            block_revision=1,
+            kind="quiz_answer",
+            payload=QuizAnswerPayload(answer="Semaphore"),
+        ),
+    )
+
+    assert submitted.start_run_id is None
+    assert submitted.cancel_run_id is None
+    assert submitted.receipt.delivery == "queued"
+    assert submitted.receipt.state["correct"] is False
+
+    async with factory() as session:
+        runs = list(await session.scalars(select(Run).where(Run.study_id == study_id)))
+        assert runs == []
+        event = await session.get(InteractionEvent, submitted.receipt.event_id)
+        assert event is not None
+        assert event.delivery == "queued"
+        assert event.claimed_by_run_id is None
+        assert event.consumed_at is None
+        types = list(
+            await session.scalars(
+                select(CanvasBlock.type)
+                .where(CanvasBlock.study_id == study_id)
+                .order_by(CanvasBlock.position)
+            )
+        )
+        assert types == ["quiz"]
+
+
+async def test_wrong_closed_quiz_does_not_cancel_an_active_run(
     db_session: AsyncSession,
 ) -> None:
     user_id, study_id, quiz_id, active_run_id = await seed_study(db_session, active=True)
@@ -360,32 +384,22 @@ async def test_urgent_interaction_releases_failed_claim_and_startup_rescans(
         ),
     )
 
-    assert submitted.cancel_run_id == active_run_id
-    control = RunControl()
-    control.cancel_requested.set()
-    promoted_run_ids = (await lifecycle.execute_run(active_run_id, control, TextOnlyExecutor())).run_ids
-    promoted_run_id = promoted_run_ids[0] if promoted_run_ids else None
-
-    assert promoted_run_id == submitted.receipt.run_id
-    assert promoted_run_id is not None
-    failing = FailingInteractionExecutor()
-    await lifecycle.execute_run(promoted_run_id, RunControl(), failing)
-    assert failing.signal_event_ids == (submitted.receipt.event_id,)
+    assert submitted.start_run_id is None
+    assert submitted.cancel_run_id is None
+    assert submitted.receipt.delivery == "queued"
 
     async with factory() as session:
+        active = await session.get(Run, active_run_id)
+        assert active is not None
+        assert active.status == "running"
+        interaction_runs = list(
+            await session.scalars(select(Run).where(Run.study_id == study_id, Run.trigger == "interaction"))
+        )
+        assert interaction_runs == []
         event = await session.get(InteractionEvent, submitted.receipt.event_id)
         assert event is not None
         assert event.claimed_by_run_id is None
         assert event.consumed_at is None
-
-    rescanned = await startup_sweep(session_factory=factory, wake_channel=InMemoryStudyEventBus())
-
-    assert len(rescanned.runs) == 1
-    async with factory() as session:
-        retry_run = await session.get(Run, rescanned.runs[0])
-        assert retry_run is not None
-        assert retry_run.status == "running"
-        assert retry_run.trigger == "interaction"
 
 
 async def test_restore_projects_answered_quizzes_and_revealed_predictions(
@@ -497,10 +511,9 @@ def _system_prompt(context: RunExecutionContext) -> str:
     )
 
 
-async def test_a_wrong_answer_wakes_the_tutor_with_a_rule_it_can_act_on(
+async def test_a_wrong_answer_reaches_the_next_learner_turn(
     db_session: AsyncSession,
 ) -> None:
-    """C1: the repair run reaches the model with no user message, so its rule cannot key on one."""
     user_id, study_id, quiz_id, _ = await seed_study(db_session)
     factory = session_factory(db_session)
     lifecycle = RunLifecycle(
@@ -519,21 +532,22 @@ async def test_a_wrong_answer_wakes_the_tutor_with_a_rule_it_can_act_on(
             payload=QuizAnswerPayload(answer="Semaphore"),
         ),
     )
-
-    assert submitted.start_run_id is not None, "a wrong closed answer starts its own immediate run"
-    context = await lifecycle._execution_context(submitted.start_run_id)
+    assert submitted.start_run_id is None, "a miss must not start a compose pass of its own"
+    turn = await lifecycle.send_message(
+        user_id=user_id,
+        study_id=study_id,
+        command=SendMessageCommand(content="Why was that wrong?", client_message_id=uuid4()),
+    )
+    context = await lifecycle._execution_context(turn.receipt.run_id)
     assert context is not None
     signals = context.projection.snapshot.interaction_signals
 
-    assert context.projection.user_prompt is None
+    assert [signal.event_id for signal in signals] == [submitted.receipt.event_id]
     assert [signal.state["correct"] for signal in signals] == [False]
 
     decisions = _system_prompt(context).split("<decisions>")[1].split("</decisions>")[0]
     assert "interaction signal" in decisions, "the field the run delivers is named nowhere"
     assert "correct: false" in decisions, "the repair must gate on the signal's own observable"
-    assert "no learner message" in decisions, (
-        "every other decision is keyed on the learner asking, which this run cannot satisfy"
-    )
     assert "never a score to announce" in decisions, (
         "spec §3 bought this machinery to avoid the unsolicited 'correct!' turn"
     )
