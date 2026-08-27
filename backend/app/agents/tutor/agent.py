@@ -54,6 +54,7 @@ from app.core.exceptions import (
     ConflictError,
     NotFoundError,
     QuickBlockLimitError,
+    StaleCanvasVersionError,
     rejected_items,
 )
 from app.memory.schemas import LearnerNoteView, MemoryMutationReceipt
@@ -91,8 +92,8 @@ ACCEPTANCE_NEXT_STEP: dict[MissingConsent, str] = {
 
 # The quick-block cap is the one wall the spec calls structural rather than prompted (§3), and it was
 # also the one refusal that reached the model as an internal PatchOrigin literal with no move after
-# it. Keyed by code so a stale canvas version, which the model recovers from by re-inspecting, keeps
-# the service's own message.
+# it. Stale canvas versions are absorbed into CanvasRunState and raised as ModelRetry, so they never
+# land here.
 PATCH_CONFLICT_NEXT_STEP: dict[str, str] = {
     QuickBlockLimitError.code: (
         f"This turn already committed its {QUICK_BLOCK_LIMIT} quick blocks. Another one is teaching, "
@@ -373,6 +374,8 @@ async def quick_block(
         raise ModelRetry(
             f"Canvas validation rejected the quick block: {exc.message}{rejected_items(exc)}"
         ) from exc
+    except StaleCanvasVersionError as exc:
+        raise ModelRetry(exc.message) from exc
     except (ConflictError, NotFoundError) as exc:
         ctx.deps.record_failure(
             origin="tutor_quick",

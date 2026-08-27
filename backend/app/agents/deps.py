@@ -17,6 +17,7 @@ from app.canvas.schemas import (
     PatchResult,
     QueueIllustrationResult,
 )
+from app.core.exceptions import StaleCanvasVersionError
 from app.core.wake_channel import StudyWakeChannel
 from app.memory.schemas import MemoryBasis, MemoryKind, MemoryMutationReceipt, MemoryScope
 from app.plans.schemas import CoverageReceipt, CoverageState
@@ -332,19 +333,20 @@ class AppDeps:
             self.canvas._call_sequence += 1
             call_identity = tool_call_id or f"call-{self.canvas._call_sequence}"
             command_id = uuid5(NAMESPACE_URL, f"nebula:{self.run_id}:queue_illustration:{call_identity}")
-            result = await self.services.illustrations.queue_illustration(
-                command_id=command_id,
-                study_id=self.study.study_id,
-                run_id=self.run_id,
-                expected_canvas_version=self.canvas.expected_canvas_version,
-                placeholder=placeholder,
-                request=request,
-                event_emitter=self.event_emitter,
-            )
-            self.canvas.expected_canvas_version = max(
-                self.canvas.expected_canvas_version,
-                result.canvas_version,
-            )
+            try:
+                result = await self.services.illustrations.queue_illustration(
+                    command_id=command_id,
+                    study_id=self.study.study_id,
+                    run_id=self.run_id,
+                    expected_canvas_version=self.canvas.expected_canvas_version,
+                    placeholder=placeholder,
+                    request=request,
+                    event_emitter=self.event_emitter,
+                )
+            except StaleCanvasVersionError as exc:
+                self._sync_expected_canvas_version(exc.actual)
+                raise
+            self._sync_expected_canvas_version(result.canvas_version)
             if result.block_id not in self.canvas.queued_illustration_ids:
                 self.canvas.queued_illustration_ids.append(result.block_id)
             if result.job_id not in self.launched_job_ids:
@@ -373,18 +375,23 @@ class AppDeps:
                 expected_canvas_version=self.canvas.expected_canvas_version,
                 operations=operations,
             )
-            result = await self.services.canvas.apply_patch(
-                command,
-                event_emitter=self.event_emitter,
-            )
-            self.canvas.expected_canvas_version = max(
-                self.canvas.expected_canvas_version,
-                result.canvas_version,
-            )
+            try:
+                result = await self.services.canvas.apply_patch(
+                    command,
+                    event_emitter=self.event_emitter,
+                )
+            except StaleCanvasVersionError as exc:
+                # Job-origin swaps bump canvas_version without this run's CanvasRunState.
+                self._sync_expected_canvas_version(exc.actual)
+                raise
+            self._sync_expected_canvas_version(result.canvas_version)
             if command_id not in self.canvas._command_ids:
                 self.canvas.committed.append(CommittedPatch(origin=origin, result=result))
                 self.canvas._command_ids.add(command_id)
             return result
+
+    def _sync_expected_canvas_version(self, version: int) -> None:
+        self.canvas.expected_canvas_version = max(self.canvas.expected_canvas_version, version)
 
     def record_failure(
         self,

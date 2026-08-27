@@ -34,14 +34,18 @@ from app.agents.models import ModelBinding
 from app.agents.tutor.agent import OPENING_HEADING_CONSTRAINT, tutor_agent
 from app.agents.tutor.schemas import ReviseCanvasArgs
 from app.canvas.models import CanvasBlock
-from app.canvas.service import CanvasInspectorService
+from app.canvas.schemas import IllustrationBlock
+from app.canvas.service import CanvasInspectorService, queue_illustration
 from app.core.models import User
 from app.core.wake_channel import InMemoryStudyEventBus
+from app.illustration.executor import PydanticIllustrationExecutor
+from app.illustration.service import IllustrationJobService
 from app.memory.service import MemoryService
 from app.plans.service import CoverageService, PlanService
 from app.runs.executor import _current_user_prompt, _tool_return_count
 from app.runs.lifecycle import LifecycleCanvasPatchService, LifecycleIllustrationService
 from app.runs.models import Run
+from app.runs.tasks import RunControl
 from app.sources.models import Source, SourcePage
 from app.sources.service import SourceService
 from app.sources.storage import AssetStorage
@@ -1216,3 +1220,164 @@ async def test_a_recovered_retry_does_not_report_a_finished_revision_as_partial(
     assert report["status"] == "completed", (
         f"a recovered retry is not a partial composition: {report['status']} / {report['failures']}"
     )
+
+
+_SWAP_SVG = (
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 60" role="img">'
+    "<title>Intuition</title><desc>A ball settling into a valley.</desc>"
+    '<circle class="ill-fill-a ill-stroke-a" cx="60" cy="40" r="8"/>'
+    '<text class="ill-text" x="20" y="55">Minimum</text></svg>'
+)
+
+
+async def _swap_an_illustration(
+    factory: async_sessionmaker[AsyncSession],
+    *,
+    study_id: UUID,
+    run_id: UUID,
+    expected_canvas_version: int,
+) -> None:
+    bus = InMemoryStudyEventBus()
+    async with factory() as session:
+        queued = await queue_illustration(
+            command_id=uuid4(),
+            study_id=study_id,
+            run_id=run_id,
+            expected_canvas_version=expected_canvas_version,
+            placeholder=IllustrationBlock(title="Intuition", alt_text="alt", description="desc"),
+            request={
+                "request": {
+                    "schema_version": 1,
+                    "title": "The core intuition",
+                    "alt_text": "An intuition diagram.",
+                    "description": "A visual metaphor.",
+                    "intuition": "a ball rolling downhill",
+                    "audience": {"level": "beginner", "language": "English"},
+                    "constraints": [],
+                },
+                "fallback": {
+                    "type": "text",
+                    "content": "The mechanism settles like a ball into its lowest point.",
+                    "style": "default",
+                    "source_refs": [],
+                },
+            },
+            session=session,
+            wake_channel=bus,
+        )
+
+    def illustrator(_messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        return ModelResponse(
+            parts=[
+                ToolCallPart(
+                    tool_name=info.output_tools[0].name,
+                    tool_call_id="svg",
+                    args={"schema_version": 1, "svg": _SWAP_SVG},
+                )
+            ]
+        )
+
+    service = IllustrationJobService(
+        session_factory=factory,
+        wake_channel=bus,
+        executor=PydanticIllustrationExecutor(
+            binding=ModelBinding(model=FunctionModel(illustrator), settings={"thinking": "high"}),
+        ),
+    )
+    await service.run_job(queued.job_id, RunControl())
+
+
+async def test_an_illustration_swap_does_not_trap_a_follow_up_revision_on_a_stale_canvas_version(
+    db_session: AsyncSession, tmp_path
+) -> None:
+    """Job-origin swaps skip the canvas-version check and still bump it. CanvasRunState was only
+    advanced on a successful commit, so a follow-up revise that started from the pre-swap version
+    used to get 'expected_canvas_version is stale' with no refresh, and the next patch failed the
+    same way. inspect_canvas does not carry the version, so re-inspect could not recover."""
+    factory = _factory(db_session)
+    seed = await _seed(factory, block_count=2)
+    services = _services(factory, tmp_path)
+    await _swap_an_illustration(
+        factory,
+        study_id=seed.study_id,
+        run_id=seed.run_id,
+        expected_canvas_version=len(seed.block_ids),
+    )
+    async with factory() as session:
+        study = await session.get(Study, seed.study_id)
+        assert study is not None
+        live_version = study.canvas_version
+    assert live_version == len(seed.block_ids) + 2, "queue then swap must each bump canvas_version"
+
+    retries: list[str] = []
+    reports: list[dict[str, Any]] = []
+    focus_id = seed.block_ids[0]
+
+    def composer_fn(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        retries.extend(text for text in _retry_texts(messages) if text not in retries)
+        if _tool_return_count(messages, "apply_canvas_patch") == 0:
+            brief = json.loads(_current_user_prompt(messages) or "{}")
+            focus = brief["focus_blocks"][0]
+            return ModelResponse(
+                parts=[
+                    ToolCallPart(
+                        tool_name="apply_canvas_patch",
+                        tool_call_id="patch" if not retries else "patch-retry",
+                        args={
+                            "operations": [
+                                {
+                                    "op": "replace",
+                                    "block_id": focus["block_id"],
+                                    "expected_revision": focus["revision"],
+                                    "block": {
+                                        "type": "text",
+                                        "content": "Rewritten after the drawing landed.",
+                                        "style": "default",
+                                    },
+                                }
+                            ]
+                        },
+                    )
+                ]
+            )
+        return ModelResponse(
+            parts=[ToolCallPart(tool_name=info.output_tools[0].name, tool_call_id="done", args=COMPLETION)]
+        )
+
+    def tutor_fn(messages: list[ModelMessage], _: AgentInfo) -> ModelResponse:
+        if _tool_return_count(messages, "revise_canvas") == 0:
+            return ModelResponse(
+                parts=[
+                    ToolCallPart(
+                        tool_name="revise_canvas",
+                        tool_call_id="revise",
+                        args={
+                            "revision": {
+                                "block_ids": [str(focus_id)],
+                                "instruction": "Say this more simply.",
+                            }
+                        },
+                    )
+                ]
+            )
+        reports.append(_latest_report(messages))
+        return ModelResponse(parts=[TextPart("Rewritten.")])
+
+    deps = _deps(seed, services, FunctionModel(composer_fn))
+    deps.canvas.expected_canvas_version = live_version - 1
+
+    await tutor_agent.run(
+        "Simplify the first block.",
+        deps=deps,
+        model=FunctionModel(tutor_fn),
+    )
+
+    assert retries, "a stale canvas version must come back to the model instead of ending the patch"
+    retry = retries[0].casefold()
+    assert "retry" in retry, f"the conflict must name the next step, not only the fact: {retries[0]}"
+    assert f"version {live_version}" in retry, f"the retry must name the live version: {retries[0]}"
+    assert reports and reports[0]["status"] == "completed", (
+        f"the retried patch must land: {reports[0] if reports else 'no report'}"
+    )
+    assert reports[0]["block_ids"] == [str(focus_id)]
+    assert deps.canvas.expected_canvas_version == live_version + 1

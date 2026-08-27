@@ -28,6 +28,7 @@ from app.core.exceptions import (
     ConflictError,
     NotFoundError,
     QuickBlockLimitError,
+    StaleCanvasVersionError,
 )
 from app.core.wake_channel import StudyWakeChannel
 from app.runs.models import Run, RunEvent
@@ -114,12 +115,9 @@ async def apply_patch(
             # A job swap guards on its block revision (§4.3), not the canvas version: unrelated blocks
             # may have advanced the version while the placeholder waited, and that must not reject it.
             if command.origin != "job" and study.canvas_version != command.expected_canvas_version:
-                raise ConflictError(
-                    "expected_canvas_version is stale",
-                    detail={
-                        "expected": command.expected_canvas_version,
-                        "actual": study.canvas_version,
-                    },
+                raise StaleCanvasVersionError(
+                    expected=command.expected_canvas_version,
+                    actual=study.canvas_version,
                 )
 
             await _validate_source_refs(session, study, _source_refs(command))
@@ -222,9 +220,9 @@ async def queue_illustration(
                     raise NotFoundError("Run", str(run_id))
                 _reject_cancelled_run(run)
             if study.canvas_version != expected_canvas_version:
-                raise ConflictError(
-                    "expected_canvas_version is stale",
-                    detail={"expected": expected_canvas_version, "actual": study.canvas_version},
+                raise StaleCanvasVersionError(
+                    expected=expected_canvas_version,
+                    actual=study.canvas_version,
                 )
             position = cast(
                 int,
