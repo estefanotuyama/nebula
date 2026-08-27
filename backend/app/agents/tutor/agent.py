@@ -599,6 +599,7 @@ async def draft_plan(
             goal=request.goal,
             draft=draft,
             source_ids=request.source_ids,
+            constraints=request.constraints,
         )
         block = await ctx.deps.services.plans.plan_block(
             plan_id=plan_id,
@@ -638,7 +639,8 @@ async def revise_plan(
     """Revise one visible plan while preserving stable item identities.
 
     Use only after learner feedback changes the draft. Pass the last returned version and concise
-    feedback. A stale version returns a state error; success replaces the same canvas block.
+    feedback. Stored constraints from the original draft travel with the revision. A stale version
+    returns a state error; success replaces the same canvas block.
     """
     try:
         reference, current = await ctx.deps.services.plans.latest_draft(
@@ -661,7 +663,7 @@ async def revise_plan(
         brief = _plan_brief(
             ctx,
             goal=current.goal,
-            constraints=(),
+            constraints=current.constraints,
             source_ids=current.source_ids,
             current_plan=current.as_draft(),
             feedback=request.feedback,
@@ -678,6 +680,7 @@ async def revise_plan(
             goal=current.goal,
             draft=draft,
             source_ids=current.source_ids,
+            constraints=current.constraints,
         )
         block = await ctx.deps.services.plans.plan_block(
             plan_id=request.plan_id,

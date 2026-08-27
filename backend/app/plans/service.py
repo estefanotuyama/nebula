@@ -168,6 +168,7 @@ class PlanService:
         goal: str,
         draft: PlanDraft,
         source_ids: tuple[UUID, ...],
+        constraints: tuple[str, ...] = (),
     ) -> StoredPlanDraft:
         async with self._session_factory() as session, session.begin():
             study = await lock_owned_study(session, user_id=user_id, study_id=study_id)
@@ -216,6 +217,7 @@ class PlanService:
                 overview=draft.overview,
                 goal=goal,
                 source_ids=source_ids,
+                constraints=constraints,
                 items=tuple(
                     PlanSnapshotItem(
                         plan_item_id=identities[item.item_key].id,
