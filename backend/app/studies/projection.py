@@ -46,10 +46,10 @@ LATEST_CANVAS_BLOCK_COUNT = 12
 RECENT_RUN_LIMIT = 24
 RECENT_TURN_TOKEN_BUDGET = 6_000
 # Measured against the real surface, not assumed: tests/test_agent_prompts.py probes tutor_agent with
-# a FunctionModel and estimates every tool's name, description and schema. All fourteen come to ~4 840
-# and the smallest reachable set -- no Topic, no Source -- to ~4 290, so 3 000 sat under the floor and
+# a FunctionModel and estimates every tool's name, description and schema. All fourteen come to ~5 045
+# and the smallest reachable set -- no Topic, no Source -- to ~4 440, so 3 000 sat under the floor and
 # this reserve understated every projection by more than half its own value.
-ACTIVE_TOOL_SCHEMA_TOKEN_RESERVE = 5_000
+ACTIVE_TOOL_SCHEMA_TOKEN_RESERVE = 5_200
 PROJECTION_TOKEN_BUDGET = 20_000
 _TERMINAL_RUN_STATUSES = ("completed", "cancelled", "failed")
 

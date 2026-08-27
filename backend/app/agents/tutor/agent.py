@@ -9,6 +9,7 @@ from pydantic_ai.toolsets import FilteredToolset, FunctionToolset
 
 from app.agents.composer.agent import composer_agent
 from app.agents.composer.schemas import (
+    AudienceFrame,
     BlockReceipt,
     ComposeBrief,
     CompositionFailure,
@@ -138,7 +139,14 @@ async def compose_canvas(
     """
     # An append has nothing in focus, and the field is required, so a model fills it by inventing a
     # block -- whose citations would then narrow the whole-deck grounding pack below.
-    return await _compose(ctx, brief.model_copy(update={"focus_blocks": ()}), placement="append", scope=())
+    # PROMPTING.md §7: a brief carries the audience frame. The Composer never sees the snapshot, so
+    # language and memory the Tutor omitted from this brief would otherwise never arrive.
+    return await _compose(
+        ctx,
+        brief.model_copy(update={"focus_blocks": (), "audience": _audience_frame(ctx)}),
+        placement="append",
+        scope=(),
+    )
 
 
 @tutor_toolset.tool(strict=True, sequential=True)
@@ -520,14 +528,14 @@ def _relevant_memory(ctx: RunContext[AppDeps]) -> tuple[str, ...]:
     )
 
 
-def _audience_frame(ctx: RunContext[AppDeps]) -> dict[str, object]:
+def _audience_frame(ctx: RunContext[AppDeps]) -> AudienceFrame:
     # level stays "mixed" because nothing records one: the snapshot carries no learner level, and a
     # guess here would reach the Composer as a commitment the learner never made.
-    return {
-        "level": "mixed",
-        "language": ctx.deps.study.language,
-        "relevant_memory": _relevant_memory(ctx),
-    }
+    return AudienceFrame(
+        level="mixed",
+        language=ctx.deps.study.language,
+        relevant_memory=_relevant_memory(ctx),
+    )
 
 
 @tutor_toolset.tool(strict=True, sequential=True)
