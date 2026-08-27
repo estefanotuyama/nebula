@@ -219,3 +219,41 @@ test("omits the continue button when the plan has no next item", async () => {
   expect(await screen.findByText("1 of 2 covered")).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: /Continue:/ })).not.toBeInTheDocument();
 });
+
+test("keeps Continue on the title row instead of wrapping it under the heading", async () => {
+  const plan = dashboard().accepted_plan;
+  if (plan === null) {
+    throw new Error("expected a plan");
+  }
+  server.use(
+    http.get("/topics/topic-1", () =>
+      HttpResponse.json(
+        dashboard({
+          name: "Concurrency control, end to end",
+          goal: "Understand concurrency control well enough to choose an isolation level and defend it.",
+          accepted_plan: {
+            ...plan,
+            items: [
+              plan.items[0],
+              { ...plan.items[1], title: "Isolation levels as a trade, not a ladder" },
+            ],
+          },
+        }),
+      ),
+    ),
+  );
+  renderTopic();
+
+  const heading = await screen.findByRole("heading", { name: "Concurrency control, end to end" });
+  const header = heading.closest("header");
+  expect(header).not.toBeNull();
+  // jsdom does no layout, so this asserts the mechanism rather than the pixels. Verified at
+  // 1440×900 and 1280×800 on the review fixture: flex-wrap dropped Continue under the h1
+  // (Continue y=136 vs h1 y=40) when the title column's max-content plus the 28ch primary
+  // overflowed max-w-5xl by a few dozen pixels. nowrap + min-w-0 lets the h1 wrap in the
+  // leftover width instead of reflowing the view's one primary onto a second row.
+  expect(header).toHaveClass("flex-nowrap");
+  expect(header).not.toHaveClass("flex-wrap");
+  expect(heading.parentElement).toHaveClass("min-w-0", "flex-1");
+  expect(screen.getByRole("button", { name: /Continue:/ }).parentElement).toHaveClass("shrink-0");
+});

@@ -65,8 +65,8 @@ export function TopicPage({ topicId }: TopicPageProps) {
   return (
     <main aria-label="Topic" className="min-h-full px-8 py-10 text-fg">
       <div className="mx-auto max-w-5xl">
-        <header className="flex flex-wrap items-start justify-between gap-5">
-          <div className="min-w-0">
+        <header className="flex flex-nowrap items-start justify-between gap-5">
+          <div className="min-w-0 flex-1">
             <h1 className="serif text-[2rem] leading-tight tracking-tight sm:text-[2.125rem]">
               {data.name}
             </h1>
