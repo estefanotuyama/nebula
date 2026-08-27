@@ -52,7 +52,7 @@ COMPACTOR_SECTIONS = tuple(section for section in REQUIRED_SECTIONS if section !
 
 def test_tutor_prompt_snapshot_and_structure() -> None:
     assert _digest(TUTOR_SYSTEM_PROMPT) == (
-        "556373458c87fe8f3198ba7e5e008450a070bd9958820b0ac63e55df71eab988"
+        "550709f9b06044c845c2b1b972b018ed0e85fdf8f6c861341eb60203174726b4"
     )
     # Raised from 2 000 by decisions 1-2 and the thread-summary evidence line, which bought the
     # snapshot's three behavioral fields their first owner (C1), then to 2 250 by the <tools>
@@ -72,7 +72,9 @@ def test_tutor_prompt_snapshot_and_structure() -> None:
     # The remaining 7 named open loops as live continuity so the Compactor and this line would stop
     # contradicting each other; the ceiling is spent. Now past it: decision 3 owns the lesson-start
     # triple (current_assignment, empty canvas, no learner message) that had no teaching owner.
-    _assert_prompt_contract(TUTOR_SYSTEM_PROMPT, token_budget=2_500)
+    # Now 2 550: teaching a plan item had to outrank generic compose, because compose_canvas only
+    # appends and nothing deletes.
+    _assert_prompt_contract(TUTOR_SYSTEM_PROMPT, token_budget=2_550)
 
 
 def test_composer_prompt_snapshot_and_structure() -> None:
@@ -147,7 +149,7 @@ def test_current_assignment_on_an_empty_canvas_with_no_message_owns_the_turn() -
     generic segment. FunctionModel cannot lock the choice, so the prompt is the owner."""
     lesson_start = _tutor_decision(3)
     interaction = _tutor_decision(2)
-    learner_asks = _tutor_decision(4)
+    learner_asks = _tutor_decision(5)
     numbered = TUTOR_SYSTEM_PROMPT.split("<decisions>")[1].split("<teaching_doctrine>")[0]
 
     assert "current_assignment" in lesson_start
@@ -164,8 +166,46 @@ def test_current_assignment_on_an_empty_canvas_with_no_message_owns_the_turn() -
     assert numbered.index("correct: false") < numbered.index("current_assignment"), (
         "an interaction still owns a no-message turn when it applies"
     )
-    assert numbered.index("current_assignment") < numbered.index("If the learner asks"), (
+    assert numbered.index("current_assignment") < numbered.index("If the learner asks for a coherent"), (
         "a learner ask still owns the turn when there is a message"
+    )
+
+
+def test_teaching_a_plan_item_does_not_compose_onto_the_planning_study() -> None:
+    """compose_canvas only appends and nothing deletes, so a plan-item lesson composed onto the
+    planning Study cannot be taken back. Decision 4 used to match 'lesson' before 9-10, so 'Accept
+    this and teach me the first item' appended teaching onto the plan; start_lesson may also have
+    opened a second Study. FunctionModel scripts the tool choice, so the prompt is the owner."""
+    plan_item = _tutor_decision(4)
+    generic = _tutor_decision(5)
+    numbered = TUTOR_SYSTEM_PROMPT.split("<decisions>")[1].split("<teaching_doctrine>")[0]
+    tools = " ".join(TUTOR_SYSTEM_PROMPT.split("<tools>")[1].split("</tools>")[0].split())
+    compose = _tutor_tool("compose_canvas").description or ""
+
+    assert "start_lesson" in plan_item
+    assert "adopt_plan" in plan_item, "a draft plan has no Topic until adopt; start_lesson is filtered"
+    assert "plan item" in plan_item
+    assert "compose_canvas" in plan_item
+    assert "planning canvas" in plan_item, (
+        "the unrecoverable surface is this canvas, not a mood about teaching"
+    )
+
+    assert "composition brief" in generic
+    assert "not a plan item" in generic, "without this, 'lesson' still matches teach-me-the-first-item"
+
+    assert numbered.index("teach a plan item") < numbered.index("If the learner asks for a coherent"), (
+        "the plan-item route has to outrank the generic composition brief"
+    )
+    assert numbered.index("teach a plan item") < numbered.index("When a learner's goal needs"), (
+        "draft/adopt still sits below; the failure was compose matching first, not a missing plan rule"
+    )
+    assert tools.index("start_lesson") < tools.index("compose_canvas"), (
+        "cross-tool routing that names compose first is how a contractor still briefs a lesson here"
+    )
+    assert "Do not use it" in compose
+    assert "plan item" in compose
+    assert "nothing deletes" in compose, (
+        "the append-only tool has to say the wrong append cannot be taken back"
     )
 
 
@@ -720,7 +760,7 @@ def test_the_tutor_is_told_that_a_delegated_composition_can_come_back_empty() ->
     nobody. <success> licensed the gap outright: "delegated or committed" is satisfied by a report that
     says failed, which is how a confident handoff to an empty canvas gets written."""
     success = " ".join(TUTOR_SYSTEM_PROMPT.split("<success>")[1].split("</success>")[0].split())
-    delegation = _tutor_decision(4)
+    delegation = _tutor_decision(5)
     output = " ".join(TUTOR_SYSTEM_PROMPT.split("<output>")[1].split("</output>")[0].split())
 
     assert "delegated" not in success, "delegating is not an outcome; only the report says what landed"
@@ -793,7 +833,7 @@ def test_a_rewrite_of_many_blocks_routes_to_revise_canvas_and_not_to_a_compositi
     recovery. Decision 3 offered "multi-block revision" the phrase compose_canvas's own docstring uses,
     and <tools> called the other leg "a focused replacement" -- singular."""
     tools = " ".join(TUTOR_SYSTEM_PROMPT.split("<tools>")[1].split("</tools>")[0].split())
-    delegation = _tutor_decision(4)
+    delegation = _tutor_decision(5)
 
     assert "revision" not in delegation, (
         "the decision that routes to a composition brief must not list a revision among its triggers"
