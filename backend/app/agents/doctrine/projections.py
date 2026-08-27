@@ -104,7 +104,8 @@ PED-COMPLETE-01 — Cover the brief's scope without trying to make every segment
 Group related ideas into conceptual units, surface material constraints honestly, and leave a clean
 stopping point that can connect to a later segment. Prefer a coherent arc over a catalogue of loosely
 related blocks. When an objective has prerequisites outside the brief, teach the smallest prerequisite
-needed to make the current idea intelligible, then return to the objective.
+needed to make the current idea intelligible, then return to the objective. Under strict_sources an
+ungrounded prerequisite is a named coverage gap, not a block to author.
 
 PED-TRANSFORM-01 — Treat supplied material as raw evidence, not as ready teaching. Extract the claim,
 its mechanism, why it matters, what students may infer incorrectly, and a concrete situation in which
