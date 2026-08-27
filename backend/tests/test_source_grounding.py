@@ -486,6 +486,123 @@ async def test_a_plan_revision_keeps_the_deck_a_draft_chose_not_to_map(
     assert briefs[1]["grounding"], "and the deck's pages must still reach it"
 
 
+async def test_a_plan_revision_keeps_the_constraints_the_draft_was_built_under(
+    db_session: AsyncSession, tmp_path
+) -> None:
+    """PlanSnapshot used to store goal, source_ids, and items — not the constraint tuple the Planner
+    is told is load-bearing. revise_plan then rebuilt the brief with constraints=(), so a later
+    "reorder these two" dropped "weekend, no proofs." The snapshot now persists them and the revision
+    brief must still carry them."""
+    factory = _factory(db_session)
+    storage = AssetStorage(str(tmp_path))
+    bus = InMemoryStudyEventBus()
+    study_id, source_id, run_id = await _ready_study(factory, storage, bus)
+    briefs: list[dict[str, Any]] = []
+    constraints = ["weekend only", "no proofs"]
+
+    def tutor_fn(messages: list[ModelMessage], _: AgentInfo) -> ModelResponse:
+        from app.runs.executor import _tool_return_count
+
+        if _tool_return_count(messages, "draft_plan") == 0:
+            return ModelResponse(
+                parts=[
+                    ToolCallPart(
+                        tool_name="draft_plan",
+                        tool_call_id="draft",
+                        args={
+                            "request": {
+                                "goal": "Master the deck",
+                                "constraints": constraints,
+                                "source_ids": [str(source_id)],
+                            }
+                        },
+                    )
+                ]
+            )
+        if _tool_return_count(messages, "revise_plan") == 0:
+            receipt = _draft_receipt(messages)
+            return ModelResponse(
+                parts=[
+                    ToolCallPart(
+                        tool_name="revise_plan",
+                        tool_call_id="revise",
+                        args={
+                            "request": {
+                                "plan_id": str(receipt.plan_id),
+                                "expected_version": receipt.version,
+                                "feedback": "Reorder these two.",
+                            }
+                        },
+                    )
+                ]
+            )
+        return ModelResponse(parts=[TextPart("Updated.")])
+
+    def planner_fn(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        from app.runs.executor import _current_user_prompt
+
+        briefs.append(json.loads(_current_user_prompt(messages) or "{}"))
+        return ModelResponse(
+            parts=[
+                ToolCallPart(
+                    tool_name=info.output_tools[0].name,
+                    tool_call_id="plan",
+                    args={
+                        "schema_version": 1,
+                        "title": "Deck path",
+                        "overview": "Follow the deck from foundations onward.",
+                        "items": [
+                            {
+                                "item_key": "foundations",
+                                "title": "Foundations",
+                                "objective": "Cover the opening slides.",
+                                "prerequisites": [],
+                                "page_ranges": [],
+                            },
+                            {
+                                "item_key": "application",
+                                "title": "Application",
+                                "objective": "Use the model on a representative case.",
+                                "prerequisites": ["foundations"],
+                                "page_ranges": [],
+                            },
+                        ],
+                    },
+                )
+            ]
+        )
+
+    services = _services(factory, storage, bus)
+    user_id = await _owner(factory, study_id)
+    manifest = (SourceManifestItem(id=source_id, filename="deck.pptx", status="ready", page_count=3),)
+    deps = AppDeps(
+        study=_snapshot(study_id, user_id, manifest),
+        services=services,
+        run_id=run_id,
+        cancellation=CancellationToken(asyncio.Event(), asyncio.Event()),
+        event_emitter=bus,
+        composer_model=ModelBinding(model=FunctionModel(planner_fn), settings={"thinking": "low"}),
+        planner_model=ModelBinding(model=FunctionModel(planner_fn), settings={"thinking": "xhigh"}),
+        canvas=CanvasRunState(expected_canvas_version=0),
+        tool_availability=ToolAvailability(topic_id=None, has_source=True),
+    )
+
+    result = await tutor_agent.run(
+        "Draft it, then reorder these two.", deps=deps, model=FunctionModel(tutor_fn)
+    )
+
+    assert len(briefs) == 2, "the revision must reach the Planner"
+    assert briefs[0]["constraints"] == constraints
+    assert briefs[1]["constraints"] == constraints, (
+        "a revision must still be briefed under the constraints the draft was built under"
+    )
+    receipt = _draft_receipt(result.all_messages())
+    _, snapshot = await services.plans.latest_draft(
+        study_id=study_id, user_id=user_id, plan_id=receipt.plan_id
+    )
+    assert snapshot.constraints == tuple(constraints)
+
+
 async def test_the_planner_brief_counts_the_pages_the_pack_dropped(
     db_session: AsyncSession, tmp_path
 ) -> None:
