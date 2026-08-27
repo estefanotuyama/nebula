@@ -136,6 +136,7 @@ async def compose_canvas(
     Provide a self-contained brief with the objective, depth, source policy, constraints,
     style contract, three-to-eight-block envelope, and no focus blocks. This tool only appends, and
     nothing deletes an appended block; an existing block is rewritten through revise_canvas instead.
+    Do not use it to teach a plan item on this Study.
     The Composer reads the surrounding canvas itself, so do not narrate it into the brief, and the
     application attaches the source pages the policy calls for and the audience from recorded
     learner memory, or returns a grounding_unavailable failure when the policy needs pages and

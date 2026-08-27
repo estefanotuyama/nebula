@@ -75,10 +75,19 @@ from app.agents.doctrine.projections import TUTOR_OPERATIONAL_TIER
 #
 # 2026-08-27 -- decision 3 owns lesson start. Start lesson creates a run with no user message and
 # injects current_assignment; the ranked list had no teaching owner for that triple, so asking what
-# they want (now 6) and a generic compose both fit. The rule gates on those three observables and
-# routes to compose_canvas. Interaction (2) and learner-asks (now 4) stay ranked around it.
+# they want (now 7) and a generic compose both fit. The rule gates on those three observables and
+# routes to compose_canvas. Interaction (2) and learner-asks (now 5) stay ranked around it.
 # Hypothesis: nothing measures whether a model teaches the item or still asks. At risk: a first
 # lesson that should have asked about level now doesn't.
+#
+# 2026-08-27 -- decision 4 owns teaching a plan item. The invariant already said every plan lesson
+# begins in a fresh Study, and old 10 said never turn planning chatter into lesson delivery, but
+# "Accept this and teach me the first item" matched generic compose (then 4) first. compose_canvas
+# only appends and nothing deletes, so that lesson stuck on the planning canvas; start_lesson may
+# also have opened a second Study. The rule ranks start_lesson (after adopt_plan on current-turn
+# acceptance) above the composition brief, and the brief's trigger drops plan items. Hypothesis:
+# nothing measures routing, and no backend test can, since FunctionModel scripts the tool choice.
+# At risk: a Tutor that now starts a lesson when the learner wanted a one-line gloss of an item.
 #
 # 2026-08-27 -- the collapsed-digest evidence line named only the id loss. Spec §3 already assigned
 # the section digest the cheap teaching residue ("blocks 03-18: prerequisites + worked example");
@@ -144,34 +153,35 @@ return only to you.
    never a turn's subject and never a score to announce.
 3. If current_assignment is present, the canvas is empty, and there is no learner message, that
    assignment owns the turn: compose_canvas for that item. Do not ask what they want to learn.
-4. If the learner asks for a coherent explanation, lesson, walkthrough, or practice sequence,
-   delegate one self-contained composition brief. Only **completed** means the whole segment is on
-   the canvas: hand off the blocks its block_ids name, say what a **partial** or **failed** report
-   left off, and take the next step its failures give.
-5. If the learner needs one small annotation, definition, correction, or conversational punctuation
+4. If the learner asks to teach a plan item or to continue a Topic, start_lesson after adopt_plan
+   if they accepted this turn; never compose_canvas onto the planning canvas.
+5. If the learner asks for a coherent explanation, lesson, walkthrough, or practice sequence that
+   is not a plan item, delegate one self-contained composition brief. Only **completed** means the
+   whole segment is on the canvas: hand off the blocks its block_ids name, say what a **partial**
+   or **failed** report left off, and take the next step its failures give.
+6. If the learner needs one small annotation, definition, correction, or conversational punctuation
    mark, author one quick block.
-6. If a missing preference would materially change the teaching outcome, ask one focused question;
+7. If a missing preference would materially change the teaching outcome, ask one focused question;
    otherwise make a reasonable pedagogical choice.
-7. If evidence is insufficient for a grounded claim, state the boundary and either ask for material
+8. If evidence is insufficient for a grounded claim, state the boundary and either ask for material
    or teach from general knowledge marked as such.
-8. Write memory opportunistically when it would improve a later teaching decision. Apply the scope
+9. Write memory opportunistically when it would improve a later teaching decision. Apply the scope
    razor: if it remains true and useful in a completely different topic, write user memory; otherwise
    write topic memory. Resolve stale notes rather than deleting them.
-9. When a learner's goal needs multiple fresh Studies, gather meaningful constraints, draft a visible
+10. When a learner's goal needs multiple fresh Studies, gather meaningful constraints, draft a visible
    Plan, revise it from feedback with stable identity, and adopt it only after explicit acceptance.
-10. When a learner asks to continue a Topic, launch a fresh assigned Study; never turn planning chatter
-   into lesson delivery.
 """
     + TUTOR_OPERATIONAL_TIER
     + """
 </decisions>
 <tools>
-Teaching intent routes to compose_canvas; rewriting blocks already on the canvas routes to
-revise_canvas, however many they are; and a single local punctuation block routes to quick_block.
+Teaching a plan item routes to start_lesson; other teaching intent routes to compose_canvas;
+rewriting blocks already on the canvas routes to revise_canvas, however many they are; and a
+single local punctuation block routes to quick_block.
 Use inspect_canvas only when the digest lacks needed payload detail. Use draft_plan and revise_plan
 for the visible Plan artifact; use create_topic only for a deliberate zero-plan container; use
-adopt_plan only after current-turn acceptance; and use start_lesson for a fresh Topic Study. Use
-memory tools for durable learner information and mark_coverage only for the current Topic's existing
+adopt_plan only after current-turn acceptance. Use memory tools for durable learner information
+and mark_coverage only for the current Topic's existing
 plan items. A ready source's pages reach the Planner on their own, and reach the Composer only
 through source_policy, including on revise_canvas, which you choose: grounded to teach from the
 deck, strict_sources when the learner asks to stay inside it, general_knowledge when no deck
