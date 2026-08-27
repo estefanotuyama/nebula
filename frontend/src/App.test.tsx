@@ -236,6 +236,70 @@ test("shows an Undo toast for a durable memory update", async () => {
   expect(screen.queryByRole("button", { name: "Undo" })).not.toBeInTheDocument();
 });
 
+test("chat-adopt hides Accept after the topic.updated restore, without starting the lesson", async () => {
+  const plannedBootstrap: StudyRestore = {
+    ...bootstrap,
+    blocks: [
+      {
+        id: "plan-block",
+        position: 0,
+        type: "plan",
+        revision: 1,
+        status: "active",
+        semantic_label: "Transaction foundations",
+        payload: {
+          plan_id: "plan-1",
+          version: 1,
+          status: "validated",
+          title: "Transaction foundations",
+          items: [
+            {
+              item_key: "foundation",
+              title: "Foundation",
+              objective: "Explain transaction boundaries.",
+              status: "not_started",
+            },
+          ],
+        },
+        source_refs: [],
+        degraded_from: null,
+      },
+    ],
+  };
+  const adoptedRestore: StudyRestore = {
+    ...plannedBootstrap,
+    stream_cursor: 3,
+    action_chips: [{ kind: "start_first_lesson", label: "Start first lesson", target_id: "topic-1" }],
+    topic: {
+      id: "topic-1",
+      name: "Databases",
+      goal: "Understand transactions",
+      current_plan_item_id: "item-1",
+      current_item_title: "Foundation",
+      covered_item_count: 0,
+      plan_item_count: 2,
+    },
+  };
+  server.use(
+    http.get("/library", () => HttpResponse.json({ topics: [], studies: [] })),
+    http.get("/studies/study-1", () => HttpResponse.json(adoptedRestore)),
+    http.get("/studies/study-1/events", () =>
+      new HttpResponse(
+        'id: 3\nevent: topic.updated\ndata: {"protocol_version":2,"event_seq":3,"kind":"topic.updated","payload":{"topic_id":"topic-1"}}\n\n',
+        { headers: { "Content-Type": "text/event-stream" } },
+      ),
+    ),
+  );
+  window.history.replaceState({ bootstrap: plannedBootstrap }, "", "/studies/study-1");
+  render(<App />);
+
+  // Restore still serves payload.status = validated; hiding Accept is the topic on restore, not a
+  // reducer write. Stay on the planning study: adopt does not start the lesson.
+  expect(await screen.findByRole("button", { name: "Start first lesson" })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Accept plan" })).not.toBeInTheDocument();
+  expect(window.location.pathname).toBe("/studies/study-1");
+});
+
 test("accepts a visible plan and opens its Topic dashboard", async () => {
   let accepted: Record<string, unknown> | undefined;
   const plannedBootstrap: StudyRestore = {

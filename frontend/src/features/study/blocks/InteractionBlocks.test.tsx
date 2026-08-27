@@ -363,6 +363,16 @@ test.each([
   expect(button.className).toMatch(/\bactive:/);
 });
 
+test("a validated plan without an accept handler does not offer Accept", () => {
+  render(<PlanBlock block={planBlock} />);
+  expect(screen.queryByRole("button", { name: "Accept plan" })).not.toBeInTheDocument();
+});
+
+test("a validated plan with an accept handler still offers Accept", () => {
+  render(<PlanBlock block={planBlock} onAcceptPlan={() => Promise.resolve()} />);
+  expect(screen.getByRole("button", { name: "Accept plan" })).toBeInTheDocument();
+});
+
 // --nebula-accent and --fg are the same value after the monochrome collapse, so `text-brand
 // hover:text-fg` was a literal no-op -- on the only affordance an open-response quiz has.
 test("an open question offers a control, not a colour that never changes", () => {

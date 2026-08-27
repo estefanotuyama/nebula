@@ -311,7 +311,8 @@ export function StudyShell() {
               <Canvas
                 blocks={state.blocks}
                 interactions={state.interactions}
-                onAcceptPlan={acceptVisiblePlan}
+                // After adopt, restore has a Topic and the next step is the rail chip, not Accept (§1.3).
+                onAcceptPlan={state.topic === null ? acceptVisiblePlan : undefined}
                 onPinBlock={pinBlockAndFocusComposer}
                 onSubmitInteraction={submitInteraction}
                 showProvenance={lensOn}

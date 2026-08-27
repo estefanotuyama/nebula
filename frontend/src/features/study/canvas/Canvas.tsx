@@ -71,7 +71,7 @@ type CanvasProps = {
   showProvenance: boolean;
   onPinBlock: (blockId: string) => void;
   onSubmitInteraction: (command: SubmitInteractionCommand) => Promise<void>;
-  onAcceptPlan: (planId: string, version: number) => Promise<void>;
+  onAcceptPlan?: (planId: string, version: number) => Promise<void>;
 };
 
 export function Canvas({
