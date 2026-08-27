@@ -52,7 +52,7 @@ COMPACTOR_SECTIONS = tuple(section for section in REQUIRED_SECTIONS if section !
 
 def test_tutor_prompt_snapshot_and_structure() -> None:
     assert _digest(TUTOR_SYSTEM_PROMPT) == (
-        "726b78bc5a60e6a3fa1ca9f984cf34e39e0ea6d5ad0ee135742f145c06a62db6"
+        "89ada74e022b7000f80d229ab259e698f0885dd943b7045b8a09a13422d5ae16"
     )
     # Raised from 2 000 by decisions 1-2 and the thread-summary evidence line, which bought the
     # snapshot's three behavioral fields their first owner (C1), then to 2 250 by the <tools>
@@ -74,8 +74,9 @@ def test_tutor_prompt_snapshot_and_structure() -> None:
     # triple (current_assignment, empty canvas, no learner message) that had no teaching owner.
     # Now 2 550: teaching a plan item had to outrank generic compose, because compose_canvas only
     # appends and nothing deletes. The first-lesson exception (this Study's current_assignment
-    # composes here; do not start_lesson) fits in the same ceiling.
-    _assert_prompt_contract(TUTOR_SYSTEM_PROMPT, token_budget=2_550)
+    # composes here; do not start_lesson) fits in the same ceiling. Now past it: decision 9 names
+    # when to mark_coverage, the trigger the ranked list never owned.
+    _assert_prompt_contract(TUTOR_SYSTEM_PROMPT, token_budget=2_600)
 
 
 def test_composer_prompt_snapshot_and_structure() -> None:
@@ -938,11 +939,37 @@ def test_the_only_composer_authored_field_in_the_tutors_report_is_named_as_a_cla
 
 
 def test_mark_coverage_says_when_to_call_it_and_what_covered_means() -> None:
-    """The behavior the whole Topic/Plan progression depends on had mechanics and no trigger: a grep
-    for coverage across the Tutor prompt and the doctrine projection returns one scope restriction.
-    Spec §192's policy -- covered is taught, not mastery proven, and quiz failures are notes -- reached
-    no model at all, so marking every composition covered and never calling it were both defensible."""
+    """The behavior the whole Topic/Plan progression depends on had mechanics and no trigger on the
+    ranked list that owns the turn. Spec §192's policy -- covered is taught, not mastery proven, and
+    quiz failures are notes -- reached the docstring, so a contractor executing decisions 1-n still
+    never called it. Marking every composition covered and never calling it were both defensible."""
+    numbered = TUTOR_SYSTEM_PROMPT.split("<decisions>")[1].split("<teaching_doctrine>")[0]
+    tools = " ".join(TUTOR_SYSTEM_PROMPT.split("<tools>")[1].split("</tools>")[0].split())
+    coverage = _tutor_decision(9)
     description = _tutor_tool("mark_coverage").description or ""
+
+    assert "mark_coverage" in numbered, (
+        "the ranked list is what a contractor executing the turn reads; a docstring they never open "
+        "is not a trigger"
+    )
+    assert "mark_coverage" in coverage
+    assert "taught" in coverage, "the trigger is that this Study taught the item, not a feeling about it"
+    assert "compose" in coverage, "the typical moment is a completed compose for that item"
+    assert "quiz" in coverage, (
+        "decision 2 already owns a miss; without this, teaching the distinction looks like taught"
+    )
+    assert numbered.index("correct: false") < numbered.index("mark_coverage"), (
+        "a quiz miss still owns the turn; coverage is an after, not a substitute"
+    )
+    assert numbered.index("compose_canvas for that item") < numbered.index("mark_coverage"), (
+        "teaching the item has to happen before marking that it was taught"
+    )
+    assert numbered.index("mark_coverage") < numbered.index("Write memory"), (
+        "Topic progression depends on coverage; memory does not"
+    )
+    assert "mark_coverage only for the current Topic's existing" in tools, (
+        "the when-not is scope: existing items on this Topic, not a new trigger"
+    )
 
     assert "taught" in description, "the trigger is an event in this study, not a feeling about it"
     assert "mastery" in description, "without this, covered is read as the learner having proven it"
