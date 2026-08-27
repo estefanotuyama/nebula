@@ -151,8 +151,10 @@ class PydanticRunExecutor:
             run_id=str(context.run_id),
             role="tutor",
         ):
+            # pydantic-ai 2.32 skips a None prompt when history ends in ModelResponse.
+            # Interaction turns have no StudyMessage; "" is not a learner sentence.
             async with tutor_agent.run_stream_events(
-                context.projection.user_prompt,
+                "" if context.projection.user_prompt is None else context.projection.user_prompt,
                 message_history=context.projection.message_history,
                 deps=deps,
                 model=bindings.tutor.model,
