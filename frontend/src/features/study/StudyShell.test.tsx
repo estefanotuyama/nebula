@@ -529,6 +529,36 @@ test("Accept plan is gone once the plan is a Topic, and the rail chip is the nex
   expect(screen.getByRole("button", { name: "Start first lesson" })).toBeInTheDocument();
 });
 
+test("an open-lesson chip is a door to that study, not another start", () => {
+  let started = false;
+  server.use(
+    http.post("/topics/:topicId/lessons", () => {
+      started = true;
+      return HttpResponse.json({
+        kind: "lesson_launch",
+        topic_id: "topic-1",
+        study_id: "study-3",
+        plan_item_id: "item-2",
+        run_id: "run-3",
+        route: "/studies/study-3",
+      });
+    }),
+  );
+  window.history.replaceState(null, "", "/studies/study-1");
+  render(
+    shell(
+      streamState([], {
+        action_chips: [{ kind: "open_lesson", label: "Open Application", target_id: "study-2" }],
+      }),
+    ),
+  );
+
+  fireEvent.click(screen.getByRole("button", { name: "Open Application" }));
+
+  expect(window.location.pathname).toBe("/studies/study-2");
+  expect(started).toBe(false);
+});
+
 test("hides the coverage caption when the topic has no plan items", () => {
   render(shell(streamState([textBlock()], { topic: topicStrip({ plan_item_count: 0, covered_item_count: 0 }) })));
   expect(screen.queryByText(/covered/)).not.toBeInTheDocument();

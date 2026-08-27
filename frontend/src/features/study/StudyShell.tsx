@@ -163,6 +163,10 @@ export function StudyShell() {
   };
 
   const activateChip = async (chip: { kind: string; target_id: string }) => {
+    if (chip.kind === "open_lesson") {
+      navigate(`/studies/${chip.target_id}`);
+      return;
+    }
     if (chip.kind !== "start_first_lesson") {
       return;
     }

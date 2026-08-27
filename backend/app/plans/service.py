@@ -524,7 +524,7 @@ class PlanService:
         plan_item_id: UUID | None,
         client_request_id: UUID,
     ) -> LessonLaunch:
-        should_poke = False
+        wake_ids: list[UUID] = []
         async with self._session_factory() as session, session.begin():
             topic = await self._owned_topic(session, user_id=user_id, topic_id=topic_id, lock=True)
             existing = await session.scalar(
@@ -591,29 +591,47 @@ class PlanService:
                 coverage.state = "in_progress"
                 coverage.evidence_summary = None
                 coverage.evidence_study_id = None
-            session.add_all(
-                [
-                    RunEvent(
-                        study_id=study.id,
-                        event_seq=1,
-                        run_id=run.id,
-                        kind="run.started",
-                        payload=run_started_payload(run),
-                    ),
-                    RunEvent(
-                        study_id=study.id,
-                        event_seq=2,
-                        run_id=run.id,
-                        kind="coverage.updated",
-                        payload={
-                            "plan_item_id": str(item.id),
-                            "state": "in_progress",
-                            "evidence_summary": None,
-                            "evidence_study_id": None,
-                        },
-                    ),
-                ]
-            )
+            coverage_payload = {
+                "plan_item_id": str(item.id),
+                "state": "in_progress",
+                "evidence_summary": None,
+                "evidence_study_id": None,
+            }
+            events = [
+                RunEvent(
+                    study_id=study.id,
+                    event_seq=1,
+                    run_id=run.id,
+                    kind="run.started",
+                    payload=run_started_payload(run),
+                ),
+                RunEvent(
+                    study_id=study.id,
+                    event_seq=2,
+                    run_id=run.id,
+                    kind="coverage.updated",
+                    payload=coverage_payload,
+                ),
+            ]
+            # Origin chips are restore-derived; this is the notification that puts a door on that rail.
+            if plan.origin_study_id is not None and plan.origin_study_id != study.id:
+                origin = await session.scalar(
+                    select(Study)
+                    .where(Study.id == plan.origin_study_id, Study.deleted_at.is_(None))
+                    .with_for_update()
+                )
+                if origin is not None:
+                    events.append(
+                        RunEvent(
+                            study_id=origin.id,
+                            event_seq=await next_event_seq(session, origin.id),
+                            run_id=None,
+                            kind="coverage.updated",
+                            payload=coverage_payload,
+                        )
+                    )
+                    wake_ids.append(origin.id)
+            session.add_all(events)
             launch = LessonLaunch(
                 topic_id=topic.id,
                 study_id=study.id,
@@ -621,9 +639,9 @@ class PlanService:
                 run_id=run.id,
                 route=f"/studies/{study.id}",
             )
-            should_poke = True
-        if should_poke:
-            await self._wake_channel.poke(launch.study_id)
+            wake_ids.append(study.id)
+        for wake_id in wake_ids:
+            await self._wake_channel.poke(wake_id)
         return launch
 
     async def accept_plan(
