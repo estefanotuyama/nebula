@@ -143,12 +143,18 @@ async def queue_illustration(
     """Queue one intuition illustration and drop a pending placeholder onto the canvas.
 
     Use for a visual metaphor that prose cannot quickly establish, never for a reference diagram
-    (use a flow block for structure). The drawing is produced asynchronously behind the placeholder;
-    supply a self-contained request and a mandatory pre-authored fallback block that teaches the same
-    idea if the drawing fails. The Illustrator never sees your brief, so the request's audience is where
-    the brief's own audience level and language reach it. The placeholder appears immediately; the swap
-    arrives later on the canvas.
+    (use a flow block for structure). Under a compose brief this appends; under a revise brief do not
+    call it -- rewrite an existing focus block with apply_canvas_patch instead. The drawing is produced
+    asynchronously behind the placeholder; supply a self-contained request and a mandatory pre-authored
+    fallback block that teaches the same idea if the drawing fails. The Illustrator never sees your
+    brief, so the request's audience is where the brief's own audience level and language reach it. The
+    placeholder appears immediately; the swap arrives later on the canvas.
     """
+    if ctx.deps.composition_placement == "revise":
+        raise ModelRetry(
+            "This revision cannot append an illustration; rewrite an existing focus block with "
+            "apply_canvas_patch."
+        )
     placeholder = IllustrationBlock(
         title=request.request.title,
         alt_text=request.request.alt_text,
