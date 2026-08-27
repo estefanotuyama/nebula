@@ -90,6 +90,11 @@ class SourceManifestItem(SnapshotSchema):
     page_count: int | None
 
 
+class GroundingOmittedPage(SnapshotSchema):
+    source_id: UUID
+    page_number: int = Field(ge=1)
+
+
 class TopicPlanItemProjection(SnapshotSchema):
     plan_item_id: UUID
     item_key: str
@@ -133,6 +138,8 @@ class StudySnapshot(SnapshotSchema):
     current_date: date
     thread_summary: dict[str, object] | None
     source_manifest: tuple[SourceManifestItem, ...]
+    grounding_omitted_pages: int = Field(default=0, ge=0)
+    grounding_omitted: tuple[GroundingOmittedPage, ...] = ()
     user_memory: tuple[MemoryProjection, ...]
     topic_memory: tuple[MemoryProjection, ...]
     topic: TopicProjection | None
