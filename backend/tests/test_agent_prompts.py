@@ -26,7 +26,7 @@ from app.agents.planner.agent import planner_agent
 from app.agents.planner.prompts import PLANNER_SYSTEM_PROMPT
 from app.agents.tutor.agent import tutor_agent
 from app.agents.tutor.prompts import TUTOR_SYSTEM_PROMPT
-from app.canvas.service import QUICK_BLOCK_LIMIT
+from app.canvas.service import NEIGHBORHOOD_BLOCK_LIMIT, QUICK_BLOCK_LIMIT
 from app.core.config import settings
 from app.studies.projection import ACTIVE_TOOL_SCHEMA_TOKEN_RESERVE
 
@@ -80,7 +80,7 @@ def test_tutor_prompt_snapshot_and_structure() -> None:
 
 def test_composer_prompt_snapshot_and_structure() -> None:
     assert _digest(COMPOSER_SYSTEM_PROMPT) == (
-        "1b9d6c091073bb81c6d2a54c2bc779d5a9e6974ea4ba873b0a7dc6d532ab7584"
+        "7f3c7953ec6f2aa12eca2204684197099867894a2b7de97c3d0c0f204b779405"
     )
     _assert_prompt_contract(COMPOSER_SYSTEM_PROMPT, token_budget=8_000)
 
@@ -670,6 +670,22 @@ def test_the_composer_is_told_that_its_grounding_may_be_a_subset_of_the_deck() -
 
     assert "omitted" in evidence
     assert "selection" in evidence, "the fix is that the pages are a subset, not that they are few"
+
+
+def test_inspect_canvas_names_the_landing_neighborhood_not_the_whole_canvas() -> None:
+    """neighborhood() returns at most NEIGHBORHOOD_BLOCK_LIMIT blocks ending at the landing
+    point. Telling the Composer it has seen what the canvas already teaches licenses a repeat
+    of an opening heading or an earlier misconception sitting twelve blocks up."""
+    description = " ".join((_composer_tool("inspect_canvas").description or "").split())
+    tools = " ".join(COMPOSER_SYSTEM_PROMPT.split("<tools>")[1].split("</tools>")[0].split())
+    overclaim = "what the canvas already teaches"
+
+    assert "ten" in description, (
+        f"the cap of {NEIGHBORHOOD_BLOCK_LIMIT} is a mechanic of this tool and had no owner"
+    )
+    assert "lands" in description, "the read ends where this segment lands, not at the document start"
+    assert overclaim not in description
+    assert overclaim not in tools
 
 
 def test_the_brief_tells_the_tutor_how_a_page_it_read_by_hand_reaches_the_composer() -> None:
