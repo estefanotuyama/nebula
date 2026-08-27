@@ -77,7 +77,7 @@ def test_tutor_prompt_snapshot_and_structure() -> None:
 
 def test_composer_prompt_snapshot_and_structure() -> None:
     assert _digest(COMPOSER_SYSTEM_PROMPT) == (
-        "98050ad2ad8fbdd1881e609b05a95ee396e92132a4f62c0373a0b8cdcda76824"
+        "1b9d6c091073bb81c6d2a54c2bc779d5a9e6974ea4ba873b0a7dc6d532ab7584"
     )
     _assert_prompt_contract(COMPOSER_SYSTEM_PROMPT, token_budget=8_000)
 
@@ -361,6 +361,46 @@ def test_a_strict_brief_is_not_told_to_teach_outside_the_deck() -> None:
     )
     assert "not a block to author" in after_gap, (
         "naming the policy without forbidding the ungrounded fill still licenses it"
+    )
+
+
+def test_the_last_word_of_doctrine_yields_to_the_briefs_shape() -> None:
+    """Decision 1 binds depth and block_count. Doctrine is concatenated after it, and PED-ACTIVE-01
+    / VIS-VARIETY-01 still tell the Composer to place an active move and break prose runs. Recency-
+    sensitive models read those lines last, so depth=quick and a three-block envelope still get a
+    substantial lesson."""
+    decisions = COMPOSER_SYSTEM_PROMPT.split("<decisions>")[1].split("<teaching_doctrine>")[0]
+    doctrine = COMPOSER_SYSTEM_PROMPT.split("<teaching_doctrine>")[1].split("</teaching_doctrine>")[0]
+
+    assert "depth" in decisions
+    assert "quick" in decisions
+    assert "block_count" in decisions
+    assert COMPOSER_SYSTEM_PROMPT.index("**block_count**") < COMPOSER_SYSTEM_PROMPT.index(
+        "<teaching_doctrine>"
+    )
+
+    markers = [
+        doctrine.rfind(needle)
+        for needle in (
+            "include an active move",
+            "Avoid more than two text blocks",
+            "one active move that produces useful evidence",
+            "When the brief asks for depth, add layers",
+            "End a major section with",
+        )
+        if needle in doctrine
+    ]
+    assert markers, "doctrine no longer contains the over-authoring instructions this guards"
+    after = " ".join(doctrine[max(markers) :].split())
+    assert "quick" in after, (
+        "the last word of doctrine is what recency-sensitive models read; without naming "
+        "depth=quick it still tells a tight brief to author a substantial arc"
+    )
+    assert "block_count" in after, (
+        "naming depth without the envelope still licenses padding to a complete lesson"
+    )
+    assert "not a block to author" in after, (
+        "naming the fields without forbidding the extra block still licenses it"
     )
 
 

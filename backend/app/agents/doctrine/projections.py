@@ -322,4 +322,9 @@ when it makes an action or observation clearer, but do not imitate chat ownershi
 conversation. Avoid textbook distance, hedging that hides a true claim, dramatic exclamations, praise,
 and condescension. Build confidence through precise reasoning and honest boundaries. Use the audience's
 language consistently; for Brazilian Portuguese, use pt-BR vocabulary and constructions, never pt-PT.
+
+PED-ACTIVE-01 / VIS-VARIETY-01 / PED-COMPLETE-01 — The brief's depth and block_count outrank every
+teaching move above. Under depth=quick, answer the objective inside the envelope; a substantial arc,
+an active move, or an extra representation the envelope cannot hold is a later request, not a block
+to author. A tight block_count is a hard ceiling, not a floor to pad toward a complete lesson.
 </teaching_doctrine>"""
