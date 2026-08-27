@@ -495,6 +495,19 @@ test("the block action pins the block and is reachable by keyboard", () => {
   expect(pinned).toEqual(["text-active"]);
 });
 
+test("Ask about this is visible at rest, not only on group hover", () => {
+  render(
+    <BlockRenderer
+      block={block("text", { content: "A concise explanation.", style: "lead" })}
+      onPinBlock={() => undefined}
+    />,
+  );
+
+  const action = screen.getByRole("button", { name: "Ask about this" });
+  expect(action).not.toHaveClass("opacity-0");
+  expect(action).not.toHaveClass("group-hover:opacity-100");
+});
+
 test("the block body is not a pin target", () => {
   const pinned: string[] = [];
   render(

@@ -98,7 +98,7 @@ export const BlockRenderer = memo(
 
     return (
       <div
-        className="group relative space-y-3 rounded-lg outline-1 outline-offset-4 outline-transparent transition-[outline-color] hover:outline-edge"
+        className="relative space-y-3 rounded-lg outline-1 outline-offset-4 outline-transparent transition-[outline-color] hover:outline-edge"
         data-block-id={block.id}
       >
         {onPinBlock === undefined ? null : (
@@ -163,7 +163,7 @@ function BlockActions({
     <div className="absolute right-full top-0 flex flex-col gap-1 pr-2">
       <button
         aria-label="Ask about this"
-        className="flex size-7 items-center justify-center rounded-md text-fg-muted opacity-0 transition-opacity hover:bg-surface-2 hover:text-fg group-hover:opacity-100 focus-visible:opacity-100"
+        className="flex size-7 items-center justify-center rounded-md text-fg-muted hover:bg-surface-2 hover:text-fg"
         onClick={() => onPinBlock(blockId)}
         title="Ask about this"
         type="button"
