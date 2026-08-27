@@ -838,6 +838,42 @@ test("the canvas scroll region is in the tab order", () => {
   expect(scroller).toHaveFocus();
 });
 
+// Pinning re-renders the canvas without appending. Motion layout="position" can spike
+// scrollHeight for a frame; the equal-height path used to leave Jump to latest up on a
+// restored lesson that did not grow (UX.md §7.4).
+test("pinning a block does not show Jump to latest when the canvas did not grow", () => {
+  const block = textBlock();
+  const view = (pinned: CanvasBlock | null) =>
+    shell(
+      streamState([block], {
+        messages: [
+          {
+            id: "message-1",
+            seq: 1,
+            run_id: "run-1",
+            role: "assistant",
+            content: "Here is the lesson.",
+            pinned_block_id: null,
+            created_at: "2026-07-19T12:00:00Z",
+          },
+        ],
+      }),
+      { pinnedBlock: pinned },
+    );
+  const { rerender } = render(view(null));
+  const canvas = stubScroller(canvasScroller(), 852, 5881);
+  rerender(view(null));
+  expect(screen.queryByRole("button", { name: "Jump to latest" })).not.toBeInTheDocument();
+
+  canvas.height = 5920;
+  rerender(view(block));
+  canvas.height = 5881;
+  rerender(view(block));
+
+  expect(screen.getByText("Referencing: Text")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Jump to latest" })).not.toBeInTheDocument();
+});
+
 // The composer already accepts a focus signal, wired to the sidebar's "New study" and to nothing
 // else. Pinning a block puts a chip in the composer and left the caret wherever it was, so every use
 // of the canvas's one gutter action cost a second, unprompted click to start typing.

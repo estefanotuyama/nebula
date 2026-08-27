@@ -75,6 +75,33 @@ test("a pane that grew at its own width announces it", () => {
   expect(result.current.hasNewBelow).toBe(true);
 });
 
+// Pinning a block re-renders the canvas (layout="position") and can spike scrollHeight for one
+// frame with nothing new below the fold. A later equal height used to return early and leave
+// Jump to latest up. UX.md §7.4: the control exists only while new content landed below.
+test("a re-render that does not leave the pane taller announces nothing", () => {
+  const pane = { scrollHeight: 4897, scrollTop: 0, clientHeight: 700, offsetWidth: 995 };
+  const { result, rerender } = openPane(pane);
+  expect(result.current.hasNewBelow).toBe(false);
+
+  pane.scrollHeight = 5120;
+  rerender();
+  pane.scrollHeight = 4897;
+  rerender();
+
+  expect(result.current.hasNewBelow).toBe(false);
+});
+
+test("a pane that grew, then settled at the new height, still announces it", () => {
+  const pane = { scrollHeight: 4897, scrollTop: 0, clientHeight: 700, offsetWidth: 995 };
+  const { result, rerender } = openPane(pane);
+
+  pane.scrollHeight = 5549;
+  rerender();
+  rerender();
+
+  expect(result.current.hasNewBelow).toBe(true);
+});
+
 test("a reader standing at the bottom stays there through a resize", () => {
   const pane = { scrollHeight: 4897, scrollTop: 4197, clientHeight: 700, offsetWidth: 995 };
   const { rerender } = openPane(pane);

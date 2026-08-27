@@ -117,7 +117,7 @@ export function useFollowLatest(
 
   // Deliberately every render: any render is one that may have changed the pane's height, and there
   // is no cheaper signature for "the content grew" than the height itself. The state it sets cannot
-  // chain, because the render that follows measures the same height and leaves at `height <=
+  // chain, because the render that follows measures the same height and leaves at `height ===
   // previous`.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useLayoutEffect(() => {
@@ -151,6 +151,12 @@ export function useFollowLatest(
         return;
       }
       if (height <= previous) {
+        // Pinning re-renders the canvas (layout="position") and can spike scrollHeight for one
+        // frame with nothing new below the fold. Returning here used to leave Jump to latest up
+        // after the pane settled (UX.md §7.4).
+        if (height < previous) {
+          setHasNewBelow(false);
+        }
         return;
       }
       const atBottom = previous - element.scrollTop - element.clientHeight <= BOTTOM_SLACK_PX;
