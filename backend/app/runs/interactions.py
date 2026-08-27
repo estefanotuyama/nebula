@@ -72,7 +72,7 @@ async def release_claimed_interactions(session: AsyncSession, *, run_id: UUID) -
 
 
 def interaction_state(event: InteractionEvent) -> dict[str, object]:
-    """Project the recorded attempt itself, which is what the model window is told about."""
+    """Project the recorded attempt itself."""
     if event.kind == "quiz_answer":
         answer = event.payload.get("answer")
         correct = event.payload.get("correct")
@@ -97,6 +97,27 @@ def learner_interaction_state(event: InteractionEvent, block: CanvasBlock) -> di
     key = block.payload.get("correct_answer")
     if event.kind == "quiz_answer" and block.revision == event.block_revision and isinstance(key, str):
         state["correct_answer"] = key
+    return state
+
+
+# The digest names the block; the card the learner just saw lives on the row. Decision 2 teaches the
+# distinction the chosen answer missed, so this revision's question, options, key, and explanation
+# ride the signal — the same join the client already uses for the key — rather than a second
+# inspect_canvas. The key never becomes a learner chat message.
+def tutor_interaction_state(event: InteractionEvent, block: CanvasBlock) -> dict[str, object]:
+    """Project the attempt plus this revision's card, which is what the model window is told."""
+    state = learner_interaction_state(event, block)
+    if event.kind != "quiz_answer" or block.revision != event.block_revision:
+        return state
+    question = block.payload.get("question")
+    if isinstance(question, str):
+        state["question"] = question
+    options = block.payload.get("options")
+    if isinstance(options, list) and all(isinstance(option, str) for option in options):
+        state["options"] = list(options)
+    explanation = block.payload.get("explanation")
+    if isinstance(explanation, str):
+        state["explanation"] = explanation
     return state
 
 
