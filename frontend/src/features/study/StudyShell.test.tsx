@@ -798,6 +798,11 @@ test("the canvas opens at the top of the lesson and then follows from its own bo
 // bottom, the verdict paints in place, compose appends, follow pins to the new bottom, and the
 // graded quiz leaves the viewport with no Jump to latest (follow succeeded). UX.md §7.4: the
 // answered quiz keeps the answer and explanation on screen. Same geometry as the test above.
+//
+// Grade and compose can land in one update: the verdict is taller than the form, and the run
+// Check starts can append in the same turn as interaction.recorded. A hold that waits for a
+// layout effect, or that requires the pane to still be at the bottom after the verdict, lets
+// follow-latest win that render.
 test("a graded quiz at the bottom stays on screen when the tutor appends", () => {
   const quiz = quizBlock();
   const interaction = missedQuiz(quiz.id);
@@ -807,16 +812,13 @@ test("a graded quiz at the bottom stays on screen when the tutor appends", () =>
 
   canvas.top = 5029;
   stubBlockInView(canvasScroller(), quiz.id);
-  rerender(shell(streamState([quiz], { interactions: [interaction] })));
-  expect(canvas.top).toBe(5029);
-  expect(screen.getByText("Not quite")).toBeInTheDocument();
-  expect(screen.getByText("A mutex has one owner at a time.")).toBeInTheDocument();
-
   canvas.height = 6487;
   rerender(
     shell(streamState([quiz, groundedBlock()], { interactions: [interaction] })),
   );
 
+  expect(screen.getByText("Not quite")).toBeInTheDocument();
+  expect(screen.getByText("A mutex has one owner at a time.")).toBeInTheDocument();
   expect(canvas.top).toBe(5029);
   expect(screen.getByRole("button", { name: "Jump to latest" })).toBeInTheDocument();
 });

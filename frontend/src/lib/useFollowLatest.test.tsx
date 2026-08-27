@@ -149,3 +149,21 @@ test("a new hold token does not follow the next growth from the bottom", () => {
 
   expect(pane.scrollTop).toBe(7200);
 });
+
+// The click and the compose it starts can land in one render (interaction.recorded batched with
+// the first canvas.patch). Arming the hold in a finally after that growth has already been
+// followed is how follow-latest overrode the post-Check grade.
+test("a hold token that arrives with the growth does not follow it", () => {
+  const pane = { scrollHeight: 5881, scrollTop: 5029, clientHeight: 852, offsetWidth: 995 };
+  const ref = { current: stubPane(pane) };
+  const { result, rerender } = renderHook(
+    ({ token }: { token: string }) => useFollowLatest(ref, false, token),
+    { initialProps: { token: "" } },
+  );
+
+  pane.scrollHeight = 6487;
+  rerender({ token: "event-quiz-1" });
+
+  expect(pane.scrollTop).toBe(5029);
+  expect(result.current.hasNewBelow).toBe(true);
+});

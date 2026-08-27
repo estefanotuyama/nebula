@@ -62,10 +62,6 @@ export type FollowLatest = {
   jumpToLatest: () => void;
 };
 
-export function isAtBottom(pane: HTMLElement): boolean {
-  return pane.scrollHeight - pane.scrollTop - pane.clientHeight <= BOTTOM_SLACK_PX;
-}
-
 /**
  * Watch a scrolling pane for content that lands below its fold.
  *
@@ -139,6 +135,11 @@ export function useFollowLatest(
     measuredWidth.current = width;
     const tokenChanged = holdToken !== prevHoldToken.current;
     prevHoldToken.current = holdToken;
+    // Arm before the follow decision. A token that arrives on the same render as the
+    // compose it is holding must already be in force, or that growth follows.
+    if (tokenChanged) {
+      holdFollow.current = true;
+    }
     try {
       // A pane that measured zero was not laid out yet, so its first real measurement is the pane
       // opening rather than growing: a transcript opens on its latest turn, a document at its top,
@@ -184,9 +185,6 @@ export function useFollowLatest(
         setHasNewBelow(true);
       }
     } finally {
-      if (tokenChanged) {
-        holdFollow.current = true;
-      }
       const node = nodeAtFold(element);
       foldNode.current = node;
       foldTop.current = node === null ? 0 : layoutY(node, element);
