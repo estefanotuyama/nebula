@@ -38,6 +38,10 @@ class PlanSnapshot(PlanSchema):
     # revision would then be briefed as if the deck did not exist. Rows written before this field
     # existed default to empty, which is what they already reconstructed to.
     source_ids: tuple[UUID, ...] = ()
+    # The constraints the route was drafted under. They are not reconstructable from items or
+    # overview: a later "reorder these two" would then be briefed without "weekend, no proofs."
+    # Rows written before this field existed default to empty, which is what revise already passed.
+    constraints: tuple[NonEmptyText, ...] = ()
     items: tuple[PlanSnapshotItem, ...]
 
     @field_validator("items")
