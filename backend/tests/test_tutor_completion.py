@@ -22,6 +22,7 @@ from app.agents.deps import (
     AppDeps,
     CancellationToken,
     CanvasRunState,
+    CanvasSectionDigest,
     StudySnapshot,
     ToolAvailability,
 )
@@ -226,6 +227,36 @@ async def test_canvas_digest_uses_narrow_columns_and_collapses_old_regions(
     assert inspected[0].payload == {"content": "The full payload is available on demand."}
     with pytest.raises(ValidationError, match="at most ten"):
         InspectCanvasArgs(block_ids=tuple(uuid4() for _ in range(11)))
+
+
+def test_collapsed_digest_sections_say_what_those_blocks_taught() -> None:
+    """§3 collapse is 'blocks 03-18: prerequisites + worked example': ids leave, the teaching
+    residue stays. The old CanvasSectionDigest kept count, types and the heading, so a later turn
+    had no owner for what those twenty blocks taught, and inspect_canvas takes ids only.
+    """
+    rows = tuple(
+        (
+            uuid4(),
+            position,
+            "heading" if position in {0, 25} else "text",
+            1,
+            "active",
+            "First section" if position == 0 else "Second section" if position == 25 else f"Block {position}",
+        )
+        for position in range(61)
+    )
+
+    digest = _canvas_digest(rows)
+    sections = [entry for entry in digest if entry.kind == "section"]
+
+    assert sections, "a 61-block canvas must collapse something"
+    assert "id" not in CanvasSectionDigest.model_fields
+    first = sections[0]
+    assert first.semantic_labels, "a collapsed region with no labels is the no-teaching-residue path"
+    assert first.semantic_labels == tuple(
+        "First section" if position == 0 else f"Block {position}"
+        for position in range(first.start_position, first.end_position + 1)
+    )
 
 
 async def test_projection_injects_only_contract_data_and_stays_within_budget(
