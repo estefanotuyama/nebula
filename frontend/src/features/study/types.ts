@@ -205,6 +205,7 @@ export type TopicPlanItem = {
   page_ranges: { source_id: string; start_page: number; end_page: number }[];
   state: PlanItemState;
   study_id: string | null;
+  has_canvas: boolean;
 };
 
 export type TopicPlan = {

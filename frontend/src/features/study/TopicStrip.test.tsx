@@ -27,6 +27,7 @@ function item(overrides: Partial<TopicPlanItem>): TopicPlanItem {
     page_ranges: [],
     state: "covered",
     study_id: "study-1",
+    has_canvas: true,
     ...overrides,
   };
 }
@@ -44,8 +45,8 @@ const dashboard: TopicDashboard = {
     overview: "From transactions to serializable",
     items: [
       item({}),
-      item({ id: "item-2", item_key: "k2", title: "Snapshot isolation", state: "not_started", study_id: null }),
-      item({ id: "item-3", item_key: "k3", title: "Write skew", state: "not_started", study_id: null }),
+      item({ id: "item-2", item_key: "k2", title: "Snapshot isolation", state: "not_started", study_id: null, has_canvas: false }),
+      item({ id: "item-3", item_key: "k3", title: "Write skew", state: "not_started", study_id: null, has_canvas: false }),
     ],
   },
 };

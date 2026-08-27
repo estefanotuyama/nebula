@@ -97,23 +97,27 @@ async def get_topic_dashboard(
             )
         ).all()
     }
-    studies_by_item: dict[UUID, UUID] = {}
+    studies_by_item: dict[UUID, Study] = {}
     for study in studies:
         if study.plan_item_id is not None:
-            studies_by_item.setdefault(study.plan_item_id, study.id)
-    items = tuple(
-        PlanItemView(
-            id=item.plan_item_id,
-            item_key=item.item_key,
-            title=item.title,
-            objective=item.objective,
-            prerequisites=item.prerequisites,
-            page_ranges=item.page_ranges,
-            state=coverage.get(item.plan_item_id, "not_started"),
-            study_id=studies_by_item.get(item.plan_item_id),
+            studies_by_item.setdefault(study.plan_item_id, study)
+    item_views: list[PlanItemView] = []
+    for item in snapshot.items:
+        assigned = studies_by_item.get(item.plan_item_id)
+        item_views.append(
+            PlanItemView(
+                id=item.plan_item_id,
+                item_key=item.item_key,
+                title=item.title,
+                objective=item.objective,
+                prerequisites=item.prerequisites,
+                page_ranges=item.page_ranges,
+                state=coverage.get(item.plan_item_id, "not_started"),
+                study_id=None if assigned is None else assigned.id,
+                has_canvas=assigned is not None and assigned.canvas_version > 0,
+            )
         )
-        for item in snapshot.items
-    )
+    items = tuple(item_views)
     next_item = next((item.id for item in items if item.state != "covered"), None)
     return TopicDashboard(
         id=topic.id,

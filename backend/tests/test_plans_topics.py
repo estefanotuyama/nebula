@@ -447,6 +447,65 @@ async def test_start_lesson_creates_a_fresh_assigned_study_and_is_idempotent(
     assert projection.snapshot.topic.current_assignment.plan_item_id == lesson.plan_item_id
 
 
+async def test_dashboard_marks_an_unfilled_lesson_as_having_no_canvas(
+    db_session: AsyncSession,
+) -> None:
+    user_id, study_id = await seed_study(db_session)
+    factory = session_factory(db_session)
+    service = PlanService(session_factory=factory, wake_channel=InMemoryStudyEventBus())
+    plan_id = await service.create_draft(study_id=study_id, user_id=user_id)
+    stored = await service.store_draft(
+        study_id=study_id,
+        user_id=user_id,
+        plan_id=plan_id,
+        expected_version=0,
+        goal="Understand transactions",
+        draft=draft(),
+        source_ids=(),
+    )
+    adoption = await service.adopt(
+        study_id=study_id,
+        user_id=user_id,
+        plan_id=plan_id,
+        version=stored.version,
+        topic_id=None,
+        new_topic=None,
+        plan_item_id=None,
+    )
+    launch = await service.start_lesson(
+        user_id=user_id,
+        topic_id=adoption.topic_id,
+        plan_item_id=stored.snapshot.items[0].plan_item_id,
+        client_request_id=uuid4(),
+    )
+
+    async with factory() as session:
+        dashboard = await get_topic_dashboard(session=session, user_id=user_id, topic_id=adoption.topic_id)
+
+    assert dashboard.accepted_plan is not None
+    assigned = next(
+        item for item in dashboard.accepted_plan.items if item.id == stored.snapshot.items[0].plan_item_id
+    )
+    assert assigned.study_id == launch.study_id
+    assert assigned.has_canvas is False
+    assert dashboard.next_plan_item_id == assigned.id
+
+    async with factory() as session, session.begin():
+        lesson = await session.get(Study, launch.study_id)
+        assert lesson is not None
+        lesson.canvas_version = 1
+
+    async with factory() as session:
+        taught = await get_topic_dashboard(session=session, user_id=user_id, topic_id=adoption.topic_id)
+
+    assert taught.accepted_plan is not None
+    taught_item = next(
+        item for item in taught.accepted_plan.items if item.id == stored.snapshot.items[0].plan_item_id
+    )
+    assert taught_item.study_id == launch.study_id
+    assert taught_item.has_canvas is True
+
+
 async def test_start_lesson_leaves_a_door_on_the_origin_study(db_session: AsyncSession) -> None:
     user_id, study_id = await seed_study(db_session)
     factory = session_factory(db_session)

@@ -129,6 +129,7 @@ class PlanItemView(PlanSchema):
     page_ranges: tuple[PlanPageRange, ...]
     state: CoverageState
     study_id: UUID | None
+    has_canvas: bool
 
 
 class TopicStudyView(PlanSchema):
