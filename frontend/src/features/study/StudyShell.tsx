@@ -250,6 +250,7 @@ export function StudyShell() {
     <main aria-label="Study" className="flex h-dvh flex-col overflow-hidden bg-bg">
       <TopBar
         groundedSourceCount={groundedSourceCount}
+        hasBlocks={state.blocks.length > 0}
         lensOn={lensOn}
         onOpenFlyout={() => setFlyoutOpen(true)}
         onToggleLens={() => setLensOn((on) => !on)}
@@ -384,6 +385,7 @@ type TopBarProps = {
   title: string;
   topic: TopicStripView | null;
   groundedSourceCount: number;
+  hasBlocks: boolean;
   lensOn: boolean;
   onToggleSidebar: () => void;
   onOpenFlyout: () => void;
@@ -394,6 +396,7 @@ function TopBar({
   title,
   topic,
   groundedSourceCount,
+  hasBlocks,
   lensOn,
   onToggleSidebar,
   onOpenFlyout,
@@ -429,11 +432,13 @@ function TopBar({
         </nav>
       </div>
       <div className="flex shrink-0 items-center gap-3">
-        <ProvenanceMark
-          groundedSourceCount={groundedSourceCount}
-          lensOn={lensOn}
-          onToggleLens={onToggleLens}
-        />
+        {hasBlocks ? (
+          <ProvenanceMark
+            groundedSourceCount={groundedSourceCount}
+            lensOn={lensOn}
+            onToggleLens={onToggleLens}
+          />
+        ) : null}
         {topic === null ? null : topic.plan_item_count > 0 ? (
           <button
             className="text-[13px] text-fg-muted transition-colors hover:text-fg"
@@ -466,6 +471,7 @@ type ProvenanceMarkProps = {
 // The canvas-level resting mark, and the only control the lens gets: one focus stop in the chrome
 // rather than one per block, because an annotation is not an action. With nothing grounded the lens
 // would answer identically for every block, which is the same as marking none, so it is not offered.
+// The top bar withholds this entirely when the canvas is empty: there is no lesson to provenance.
 function ProvenanceMark({ groundedSourceCount, lensOn, onToggleLens }: ProvenanceMarkProps) {
   if (groundedSourceCount === 0) {
     return <p className="text-[13px] text-fg-muted">From the tutor’s own knowledge</p>;

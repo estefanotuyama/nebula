@@ -609,6 +609,15 @@ test("a study with no sources states its origin and offers no lens", () => {
   expect(screen.queryByRole("button", { name: /Grounded in/ })).not.toBeInTheDocument();
 });
 
+test("an empty study claims no provenance", () => {
+  // Zero cited sources used to read as "From the tutor's own knowledge" even with no blocks.
+  // That is a statement about content that is not there.
+  render(shell(streamState([], { title: "Untitled study" })));
+
+  expect(screen.queryByText("From the tutor\u2019s own knowledge")).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /Grounded in/ })).not.toBeInTheDocument();
+});
+
 test("the lens is off at rest, so no block carries provenance", () => {
   render(shell(streamState([groundedBlock(), textBlock()], { sources: [readySource()] })));
 
