@@ -240,6 +240,7 @@ async def _compose(
         )
     brief = grounded
     committed_cursor = len(ctx.deps.canvas.committed)
+    illustration_cursor = len(ctx.deps.canvas.queued_illustration_ids)
     failure_cursor = len(ctx.deps.canvas.failures)
     composer_deps = replace(
         ctx.deps,
@@ -277,8 +278,12 @@ async def _compose(
         for failure in ctx.deps.canvas.failures[failure_cursor:]
         if failure.origin == "composer"
     )
-    block_ids = tuple(block.id for patch in committed for block in patch.result.blocks)
-    if committed:
+    # queue_illustration writes a placeholder without apply_patch, so those ids are not in
+    # `committed`. They still occupy the canvas and count toward the envelope.
+    illustration_ids = tuple(ctx.deps.canvas.queued_illustration_ids[illustration_cursor:])
+    block_ids = tuple(block.id for patch in committed for block in patch.result.blocks) + illustration_ids
+    canvas_version = ctx.deps.canvas.expected_canvas_version
+    if committed or illustration_ids:
         # "completed" would otherwise mean "at least one patch landed", so a revision that rewrote
         # three of six blocks and stopped would report success for a lesson still half in its old voice.
         committed_ids = set(block_ids)
@@ -317,10 +322,8 @@ async def _compose(
                 ),
             )
         status: Literal["completed", "partial", "failed"] = "partial" if failures else "completed"
-        canvas_version = committed[-1].result.canvas_version
     else:
         status = "failed"
-        canvas_version = ctx.deps.canvas.expected_canvas_version
         if not failures:
             failures = (
                 CompositionFailure(
