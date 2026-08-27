@@ -285,11 +285,13 @@ function SidebarRow({
   }
 
   return (
-    <li className="group relative">
+    <li
+      className={`flex items-center rounded-[7px] pr-1 ${active ? "bg-surface-2" : "hover:bg-surface-2"}`}
+    >
       <button
-        className={`block w-full rounded-[7px] px-2 py-1.5 text-left text-[13px] transition-colors ${
-          onRename === undefined ? "pr-8" : "pr-14"
-        } ${active ? "bg-surface-2 text-fg" : "text-fg-muted hover:bg-surface-2 hover:text-fg"}`}
+        className={`min-w-0 flex-1 px-2 py-1.5 text-left text-[13px] transition-colors ${
+          active ? "text-fg" : "text-fg-muted hover:text-fg"
+        }`}
         onClick={onOpen}
         // The row is 240px wide and its titles are model-assigned, so six of them read "Canvas
         // block catalog ..." in the seeded library. The stamp beside them tells the learner *which*
@@ -297,23 +299,21 @@ function SidebarRow({
         title={label}
         type="button"
       >
-        <span className="block truncate">{label}</span>
-        {/* Inside the button, so it names the row for a screen reader too: three rows all called
-            "Untitled study" are three identical accessible names otherwise. It sits in the padding
-            the hover actions already reserve and yields it to them, so the title keeps its width
-            and §2.1's single-line row survives. */}
-        {meta === undefined ? null : (
-          <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[11px] text-fg-faint transition-opacity group-hover:opacity-0 group-focus-within:opacity-0">
-            {meta}
-          </span>
-        )}
+        <span className="flex min-w-0 items-center gap-2">
+          <span className="min-w-0 flex-1 truncate">{label}</span>
+          {/* Inside the button, so it names the row for a screen reader too: three rows all called
+              "Untitled study" are three identical accessible names otherwise. */}
+          {meta === undefined ? null : (
+            <span className="shrink-0 text-[11px] text-fg-faint">{meta}</span>
+          )}
+        </span>
       </button>
       {onRename === undefined || renameLabel === undefined ? null : (
-        <RowAction label={renameLabel} onClick={() => setDraft(label)} right="right-7">
+        <RowAction label={renameLabel} onClick={() => setDraft(label)}>
           <Pencil aria-hidden="true" size={14} />
         </RowAction>
       )}
-      <RowAction label={deleteLabel} onClick={onDelete} right="right-1">
+      <RowAction label={deleteLabel} onClick={onDelete}>
         <Trash2 aria-hidden="true" size={14} />
       </RowAction>
     </li>
@@ -322,16 +322,15 @@ function SidebarRow({
 
 type RowActionProps = {
   label: string;
-  right: string;
   onClick: () => void;
   children: ReactNode;
 };
 
-function RowAction({ label, right, onClick, children }: RowActionProps) {
+function RowAction({ label, onClick, children }: RowActionProps) {
   return (
     <button
       aria-label={label}
-      className={`absolute ${right} top-1/2 flex size-6 -translate-y-1/2 items-center justify-center rounded-md text-fg-muted opacity-0 transition-opacity hover:text-fg group-hover:opacity-100 focus-visible:opacity-100`}
+      className="flex size-6 shrink-0 items-center justify-center rounded-md text-fg-muted hover:bg-surface-2 hover:text-fg"
       onClick={onClick}
       type="button"
     >
