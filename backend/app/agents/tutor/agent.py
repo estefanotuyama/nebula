@@ -826,7 +826,8 @@ async def read_source_pages(
     """Read the full text and notes of up to eight pages from an attached, ready source.
 
     Use when the whole-deck grounding pack is not enough and specific pages must be consulted. Pass the
-    source id and the exact page numbers. Returns the requested pages or a non-retryable state error.
+    source id and the exact page numbers. Returns those pages, names any requested numbers that were
+    not found, or a non-retryable state error.
     """
     return await ctx.deps.services.sources.read_pages(
         study_id=ctx.deps.study.study_id,

@@ -9,6 +9,7 @@ from pydantic_ai.messages import (
     ModelMessage,
     ModelRequest,
     ModelResponse,
+    SystemPromptPart,
     TextPart,
     ToolCallPart,
     ToolReturnPart,
@@ -28,6 +29,7 @@ from app.agents.deps import (
 )
 from app.agents.models import ModelBinding
 from app.agents.tutor.agent import tutor_agent
+from app.agents.tutor.prompts import TUTOR_SYSTEM_PROMPT
 from app.canvas.models import CanvasBlock
 from app.canvas.schemas import AppendOperation, PatchCommand, SourceRef, TextBlock
 from app.canvas.service import CanvasInspectorService, apply_patch
@@ -41,9 +43,11 @@ from app.runs.commands import RunCommands
 from app.runs.lifecycle import LifecycleCanvasPatchService, LifecycleIllustrationService
 from app.runs.tasks import RunControl
 from app.sources.ingestion import SourceIngestionService
-from app.sources.service import SourceService, prepare_source
+from app.sources.schemas import SourceReadResult
+from app.sources.service import READ_PAGES_LIMIT, SourceService, prepare_source
 from app.sources.storage import AssetStorage
 from app.studies.models import Study
+from app.studies.projection import build_study_projection
 from tests.fixtures.decks import synthetic_pptx
 
 MAX_BYTES = 50 * 1024 * 1024
@@ -708,6 +712,11 @@ async def test_a_required_page_survives_truncation_and_the_pack_counts_what_it_d
 
     assert [slice_.page_number for slice_ in pack.pages] == [3]
     assert pack.omitted_pages == 2
+    assert pack.omitted == ((source_id, 1), (source_id, 2))
+
+    whole_deck = await tight.grounding_pack(study_id=study_id)
+    assert [slice_.page_number for slice_ in whole_deck.pages] == [1]
+    assert whole_deck.omitted == ((source_id, 2), (source_id, 3))
 
     whole = SourceService(session_factory=factory, storage=storage, grounding_token_budget=12_000)
     assert (await whole.grounding_pack(study_id=study_id)).omitted_pages == 0
@@ -815,3 +824,88 @@ async def test_a_page_the_tutor_read_by_hand_reaches_the_composer(db_session: As
     assert seen_briefs[0]["grounding_omitted_pages"] == 2, (
         "a Composer told it is limited to its pages must know how many it was not given"
     )
+
+
+async def test_read_pages_names_requested_numbers_that_are_missing(
+    db_session: AsyncSession, tmp_path
+) -> None:
+    """PROMPTING.md §6: a shorter pages tuple with no named miss is silent substitution."""
+    factory = _factory(db_session)
+    storage = AssetStorage(str(tmp_path))
+    bus = InMemoryStudyEventBus()
+    study_id, source_id, _run = await _ready_study(factory, storage, bus)
+    service = SourceService(session_factory=factory, storage=storage, grounding_token_budget=12_000)
+
+    result = await service.read_pages(
+        study_id=study_id,
+        user_id=await _owner(factory, study_id),
+        source_id=source_id,
+        pages=(1, 99),
+    )
+
+    assert isinstance(result, SourceReadResult)
+    assert [page.number for page in result.pages] == [1]
+    assert result.missing_pages == (99,)
+
+
+async def test_read_pages_does_not_label_the_unqueried_tail_as_missing(
+    db_session: AsyncSession, tmp_path
+) -> None:
+    """The eight-page cap truncates the query; those numbers were not looked up, so they are not missing."""
+    factory = _factory(db_session)
+    storage = AssetStorage(str(tmp_path))
+    bus = InMemoryStudyEventBus()
+    study_id, source_id, _run = await _ready_study(factory, storage, bus)
+    service = SourceService(session_factory=factory, storage=storage, grounding_token_budget=12_000)
+    # Nine unique numbers, with an existing page in the unqueried tail. Labeling that tail
+    # missing would be a lie: the service never asked Postgres for it.
+    over_limit = (1, *range(90, 90 + READ_PAGES_LIMIT - 1), 2)
+    assert len(over_limit) == READ_PAGES_LIMIT + 1
+
+    result = await service.read_pages(
+        study_id=study_id,
+        user_id=await _owner(factory, study_id),
+        source_id=source_id,
+        pages=over_limit,
+    )
+
+    assert isinstance(result, SourceReadResult)
+    assert [page.number for page in result.pages] == [1]
+    assert result.missing_pages == tuple(range(90, 90 + READ_PAGES_LIMIT - 1))
+    assert 2 not in result.missing_pages
+
+
+async def test_the_tutor_snapshot_names_pages_the_grounding_pack_omitted(
+    db_session: AsyncSession, tmp_path
+) -> None:
+    """The Tutor is told to read pages the pack omitted; that trigger has to be in the snapshot it sees."""
+    factory = _factory(db_session)
+    storage = AssetStorage(str(tmp_path))
+    bus = InMemoryStudyEventBus()
+    _study_id, source_id, run_id = await _ready_study(factory, storage, bus)
+
+    async with factory() as session:
+        projection = await build_study_projection(
+            session,
+            run_id=run_id,
+            system_prompt=TUTOR_SYSTEM_PROMPT,
+            grounding_token_budget=1,
+        )
+
+    assert projection is not None
+    assert projection.snapshot.grounding_omitted_pages == 2
+    assert [(page.source_id, page.page_number) for page in projection.snapshot.grounding_omitted] == [
+        (source_id, 2),
+        (source_id, 3),
+    ]
+    payload = json.loads(projection.snapshot.model_dump_json())
+    injected = next(
+        part.content[len("<study_snapshot>") : -len("</study_snapshot>")]
+        for message in projection.message_history
+        if isinstance(message, ModelRequest)
+        for part in message.parts
+        if isinstance(part, SystemPromptPart) and part.content.startswith("<study_snapshot>")
+    )
+    assert json.loads(injected) == payload
+    assert payload["grounding_omitted_pages"] == 2
+    assert [page["page_number"] for page in payload["grounding_omitted"]] == [2, 3]

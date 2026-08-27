@@ -20,6 +20,7 @@ class GroundingSlice:
 class GroundingPack:
     pages: tuple[GroundingSlice, ...]
     omitted_pages: int
+    omitted: tuple[tuple[UUID, int], ...] = ()
 
 
 async def build_grounding_pack(
@@ -61,15 +62,15 @@ async def build_grounding_pack(
     ]
 
     slices: list[GroundingSlice] = []
+    omitted: list[tuple[UUID, int]] = []
     spent = 0
-    omitted = 0
     for source_id, number, title, text, token_count in ordered:
         content = text.strip()
         if not content:
             continue
         if slices and spent + token_count > token_budget:
-            omitted += 1
+            omitted.append((source_id, number))
             continue
         slices.append(GroundingSlice(source_id=source_id, page_number=number, title=title, content=content))
         spent += token_count
-    return GroundingPack(pages=tuple(slices), omitted_pages=omitted)
+    return GroundingPack(pages=tuple(slices), omitted_pages=len(omitted), omitted=tuple(omitted))

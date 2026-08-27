@@ -29,6 +29,7 @@ class SourceReadResult(Schema):
     filename: str
     page_count: int = Field(ge=0)
     pages: tuple[SourcePageView, ...]
+    missing_pages: tuple[int, ...] = ()
 
 
 class SourceAttachReceipt(Schema):

@@ -13,6 +13,7 @@ from app.agents.deps import (
     CanvasDigestEntry,
     CanvasDigestItem,
     CanvasSectionDigest,
+    GroundingOmittedPage,
     InteractionSignal,
     MemoryProjection,
     PinnedBlockPayload,
@@ -24,6 +25,7 @@ from app.agents.deps import (
     TopicProjection,
 )
 from app.canvas.models import CanvasBlock
+from app.core.config import settings
 from app.memory.models import LearnerNote
 from app.memory.service import (
     TOPIC_MEMORY_INJECTION_CAP,
@@ -37,6 +39,7 @@ from app.plans.models import Plan, PlanItem, PlanItemCoverage, PlanVersion
 from app.plans.schemas import PlanSnapshot
 from app.runs.interactions import tutor_interaction_state
 from app.runs.models import InteractionEvent, Run
+from app.sources.grounding import build_grounding_pack
 from app.sources.models import Source
 from app.studies.models import Study, StudyMessage
 from app.topics.models import Topic
@@ -68,6 +71,7 @@ async def build_study_projection(
     *,
     run_id: UUID,
     system_prompt: str,
+    grounding_token_budget: int | None = None,
 ) -> StudyProjection | None:
     row = (
         await session.execute(
@@ -140,6 +144,17 @@ async def build_study_projection(
                 current_concept_keys=current_concept_keys,
             )[:TOPIC_MEMORY_INJECTION_CAP]
         )
+    source_manifest = await _source_manifest(session, study)
+    omitted_pages, omitted = await _grounding_omission(
+        session,
+        study,
+        source_manifest,
+        token_budget=(
+            settings.source_grounding_token_budget
+            if grounding_token_budget is None
+            else grounding_token_budget
+        ),
+    )
     snapshot = StudySnapshot(
         study_id=study.id,
         user_id=study.user_id,
@@ -151,7 +166,9 @@ async def build_study_projection(
         canvas_version=study.canvas_version,
         current_date=date.today(),
         thread_summary=cast(dict[str, object] | None, study.thread_summary),
-        source_manifest=await _source_manifest(session, study),
+        source_manifest=source_manifest,
+        grounding_omitted_pages=omitted_pages,
+        grounding_omitted=omitted,
         user_memory=user_memory,
         topic_memory=topic_memory,
         topic=topic,
@@ -344,6 +361,21 @@ async def _source_manifest(session: AsyncSession, study: Study) -> tuple[SourceM
             page_count=page_count,
         )
         for source_id, filename, status, page_count in rows
+    )
+
+
+async def _grounding_omission(
+    session: AsyncSession,
+    study: Study,
+    manifest: tuple[SourceManifestItem, ...],
+    *,
+    token_budget: int,
+) -> tuple[int, tuple[GroundingOmittedPage, ...]]:
+    if not any(item.status == "ready" for item in manifest):
+        return 0, ()
+    pack = await build_grounding_pack(session, study, token_budget=token_budget)
+    return pack.omitted_pages, tuple(
+        GroundingOmittedPage(source_id=source_id, page_number=number) for source_id, number in pack.omitted
     )
 
 

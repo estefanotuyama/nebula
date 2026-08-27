@@ -143,14 +143,16 @@ class SourceService:
                     code="source_not_available",
                     message="the source is not attached to this study or is not ready",
                 )
-            requested = tuple(dict.fromkeys(pages))[:READ_PAGES_LIMIT]
+            requested = tuple(dict.fromkeys(pages))
+            queried = requested[:READ_PAGES_LIMIT]
             rows = (
                 await session.scalars(
                     select(SourcePage)
-                    .where(SourcePage.source_id == source.id, SourcePage.number.in_(requested))
+                    .where(SourcePage.source_id == source.id, SourcePage.number.in_(queried))
                     .order_by(SourcePage.number)
                 )
             ).all()
+            found = {row.number for row in rows}
             return SourceReadResult(
                 source_id=source.id,
                 filename=source.filename,
@@ -165,6 +167,7 @@ class SourceService:
                     )
                     for row in rows
                 ),
+                missing_pages=tuple(number for number in queried if number not in found),
             )
 
     async def attach_to_topic(
