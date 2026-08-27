@@ -1,7 +1,6 @@
 import {
   useCallback,
   useEffect,
-  useLayoutEffect,
   useRef,
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
@@ -13,7 +12,7 @@ import { FileQuestion, List, PanelLeft, X } from "lucide-react";
 import { useAppShell } from "@/components/appShellContext";
 import { startTopicLesson } from "@/lib/api";
 import { navigate } from "@/lib/navigation";
-import { isAtBottom, useFollowLatest } from "@/lib/useFollowLatest";
+import { useFollowLatest } from "@/lib/useFollowLatest";
 
 import { Canvas } from "./canvas/Canvas";
 import { ChatPanel } from "./ChatPanel";
@@ -535,27 +534,23 @@ function useFollowHoldToken(
   paneRef: RefObject<HTMLElement | null>,
   interactions: readonly { event_id: string; block_id: string }[],
 ): string {
-  const [token, setToken] = useState("");
   // Restore is not a new answer: only interactions that arrive after mount arm a hold.
   const seenIds = useRef(new Set(interactions.map((item) => item.event_id)));
-
-  useLayoutEffect(() => {
-    const pane = paneRef.current;
-    if (pane === null) {
-      return;
+  const tokenRef = useRef("");
+  // During this render, not in a layout effect: the compose Check starts can land in the
+  // same React update as interaction.recorded (FAKE_MODEL is fast enough). A token set
+  // after follow-latest has already run is how the viewport left the grade (UX.md §7.4).
+  const pane = paneRef.current;
+  for (const interaction of interactions) {
+    if (seenIds.current.has(interaction.event_id)) {
+      continue;
     }
-    for (const interaction of interactions) {
-      if (seenIds.current.has(interaction.event_id)) {
-        continue;
-      }
-      seenIds.current.add(interaction.event_id);
-      if (blockIntersectsPane(pane, interaction.block_id) && isAtBottom(pane)) {
-        setToken(interaction.event_id);
-      }
+    seenIds.current.add(interaction.event_id);
+    if (pane !== null && blockIntersectsPane(pane, interaction.block_id)) {
+      tokenRef.current = interaction.event_id;
     }
-  }, [interactions, paneRef]);
-
-  return token;
+  }
+  return tokenRef.current;
 }
 
 function blockIntersectsPane(pane: HTMLElement, blockId: string): boolean {
