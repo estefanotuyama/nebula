@@ -790,6 +790,21 @@ test("a graded quiz at the bottom stays on screen when the tutor appends", () =>
   expect(screen.getByRole("button", { name: "Jump to latest" })).toBeInTheDocument();
 });
 
+// Overflow without a tab stop is pointer-only. Gutter pins are in the tab order, but they are a
+// reference path, not a reading path — Page Down has to land on the scroller itself. jsdom does
+// not move scrollTop on Arrow/Page keys, so this asserts the mechanism.
+test("the canvas scroll region is in the tab order", () => {
+  render(shell(streamState([textBlock()])));
+
+  const scroller = canvasScroller();
+  expect(scroller).toHaveClass("overflow-y-auto");
+  expect(scroller).toHaveAttribute("tabindex", "0");
+  expect(screen.getAllByRole("button", { name: "Ask about this" }).length).toBeGreaterThan(0);
+
+  scroller.focus();
+  expect(scroller).toHaveFocus();
+});
+
 // The composer already accepts a focus signal, wired to the sidebar's "New study" and to nothing
 // else. Pinning a block puts a chip in the composer and left the caret wherever it was, so every use
 // of the canvas's one gutter action cost a second, unprompted click to start typing.

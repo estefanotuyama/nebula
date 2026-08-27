@@ -297,10 +297,13 @@ export function StudyShell() {
           />
         </div>
         <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+          {/* Overflow is pointer-only unless this region can take focus. Gutter pins are in the
+              tab order, but walking hidden "Ask about this" buttons is not a reading path. WCAG 2.1.1. */}
           <div
             className="min-h-0 flex-1 overflow-y-auto bg-bg"
             onScroll={canvasFollow.onScroll}
             ref={canvasRef}
+            tabIndex={0}
           >
             {state.blocks.length === 0 ? (
               <CanvasEmptyState
