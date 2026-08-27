@@ -99,8 +99,13 @@ async def get_topic_dashboard(
     }
     studies_by_item: dict[UUID, Study] = {}
     for study in studies:
-        if study.plan_item_id is not None:
-            studies_by_item.setdefault(study.plan_item_id, study)
+        if study.plan_item_id is None:
+            continue
+        assigned = studies_by_item.get(study.plan_item_id)
+        # Most-recent first. A Covered row must open the study that taught the item, not a
+        # newer empty twin start_lesson minted after the canvas already existed.
+        if assigned is None or (assigned.canvas_version == 0 and study.canvas_version > 0):
+            studies_by_item[study.plan_item_id] = study
     item_views: list[PlanItemView] = []
     for item in snapshot.items:
         assigned = studies_by_item.get(item.plan_item_id)

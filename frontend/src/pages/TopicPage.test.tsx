@@ -202,6 +202,35 @@ test("continue opens the existing study when it already has a canvas", async () 
   expect(started).toBe(false);
 });
 
+test("a covered plan row opens its study without starting a lesson, even when the canvas is empty", async () => {
+  const plan = dashboard().accepted_plan;
+  if (plan === null) {
+    throw new Error("expected a plan");
+  }
+  let started = false;
+  server.use(
+    http.get("/topics/topic-1", () =>
+      HttpResponse.json(
+        dashboard({
+          accepted_plan: {
+            ...plan,
+            items: [{ ...plan.items[0], has_canvas: false }, plan.items[1]],
+          },
+        }),
+      ),
+    ),
+    http.post("/topics/topic-1/lessons", () => {
+      started = true;
+      return HttpResponse.json(lessonLaunch());
+    }),
+  );
+  renderTopic();
+
+  fireEvent.click(await screen.findByRole("button", { name: /Open study.*Foundation/ }));
+  expect(window.location.pathname).toBe("/studies/study-1");
+  expect(started).toBe(false);
+});
+
 test("shows the empty-plan invitation and no continue button when there is no plan", async () => {
   server.use(http.get("/topics/topic-1", () => HttpResponse.json(dashboard({ accepted_plan: null, next_plan_item_id: null }))));
   renderTopic();

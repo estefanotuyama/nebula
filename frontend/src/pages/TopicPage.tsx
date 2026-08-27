@@ -55,7 +55,9 @@ export function TopicPage({ topicId }: TopicPageProps) {
   const launchingId = launchLesson.isPending ? launchLesson.variables : undefined;
 
   const continueLesson = (item: TopicPlanItem) => {
-    if (item.study_id !== null && item.has_canvas) {
+    // Covered is a visit, not a launch: starting it would mint or reuse an empty canvas
+    // under a checkmark. Continue still starts an in-progress item that has no canvas.
+    if (item.study_id !== null && (item.has_canvas || item.state === "covered")) {
       navigate(`/studies/${item.study_id}`);
       return;
     }

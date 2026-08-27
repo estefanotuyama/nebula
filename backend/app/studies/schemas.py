@@ -85,6 +85,7 @@ class TopicStripView(Schema):
     goal: str
     current_plan_item_id: UUID | None
     current_item_title: str | None
+    current_item_covered: bool = False
     covered_item_count: int = Field(ge=0)
     plan_item_count: int = Field(ge=0)
 

@@ -54,6 +54,7 @@ function topicStrip(overrides: Partial<TopicStripView> = {}): TopicStripView {
     goal: "Understand transactions",
     current_plan_item_id: "item-1",
     current_item_title: "Foundation",
+    current_item_covered: false,
     covered_item_count: 0,
     plan_item_count: 2,
     ...overrides,
@@ -708,6 +709,20 @@ test("the canvas stops telling you to send a message once you have sent one", ()
 
   expect(screen.queryByText(/Send a message to begin/)).not.toBeInTheDocument();
   expect(screen.getByText("The canvas fills as the lesson unfolds.")).toBeInTheDocument();
+});
+
+test("a covered lesson with an empty canvas does not invite a beginning", () => {
+  render(
+    shell(
+      streamState([], {
+        title: "The anomalies isolation exists to prevent",
+        topic: topicStrip({ current_item_covered: true }),
+      }),
+    ),
+  );
+
+  expect(screen.queryByText(/Send a message to begin/)).not.toBeInTheDocument();
+  expect(screen.getByText("This lesson is covered, but the canvas is empty.")).toBeInTheDocument();
 });
 
 // The flyout covers the canvas and the rail but was a plain <aside>: no dialog role, no focus move,
