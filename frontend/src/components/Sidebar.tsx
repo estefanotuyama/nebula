@@ -284,31 +284,8 @@ function SidebarRow({
     );
   }
 
-  return (
-    <li
-      className={`flex items-center rounded-[7px] pr-1 ${active ? "bg-surface-2" : "hover:bg-surface-2"}`}
-      onKeyDown={moveAlongRow}
-    >
-      <button
-        className={`min-w-0 flex-1 px-2 py-1.5 text-left text-[13px] transition-colors ${
-          active ? "text-fg" : "text-fg-muted hover:text-fg"
-        }`}
-        onClick={onOpen}
-        // The row is 240px wide and its titles are model-assigned, so six of them read "Canvas
-        // block catalog ..." in the seeded library. The stamp beside them tells the learner *which*
-        // row, which is what it was added for; it cannot tell them what the row is called.
-        title={label}
-        type="button"
-      >
-        <span className="flex min-w-0 items-center gap-2">
-          <span className="min-w-0 flex-1 truncate">{label}</span>
-          {/* Inside the button, so it names the row for a screen reader too: three rows all called
-              "Untitled study" are three identical accessible names otherwise. */}
-          {meta === undefined ? null : (
-            <span className="shrink-0 text-[11px] text-fg-faint">{meta}</span>
-          )}
-        </span>
-      </button>
+  const actions = (
+    <>
       {onRename === undefined || renameLabel === undefined ? null : (
         <RowAction label={renameLabel} onClick={() => setDraft(label)}>
           <Pencil aria-hidden="true" size={14} />
@@ -317,6 +294,38 @@ function SidebarRow({
       <RowAction label={deleteLabel} onClick={onDelete}>
         <Trash2 aria-hidden="true" size={14} />
       </RowAction>
+    </>
+  );
+
+  return (
+    <li
+      className={`flex rounded-[7px] pr-1 ${
+        meta === undefined ? "items-center" : "flex-col"
+      } ${active ? "bg-surface-2" : "hover:bg-surface-2"}`}
+      onKeyDown={moveAlongRow}
+    >
+      <button
+        // The stamp lives on the line below so it cannot come from contents; without it, three
+        // rows all called "Untitled study" are three identical accessible names.
+        aria-label={meta === undefined ? undefined : `${label} ${meta}`}
+        className={`min-w-0 px-2 text-left text-[13px] transition-colors ${
+          meta === undefined ? "flex-1 py-1.5" : "w-full pt-1.5"
+        } ${active ? "text-fg" : "text-fg-muted hover:text-fg"}`}
+        onClick={onOpen}
+        // 240px still clips a long model-assigned name; the native title is the whole string.
+        title={label}
+        type="button"
+      >
+        <span className="block truncate">{label}</span>
+      </button>
+      {meta === undefined ? (
+        actions
+      ) : (
+        <div className="flex min-w-0 items-center pb-1.5 pl-2">
+          <span className="min-w-0 flex-1 truncate text-[11px] leading-4 text-fg-faint">{meta}</span>
+          {actions}
+        </div>
+      )}
     </li>
   );
 }

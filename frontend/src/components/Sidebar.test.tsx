@@ -284,6 +284,33 @@ test("Recents tells same-titled studies apart by when each was last active", asy
   expect(screen.getByRole("button", { name: "Untitled study 2d" })).toBeInTheDocument();
 });
 
+// Title + stamp + pencil + trash on one 240px line packed the name the list exists to show.
+// The stamp still has to be in the row (colliding titles) and the actions stay visible at rest;
+// they just cannot share the title's line.
+test("a Recents title sits on its own line, with the stamp below it", async () => {
+  const minutesAgo = (minutes: number) =>
+    new Date(Date.now() - minutes * 60_000).toISOString();
+  server.use(
+    http.get("/library", () =>
+      HttpResponse.json({
+        topics: [],
+        studies: [
+          { id: "a", title: "Untitled study", language: "en", last_activity_at: minutesAgo(9) },
+        ],
+      }),
+    ),
+  );
+  renderShell();
+
+  const open = await screen.findByRole("button", { name: "Untitled study 9m" });
+  expect(open).toHaveTextContent(/^Untitled study$/);
+  const row = open.closest("li");
+  expect(row).not.toBeNull();
+  expect(within(row!).getByText("9m")).toBeInTheDocument();
+  expect(within(row!).getByRole("button", { name: "Rename study Untitled study" })).toBeInTheDocument();
+  expect(within(row!).getByRole("button", { name: "Delete study Untitled study" })).toBeInTheDocument();
+});
+
 test("library row actions are visible at rest, not only on group hover", async () => {
   server.use(http.get("/library", () => HttpResponse.json(library)));
   renderShell();
@@ -363,9 +390,8 @@ test("the library search narrows topics as well as studies", async () => {
   expect(screen.getByText("No topics match that search")).toBeInTheDocument();
 });
 
-// The rail is the library and its rows are 240px wide, so at six rows the seeded library read
-// "Canvas block catalog ..." six times over. The timestamp beside them tells the learner *which*
-// row, which is what it was added for; it cannot tell them *what* the row is called.
+// The rail is 240px, so a long model-assigned name can still overflow the title line. The stamp
+// tells the learner *which* row; the native title is what hands back *what* it is called.
 test("a row hands back the title its width cuts off", async () => {
   server.use(http.get("/library", () => HttpResponse.json(library)));
   renderShell();
