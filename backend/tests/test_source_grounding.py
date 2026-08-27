@@ -824,8 +824,108 @@ async def test_compose_grounds_a_plan_item_in_the_pages_the_assignment_mapped(
     assert [page["source_ref"]["page_number"] for page in grounding] == [3]
     assert "Calvin" in grounding[0]["content"], "the mapped slide, not the opening of the deck"
     assert seen_briefs[0]["plan_item"] is None, (
-        "the Tutor omitted plan_item; the application still has to read the assignment"
+        "a compose with a learner message is not the first-lesson launch; filling plan_item here "
+        "would label a follow-up as teaching the assignment"
     )
+
+
+async def test_first_lesson_compose_copies_the_assignment_onto_plan_item(
+    db_session: AsyncSession, tmp_path
+) -> None:
+    """Start lesson injects current_assignment into an empty, no-message run. compose_canvas
+    already grounds that assignment's pages even when the Tutor leaves plan_item null; title and
+    objective did not arrive, so the first lesson taught whatever objective the Tutor invented
+    from the right slides. Follow-ups stay Tutor-authored — only this triple copies the item."""
+    factory = _factory(db_session)
+    storage = AssetStorage(str(tmp_path))
+    bus = InMemoryStudyEventBus()
+    study_id, source_id, run_id = await _ready_study(factory, storage, bus)
+    seen_briefs: list[dict[str, Any]] = []
+
+    def tutor_fn(messages: list[ModelMessage], _: AgentInfo) -> ModelResponse:
+        from app.runs.executor import _tool_return_count
+
+        if _tool_return_count(messages, "compose_canvas") == 0:
+            return ModelResponse(
+                parts=[
+                    ToolCallPart(
+                        tool_name="compose_canvas",
+                        tool_call_id="compose",
+                        args={
+                            "brief": {
+                                "schema_version": 1,
+                                "objective": "Teach whatever seems nearby in the slides.",
+                                "depth": "standard",
+                                "audience": {"level": "beginner", "language": "en", "relevant_memory": []},
+                                "constraints": [],
+                                "style_contract": [],
+                                "block_count": {"minimum": 3, "maximum": 5},
+                                "plan_item": None,
+                                "focus_blocks": [],
+                                "source_policy": "general_knowledge",
+                            }
+                        },
+                    )
+                ]
+            )
+        return ModelResponse(parts=[TextPart("The first lesson is on the canvas.")])
+
+    def composer_fn(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        from app.runs.executor import _current_user_prompt
+
+        seen_briefs.append(json.loads(_current_user_prompt(messages) or "{}"))
+        return ModelResponse(
+            parts=[
+                ToolCallPart(
+                    tool_name=info.output_tools[0].name,
+                    tool_call_id="done",
+                    args={
+                        "schema_version": 1,
+                        "claimed_status": "failed",
+                        "claimed_block_ids": [],
+                        "claimed_failures": [],
+                        "addressed_objectives": ["Nothing: this run only inspects the brief."],
+                    },
+                )
+            ]
+        )
+
+    topic_id = uuid4()
+    assignment = TopicPlanItemProjection(
+        plan_item_id=uuid4(),
+        item_key="calvin_cycle",
+        title="The Calvin cycle",
+        objective="Explain carbon fixation from the later slides.",
+        prerequisites=(),
+        page_ranges=(PlanPageRange(source_id=source_id, start_page=3, end_page=3),),
+        coverage="in_progress",
+    )
+    deps = AppDeps(
+        study=_snapshot(
+            study_id,
+            await _owner(factory, study_id),
+            (SourceManifestItem(id=source_id, filename="deck.pptx", status="ready", page_count=3),),
+            topic=TopicProjection(id=topic_id, goal="Master the deck", current_assignment=assignment),
+        ),
+        services=_services(factory, storage, bus),
+        run_id=run_id,
+        cancellation=CancellationToken(asyncio.Event(), asyncio.Event()),
+        event_emitter=bus,
+        composer_model=ModelBinding(model=FunctionModel(composer_fn), settings={"thinking": "low"}),
+        planner_model=ModelBinding(model=FunctionModel(composer_fn), settings={"thinking": "xhigh"}),
+        canvas=CanvasRunState(expected_canvas_version=0),
+        tool_availability=ToolAvailability(topic_id=topic_id, has_source=True),
+    )
+
+    # executor.py passes "" when the run has no StudyMessage; None is skipped by pydantic-ai 2.32.
+    await tutor_agent.run("", deps=deps, model=FunctionModel(tutor_fn))
+
+    assert seen_briefs, "the Composer never received a brief"
+    plan_item = seen_briefs[0]["plan_item"]
+    assert plan_item is not None, "first-lesson brief had plan_item None while current_assignment existed"
+    assert plan_item["item_key"] == assignment.item_key
+    assert plan_item["title"] == assignment.title
+    assert plan_item["objective"] == assignment.objective
 
 
 async def test_a_page_the_tutor_read_by_hand_reaches_the_composer(db_session: AsyncSession, tmp_path) -> None:

@@ -766,6 +766,8 @@ def test_the_briefs_audience_and_focus_fields_reach_the_tutor_with_semantics() -
 
     assert brief["focus_blocks"].get("description"), "the field with the widest blast radius had none"
     assert "focus" in (compose.description or ""), "the docstring lists what to provide and omitted it"
+    provide = (compose.description or "").split("This tool only")[0]
+    assert "plan item" in provide, "the docstring lists what to provide and omitted plan_item"
     audience = _resolve(compose.parameters_json_schema, brief["audience"])
     assert audience["properties"]["language"].get("description")
     assert audience["properties"]["level"].get("description")

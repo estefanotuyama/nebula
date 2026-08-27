@@ -17,6 +17,7 @@ from app.agents.composer.schemas import (
     GroundingPage,
     NewSegmentBrief,
     PatchConflict,
+    PlanItemContext,
 )
 from app.agents.deps import AppDeps, CanvasDigestEntry
 from app.agents.planner.agent import planner_agent
@@ -134,12 +135,13 @@ async def compose_canvas(
     """Delegate one append-only teaching segment.
 
     Provide a self-contained brief with the objective, depth, source policy, constraints,
-    style contract, three-to-eight-block envelope, and no focus blocks. This tool only appends, and
-    nothing deletes an appended block; an existing block is rewritten through revise_canvas instead.
-    Do not use it to teach a plan item onto a planning Study.
+    style contract, plan item, three-to-eight-block envelope, and no focus blocks. This tool only
+    appends, and nothing deletes an appended block; an existing block is rewritten through
+    revise_canvas instead. Do not use it to teach a plan item onto a planning Study.
     The Composer reads the surrounding canvas itself, so do not narrate it into the brief, and the
     application attaches the source pages the policy calls for — using the current assignment's
-    mapped pages as the selector when it named any — and the audience from recorded learner memory,
+    mapped pages as the selector when it named any — the audience from recorded learner memory, and
+    the current assignment as plan_item when the canvas is empty and there is no learner message,
     or returns a grounding_unavailable failure when the policy needs pages and none are available.
     Returns a receipts-derived report after accepted batches are visible.
     """
@@ -148,9 +150,16 @@ async def compose_canvas(
     # PROMPTING.md §7: a brief carries the audience frame. The Composer never sees the snapshot, so
     # language and memory would otherwise never arrive. The frame is taken from the live snapshot,
     # which remember_note updates this turn -- not from the Tutor's placeholder.
+    plan_item = _first_lesson_plan_item(ctx)
     return await _compose(
         ctx,
-        brief.model_copy(update={"focus_blocks": (), "audience": _audience_frame(ctx)}),
+        brief.model_copy(
+            update={
+                "focus_blocks": (),
+                "audience": _audience_frame(ctx),
+                "plan_item": plan_item if plan_item is not None else brief.plan_item,
+            }
+        ),
         placement="append",
         scope=(),
     )
@@ -912,6 +921,22 @@ def _assignment_page_refs(ctx: RunContext[AppDeps]) -> frozenset[tuple[UUID, int
         (page_range.source_id, number)
         for page_range in topic.current_assignment.page_ranges
         for number in range(page_range.start_page, page_range.end_page + 1)
+    )
+
+
+def _first_lesson_plan_item(ctx: RunContext[AppDeps]) -> PlanItemContext | None:
+    # Composer decision 1 honors plan_item. Filling it on every compose would label a mid-lesson
+    # "what does X mean?" as teaching the assignment; follow-ups stay Tutor-authored. The first
+    # lesson is the one turn with no learner message and no choice, and pages already ground from
+    # the assignment even when this field is null.
+    topic = ctx.deps.study.topic
+    assignment = None if topic is None else topic.current_assignment
+    if assignment is None or ctx.deps.study.canvas_digest or ctx.prompt:
+        return None
+    return PlanItemContext(
+        item_key=assignment.item_key,
+        title=assignment.title,
+        objective=assignment.objective,
     )
 
 
