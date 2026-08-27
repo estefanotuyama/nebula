@@ -24,7 +24,7 @@ from app.plans.schemas import (
     TopicStudyReceipt,
 )
 from app.runs.models import Run, RunEvent
-from app.runs.support import lock_owned_study, next_event_seq, run_started_payload
+from app.runs.support import lock_owned_study, next_event_seq, next_run_seq, run_started_payload
 from app.sources.models import Source
 from app.studies.models import UNDETERMINED_LANGUAGE, UNTITLED_STUDY_TITLE, Study, StudyMessage
 from app.topics.models import Topic
@@ -560,89 +560,155 @@ class PlanService:
                 snapshot=snapshot,
                 requested_id=plan_item_id,
             )
-            now = datetime.now(UTC)
-            study = Study(
-                user_id=user_id,
-                topic_id=topic.id,
-                plan_item_id=item.id,
-                client_request_id=client_request_id,
-                title=item.item_key.replace("_", " ").title(),
-                language=UNDETERMINED_LANGUAGE,
-                canvas_version=0,
-                last_activity_at=now,
+            reused = await self._launch_into_empty_assigned(session, topic_id=topic.id, item_id=item.id)
+            if reused is not None:
+                launch = reused
+                wake_ids.append(launch.study_id)
+            else:
+                now = datetime.now(UTC)
+                study = Study(
+                    user_id=user_id,
+                    topic_id=topic.id,
+                    plan_item_id=item.id,
+                    client_request_id=client_request_id,
+                    title=item.item_key.replace("_", " ").title(),
+                    language=UNDETERMINED_LANGUAGE,
+                    canvas_version=0,
+                    last_activity_at=now,
+                )
+                session.add(study)
+                await session.flush()
+                run = Run(
+                    study_id=study.id,
+                    run_seq=1,
+                    trigger="lesson_start",
+                    status="running",
+                    model_messages=[],
+                    schema_version=1,
+                    started_at=now,
+                )
+                session.add(run)
+                await session.flush()
+                coverage = await session.get(PlanItemCoverage, item.id, with_for_update=True)
+                if coverage is None:
+                    session.add(PlanItemCoverage(plan_item_id=item.id, state="in_progress"))
+                else:
+                    coverage.state = "in_progress"
+                    coverage.evidence_summary = None
+                    coverage.evidence_study_id = None
+                coverage_payload = {
+                    "plan_item_id": str(item.id),
+                    "state": "in_progress",
+                    "evidence_summary": None,
+                    "evidence_study_id": None,
+                }
+                events = [
+                    RunEvent(
+                        study_id=study.id,
+                        event_seq=1,
+                        run_id=run.id,
+                        kind="run.started",
+                        payload=run_started_payload(run),
+                    ),
+                    RunEvent(
+                        study_id=study.id,
+                        event_seq=2,
+                        run_id=run.id,
+                        kind="coverage.updated",
+                        payload=coverage_payload,
+                    ),
+                ]
+                # Origin chips are restore-derived; this is the notification that puts a door on that rail.
+                if plan.origin_study_id is not None and plan.origin_study_id != study.id:
+                    origin = await session.scalar(
+                        select(Study)
+                        .where(Study.id == plan.origin_study_id, Study.deleted_at.is_(None))
+                        .with_for_update()
+                    )
+                    if origin is not None:
+                        events.append(
+                            RunEvent(
+                                study_id=origin.id,
+                                event_seq=await next_event_seq(session, origin.id),
+                                run_id=None,
+                                kind="coverage.updated",
+                                payload=coverage_payload,
+                            )
+                        )
+                        wake_ids.append(origin.id)
+                session.add_all(events)
+                launch = LessonLaunch(
+                    topic_id=topic.id,
+                    study_id=study.id,
+                    plan_item_id=item.id,
+                    run_id=run.id,
+                    route=f"/studies/{study.id}",
+                )
+                wake_ids.append(study.id)
+        for wake_id in wake_ids:
+            await self._wake_channel.poke(wake_id)
+        return launch
+
+    async def _launch_into_empty_assigned(
+        self,
+        session: AsyncSession,
+        *,
+        topic_id: UUID,
+        item_id: UUID,
+    ) -> LessonLaunch | None:
+        assigned = await session.scalar(
+            select(Study)
+            .where(
+                Study.topic_id == topic_id,
+                Study.plan_item_id == item_id,
+                Study.deleted_at.is_(None),
+                Study.canvas_version == 0,
             )
-            session.add(study)
-            await session.flush()
-            run = Run(
-                study_id=study.id,
-                run_seq=1,
+            .order_by(Study.last_activity_at.desc(), Study.id)
+            .limit(1)
+            .with_for_update()
+        )
+        if assigned is None:
+            return None
+        now = datetime.now(UTC)
+        live = await session.scalar(
+            select(Run)
+            .where(
+                Run.study_id == assigned.id,
+                Run.status.in_(("running", "queued", "cancel_requested")),
+            )
+            .order_by(Run.run_seq)
+            .limit(1)
+        )
+        if live is None:
+            live = Run(
+                study_id=assigned.id,
+                run_seq=await next_run_seq(session, assigned.id),
                 trigger="lesson_start",
                 status="running",
                 model_messages=[],
                 schema_version=1,
                 started_at=now,
             )
-            session.add(run)
+            session.add(live)
             await session.flush()
-            coverage = await session.get(PlanItemCoverage, item.id, with_for_update=True)
-            if coverage is None:
-                session.add(PlanItemCoverage(plan_item_id=item.id, state="in_progress"))
-            else:
-                coverage.state = "in_progress"
-                coverage.evidence_summary = None
-                coverage.evidence_study_id = None
-            coverage_payload = {
-                "plan_item_id": str(item.id),
-                "state": "in_progress",
-                "evidence_summary": None,
-                "evidence_study_id": None,
-            }
-            events = [
+            session.add(
                 RunEvent(
-                    study_id=study.id,
-                    event_seq=1,
-                    run_id=run.id,
+                    study_id=assigned.id,
+                    event_seq=await next_event_seq(session, assigned.id),
+                    run_id=live.id,
                     kind="run.started",
-                    payload=run_started_payload(run),
-                ),
-                RunEvent(
-                    study_id=study.id,
-                    event_seq=2,
-                    run_id=run.id,
-                    kind="coverage.updated",
-                    payload=coverage_payload,
-                ),
-            ]
-            # Origin chips are restore-derived; this is the notification that puts a door on that rail.
-            if plan.origin_study_id is not None and plan.origin_study_id != study.id:
-                origin = await session.scalar(
-                    select(Study)
-                    .where(Study.id == plan.origin_study_id, Study.deleted_at.is_(None))
-                    .with_for_update()
+                    payload=run_started_payload(live),
                 )
-                if origin is not None:
-                    events.append(
-                        RunEvent(
-                            study_id=origin.id,
-                            event_seq=await next_event_seq(session, origin.id),
-                            run_id=None,
-                            kind="coverage.updated",
-                            payload=coverage_payload,
-                        )
-                    )
-                    wake_ids.append(origin.id)
-            session.add_all(events)
-            launch = LessonLaunch(
-                topic_id=topic.id,
-                study_id=study.id,
-                plan_item_id=item.id,
-                run_id=run.id,
-                route=f"/studies/{study.id}",
             )
-            wake_ids.append(study.id)
-        for wake_id in wake_ids:
-            await self._wake_channel.poke(wake_id)
-        return launch
+        assigned.last_activity_at = now
+        return LessonLaunch(
+            topic_id=topic_id,
+            study_id=assigned.id,
+            plan_item_id=item_id,
+            run_id=live.id,
+            route=f"/studies/{assigned.id}",
+        )
 
     async def accept_plan(
         self,

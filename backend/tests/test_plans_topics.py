@@ -506,6 +506,63 @@ async def test_dashboard_marks_an_unfilled_lesson_as_having_no_canvas(
     assert taught_item.has_canvas is True
 
 
+async def test_start_lesson_reuses_an_empty_assigned_study(db_session: AsyncSession) -> None:
+    user_id, study_id = await seed_study(db_session)
+    factory = session_factory(db_session)
+    service = PlanService(session_factory=factory, wake_channel=InMemoryStudyEventBus())
+    plan_id = await service.create_draft(study_id=study_id, user_id=user_id)
+    stored = await service.store_draft(
+        study_id=study_id,
+        user_id=user_id,
+        plan_id=plan_id,
+        expected_version=0,
+        goal="Understand transactions",
+        draft=draft(),
+        source_ids=(),
+    )
+    adoption = await service.adopt(
+        study_id=study_id,
+        user_id=user_id,
+        plan_id=plan_id,
+        version=stored.version,
+        topic_id=None,
+        new_topic=None,
+        plan_item_id=None,
+    )
+    item_id = stored.snapshot.items[0].plan_item_id
+    first = await service.start_lesson(
+        user_id=user_id,
+        topic_id=adoption.topic_id,
+        plan_item_id=item_id,
+        client_request_id=uuid4(),
+    )
+    async with factory() as session, session.begin():
+        run = await session.get(Run, first.run_id)
+        assert run is not None
+        run.status = "completed"
+        lesson = await session.get(Study, first.study_id)
+        assert lesson is not None
+        assert lesson.canvas_version == 0
+    second = await service.start_lesson(
+        user_id=user_id,
+        topic_id=adoption.topic_id,
+        plan_item_id=item_id,
+        client_request_id=uuid4(),
+    )
+
+    async with factory() as session:
+        assigned = (await session.scalars(select(Study).where(Study.plan_item_id == item_id))).all()
+        follow_on = await session.get(Run, second.run_id)
+
+    assert second.study_id == first.study_id
+    assert second.run_id != first.run_id
+    assert len(assigned) == 1
+    assert follow_on is not None
+    assert follow_on.study_id == first.study_id
+    assert follow_on.trigger == "lesson_start"
+    assert follow_on.status == "running"
+
+
 async def test_start_lesson_leaves_a_door_on_the_origin_study(db_session: AsyncSession) -> None:
     user_id, study_id = await seed_study(db_session)
     factory = session_factory(db_session)
