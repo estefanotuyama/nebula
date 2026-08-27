@@ -573,6 +573,97 @@ async def test_start_lesson_reuses_an_empty_assigned_study(db_session: AsyncSess
     assert follow_on.status == "running"
 
 
+async def test_start_lesson_of_this_studys_own_lesson_does_not_mint(db_session: AsyncSession) -> None:
+    """Continue on this Study's own item used to mint a second Topic lesson. Empty-assigned reuse
+    only catches canvas_version == 0, and even then it queues a follow-up compose; client_request_id
+    only collapses retries of the same call."""
+    user_id, study_id = await seed_study(db_session)
+    factory = session_factory(db_session)
+    service = PlanService(session_factory=factory, wake_channel=InMemoryStudyEventBus())
+    plan_id = await service.create_draft(study_id=study_id, user_id=user_id)
+    stored = await service.store_draft(
+        study_id=study_id,
+        user_id=user_id,
+        plan_id=plan_id,
+        expected_version=0,
+        goal="Understand transactions",
+        draft=draft(),
+        source_ids=(),
+    )
+    adoption = await service.adopt(
+        study_id=study_id,
+        user_id=user_id,
+        plan_id=plan_id,
+        version=stored.version,
+        topic_id=None,
+        new_topic=None,
+        plan_item_id=None,
+    )
+    item_id = stored.snapshot.items[0].plan_item_id
+    first = await service.start_lesson(
+        user_id=user_id,
+        topic_id=adoption.topic_id,
+        plan_item_id=item_id,
+        client_request_id=uuid4(),
+        study_id=study_id,
+    )
+    assert first.study_id != study_id
+    async with factory() as session, session.begin():
+        run = await session.get(Run, first.run_id)
+        assert run is not None
+        run.status = "completed"
+    empty_again = await service.start_lesson(
+        user_id=user_id,
+        topic_id=adoption.topic_id,
+        plan_item_id=item_id,
+        client_request_id=uuid4(),
+        study_id=first.study_id,
+    )
+    async with factory() as session, session.begin():
+        lesson = await session.get(Study, first.study_id)
+        assert lesson is not None
+        lesson.canvas_version = 1
+    same_item = await service.start_lesson(
+        user_id=user_id,
+        topic_id=adoption.topic_id,
+        plan_item_id=item_id,
+        client_request_id=uuid4(),
+        study_id=first.study_id,
+    )
+    continued = await service.start_lesson(
+        user_id=user_id,
+        topic_id=adoption.topic_id,
+        plan_item_id=None,
+        client_request_id=uuid4(),
+        study_id=first.study_id,
+    )
+    other = await service.start_lesson(
+        user_id=user_id,
+        topic_id=adoption.topic_id,
+        plan_item_id=stored.snapshot.items[1].plan_item_id,
+        client_request_id=uuid4(),
+        study_id=first.study_id,
+    )
+
+    async with factory() as session:
+        assigned = (await session.scalars(select(Study).where(Study.plan_item_id == item_id))).all()
+        lesson_starts = (
+            await session.scalars(
+                select(Run).where(Run.study_id == first.study_id, Run.trigger == "lesson_start")
+            )
+        ).all()
+
+    assert same_item.study_id == first.study_id
+    assert continued.study_id == first.study_id
+    assert empty_again.study_id == first.study_id
+    assert empty_again.run_id == first.run_id
+    assert same_item.run_id == first.run_id
+    assert continued.run_id == first.run_id
+    assert other.study_id != first.study_id
+    assert len(assigned) == 1
+    assert len(lesson_starts) == 1
+
+
 async def test_start_lesson_leaves_a_door_on_the_origin_study(db_session: AsyncSession) -> None:
     user_id, study_id = await seed_study(db_session)
     factory = session_factory(db_session)

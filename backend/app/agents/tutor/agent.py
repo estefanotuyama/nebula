@@ -826,7 +826,7 @@ async def start_lesson(
 
     Use for a Topic only. Do not use it if this Study already is that lesson. Pass a plan item id when
     the learner chose one; otherwise the service resolves the next uncovered item. The return contains
-    the new Study route and never repurposes this Study.
+    the new Study route; this Study's own lesson returns this route and does not mint.
     """
     # The same Topic the filter used to offer this tool. The projection snapshot is bound once per run
     # and cannot see an adoption from earlier in this turn, which is the one turn that reaches here.
@@ -843,10 +843,13 @@ async def start_lesson(
             topic_id=topic_id,
             plan_item_id=request.plan_item_id,
             client_request_id=client_request_id,
+            study_id=ctx.deps.study.study_id,
         )
     except (ConflictError, NotFoundError) as exc:
         return _plan_error(exc)
-    ctx.deps.launched_run_ids.append(launch.run_id)
+    # Follow-up runs auto-compose. This Study already being the lesson is not a launch.
+    if launch.study_id != ctx.deps.study.study_id:
+        ctx.deps.launched_run_ids.append(launch.run_id)
     return launch
 
 

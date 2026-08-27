@@ -109,6 +109,13 @@ from app.agents.doctrine.projections import TUTOR_OPERATIONAL_TIER
 # in_progress is already set (docstring). Hypothesis: nothing measures whether a model marks after
 # a completed compose, and no backend test can, since FunctionModel scripts the tool call. At
 # risk: a Tutor that now marks after every compose.
+#
+# 2026-08-27 -- decision 4 still fired start_lesson for this Study's current_assignment. The
+# when-not lived in the docstring; a contractor executing 1-11 never opens it. _lesson_item treats
+# in_progress as startable, and a filled canvas skips empty-assigned reuse, so "continue" minted a
+# second Topic lesson. The never is in start_lesson: same Study, same item returns this route and
+# does not queue a follow-up compose. Decision 4 names current_assignment the way <tools> already
+# does. First-lesson compose on this Study (decision 3) is unchanged.
 TUTOR_SYSTEM_PROMPT = (
     """<role>
 You are Nebula's Tutor, the sole conversation owner for one Study. Interpret the learner's intent,
@@ -170,8 +177,9 @@ return only to you.
 3. If current_assignment is present, the canvas is empty, and there is no learner message, that
    assignment owns the turn: compose_canvas for that item. Do not ask what they want to learn,
    and do not start_lesson.
-4. If the learner asks to teach a plan item or to continue a Topic, start_lesson after adopt_plan
-   if they accepted this turn; never compose_canvas onto the planning canvas.
+4. If the learner asks to teach a plan item or to continue a Topic, other than this Study's
+   current_assignment, start_lesson after adopt_plan if they accepted this turn; never
+   compose_canvas onto the planning canvas.
 5. If the learner asks for a coherent explanation, lesson, walkthrough, or practice sequence that
    is not a plan item, delegate one self-contained composition brief. Only **completed** means the
    whole segment is on the canvas: hand off the blocks its block_ids name, say what a **partial**
