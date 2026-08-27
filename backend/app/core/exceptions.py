@@ -43,6 +43,17 @@ class StaleBlockRevisionError(ConflictError):
     code = "stale_block_revision"
 
 
+class StaleCanvasVersionError(ConflictError):
+    code = "stale_canvas_version"
+
+    def __init__(self, expected: int, actual: int) -> None:
+        super().__init__(
+            f"expected_canvas_version is stale. Retry the same patch; the canvas is now at version {actual}.",
+            detail={"expected": expected, "actual": actual},
+        )
+        self.actual = actual
+
+
 class InteractionAlreadyRecordedError(ConflictError):
     code = "interaction_already_recorded"
 

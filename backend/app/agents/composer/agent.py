@@ -26,6 +26,7 @@ from app.core.exceptions import (
     CancellationRequestedError,
     ConflictError,
     NotFoundError,
+    StaleCanvasVersionError,
     rejected_items,
 )
 
@@ -90,6 +91,8 @@ async def apply_canvas_patch(
     except BadRequestError as exc:
         # Not recorded, for the same reason: the model is being handed this back to fix.
         raise ModelRetry(f"Canvas validation rejected the patch: {exc.message}{rejected_items(exc)}") from exc
+    except StaleCanvasVersionError as exc:
+        raise ModelRetry(exc.message) from exc
     except (ConflictError, NotFoundError) as exc:
         ctx.deps.record_failure(
             origin="composer",
@@ -177,6 +180,8 @@ async def queue_illustration(
         raise ModelRetry(
             f"The illustration request was rejected: {exc.message}{rejected_items(exc)}"
         ) from exc
+    except StaleCanvasVersionError as exc:
+        raise ModelRetry(exc.message) from exc
     except (ConflictError, NotFoundError) as exc:
         ctx.deps.record_failure(origin="job", code=exc.code, message=exc.message, detail=exc.detail)
         return PatchConflict(code=exc.code, message=exc.message, detail=exc.detail)
