@@ -67,6 +67,9 @@ async def build_grounding_pack(
     for source_id, number, title, text, token_count in ordered:
         content = text.strip()
         if not content:
+            # Counting a skipped blank as omitted is what stops a ready deck of empty slides from
+            # reading as page_count=N, omitted_pages=0.
+            omitted.append((source_id, number))
             continue
         if slices and spent + token_count > token_budget:
             omitted.append((source_id, number))

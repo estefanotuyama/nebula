@@ -138,7 +138,8 @@ async def compose_canvas(
     nothing deletes an appended block; an existing block is rewritten through revise_canvas instead.
     The Composer reads the surrounding canvas itself, so do not narrate it into the brief, and the
     application attaches the source pages the policy calls for and the audience from recorded
-    learner memory. Returns a receipts-derived report after accepted batches are visible.
+    learner memory, or returns a grounding_unavailable failure when the policy needs pages and
+    none are available. Returns a receipts-derived report after accepted batches are visible.
     """
     # An append has nothing in focus, and the field is required, so a model fills it by inventing a
     # block -- whose citations would then narrow the whole-deck grounding pack below.
@@ -943,18 +944,17 @@ async def _ground_compose_brief(
 
 
 def _ungrounded(brief: ComposeBrief) -> ComposeBrief | CompositionFailure:
-    # A policy and the grounding behind it cannot disagree. strict_sources with no pages asks the
-    # Composer to author only what the deck supports and supplies no deck: it can only commit
-    # nothing, and the Tutor -- who owns the conversation -- would learn that as a bare failure with
-    # no cause. grounded already permits general knowledge, so there the label is the only thing that
-    # was wrong.
-    if brief.source_policy == "strict_sources":
+    # A policy and the grounding behind it cannot disagree. grounded and strict_sources both name
+    # pages the Composer must have; with none, rewriting the label and teaching from general
+    # knowledge is a successful lesson the Tutor then announces as using the deck. Fail with the
+    # cause so the Tutor can tell the learner, or compose under general_knowledge on purpose.
+    if brief.source_policy != "general_knowledge":
         return CompositionFailure(
             code="grounding_unavailable",
             message=(
-                "No source pages are available to this Study, so a strict_sources segment has "
-                "nothing to author from. Tell the learner the deck is not readable yet, or compose "
-                "under general_knowledge."
+                "No source pages are available to this Study, so a "
+                f"{brief.source_policy} segment has nothing to author from. Tell the learner "
+                "the deck is not readable yet, or compose under general_knowledge."
             ),
             detail=None,
         )
