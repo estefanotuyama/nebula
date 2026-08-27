@@ -236,7 +236,7 @@ def _composer_capture(captured: list[dict[str, Any]]) -> FunctionModel:
     return FunctionModel(composer_fn)
 
 
-def _tutor_revising(*block_ids: UUID) -> FunctionModel:
+def _tutor_revising(*block_ids: UUID, source_policy: str = "grounded") -> FunctionModel:
     def tutor_fn(messages: list[ModelMessage], _: AgentInfo) -> ModelResponse:
         if _tool_return_count(messages, "revise_canvas") == 0:
             return ModelResponse(
@@ -248,6 +248,7 @@ def _tutor_revising(*block_ids: UUID) -> FunctionModel:
                             "revision": {
                                 "block_ids": [str(block_id) for block_id in block_ids],
                                 "instruction": "Say this more simply.",
+                                "source_policy": source_policy,
                             }
                         },
                     )
@@ -258,38 +259,32 @@ def _tutor_revising(*block_ids: UUID) -> FunctionModel:
     return FunctionModel(tutor_fn)
 
 
-async def test_a_revision_derives_its_source_policy_from_its_focus_blocks(
+async def test_a_revision_of_a_cited_block_can_send_strict_sources(
     db_session: AsyncSession, tmp_path
 ) -> None:
+    """revise_canvas used to infer grounded vs general_knowledge from existing citations, so
+    strict_sources could never reach a rewrite. Under grounded, Composer decision 7 still allows
+    unsupported supplemental; the hole is that license, not missing pages."""
     factory = _factory(db_session)
     seed = await _seed(factory)
     services = _services(factory, tmp_path)
     cited_block_id = seed.block_ids[-1]
-    uncited_block_id = seed.block_ids[0]
 
-    cited: list[dict[str, Any]] = []
+    captured: list[dict[str, Any]] = []
     await tutor_agent.run(
-        "Simplify the cited block.",
-        deps=_deps(seed, services, _composer_capture(cited)),
-        model=_tutor_revising(cited_block_id),
+        "Stay inside my deck and simplify this.",
+        deps=_deps(seed, services, _composer_capture(captured)),
+        model=_tutor_revising(cited_block_id, source_policy="strict_sources"),
     )
 
-    uncited: list[dict[str, Any]] = []
-    await tutor_agent.run(
-        "Simplify the uncited block.",
-        deps=_deps(seed, services, _composer_capture(uncited)),
-        model=_tutor_revising(uncited_block_id),
+    assert captured
+    assert captured[0]["source_policy"] == "strict_sources", (
+        "a Tutor-chosen strict_sources rewrite must reach the Composer as strict_sources, not as "
+        f"an inferred grounded: {captured[0]['source_policy']}"
     )
-
-    assert cited and uncited
-    assert cited[0]["source_policy"] == "grounded", (
-        "a revision of a block that carries source_refs must reach the Composer grounded"
+    assert {page["source_ref"]["page_number"] for page in captured[0]["grounding"]} == {1, 2}, (
+        "strict_sources still needs the pages behind the citation, or the Composer has nothing to author"
     )
-    assert {page["source_ref"]["page_number"] for page in cited[0]["grounding"]} == {1, 2}, (
-        "the pages backing the citation must be supplied with the brief"
-    )
-    assert uncited[0]["source_policy"] == "general_knowledge"
-    assert uncited[0]["grounding"] == []
 
 
 async def test_the_composer_can_inspect_the_canvas_it_authors_into(
@@ -521,7 +516,16 @@ def _composer_replacing(
 def test_revise_canvas_refuses_more_ids_than_one_composition_can_rewrite() -> None:
     """The envelope tops out at eight blocks, so a ninth id is a request the Composer cannot serve."""
     with pytest.raises(ValidationError, match="revise_canvas"):
-        ReviseCanvasArgs(block_ids=tuple(uuid4() for _ in range(9)), instruction="Simplify these.")
+        ReviseCanvasArgs(
+            block_ids=tuple(uuid4() for _ in range(9)),
+            instruction="Simplify these.",
+            source_policy="grounded",
+        )
+
+
+def test_revise_canvas_requires_the_tutor_to_choose_a_source_policy() -> None:
+    with pytest.raises(ValidationError):
+        ReviseCanvasArgs.model_validate({"block_ids": [uuid4()], "instruction": "Simplify this."})
 
 
 async def test_a_revision_asks_the_composer_to_rewrite_every_block_it_put_in_focus(
@@ -567,6 +571,7 @@ async def test_a_half_finished_revision_is_never_reported_as_completed(
                             "revision": {
                                 "block_ids": [str(block_id) for block_id in focus],
                                 "instruction": "Simplify all three.",
+                                "source_policy": "grounded",
                             }
                         },
                     )
@@ -1065,6 +1070,7 @@ async def test_a_revision_wider_than_one_patch_gets_a_sentence_it_can_act_on(
                             "revision": {
                                 "block_ids": [str(block_id) for block_id in focus],
                                 "instruction": "Simplify all six.",
+                                "source_policy": "grounded",
                             }
                         },
                     )
@@ -1200,6 +1206,7 @@ async def test_a_recovered_retry_does_not_report_a_finished_revision_as_partial(
                             "revision": {
                                 "block_ids": [str(block_id) for block_id in focus],
                                 "instruction": "Simplify all six.",
+                                "source_policy": "grounded",
                             }
                         },
                     )
@@ -1355,6 +1362,7 @@ async def test_an_illustration_swap_does_not_trap_a_follow_up_revision_on_a_stal
                             "revision": {
                                 "block_ids": [str(focus_id)],
                                 "instruction": "Say this more simply.",
+                                "source_policy": "grounded",
                             }
                         },
                     )

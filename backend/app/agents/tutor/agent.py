@@ -160,10 +160,11 @@ async def revise_canvas(
 ) -> CompositionReport | CanvasInspectionError:
     """Delegate an id-preserving revision of selected canvas blocks.
 
-    Pass one to eight block ids and a precise revision instruction. Every id passed is rewritten, so
-    pass only the blocks the instruction is about; nothing is appended and no other block is touched.
-    The service reads their full payloads before composition and returns a receipts-derived report, or
-    a non-retryable state error. A report that comes back partial names the blocks it left unchanged.
+    Pass one to eight block ids, a precise revision instruction, and the source_policy this rewrite
+    must honor. Every id passed is rewritten, so pass only the blocks the instruction is about;
+    nothing is appended and no other block is touched. The service reads their full payloads before
+    composition and returns a receipts-derived report, or a non-retryable state error. A report that
+    comes back partial names the blocks it left unchanged.
     """
     try:
         blocks = await ctx.deps.services.canvas_inspector.inspect(
@@ -178,7 +179,6 @@ async def revise_canvas(
             message="revise_canvas requires at least one existing block id",
             detail=None,
         )
-    cites_a_source = any(block.source_refs for block in blocks)
     focus_blocks = tuple(
         {
             "block_id": block.id,
@@ -207,9 +207,7 @@ async def revise_canvas(
             "block_count": {"minimum": len(focus_blocks), "maximum": len(focus_blocks)},
             "plan_item": None,
             "focus_blocks": focus_blocks,
-            # A citation may only survive a rewrite if the Composer can read the page behind it:
-            # a grounded policy makes _ground_compose_brief supply those pages (audit C3).
-            "source_policy": "grounded" if cites_a_source else "general_knowledge",
+            "source_policy": revision.source_policy,
         }
     )
     return await _compose(
