@@ -398,22 +398,29 @@ async def _action_chips(session: AsyncSession, study: Study) -> tuple[ActionChip
     )
     if topic_id is None:
         return ()
-    lesson_study_id = await session.scalar(
-        select(Study.id)
+    lesson = await session.scalar(
+        select(Study)
         .where(
             Study.topic_id == topic_id,
             Study.id != study.id,
             Study.plan_item_id.is_not(None),
             Study.deleted_at.is_(None),
         )
+        .order_by(Study.last_activity_at.desc())
         .limit(1)
     )
-    if lesson_study_id is not None:
-        return ()
+    if lesson is None:
+        return (
+            ActionChipView(
+                kind="start_first_lesson",
+                label="Start first lesson",
+                target_id=topic_id,
+            ),
+        )
     return (
         ActionChipView(
-            kind="start_first_lesson",
-            label="Start first lesson",
-            target_id=topic_id,
+            kind="open_lesson",
+            label=f"Open {lesson.title}",
+            target_id=lesson.id,
         ),
     )

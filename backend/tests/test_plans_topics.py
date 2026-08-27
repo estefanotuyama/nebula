@@ -18,12 +18,13 @@ from app.plans.service import PlanService
 from app.runs.executor import FakeRunExecutor
 from app.runs.lifecycle import RunLifecycle
 from app.runs.live_chat import LiveChatHub
-from app.runs.models import Run
+from app.runs.models import Run, RunEvent
 from app.runs.schemas import SendMessageCommand
 from app.runs.tasks import RunControl
 from app.sources.models import Source
 from app.studies.models import Study, StudyMessage
 from app.studies.projection import build_study_projection
+from app.studies.service import get_study_restore
 from app.topics.models import Topic
 from app.topics.service import get_topic_dashboard
 
@@ -444,6 +445,63 @@ async def test_start_lesson_creates_a_fresh_assigned_study_and_is_idempotent(
     assert projection.snapshot.topic is not None
     assert projection.snapshot.topic.current_assignment is not None
     assert projection.snapshot.topic.current_assignment.plan_item_id == lesson.plan_item_id
+
+
+async def test_start_lesson_leaves_a_door_on_the_origin_study(db_session: AsyncSession) -> None:
+    user_id, study_id = await seed_study(db_session)
+    factory = session_factory(db_session)
+    service = PlanService(session_factory=factory, wake_channel=InMemoryStudyEventBus())
+    plan_id = await service.create_draft(study_id=study_id, user_id=user_id)
+    stored = await service.store_draft(
+        study_id=study_id,
+        user_id=user_id,
+        plan_id=plan_id,
+        expected_version=0,
+        goal="Understand transactions",
+        draft=draft(),
+        source_ids=(),
+    )
+    adoption = await service.adopt(
+        study_id=study_id,
+        user_id=user_id,
+        plan_id=plan_id,
+        version=stored.version,
+        topic_id=None,
+        new_topic=None,
+        plan_item_id=None,
+    )
+    first = await service.start_lesson(
+        user_id=user_id,
+        topic_id=adoption.topic_id,
+        plan_item_id=stored.snapshot.items[0].plan_item_id,
+        client_request_id=uuid4(),
+    )
+    launch = await service.start_lesson(
+        user_id=user_id,
+        topic_id=adoption.topic_id,
+        plan_item_id=stored.snapshot.items[1].plan_item_id,
+        client_request_id=uuid4(),
+    )
+
+    restore = await get_study_restore(
+        session_factory=factory,
+        live_chat=LiveChatHub(),
+        user_id=user_id,
+        study_id=study_id,
+    )
+    async with factory() as session:
+        origin_kinds = (
+            await session.scalars(
+                select(RunEvent.kind).where(RunEvent.study_id == study_id).order_by(RunEvent.event_seq)
+            )
+        ).all()
+
+    assert restore.action_chips, "start_lesson succeeded and left the origin study with no door"
+    chip = restore.action_chips[0]
+    assert chip.kind == "open_lesson"
+    assert chip.target_id == launch.study_id
+    assert chip.target_id != first.study_id
+    assert "coverage.updated" in origin_kinds
 
 
 async def test_adoption_rejects_a_second_accepted_plan_for_the_same_topic(
