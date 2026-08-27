@@ -52,7 +52,7 @@ COMPACTOR_SECTIONS = tuple(section for section in REQUIRED_SECTIONS if section !
 
 def test_tutor_prompt_snapshot_and_structure() -> None:
     assert _digest(TUTOR_SYSTEM_PROMPT) == (
-        "580325c23e559c3168918fe2c6364437a8226a61e705b3506f516ae9114ac4a8"
+        "ab1800258f44ac3a516b9e67de53405d235042ce8130c05e7a8dd14d29a91835"
     )
     # Raised from 2 000 by decisions 1-2 and the thread-summary evidence line, which bought the
     # snapshot's three behavioral fields their first owner (C1), then to 2 250 by the <tools>
@@ -70,8 +70,9 @@ def test_tutor_prompt_snapshot_and_structure() -> None:
     # is the spec conversation, not another bump -- and the revision-routing fix held the number: it
     # cost 4 net, because decision 3 gave up its revision trigger to pay for the count <tools> gained.
     # The remaining 7 named open loops as live continuity so the Compactor and this line would stop
-    # contradicting each other; the ceiling is spent.
-    _assert_prompt_contract(TUTOR_SYSTEM_PROMPT, token_budget=2_450)
+    # contradicting each other; the ceiling is spent. Now past it: decision 3 owns the lesson-start
+    # triple (current_assignment, empty canvas, no learner message) that had no teaching owner.
+    _assert_prompt_contract(TUTOR_SYSTEM_PROMPT, token_budget=2_500)
 
 
 def test_composer_prompt_snapshot_and_structure() -> None:
@@ -138,6 +139,34 @@ def test_a_pinned_block_plus_a_new_question_still_routes_to_compose_canvas() -> 
     assert "does not contain" in pin, "the new-question leg needs its own observable, not a mood"
     assert "scope only" in pin, "a pin present is not by itself a reason to revise"
     assert "both readings fit, append" in pin, "the ambiguous case needs the safe default named"
+
+
+def test_current_assignment_on_an_empty_canvas_with_no_message_owns_the_turn() -> None:
+    """Start lesson creates a run with no user message and injects current_assignment. Until a
+    decision owned that triple, the first lesson could ask what the learner wanted or author a
+    generic segment. FunctionModel cannot lock the choice, so the prompt is the owner."""
+    lesson_start = _tutor_decision(3)
+    interaction = _tutor_decision(2)
+    learner_asks = _tutor_decision(4)
+    numbered = TUTOR_SYSTEM_PROMPT.split("<decisions>")[1].split("<teaching_doctrine>")[0]
+
+    assert "current_assignment" in lesson_start
+    assert "empty" in lesson_start, "the gate is the empty canvas, not a mood about teaching"
+    assert "no learner message" in lesson_start
+    assert "compose_canvas" in lesson_start
+    assert "ask" in lesson_start, "the failure this closes is a first lesson that interviews instead"
+
+    assert "correct: false" in interaction
+    assert "owns that turn" in interaction
+    assert "asks" in learner_asks
+    assert "composition brief" in learner_asks
+
+    assert numbered.index("correct: false") < numbered.index("current_assignment"), (
+        "an interaction still owns a no-message turn when it applies"
+    )
+    assert numbered.index("current_assignment") < numbered.index("If the learner asks"), (
+        "a learner ask still owns the turn when there is a message"
+    )
 
 
 def test_the_one_owner_table_names_an_owner_for_the_behavioral_snapshot_fields() -> None:
@@ -417,10 +446,17 @@ def _contains_array_bound(value: object) -> bool:
     return False
 
 
+def _tutor_decision(n: int) -> str:
+    """Decision n with wrapping collapsed, so assertions read the rule and not its line breaks."""
+    numbered = TUTOR_SYSTEM_PROMPT.split("<decisions>")[1].split("<teaching_doctrine>")[0]
+    after = numbered.split(f"\n{n}. ", 1)[1]
+    nxt = f"\n{n + 1}. "
+    body = after.split(nxt, 1)[0] if nxt in after else after
+    return " ".join(body.split())
+
+
 def _tutor_decision_about_pinning() -> str:
-    """Decision 1 with its wrapping collapsed, so assertions read the rule and not its line breaks."""
-    decisions = TUTOR_SYSTEM_PROMPT.split("<decisions>")[1].split("</decisions>")[0]
-    return " ".join(decisions.split("\n1. ")[1].split("\n2. ")[0].split())
+    return _tutor_decision(1)
 
 
 def _digest(prompt: str) -> str:
@@ -567,8 +603,7 @@ def test_the_tutor_is_told_that_a_delegated_composition_can_come_back_empty() ->
     nobody. <success> licensed the gap outright: "delegated or committed" is satisfied by a report that
     says failed, which is how a confident handoff to an empty canvas gets written."""
     success = " ".join(TUTOR_SYSTEM_PROMPT.split("<success>")[1].split("</success>")[0].split())
-    decisions = " ".join(TUTOR_SYSTEM_PROMPT.split("<decisions>")[1].split("</decisions>")[0].split())
-    delegation = decisions.split(" 3. ")[1].split(" 4. ")[0]
+    delegation = _tutor_decision(4)
     output = " ".join(TUTOR_SYSTEM_PROMPT.split("<output>")[1].split("</output>")[0].split())
 
     assert "delegated" not in success, "delegating is not an outcome; only the report says what landed"
@@ -637,8 +672,7 @@ def test_a_rewrite_of_many_blocks_routes_to_revise_canvas_and_not_to_a_compositi
     recovery. Decision 3 offered "multi-block revision" the phrase compose_canvas's own docstring uses,
     and <tools> called the other leg "a focused replacement" -- singular."""
     tools = " ".join(TUTOR_SYSTEM_PROMPT.split("<tools>")[1].split("</tools>")[0].split())
-    decisions = " ".join(TUTOR_SYSTEM_PROMPT.split("<decisions>")[1].split("</decisions>")[0].split())
-    delegation = decisions.split(" 3. ")[1].split(" 4. ")[0]
+    delegation = _tutor_decision(4)
 
     assert "revision" not in delegation, (
         "the decision that routes to a composition brief must not list a revision among its triggers"
