@@ -3,7 +3,7 @@ import { PhraseMarkdown } from "@/components/Markdown";
 import type { CanvasBlock } from "../types";
 import { BLOCK_CARD } from "./containers";
 import { optionalString, records } from "./payload";
-import { BLOCK_EYEBROW, BlockTitle } from "./typography";
+import { BLOCK_SUBTITLE, BlockTitle } from "./typography";
 
 type WorkedExampleBlockProps = {
   block: CanvasBlock;
@@ -25,7 +25,7 @@ export function WorkedExampleBlock({ block }: WorkedExampleBlockProps) {
       <ol className="mt-5 space-y-4">
         {records(block.payload.subgoals).map((subgoal, subgoalIndex) => (
           <li key={subgoalIndex}>
-            <h4 className={`${BLOCK_EYEBROW} text-brand`}>
+            <h4 className={BLOCK_SUBTITLE}>
               <PhraseMarkdown>{optionalString(subgoal, "label")}</PhraseMarkdown>
             </h4>
             <ol className="mt-2 space-y-2 border-l border-edge pl-4">
