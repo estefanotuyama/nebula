@@ -707,13 +707,22 @@ def test_inspect_canvas_names_the_landing_neighborhood_not_the_whole_canvas() ->
 
 
 def test_the_brief_tells_the_tutor_how_a_page_it_read_by_hand_reaches_the_composer() -> None:
-    brief = _tutor_tool("compose_canvas").parameters_json_schema["properties"]
+    compose = _tutor_tool("compose_canvas")
+    brief = compose.parameters_json_schema["properties"]
+    description = compose.description or ""
+    provide = description.split("This tool only")[0]
 
     assert "read_source_pages" in (brief["required_pages"].get("description") or ""), (
         "the recovery path the Tutor prompt names has to be expressible in the brief"
     )
     assert "application" in (brief["grounding"].get("description") or ""), (
         "grounding is filled by the service; a field the model fills and the app discards is a lie"
+    )
+    assert "required_pages" not in provide, (
+        "a pin the provide-list never asks for is a pin a following Tutor leaves empty"
+    )
+    assert "read_source_pages" in description, (
+        "the application-attaches sentence has to name the recovery the provide-list never asked for"
     )
 
 
