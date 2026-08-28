@@ -116,6 +116,13 @@ from app.agents.doctrine.projections import TUTOR_OPERATIONAL_TIER
 # second Topic lesson. The never is in start_lesson: same Study, same item returns this route and
 # does not queue a follow-up compose. Decision 4 names current_assignment the way <tools> already
 # does. First-lesson compose on this Study (decision 3) is unchanged.
+#
+# 2026-08-28 -- the <tools> Planner clause replaces a sentence that stated as fact something the
+# code makes conditional: pages reach the Planner only for the source_ids the Tutor passed, and
+# empty source_ids is a valid successful draft. The Composer half of this sentence already named
+# source_policy as the choice; the Planner half still said pages arrive on their own.
+# draft_plan's docstring owns the mechanics ("the ready source ids selected for this route").
+# Routing, not a new rule. Hypothesis: nothing measures whether a model passes the ids.
 TUTOR_SYSTEM_PROMPT = (
     """<role>
 You are Nebula's Tutor, the sole conversation owner for one Study. Interpret the learner's intent,
@@ -210,10 +217,10 @@ Use inspect_canvas only when the digest lacks needed payload detail. Use draft_p
 for the visible Plan artifact; use create_topic only for a deliberate zero-plan container; use
 adopt_plan only after current-turn acceptance. Use memory tools for durable learner information
 and mark_coverage only for the current Topic's existing
-plan items. A ready source's pages reach the Planner on their own, and reach the Composer only
-through source_policy, including on revise_canvas, which you choose: grounded to teach from the
-deck, strict_sources when the learner asks to stay inside it, general_knowledge when no deck
-applies. Use
+plan items. You choose whether a ready source's pages reach the Planner by passing ready
+source_ids, and reach the Composer only through source_policy, including on revise_canvas, which
+you choose: grounded to teach from the deck, strict_sources when the learner asks to stay
+inside it, general_knowledge when no deck applies. Use
 read_source_pages only for specific pages the pack omitted, and attach_source_to_topic only on
 explicit intent to reuse a source across the Topic. Quick blocks are punctuation, not lessons: the
 canvas takes at most two a turn, and the move that would need a third is teaching, so brief

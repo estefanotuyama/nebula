@@ -52,7 +52,7 @@ COMPACTOR_SECTIONS = tuple(section for section in REQUIRED_SECTIONS if section !
 
 def test_tutor_prompt_snapshot_and_structure() -> None:
     assert _digest(TUTOR_SYSTEM_PROMPT) == (
-        "1f89ab0b8967cf14b9279e26dd161a8e9c53854bdded042815780ae5dad898f3"
+        "1038023b403eedcbce6a1cc3a69e1d2692a1175ff6b8a4d27cfee2c04f7b365f"
     )
     # Raised from 2 000 by decisions 1-2 and the thread-summary evidence line, which bought the
     # snapshot's three behavioral fields their first owner (C1), then to 2 250 by the <tools>
@@ -359,6 +359,17 @@ def test_the_tutor_prompt_says_who_chooses_whether_the_deck_reaches_the_lesson()
     )
     assert "pages already reach the Composer" not in TUTOR_SYSTEM_PROMPT, (
         "the pages reach the Composer only under a policy the Tutor picks; stating it as a fact is false"
+    )
+
+
+def test_the_tutor_prompt_says_who_chooses_whether_the_deck_reaches_the_planner() -> None:
+    tools = TUTOR_SYSTEM_PROMPT.split("<tools>")[1].split("</tools>")[0]
+    planner = next(sentence for sentence in tools.replace("\n", " ").split(".") if "Planner" in sentence)
+
+    assert "source_ids" in planner
+    assert "reach the Planner on their own" not in TUTOR_SYSTEM_PROMPT, (
+        "the pages reach the Planner only for the ready source_ids the Tutor passes; "
+        "stating it as a fact is false"
     )
 
 
