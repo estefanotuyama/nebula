@@ -1,3 +1,5 @@
+import asyncio
+import json
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
@@ -1008,3 +1010,81 @@ async def test_fake_deep_goal_flow_drafts_adopts_and_starts_a_fresh_lesson(
     assert projection.snapshot.topic is not None
     assert projection.snapshot.topic.current_assignment is not None
     assert projection.snapshot.topic.current_assignment.plan_item_id == lesson.plan_item_id
+
+
+async def test_fake_lesson_start_teaches_the_named_plan_item(
+    client: AsyncClient,
+    db_session: AsyncSession,
+) -> None:
+    """FAKE_MODEL start_lesson must teach the bound item, not the canned catalog lesson."""
+    item_title = "Write skew under snapshot isolation"
+    item_objective = "Show a history snapshot isolation accepts that serializable rejects."
+    user = await db_session.scalar(select(User))
+    assert user is not None
+    user_id = user.id
+    study = Study(
+        user_id=user_id,
+        title="Planning study",
+        language="en",
+        canvas_version=0,
+        last_activity_at=datetime.now(UTC),
+    )
+    db_session.add(study)
+    await db_session.flush()
+    origin_id = study.id
+    await db_session.commit()
+    factory = session_factory(db_session)
+    service = PlanService(session_factory=factory, wake_channel=InMemoryStudyEventBus())
+    plan_id = await service.create_draft(study_id=origin_id, user_id=user_id)
+    stored = await service.store_draft(
+        study_id=origin_id,
+        user_id=user_id,
+        plan_id=plan_id,
+        expected_version=0,
+        goal="Understand isolation",
+        draft=PlanDraft(
+            title="Isolation as a trade",
+            overview="Treat isolation as a costed choice, not a ladder.",
+            items=(
+                PlanDraftItem(
+                    item_key="write_skew",
+                    title=item_title,
+                    objective=item_objective,
+                    prerequisites=(),
+                    page_ranges=(),
+                ),
+                PlanDraftItem(
+                    item_key="application",
+                    title="Apply the model",
+                    objective="Apply the model to a representative transaction.",
+                    prerequisites=("write_skew",),
+                    page_ranges=(),
+                ),
+            ),
+        ),
+        source_ids=(),
+    )
+    accepted = await client.post(f"/plans/{plan_id}/accept", json={"version": stored.version})
+    assert accepted.status_code == 200
+    lesson = await client.post(
+        f"/topics/{accepted.json()['topic_id']}/lessons",
+        json={
+            "plan_item_id": str(stored.snapshot.items[0].plan_item_id),
+            "client_request_id": str(uuid4()),
+        },
+    )
+    assert lesson.status_code == 201
+    study_id = lesson.json()["study_id"]
+    restore = None
+    for _ in range(400):
+        restore = (await client.get(f"/studies/{study_id}")).json()
+        if restore["blocks"] and restore["active_run"] is None:
+            break
+        await asyncio.sleep(0.02)
+    else:
+        raise AssertionError("lesson_start did not finish a canvas")
+    blob = json.dumps(restore["blocks"])
+    assert item_title in blob
+    assert item_objective in blob
+    assert "A clear starting point" not in blob
+    assert "A mental model is useful when it predicts what happens next." not in blob
