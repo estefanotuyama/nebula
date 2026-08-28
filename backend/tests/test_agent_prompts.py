@@ -88,7 +88,7 @@ def test_composer_prompt_snapshot_and_structure() -> None:
 
 def test_illustrator_prompt_snapshot_and_structure() -> None:
     assert _digest(ILLUSTRATOR_SYSTEM_PROMPT) == (
-        "80de11af3ed319981a0c3eac0e4cba1d578fd36c0ee19cc27425ddf2c085f6c7"
+        "c1d7600687364b9ad72a0a6d5aad40632f932043ee209fce18421199e6b45246"
     )
     _assert_prompt_contract(
         ILLUSTRATOR_SYSTEM_PROMPT,
@@ -734,6 +734,19 @@ def test_quick_block_says_when_not_to_call_it_and_drops_the_build_phase_vocabula
 
     assert "starter" not in description
     assert "Do not use it" in description, "the tool that most needs a when-not-to-call had none"
+
+
+def test_illustrator_prompt_does_not_offer_soft_fill_as_a_mark() -> None:
+    """Soft fills measure ~1.2:1 on the illustration panel. Offering them as the fill of the
+    accent ramp (fill, soft fill, stroke) shipped unreadably faint marks."""
+    environment = " ".join(
+        ILLUSTRATOR_SYSTEM_PROMPT.split("<environment>")[1].split("</environment>")[0].split()
+    )
+    decisions = " ".join(ILLUSTRATOR_SYSTEM_PROMPT.split("<decisions>")[1].split("</decisions>")[0].split())
+
+    assert "soft fill" not in environment
+    assert "never a mark" in environment
+    assert "never a soft wash" in decisions
 
 
 def test_the_illustrators_packing_check_names_a_width_that_exists() -> None:

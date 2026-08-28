@@ -458,7 +458,8 @@ code, kbd, pre, samp, .mono { font-variant-ligatures: none; }
    The only color source for agent-drawn SVG: the sanitizer allowlists exactly these class names, so
    every illustration is token-driven and dark-safe. Keep in sync with ILLUSTRATION_CLASSES on the server.
    .ill-stroke draws the lines the drawing is made of, so it comes from the fg ramp and not the edge ramp
-   (UX.md 1.4): --edge-strong measured 1.52:1 on the bg-elev panel these render on. */
+   (UX.md 1.4): --edge-strong measured 1.52:1 on the bg-elev panel these render on.
+   .ill-fill-*-soft are washes (~0.08 / ~0.14, ~1.2:1 on that panel). They must not paint a mark. */
 .ill-text        { fill: var(--fg); }
 .ill-text-muted  { fill: var(--fg-muted); }
 .ill-panel       { fill: var(--surface-2); }

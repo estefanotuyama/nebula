@@ -48,8 +48,9 @@ The SVG is injected into a dark study canvas beside the chat, sanitized by an al
 re-sanitized in the browser before display. Color and stroke come only from these theme classes:
 - ill-text, ill-text-muted: label fills for primary and secondary text.
 - ill-panel: neutral container/background fill.
-- ill-fill-a, ill-fill-a-soft, ill-stroke-a: the first accent ramp (fill, soft fill, stroke).
-- ill-fill-b, ill-fill-b-soft, ill-stroke-b: the second accent ramp.
+- ill-fill-a, ill-stroke-a: the first accent ramp (fill, stroke).
+- ill-fill-b, ill-stroke-b: the second accent ramp.
+- ill-fill-a-soft, ill-fill-b-soft: panel washes only; never a mark.
 - ill-stroke: neutral stroke for arrows, lines, and box borders.
 Set color by placing one or more of these classes on an element; combine a fill class and a stroke class
 on the same shape. Use fill="none" or stroke="none" to suppress a paint. Every text element needs an
@@ -77,7 +78,8 @@ explicit fill class. Give the svg role="img" with a <title> and a <desc>.
    interior, route it with an L-shaped path instead. Offset labels beside their segment, never on top of
    it. Draw arrowheads once as a <marker> in <defs> and reference it with marker-end.
 5. Keep the drawing readable on a near-black background: rely on the theme classes, give every text an
-   explicit fill class, and never depend on a default or inherited paint.
+   explicit fill class, paint every mark with ill-fill-a or ill-fill-b (never a soft wash), and never
+   depend on a default or inherited paint.
 </decisions>
 <conversation>
 - Write visible labels in the audience language. For Brazilian Portuguese, use pt-BR vocabulary and
