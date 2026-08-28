@@ -8,7 +8,7 @@ import { HttpError } from "@/lib/api";
 import type { StudyStreamState } from "@/lib/stream/state";
 
 import { ChatPanel } from "./ChatPanel";
-import type { CanvasBlock, RunView, StudyMessage } from "./types";
+import type { CanvasBlock, RunView, StudyMessage, TopicStripView } from "./types";
 
 function taughtBlock(): CanvasBlock {
   return {
@@ -21,6 +21,19 @@ function taughtBlock(): CanvasBlock {
     payload: { level: 1, text: "Atomicity" },
     source_refs: [],
     degraded_from: null,
+  };
+}
+
+function coveredTopic(): TopicStripView {
+  return {
+    id: "topic-1",
+    name: "Databases",
+    goal: "Understand transactions",
+    current_plan_item_id: "item-1",
+    current_item_title: "The anomalies isolation exists to prevent",
+    current_item_covered: true,
+    covered_item_count: 1,
+    plan_item_count: 7,
   };
 }
 
@@ -234,6 +247,16 @@ test("a taught canvas with no transcript is not an unstarted conversation", () =
   // that says the conversation has not begun, with the caret already in the composer, is the
   // orientation of a study nobody has taught.
   render(panel(streamState({ blocks: [taughtBlock()] })));
+
+  expect(screen.getByText("Questions about this lesson appear here.")).toBeInTheDocument();
+  expect(screen.queryByText("Your conversation with the tutor appears here.")).not.toBeInTheDocument();
+  expect(composer()).not.toHaveFocus();
+});
+
+test("a covered lesson with an empty canvas is not an unstarted conversation", () => {
+  // The canvas already names the contradiction (§7.4). Keying the rail off blocks.length alone
+  // put covered-empty in the unstarted bucket: invitation copy plus autofocus.
+  render(panel(streamState({ topic: coveredTopic() })));
 
   expect(screen.getByText("Questions about this lesson appear here.")).toBeInTheDocument();
   expect(screen.queryByText("Your conversation with the tutor appears here.")).not.toBeInTheDocument();
