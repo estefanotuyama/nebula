@@ -303,8 +303,12 @@ test("chat-adopt hides Accept after the topic.updated restore, without starting 
   expect(window.location.pathname).toBe("/studies/study-1");
 });
 
-test("accepts a visible plan and opens its Topic dashboard", async () => {
+test("accepts a visible plan and stays on the planning study, without starting the lesson", async () => {
   let accepted: Record<string, unknown> | undefined;
+  let releaseAdoptedStream: (() => void) | undefined;
+  const adoptedStreamReady = new Promise<void>((resolve) => {
+    releaseAdoptedStream = resolve;
+  });
   const plannedBootstrap: StudyRestore = {
     ...bootstrap,
     blocks: [
@@ -334,11 +338,34 @@ test("accepts a visible plan and opens its Topic dashboard", async () => {
       },
     ],
   };
+  const adoptedRestore: StudyRestore = {
+    ...plannedBootstrap,
+    stream_cursor: 3,
+    action_chips: [{ kind: "start_first_lesson", label: "Start first lesson", target_id: "topic-1" }],
+    topic: {
+      id: "topic-1",
+      name: "Databases",
+      goal: "Understand transactions",
+      current_plan_item_id: "item-1",
+      current_item_title: "Foundation",
+      current_item_covered: false,
+      covered_item_count: 0,
+      plan_item_count: 2,
+    },
+  };
   server.use(
     http.get("/library", () => HttpResponse.json({ topics: [], studies: [] })),
-    http.get("/studies/study-1/events", () => streamResponse()),
+    http.get("/studies/study-1", () => HttpResponse.json(adoptedRestore)),
+    http.get("/studies/study-1/events", async () => {
+      await adoptedStreamReady;
+      return new HttpResponse(
+        'id: 3\nevent: topic.updated\ndata: {"protocol_version":2,"event_seq":3,"kind":"topic.updated","payload":{"topic_id":"topic-1"}}\n\n',
+        { headers: { "Content-Type": "text/event-stream" } },
+      );
+    }),
     http.post("/plans/plan-1/accept", async ({ request }) => {
       accepted = (await request.json()) as Record<string, unknown>;
+      releaseAdoptedStream?.();
       return HttpResponse.json({
         kind: "adoption_receipt",
         plan_id: "plan-1",
@@ -346,10 +373,9 @@ test("accepts a visible plan and opens its Topic dashboard", async () => {
         topic_id: "topic-1",
         study_id: "study-1",
         plan_item_id: null,
-        event_seq: 2,
+        event_seq: 3,
       });
     }),
-    http.get("/topics/topic-1", () => HttpResponse.json(topicDashboard)),
   );
   window.history.replaceState({ bootstrap: plannedBootstrap }, "", "/studies/study-1");
   render(<App />);
@@ -357,8 +383,9 @@ test("accepts a visible plan and opens its Topic dashboard", async () => {
   fireEvent.click(await screen.findByRole("button", { name: "Accept plan" }));
 
   await waitFor(() => expect(accepted).toEqual({ version: 1 }));
-  expect(await screen.findByRole("heading", { name: "Databases" })).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Continue: Foundation" })).toBeInTheDocument();
+  expect(await screen.findByRole("button", { name: "Start first lesson" })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Accept plan" })).not.toBeInTheDocument();
+  expect(window.location.pathname).toBe("/studies/study-1");
 });
 
 test("opens the plan flyout from the study top bar and survives reload", async () => {

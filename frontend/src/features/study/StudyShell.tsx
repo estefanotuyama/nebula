@@ -158,8 +158,7 @@ export function StudyShell() {
   );
 
   const acceptVisiblePlan = async (planId: string, version: number) => {
-    const receipt = await acceptPlan(planId, version);
-    navigate(`/topics/${receipt.topic_id}`);
+    await acceptPlan(planId, version);
   };
 
   const activateChip = async (chip: { kind: string; target_id: string }) => {
