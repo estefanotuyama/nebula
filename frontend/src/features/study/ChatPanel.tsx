@@ -140,8 +140,8 @@ export function ChatPanel({
   const showActiveTurn =
     activeRunId !== null &&
     !state.messages.some((message) => message.role === "assistant" && message.run_id === activeRunId);
-  // Two empty rails: an unstarted study vs a taught canvas with no transcript. §7.3.
-  const lessonOnCanvas = state.blocks.length > 0;
+  // Two empty rails. Covered-empty is the third canvas case, not a third rail: taught line, no autofocus. §7.3.
+  const lessonOnCanvas = state.blocks.length > 0 || state.topic?.current_item_covered === true;
   const railEmpty =
     state.messages.length === 0 &&
     !showActiveTurn &&
