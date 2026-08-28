@@ -10,6 +10,7 @@ from pydantic_ai.messages import (
     ModelMessagesTypeAdapter,
     ModelRequest,
     ModelResponse,
+    RetryPromptPart,
     SystemPromptPart,
     TextPart,
     ToolCallPart,
@@ -47,6 +48,7 @@ from app.runs.commands import RunCommands
 from app.runs.lifecycle import LifecycleCanvasPatchService, LifecycleIllustrationService
 from app.runs.tasks import RunControl
 from app.sources.ingestion import SourceIngestionService
+from app.sources.models import SourcePage
 from app.sources.schemas import SourceReadResult
 from app.sources.service import READ_PAGES_LIMIT, SourceService, prepare_source
 from app.sources.storage import AssetStorage
@@ -186,6 +188,169 @@ async def test_patch_with_a_nonexistent_source_page_is_rejected(db_session: Asyn
         with pytest.raises(BadRequestError) as excinfo:
             await apply_patch(command, session=session, wake_channel=bus)
     assert "source reference" in excinfo.value.message
+
+
+async def test_a_source_ref_to_a_study_page_omitted_from_this_composition_is_rejected(
+    db_session: AsyncSession, tmp_path
+) -> None:
+    """A truncated pack drops page 2 while that page still exists on the Study. Existence-on-Study
+    used to let the citation commit, and the provenance lens then printed it as a fact."""
+    factory = _factory(db_session)
+    storage = AssetStorage(str(tmp_path))
+    bus = InMemoryStudyEventBus()
+    study_id, source_id, run_id = await _ready_study(factory, storage, bus)
+    retries: list[str] = []
+    given_pages: list[set[int]] = []
+
+    def tutor_fn(messages: list[ModelMessage], _: AgentInfo) -> ModelResponse:
+        from app.runs.executor import _tool_return_count
+
+        if _tool_return_count(messages, "compose_canvas") == 0:
+            return ModelResponse(
+                parts=[
+                    ToolCallPart(
+                        tool_name="compose_canvas",
+                        tool_call_id="compose",
+                        args={
+                            "brief": {
+                                "schema_version": 1,
+                                "objective": "Teach the uploaded deck grounded in its pages.",
+                                "depth": "standard",
+                                "audience": {
+                                    "level": "beginner",
+                                    "language": "en",
+                                    "relevant_memory": [],
+                                },
+                                "constraints": [],
+                                "style_contract": [],
+                                "block_count": {"minimum": 3, "maximum": 5},
+                                "plan_item": None,
+                                "focus_blocks": [],
+                                "source_policy": "grounded",
+                            }
+                        },
+                    )
+                ]
+            )
+        return ModelResponse(parts=[TextPart("Grounded in the pages this composition was given.")])
+
+    def composer_fn(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        from app.runs.executor import _current_user_prompt, _tool_return_count
+
+        retries.extend(
+            str(part.content)
+            for message in messages
+            if isinstance(message, ModelRequest)
+            for part in message.parts
+            if isinstance(part, RetryPromptPart) and str(part.content) not in retries
+        )
+        grounding = json.loads(_current_user_prompt(messages) or "{}").get("grounding") or []
+        if not given_pages:
+            given_pages.append({page["source_ref"]["page_number"] for page in grounding})
+        if _tool_return_count(messages, "apply_canvas_patch") == 0 and not retries:
+            return ModelResponse(
+                parts=[
+                    ToolCallPart(
+                        tool_name="apply_canvas_patch",
+                        tool_call_id="omitted",
+                        args={
+                            "operations": [
+                                {
+                                    "op": "append",
+                                    "blocks": [
+                                        {
+                                            "type": "text",
+                                            "content": "Cited from a page this composition was not given.",
+                                            "style": "default",
+                                            "source_refs": [
+                                                {
+                                                    "source_id": str(source_id),
+                                                    "page_number": 2,
+                                                }
+                                            ],
+                                        }
+                                    ],
+                                }
+                            ]
+                        },
+                    )
+                ]
+            )
+        if _tool_return_count(messages, "apply_canvas_patch") == 0:
+            return ModelResponse(
+                parts=[
+                    ToolCallPart(
+                        tool_name="apply_canvas_patch",
+                        tool_call_id="given",
+                        args={
+                            "operations": [
+                                {
+                                    "op": "append",
+                                    "blocks": [
+                                        {
+                                            "type": "text",
+                                            "content": "Straight from a page this composition was given.",
+                                            "style": "default",
+                                            "source_refs": [grounding[0]["source_ref"]],
+                                        }
+                                    ],
+                                }
+                            ]
+                        },
+                    )
+                ]
+            )
+        return ModelResponse(
+            parts=[
+                ToolCallPart(
+                    tool_name=info.output_tools[0].name,
+                    tool_call_id="done",
+                    args={
+                        "schema_version": 1,
+                        "claimed_status": "completed",
+                        "claimed_block_ids": [],
+                        "claimed_failures": [],
+                        "addressed_objectives": ["Teach from the given pages."],
+                    },
+                )
+            ]
+        )
+
+    deps = AppDeps(
+        study=_snapshot(study_id, (await _owner(factory, study_id))),
+        services=_services(factory, storage, bus, grounding_token_budget=1),
+        run_id=run_id,
+        cancellation=CancellationToken(asyncio.Event(), asyncio.Event()),
+        event_emitter=bus,
+        composer_model=ModelBinding(model=FunctionModel(composer_fn), settings={"thinking": "low"}),
+        planner_model=ModelBinding(model=FunctionModel(composer_fn), settings={"thinking": "xhigh"}),
+        canvas=CanvasRunState(expected_canvas_version=0),
+        tool_availability=ToolAvailability(topic_id=None, has_source=True),
+    )
+
+    await tutor_agent.run("Teach me this deck.", deps=deps, model=FunctionModel(tutor_fn))
+
+    assert given_pages and given_pages[0] == {1}, (
+        "this composition must have been given page 1 and not page 2"
+    )
+    async with factory() as session:
+        study_pages = set(
+            (await session.scalars(select(SourcePage.number).where(SourcePage.source_id == source_id))).all()
+        )
+        blocks = (
+            await session.scalars(
+                select(CanvasBlock).where(CanvasBlock.study_id == study_id).order_by(CanvasBlock.position)
+            )
+        ).all()
+    assert 2 in study_pages, "the omitted page must still exist on the Study"
+    assert retries, "citing a Study page omitted from this pack must come back as a retryable mistake"
+    assert str(source_id) in retries[0] and "2" in retries[0], (
+        f"the retry must name the omitted page, not only the rule it broke: {retries[0]}"
+    )
+    cited = {(ref["source_id"], ref["page_number"]) for block in blocks for ref in (block.source_refs or [])}
+    assert cited == {(str(source_id), 1)}, (
+        "the omitted page must be rejected; a page this composition was given must still commit"
+    )
 
 
 async def test_composer_receives_grounding_and_marks_supplemental_blocks(

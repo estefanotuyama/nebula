@@ -58,8 +58,8 @@ async def apply_canvas_patch(
     revision from the brief. The two never mix, and **one call affects at most three blocks** -- a
     revision whose brief puts more than three blocks in focus is committed across consecutive calls
     of at most three, not one oversized call. Expect committed ids and versions or a non-retryable
-    state error. Every target id, revision, and source reference must come from the brief's canvas
-    scope.
+    state error. Every target id and revision must come from the brief's canvas scope. Every source
+    reference must come from the brief's grounding pages.
     """
     if ctx.deps.composition_placement == "append" and any(
         not isinstance(operation, AppendOperation) for operation in operations

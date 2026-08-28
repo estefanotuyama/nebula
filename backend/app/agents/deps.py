@@ -16,6 +16,7 @@ from app.canvas.schemas import (
     PatchOrigin,
     PatchResult,
     QueueIllustrationResult,
+    SourceRef,
 )
 from app.core.exceptions import StaleCanvasVersionError
 from app.core.wake_channel import StudyWakeChannel
@@ -320,6 +321,7 @@ class AppDeps:
     tool_availability: ToolAvailability
     composition_placement: Literal["append", "revise"] | None = None
     composition_scope: tuple[UUID, ...] = ()
+    composition_citable_pages: frozenset[tuple[UUID, int]] | None = None
     launched_run_ids: list[UUID] = field(default_factory=list)
     launched_job_ids: list[UUID] = field(default_factory=list)
     pages_read_this_turn: set[tuple[UUID, int]] = field(default_factory=set)
@@ -376,6 +378,14 @@ class AppDeps:
                 origin=origin,
                 expected_canvas_version=self.canvas.expected_canvas_version,
                 operations=operations,
+                citable_pages=(
+                    tuple(
+                        SourceRef(source_id=source_id, page_number=page_number)
+                        for source_id, page_number in self.composition_citable_pages
+                    )
+                    if self.composition_citable_pages is not None
+                    else None
+                ),
             )
             try:
                 result = await self.services.canvas.apply_patch(
