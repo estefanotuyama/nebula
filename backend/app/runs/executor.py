@@ -446,6 +446,18 @@ def fake_model_bindings(delay_seconds: float) -> AgentModelBindings:
                 ]
             )
         patch_returns = _tool_return_count(messages, "apply_canvas_patch")
+        plan_item = _brief_plan_item(brief_text)
+        heading = str(plan_item["title"]) if plan_item is not None else "A clear starting point"
+        lead = (
+            str(plan_item["objective"])
+            if plan_item is not None
+            else "Start with the central idea, then attach each detail to it."
+        )
+        definition = (
+            str(plan_item["objective"])
+            if plan_item is not None
+            else "A mental model is useful when it predicts what happens next."
+        )
         if patch_returns == 0:
             return ModelResponse(
                 parts=[
@@ -457,21 +469,17 @@ def fake_model_bindings(delay_seconds: float) -> AgentModelBindings:
                                 {
                                     "op": "append",
                                     "blocks": [
-                                        {"type": "heading", "level": 1, "text": "A clear starting point"},
+                                        {"type": "heading", "level": 1, "text": heading},
                                         {
                                             "type": "text",
-                                            "content": (
-                                                "Start with the central idea, then attach each detail to it."
-                                            ),
+                                            "content": lead,
                                             "style": "lead",
                                         },
                                         {
                                             "type": "callout",
                                             "variant": "definition",
                                             "title": "Core idea",
-                                            "content": (
-                                                "A mental model is useful when it predicts what happens next."
-                                            ),
+                                            "content": definition,
                                         },
                                     ],
                                 }
@@ -632,13 +640,28 @@ def _snapshot_has_ready_source(messages: list[ModelMessage]) -> bool:
     return False
 
 
-def _brief_grounding(brief_text: str) -> list[dict[str, object]]:
+def _brief_payload(brief_text: str) -> dict[str, object]:
     try:
         brief = json.loads(brief_text)
     except (json.JSONDecodeError, TypeError):
-        return []
-    grounding = brief.get("grounding") if isinstance(brief, dict) else None
+        return {}
+    return brief if isinstance(brief, dict) else {}
+
+
+def _brief_grounding(brief_text: str) -> list[dict[str, object]]:
+    grounding = _brief_payload(brief_text).get("grounding")
     return grounding if isinstance(grounding, list) else []
+
+
+def _brief_plan_item(brief_text: str) -> dict[str, object] | None:
+    plan_item = _brief_payload(brief_text).get("plan_item")
+    if not isinstance(plan_item, dict):
+        return None
+    title = plan_item.get("title")
+    objective = plan_item.get("objective")
+    if isinstance(title, str) and title and isinstance(objective, str) and objective:
+        return plan_item
+    return None
 
 
 def _tool_return_count(messages: list[ModelMessage], tool_name: str) -> int:
