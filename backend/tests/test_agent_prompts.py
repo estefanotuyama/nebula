@@ -81,7 +81,7 @@ def test_tutor_prompt_snapshot_and_structure() -> None:
 
 def test_composer_prompt_snapshot_and_structure() -> None:
     assert _digest(COMPOSER_SYSTEM_PROMPT) == (
-        "7f3c7953ec6f2aa12eca2204684197099867894a2b7de97c3d0c0f204b779405"
+        "062898eb1fc937871d75f2ed8ecf9e6b78936d28f87fec87e038bed046e278f1"
     )
     _assert_prompt_contract(COMPOSER_SYSTEM_PROMPT, token_budget=8_000)
 
@@ -102,7 +102,7 @@ def test_illustrator_prompt_snapshot_and_structure() -> None:
 
 def test_planner_prompt_snapshot_and_structure() -> None:
     assert _digest(PLANNER_SYSTEM_PROMPT) == (
-        "8bf4b40e50b7221ddd105a08a2d05f6eb75169741ef4c624f142ce76e3e8cd8e"
+        "df8967a894297a23edc427bfd4b0c1644e0ffec8324be4660c9066450ccc404f"
     )
     _assert_prompt_contract(
         PLANNER_SYSTEM_PROMPT,
@@ -436,7 +436,7 @@ def test_the_composer_is_told_what_the_briefs_shape_and_policy_fields_mean() -> 
     Composer, so the prompt is the only surface that can own them."""
     rules = COMPOSER_SYSTEM_PROMPT.split("<decisions>")[1].split("<teaching_doctrine>")[0]
 
-    for field in ("depth", "block_count", "constraints", "style_contract", "plan_item"):
+    for field in ("depth", "block_count", "constraints", "style_contract", "plan_item", "level"):
         assert field in rules, f"{field} arrives as raw JSON with nothing saying it binds"
     assert "general_knowledge" in rules, "a rewrite may arrive under general_knowledge and no rule named it"
 
@@ -812,12 +812,18 @@ def test_the_briefs_audience_and_focus_fields_reach_the_tutor_with_semantics() -
     assert audience["properties"]["level"].get("description")
     assert audience["properties"]["relevant_memory"].get("description")
     language = audience["properties"]["language"].get("description") or ""
+    level = audience["properties"]["level"].get("description") or ""
     parent = brief["audience"].get("description") or ""
     assert "application" in language or "application" in parent, (
         "compose_canvas replaces audience from recorded memory; a schema that still asks the Tutor "
         "to set language is a lie"
     )
     assert "replaced" in language or "replaced" in parent
+    assert "application" in level, (
+        "compose_canvas replaces audience; a schema that still asks the Tutor to choose level is a lie"
+    )
+    assert "mixed" in level, "the value the application always writes had no owner on this field"
+    assert "replaced" in level or "replaced" in parent
 
 
 def _resolve(schema: dict[str, Any], node: dict[str, Any]) -> dict[str, Any]:
@@ -828,6 +834,45 @@ def _resolve(schema: dict[str, Any], node: dict[str, Any]) -> dict[str, Any]:
     for step in cast(str, ref).removeprefix("#/").split("/"):
         target = target[step]
     return cast(dict[str, Any], target)
+
+
+def test_audience_level_is_not_a_tutor_authored_choice_specialists_honor() -> None:
+    """_audience_frame always writes mixed; nothing records a learner level (language has a reserved
+    key and a same-turn sync). compose_canvas described how to choose among four values, then replaced
+    the object. Sub-agents read brief.model_dump_json(), so that description never reached them, and
+    PED-CONCRETE-01 still gated on fluency stated in the brief."""
+    compose = _tutor_tool("compose_canvas")
+    brief = compose.parameters_json_schema["properties"]
+    audience = _resolve(compose.parameters_json_schema, brief["audience"])
+    level = audience["properties"]["level"].get("description") or ""
+    parent = brief["audience"].get("description") or ""
+    dumped = " ".join(COMPOSER_SYSTEM_PROMPT.split("<decisions>")[1].split("<teaching_doctrine>")[0].split())
+    concrete = next(
+        chunk for chunk in COMPOSER_TEACHING_TIER.split("PED-") if chunk.startswith("CONCRETE-01")
+    )
+    illustration = (
+        _composer_tool("queue_illustration")
+        .parameters_json_schema["$defs"]["IllustrationAudience"]["properties"]["level"]
+        .get("description")
+        or ""
+    )
+    planner = " ".join(PLANNER_SYSTEM_PROMPT.split("<decisions>")[1].split("</decisions>")[0].split())
+
+    assert "mixed" in level
+    assert "application" in level
+    assert "replaced" in level or "replaced" in parent
+    assert "beginner has" not in level
+    assert "advanced has fluency" not in level
+    assert "level" in dumped
+    assert "mixed" in dumped
+    assert "nothing records" in dumped
+    assert "fluency the Tutor chose" in dumped
+    assert "stated in the brief" not in concrete
+    assert "mixed" in illustration
+    assert "nothing records" in illustration
+    assert "audience.level" in planner
+    assert "nothing records" in planner
+    assert "when the brief contains mixed" not in planner
 
 
 def test_the_composers_illustration_audience_names_the_convention_it_must_pass_through() -> None:

@@ -50,6 +50,13 @@ from app.agents.doctrine.projections import COMPOSER_TEACHING_TIER
 # separately the Field(description=...) it was the only required brief field to lack; that one reaches
 # the Tutor, which authors the field, never this role, which reads brief.model_dump_json(). Hypothesis:
 # nothing measures whether a constraint is honored. At risk: a learner constraint now read as weaker.
+#
+# 2026-08-28 -- decision 1 names **level**. compose_canvas replaces audience from _audience_frame,
+# which always writes mixed because nothing records a learner level (language has a reserved key and
+# a same-turn sync; level has neither). Field(description=...) on AudienceFrame.level reached the
+# Tutor as a four-value choice and never this role, and PED-CONCRETE-01 still gated on fluency
+# "stated in the brief". Naming what the dump contains, not a new interview. Hypothesis: nothing
+# measures whether a segment leads with notation.
 COMPOSER_SYSTEM_PROMPT = (
     """<role>
 You are Nebula's Composer, an isolated lesson author. Turn one typed ComposeBrief into a coherent
@@ -116,7 +123,9 @@ The canvas is a flat ordered list with stable block identity. Heading blocks del
    bounds the arc, **plan_item** names the adopted plan item the segment teaches, **constraints**
    are requirements this segment must satisfy, some carried from the learner and some set by the
    application, and **style_contract** holds presentation commitments already made to the learner.
-   Honor both exactly. Then establish the segment's through-line and ending before selecting blocks.
+   Honor both exactly. **level** is always mixed because nothing records prior knowledge; it is not
+   a fluency the Tutor chose. Then establish the segment's through-line and ending before selecting
+   blocks.
 2. Route by the learner's verb: structure to flow, intuition to illustration, quantity to chart, and
    contrast to comparison.
 3. Use table for structured facts, timeline for a strictly linear sequence, and formula or code for

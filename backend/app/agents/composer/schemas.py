@@ -77,8 +77,8 @@ class Schema(BaseModel):
 class AudienceFrame(Schema):
     level: Literal["beginner", "intermediate", "advanced", "mixed"] = Field(
         description=(
-            "How much of this material the learner already knows: beginner has little, intermediate "
-            "has some, advanced has fluency. Use mixed when that has not been recorded."
+            "Supplied by the application; always mixed because nothing records a learner level. "
+            "Anything set here is replaced."
         )
     )
     language: NonEmptyText = Field(
@@ -154,7 +154,8 @@ class ComposeBrief(Schema):
     audience: AudienceFrame = Field(
         description=(
             "Supplied by the application from recorded learner memory, including a language note "
-            "written this turn. Leave a placeholder: anything written here is replaced."
+            "written this turn. Level is always mixed because nothing records one. Leave a "
+            "placeholder: anything written here is replaced."
         ),
     )
     constraints: tuple[NonEmptyText, ...] = Field(
