@@ -508,6 +508,10 @@ class PatchCommand(Schema):
     operations: tuple[PatchOperation, ...]
     # Present only for origin='job': the illustration swap resolves the placeholder and its outcome (§4.3).
     job_completion: JobCompletion | None = None
+    # Pages this composition was given. None skips the pack gate (non-composition callers).
+    # An empty tuple means cite nothing. composition_scope is canvas block ids and empty on
+    # append; that does not strip source_refs.
+    citable_pages: tuple[SourceRef, ...] | None = None
 
     @model_validator(mode="after")
     def limit_patch_size(self) -> "PatchCommand":

@@ -120,7 +120,12 @@ async def apply_patch(
                     actual=study.canvas_version,
                 )
 
-            await _validate_source_refs(session, study, _source_refs(command))
+            await _validate_source_refs(
+                session,
+                study,
+                _source_refs(command),
+                _citable_pages(command),
+            )
             blocks = list(
                 (
                     await session.scalars(
@@ -488,13 +493,36 @@ def _event_block_count(payload: dict[str, Any]) -> int:
     return count
 
 
+def _citable_pages(command: PatchCommand) -> set[tuple[UUID, int]] | None:
+    if command.citable_pages is None:
+        return None
+    return {(ref.source_id, ref.page_number) for ref in command.citable_pages}
+
+
+def _rejected_source_refs(refs: set[tuple[UUID, int]]) -> list[dict[str, object]]:
+    return [
+        {"source_id": str(source_id), "page_number": page_number}
+        for source_id, page_number in sorted(refs, key=lambda ref: (str(ref[0]), ref[1]))
+    ]
+
+
 async def _validate_source_refs(
     session: AsyncSession,
     study: Study,
     refs: set[tuple[UUID, int]],
+    citable_pages: set[tuple[UUID, int]] | None,
 ) -> None:
     if not refs:
         return
+    # A truncated pack can omit a page that still exists on the Study. Decision 7 cites
+    # the grounding pages; existence-on-Study is not enough.
+    if citable_pages is not None:
+        missing = refs - citable_pages
+        if missing:
+            raise BadRequestError(
+                "source reference is not among the pages this composition was given",
+                detail={"source_refs": _rejected_source_refs(missing)},
+            )
     source_ids = {source_id for source_id, _ in refs}
     query = (
         select(SourcePage.source_id, SourcePage.number, Source.study_id, Source.topic_id)
@@ -511,12 +539,7 @@ async def _validate_source_refs(
     if missing:
         raise BadRequestError(
             "source reference does not resolve within the study",
-            detail={
-                "source_refs": [
-                    {"source_id": str(source_id), "page_number": page_number}
-                    for source_id, page_number in sorted(missing, key=lambda ref: (str(ref[0]), ref[1]))
-                ]
-            },
+            detail={"source_refs": _rejected_source_refs(missing)},
         )
 
 

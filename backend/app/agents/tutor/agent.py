@@ -261,6 +261,9 @@ async def _compose(
         ctx.deps,
         composition_placement=placement,
         composition_scope=scope,
+        composition_citable_pages=frozenset(
+            (page.source_ref.source_id, page.source_ref.page_number) for page in brief.grounding
+        ),
     )
     with logfire.span(
         "compose canvas",
