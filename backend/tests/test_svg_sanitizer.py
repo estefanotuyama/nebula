@@ -157,3 +157,6 @@ def test_the_catalog_fixtures_illustration_is_a_real_drawing_the_sanitizer_accep
     # Authored at the Illustrator prompt's safe width so the canvas renders it at roughly 1:1.
     assert 'viewBox="0 0 440 200"' in sanitized
     assert "<text" in sanitized, "a drawing with no label cannot expose a text-scale defect"
+    # The people are the marks. Soft fills on them measured ~1.2:1 on the panel (WCAG 1.4.11).
+    assert "ill-fill-a-soft" not in CATALOG_ILLUSTRATION_SVG
+    assert "ill-fill-b-soft" not in CATALOG_ILLUSTRATION_SVG

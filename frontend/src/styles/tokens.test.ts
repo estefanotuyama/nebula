@@ -36,6 +36,18 @@ test("the fg ramp that paints non-text marks clears WCAG 1.4.11 on every surface
   expect(belowAa).toEqual([]);
 });
 
+test("illustration mark fills clear WCAG 1.4.11 on the panel they are drawn on", () => {
+  // IllustrationBlock paints the figure on bg-elev. Soft fills (~0.08 / ~0.14) are washes, not marks;
+  // .ill-fill-a and .ill-fill-b are the marks, and they have to stay readable on that panel.
+  const surface = solidToken("bg-elev");
+  const below = [...css.matchAll(/^\.(ill-fill-[a-z0-9-]+)\s*\{\s*fill:\s*var\(--([a-z0-9-]+)\)/gm)]
+    .filter((match) => !match[1].includes("soft"))
+    .filter((match) => contrast(paint(match[2], surface), surface) < 3)
+    .map((match) => `.${match[1]} (${match[2]})`);
+
+  expect(below).toEqual([]);
+});
+
 // A stroke or a fill *is* the graphic, so it can never be one of the boundaries the edge ramp is for.
 // This is the check the 1.4.3 pass above never had: a not-started plan glyph and every neutral line in
 // an agent-drawn illustration were painted at 1.44-1.57:1 while their siblings sat at 7:1 and 16.7:1.
@@ -110,6 +122,14 @@ function sourceFiles(): string[] {
 
 type Rgb = [number, number, number];
 type Translucent = { rgb: Rgb; alpha: number };
+
+function paint(name: string, surface: Rgb): Rgb {
+  try {
+    return solidToken(name);
+  } catch {
+    return composite(translucentToken(name), surface);
+  }
+}
 
 function solidToken(name: string): Rgb {
   const match = new RegExp(`--${name}:\\s*(#[0-9a-fA-F]{6})`).exec(css);
