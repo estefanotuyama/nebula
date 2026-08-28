@@ -9,7 +9,7 @@ type Pane = {
   offsetWidth: number;
 };
 
-type Box = { top: number; height: number };
+type Box = { top: number; height: number; id?: string };
 
 function stubPane(pane: Pane, blocks: Box[] = []): HTMLElement {
   const element = document.createElement("div");
@@ -40,6 +40,9 @@ function stubPane(pane: Pane, blocks: Box[] = []): HTMLElement {
       get: () => box.height,
     });
     Object.defineProperty(child, "offsetParent", { configurable: true, get: () => element });
+    if (box.id !== undefined) {
+      child.setAttribute("data-block-id", box.id);
+    }
     element.appendChild(child);
   }
   return element;
@@ -188,6 +191,38 @@ test("a hold token that arrives with the growth does not follow it", () => {
     { initialProps: { token: "" } },
   );
 
+  pane.scrollHeight = 6487;
+  rerender({ token: "event-quiz-1" });
+
+  expect(pane.scrollTop).toBe(5029);
+  expect(result.current.hasNewBelow).toBe(true);
+});
+
+// Measured at 1440x900 on "What a transaction actually promises": Check starts below the fold;
+// after scrolling it into view, Check grows the card ~60px (scrollTop unchanged) and Jump sat
+// on the explanation. The hold is for a later append, not the verdict that armed it.
+test("a hold does not announce the in-place growth that armed it", () => {
+  const pane = { scrollHeight: 5881, scrollTop: 5029, clientHeight: 852, offsetWidth: 995 };
+  const quiz = { top: 5200, height: 400, id: "quiz-1" };
+  const ref = { current: stubPane(pane, [quiz]) };
+  const { result, rerender } = renderHook(
+    ({ token }: { token: string }) => useFollowLatest(ref, false, token),
+    { initialProps: { token: "" } },
+  );
+
+  quiz.height = 460;
+  pane.scrollHeight = 5941;
+  rerender({ token: "event-quiz-1" });
+
+  expect(pane.scrollTop).toBe(5029);
+  expect(result.current.hasNewBelow).toBe(false);
+
+  const next = document.createElement("div");
+  next.setAttribute("data-block-id", "block-2");
+  Object.defineProperty(next, "offsetTop", { configurable: true, get: () => 5684 });
+  Object.defineProperty(next, "offsetHeight", { configurable: true, get: () => 546 });
+  Object.defineProperty(next, "offsetParent", { configurable: true, get: () => ref.current });
+  ref.current.appendChild(next);
   pane.scrollHeight = 6487;
   rerender({ token: "event-quiz-1" });
 
