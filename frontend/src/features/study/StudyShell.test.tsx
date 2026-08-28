@@ -844,6 +844,27 @@ test("a graded quiz at the bottom stays on screen when the tutor appends", () =>
   expect(screen.getByRole("button", { name: "Jump to latest" })).toBeInTheDocument();
 });
 
+// Check itself must not grow the worksheet (UX.md 2026-08-27). The hold that keeps a later
+// append from chasing the grade used to announce Jump for the verdict's own ~60px of in-place
+// growth, covering the explanation.
+test("a graded quiz at the bottom does not raise Jump to latest for its own verdict", () => {
+  const quiz = quizBlock();
+  const interaction = missedQuiz(quiz.id);
+  const { rerender } = render(shell(streamState([quiz])));
+  const canvas = stubScroller(canvasScroller(), 852, 5881);
+  rerender(shell(streamState([quiz])));
+
+  canvas.top = 5029;
+  stubBlockInView(canvasScroller(), quiz.id);
+  canvas.height = 5941;
+  rerender(shell(streamState([quiz], { interactions: [interaction] })));
+
+  expect(screen.getByText("Not quite")).toBeInTheDocument();
+  expect(screen.getByText("A mutex has one owner at a time.")).toBeInTheDocument();
+  expect(canvas.top).toBe(5029);
+  expect(screen.queryByRole("button", { name: "Jump to latest" })).not.toBeInTheDocument();
+});
+
 // Overflow without a tab stop is pointer-only. Gutter pins leave the sequential walk; Page Down
 // still has to land on the scroller itself. jsdom does not move scrollTop on Arrow/Page keys, so
 // this asserts the mechanism.

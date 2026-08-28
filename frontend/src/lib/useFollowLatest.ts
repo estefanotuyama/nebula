@@ -34,6 +34,12 @@ function layoutY(node: HTMLElement, pane: HTMLElement): number {
   return y;
 }
 
+function lastBlockId(pane: HTMLElement): string | null {
+  const blocks = pane.querySelectorAll("[data-block-id]");
+  const last = blocks.item(blocks.length - 1);
+  return last instanceof HTMLElement ? last.getAttribute("data-block-id") : null;
+}
+
 function nodeAtFold(pane: HTMLElement): HTMLElement | null {
   const fold = pane.scrollTop + pane.clientHeight;
   let found: HTMLElement | null = null;
@@ -75,7 +81,7 @@ export type FollowLatest = {
  *
  * `holdToken` is the canvas's exception: a new value means the learner just established a reading
  * position (an in-view quiz answer) even at the bottom, so the next append is announced rather than
- * followed. The rail never passes one.
+ * followed. The in-place verdict that armed it is not that append. The rail never passes one.
  *
  * Nobody who scrolled up is ever moved. The decision is made from the height the pane had *before*
  * this render, which against an unchanged `scrollTop` says exactly where the learner was standing
@@ -93,6 +99,7 @@ export function useFollowLatest(
   const foldTop = useRef(0);
   const prevHoldToken = useRef(holdToken);
   const holdFollow = useRef(false);
+  const lastBlockIdRef = useRef<string | null>(null);
 
   const jumpToLatest = useCallback(() => {
     const element = ref.current;
@@ -185,6 +192,13 @@ export function useFollowLatest(
         }
       }
       if (holdFollow.current) {
+        const tailId = lastBlockId(element);
+        // Same last block: the verdict grew in place, including at the fold where the form
+        // unmounts and the above-fold anchor check cannot fire. A new last block is the append
+        // the hold is for (UX.md §7.4).
+        if (tailId !== null && tailId === lastBlockIdRef.current) {
+          return;
+        }
         holdFollow.current = false;
       }
       if (height - element.clientHeight > BOTTOM_SLACK_PX) {
@@ -194,6 +208,7 @@ export function useFollowLatest(
       const node = nodeAtFold(element);
       foldNode.current = node;
       foldTop.current = node === null ? 0 : layoutY(node, element);
+      lastBlockIdRef.current = lastBlockId(element);
     }
   });
 
