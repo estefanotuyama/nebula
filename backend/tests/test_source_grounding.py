@@ -7,6 +7,7 @@ from uuid import UUID, uuid4
 import pytest
 from pydantic_ai.messages import (
     ModelMessage,
+    ModelMessagesTypeAdapter,
     ModelRequest,
     ModelResponse,
     SystemPromptPart,
@@ -1030,6 +1031,126 @@ async def test_a_page_the_tutor_read_by_hand_reaches_the_composer(db_session: As
     assert seen_briefs[0]["grounding_omitted_pages"] == 2, (
         "a Composer told it is limited to its pages must know how many it was not given"
     )
+
+
+async def test_a_this_turn_hand_read_reaches_the_composer_without_required_pages(
+    db_session: AsyncSession, tmp_path
+) -> None:
+    """required_pages is the only pin of a hand-read page, but compose_canvas's provide-list never
+    asks for it and the Tutor prompt never names it. A Tutor that follows the docstring still
+    compose_canvas after read_source_pages with the field empty; those pages must be in the pack.
+    Isolation stays: the Composer sees the stored page through grounding, not the raw tool return."""
+    factory = _factory(db_session)
+    storage = AssetStorage(str(tmp_path))
+    bus = InMemoryStudyEventBus()
+    study_id, source_id, run_id = await _ready_study(factory, storage, bus)
+    seen_briefs: list[dict[str, Any]] = []
+    composer_payloads: list[str] = []
+
+    def tutor_fn(messages: list[ModelMessage], _: AgentInfo) -> ModelResponse:
+        from app.runs.executor import _tool_return_count
+
+        if _tool_return_count(messages, "read_source_pages") == 0:
+            return ModelResponse(
+                parts=[
+                    ToolCallPart(
+                        tool_name="read_source_pages",
+                        tool_call_id="read",
+                        args={"request": {"source_id": str(source_id), "pages": [3]}},
+                    )
+                ]
+            )
+        if _tool_return_count(messages, "compose_canvas") == 0:
+            return ModelResponse(
+                parts=[
+                    ToolCallPart(
+                        tool_name="compose_canvas",
+                        tool_call_id="compose",
+                        args={
+                            "brief": {
+                                "schema_version": 1,
+                                "objective": "Teach the Calvin cycle from the slide that covers it.",
+                                "depth": "standard",
+                                "audience": {
+                                    "level": "beginner",
+                                    "language": "en",
+                                    "relevant_memory": [],
+                                },
+                                "constraints": [],
+                                "style_contract": [],
+                                "block_count": {"minimum": 3, "maximum": 5},
+                                "plan_item": None,
+                                "focus_blocks": [],
+                                "source_policy": "grounded",
+                            }
+                        },
+                    )
+                ]
+            )
+        return ModelResponse(parts=[TextPart("Grounded in the slide you asked about.")])
+
+    def composer_fn(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        from app.runs.executor import _current_user_prompt
+
+        composer_payloads.append(ModelMessagesTypeAdapter.dump_json(messages).decode())
+        seen_briefs.append(json.loads(_current_user_prompt(messages) or "{}"))
+        return ModelResponse(
+            parts=[
+                ToolCallPart(
+                    tool_name=info.output_tools[0].name,
+                    tool_call_id="done",
+                    args={
+                        "schema_version": 1,
+                        "claimed_status": "failed",
+                        "claimed_block_ids": [],
+                        "claimed_failures": [],
+                        "addressed_objectives": ["Nothing: the pages did not support it."],
+                    },
+                )
+            ]
+        )
+
+    services = AgentServices(
+        canvas=LifecycleCanvasPatchService(factory),
+        canvas_inspector=CanvasInspectorService(factory),
+        illustrations=LifecycleIllustrationService(factory),
+        memory=MemoryService(session_factory=factory, wake_channel=bus),
+        coverage=CoverageService(session_factory=factory, wake_channel=bus),
+        plans=PlanService(session_factory=factory, wake_channel=bus),
+        sources=SourceService(session_factory=factory, storage=storage, grounding_token_budget=1),
+    )
+    deps = AppDeps(
+        study=_snapshot(study_id, (await _owner(factory, study_id))),
+        services=services,
+        run_id=run_id,
+        cancellation=CancellationToken(asyncio.Event(), asyncio.Event()),
+        event_emitter=bus,
+        composer_model=ModelBinding(model=FunctionModel(composer_fn), settings={"thinking": "low"}),
+        planner_model=ModelBinding(model=FunctionModel(composer_fn), settings={"thinking": "xhigh"}),
+        canvas=CanvasRunState(expected_canvas_version=0),
+        tool_availability=ToolAvailability(topic_id=None, has_source=True),
+    )
+
+    await tutor_agent.run(
+        "What does the deck say about the Calvin cycle?", deps=deps, model=FunctionModel(tutor_fn)
+    )
+
+    assert seen_briefs, "the Composer never received a brief"
+    brief = seen_briefs[0]
+    assert brief.get("required_pages") in (None, [], ()), (
+        "the application spends required_pages; a leftover list is a pin the Composer never asked for"
+    )
+    grounding = brief["grounding"]
+    assert [page["source_ref"]["page_number"] for page in grounding] == [3]
+    assert "Calvin" in grounding[0]["content"], "the page's stored text, not the Tutor's transcription"
+    assert brief["grounding_omitted_pages"] == 2, (
+        "pinning the recovered page must not change which of the rest the budget still drops"
+    )
+    payload = composer_payloads[0]
+    assert "Mention the fixing enzyme." not in payload, (
+        "speaker notes ride the raw read_source_pages return; grounding content is page text only"
+    )
+    assert '"kind":"source_pages"' not in payload.replace(" ", "")
 
 
 async def test_read_pages_names_requested_numbers_that_are_missing(

@@ -140,7 +140,8 @@ async def compose_canvas(
     revise_canvas instead. Do not use it to teach a plan item onto a planning Study.
     The Composer reads the surrounding canvas itself, so do not narrate it into the brief, and the
     application attaches the source pages the policy calls for — using the current assignment's
-    mapped pages as the selector when it named any — the audience from recorded learner memory, and
+    mapped pages as the selector when it named any, and pages read_source_pages returned this turn
+    — the audience from recorded learner memory, and
     the current assignment as plan_item when the canvas is empty and there is no learner message,
     or returns a grounding_unavailable failure when the policy needs pages and none are available.
     Returns a receipts-derived report after accepted batches are visible.
@@ -864,12 +865,15 @@ async def read_source_pages(
     source id and the exact page numbers. Returns those pages, names any requested numbers that were
     not found, or a non-retryable state error.
     """
-    return await ctx.deps.services.sources.read_pages(
+    result = await ctx.deps.services.sources.read_pages(
         study_id=ctx.deps.study.study_id,
         user_id=ctx.deps.study.user_id,
         source_id=request.source_id,
         pages=request.pages,
     )
+    if isinstance(result, SourceReadResult):
+        ctx.deps.pages_read_this_turn.update((result.source_id, page.number) for page in result.pages)
+    return result
 
 
 @tutor_toolset.tool(strict=True, sequential=True)
@@ -946,10 +950,10 @@ def _first_lesson_plan_item(ctx: RunContext[AppDeps]) -> PlanItemContext | None:
 async def _ground_compose_brief(
     ctx: RunContext[AppDeps], brief: ComposeBrief
 ) -> ComposeBrief | CompositionFailure:
-    # Models propose the source policy and which hand-read pages the segment needs; the application
-    # supplies every page's text (§3 grounding, rule 2). The Tutor naming a page it read is a proposal
-    # the service resolves against Postgres, so no page content the Composer may cite is ever authored
-    # by a model -- which is also why required_pages is spent here and never reaches the Composer.
+    # Models propose the source policy; the application supplies every page's text (§3 grounding,
+    # rule 2). Pages this turn's read_source_pages already recovered are pinned the same way a
+    # Tutor-named required_page is, so a recovery the pack omitted does not depend on copying those
+    # numbers into the brief. required_pages is spent here and never reaches the Composer.
     if brief.source_policy == "general_knowledge" or not ctx.deps.tool_availability.has_source:
         return _ungrounded(brief)
     # A revision is grounded so the Composer can read the pages behind the citations it is being
@@ -968,7 +972,8 @@ async def _ground_compose_brief(
         source_ids=tuple({source_id for source_id, _ in cited_pages}) or None,
         required_pages=cited_pages
         | frozenset((ref.source_id, ref.page_number) for ref in brief.required_pages)
-        | assignment_pages,
+        | assignment_pages
+        | frozenset(ctx.deps.pages_read_this_turn),
         required_only=bool(assignment_pages),
     )
     if not pack.pages:

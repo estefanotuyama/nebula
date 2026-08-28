@@ -322,6 +322,7 @@ class AppDeps:
     composition_scope: tuple[UUID, ...] = ()
     launched_run_ids: list[UUID] = field(default_factory=list)
     launched_job_ids: list[UUID] = field(default_factory=list)
+    pages_read_this_turn: set[tuple[UUID, int]] = field(default_factory=set)
 
     async def queue_illustration(
         self,
