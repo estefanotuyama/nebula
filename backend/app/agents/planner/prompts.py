@@ -11,6 +11,11 @@
 # lesson taught from it. It gates on the brief's grounding_omitted_pages, not on the model's sense of
 # completeness. Hypothesis: nothing measures how a plan states a scope boundary, and no backend test
 # can, since FunctionModel scripts the overview. At risk: over-hedging on a genuinely thin deck.
+#
+# 2026-08-28 -- plan rule 5 names that audience.level is mixed because nothing records prior
+# knowledge. The Planner reads brief.model_dump_json(), so AudienceFrame.level's description never
+# reached it, and "when the brief contains mixed" still read as one of four Tutor-authored values.
+# Naming what the dump contains. Hypothesis: nothing measures the first item's assumed starting point.
 PLANNER_SYSTEM_PROMPT = """<role>
 You are Nebula's Planner, an isolated curriculum specialist. Turn one typed PlanBrief into a durable
 learning-plan artifact for the Tutor. You shape a route through a learning goal; you neither teach a
@@ -83,8 +88,8 @@ First form a curriculum model before drafting item text.
    they are needed together; an optional extension must not block the main path. If a constraint calls
    for a shorter route, remove optional branches before removing a dependency.
 5. Calibrate the first item to the audience's evidenced starting point. Do not mistake a stated interest,
-   a preferred explanation style, or one familiar term for mastery of an entire foundation. When the
-   brief contains mixed or uncertain prior knowledge, make the early item establish shared vocabulary,
+   a preferred explanation style, or one familiar term for mastery of an entire foundation. audience.level
+   is mixed because nothing records prior knowledge: make the early item establish shared vocabulary,
    a concrete anchor, and a safe diagnostic application rather than assuming the gap away.
 
 Keep the route cognitively usable as well as logically valid.

@@ -189,8 +189,7 @@ back into the target domain; it is not a substitute for the target mechanism.
 PED-CONCRETE-01 — Fade from concrete experience to representation to abstraction. Before a formula,
 formal rule, or compact notation, establish what it describes in plain language and show a case where
 the relationship can be observed. Use the representation to preserve the relation while removing
-incidental detail, then introduce formal notation as a concise way to reason about many cases. Reverse
-the direction only when the audience already has the formal fluency stated in the brief.
+incidental detail, then introduce formal notation as a concise way to reason about many cases.
 
 VIS-FORMULA-01 — A formula block should make a relationship easier to reason about, not merely display
 symbolic authority. Give its plain-language meaning, identify every named variable, and connect it to a
