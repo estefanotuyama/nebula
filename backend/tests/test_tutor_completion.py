@@ -32,7 +32,7 @@ from app.agents.deps import (
 from app.agents.models import ModelBinding
 from app.agents.tutor.agent import SOURCE_TOOL_NAMES, TOPIC_TOOL_NAMES, tutor_agent
 from app.agents.tutor.prompts import TUTOR_SYSTEM_PROMPT
-from app.agents.tutor.schemas import InspectCanvasArgs
+from app.agents.tutor.schemas import CanvasInspection, InspectCanvasArgs
 from app.canvas.models import CanvasBlock
 from app.canvas.schemas import CommittedBlock, PatchCommand, PatchResult
 from app.canvas.service import CanvasInspectorService
@@ -270,6 +270,107 @@ def test_collapsed_digest_sections_say_what_those_blocks_taught() -> None:
         "First section" if position == 0 else f"Block {position}"
         for position in range(first.start_position, first.end_position + 1)
     )
+
+
+async def test_inspect_canvas_returns_a_current_block_the_digest_no_longer_lists(
+    db_session: AsyncSession,
+) -> None:
+    """Collapse drops ids from the window; inspect still keys off study membership. A digest
+    gate would make thread_summary.relevant_block_ids unusable after the region they name folds.
+    revise_canvas uses this same inspect."""
+    user_id, study_id, run_id, _ = await seed_study_and_run(db_session)
+    collapsed_id = uuid4()
+    rows: list[tuple[UUID, int, str, int, str, str]] = []
+    for position in range(61):
+        block_id = collapsed_id if position == 0 else uuid4()
+        block_type = "heading" if position in {0, 25} else "text"
+        label = (
+            "First section" if position == 0 else "Second section" if position == 25 else f"Block {position}"
+        )
+        db_session.add(
+            CanvasBlock(
+                id=block_id,
+                study_id=study_id,
+                position=position,
+                type=block_type,
+                revision=1,
+                status="active",
+                semantic_label=label,
+                payload={"content": f"Payload {position}."},
+                source_refs=None,
+            )
+        )
+        rows.append((block_id, position, block_type, 1, "active", label))
+    await db_session.commit()
+    digest = _canvas_digest(tuple(rows))
+    digest_ids = {entry.id for entry in digest if entry.kind == "block"}
+    assert collapsed_id not in digest_ids
+
+    returns: list[object] = []
+
+    def tutor_function(messages: list[ModelMessage], _: AgentInfo) -> ModelResponse:
+        inspected = _tool_returns(messages, "inspect_canvas")
+        if not inspected:
+            return ModelResponse(
+                parts=[
+                    ToolCallPart(
+                        tool_name="inspect_canvas",
+                        tool_call_id="look",
+                        args={"request": {"block_ids": [str(collapsed_id)]}},
+                    )
+                ]
+            )
+        returns.extend(inspected)
+        return ModelResponse(parts=[TextPart(content="Recovered.")])
+
+    deps = AppDeps(
+        study=StudySnapshot(
+            study_id=study_id,
+            user_id=user_id,
+            topic_id=None,
+            title="Collapsed inspect",
+            language="en",
+            canvas_version=61,
+            current_date=datetime.now(UTC).date(),
+            thread_summary=None,
+            source_manifest=(),
+            user_memory=(),
+            topic_memory=(),
+            topic=None,
+            canvas_digest=digest,
+            interaction_signals=(),
+            pinned_block=None,
+        ),
+        services=AgentServices(
+            canvas=cast(Any, _StubCanvas()),
+            canvas_inspector=CanvasInspectorService(session_factory(db_session)),
+            illustrations=cast(Any, object()),
+            memory=cast(Any, _StubMemory()),
+            coverage=cast(Any, _StubCoverage()),
+            plans=cast(Any, _StubPlans()),
+            sources=cast(Any, object()),
+        ),
+        run_id=run_id,
+        cancellation=CancellationToken(asyncio.Event(), asyncio.Event()),
+        event_emitter=InMemoryStudyEventBus(),
+        composer_model=ModelBinding(model=FunctionModel(_composer_stub), settings={"thinking": "low"}),
+        planner_model=ModelBinding(model=FunctionModel(_planner_stub), settings={"thinking": "xhigh"}),
+        canvas=CanvasRunState(expected_canvas_version=61),
+        tool_availability=ToolAvailability(topic_id=None, has_source=False),
+    )
+
+    result = await tutor_agent.run(
+        "Look at the first example.",
+        deps=deps,
+        model=FunctionModel(tutor_function),
+    )
+
+    assert result.output == "Recovered."
+    assert len(returns) == 1
+    assert isinstance(returns[0], CanvasInspection)
+    inspected_block = returns[0].blocks[0]
+    assert inspected_block.id == collapsed_id
+    assert inspected_block.payload == {"content": "Payload 0."}
 
 
 async def test_projection_injects_only_contract_data_and_stays_within_budget(

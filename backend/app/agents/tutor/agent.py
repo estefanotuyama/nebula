@@ -420,7 +420,7 @@ async def inspect_canvas(
 ) -> CanvasInspection | CanvasInspectionError:
     """Read full payloads for up to ten current canvas blocks.
 
-    Pass stable block ids from the digest when payload detail is required. Returns ordered block payloads
+    Pass current study block ids when payload detail is required. Returns ordered block payloads
     or a non-retryable error naming ids that no longer belong to the study.
     """
     try:
