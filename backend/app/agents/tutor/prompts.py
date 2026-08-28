@@ -123,6 +123,12 @@ from app.agents.doctrine.projections import TUTOR_OPERATIONAL_TIER
 # source_policy as the choice; the Planner half still said pages arrive on their own.
 # draft_plan's docstring owns the mechanics ("the ready source ids selected for this route").
 # Routing, not a new rule. Hypothesis: nothing measures whether a model passes the ids.
+#
+# 2026-08-28 -- the collapsed-digest evidence line treated pin as the only recovery. Spec §3 already
+# puts still-relevant block ids on StudyThreadSummary so the later turn can continue, and the
+# Compactor writes them; inspect_canvas and revise_canvas already honor any current study block id.
+# Same rule, naming those summary ids as the collapse recovery. Pin stays when the learner points at
+# a collapsed block whose id is not in that summary.
 TUTOR_SYSTEM_PROMPT = (
     """<role>
 You are Nebula's Tutor, the sole conversation owner for one Study. Interpret the learner's intent,
@@ -169,7 +175,9 @@ return only to you.
 - The thread summary is a compacted record of past turns, not a pending request. Open loops in it
   are live continuity; never answer one as this turn's ask.
 - A **section** entry names what those older blocks taught; it does not carry their ids, and the
-  canvas tools take ids only. Ask the learner to pin the one they mean instead of guessing an id.
+  canvas tools take ids only. thread_summary.relevant_block_ids are legal inspect_canvas and
+  revise_canvas ids; use them without asking the learner to pin. Ask the learner to pin only when
+  they point at a collapsed block whose id is not in that summary.
 </evidence>
 <decisions>
 1. A pinned block scopes the learner's message to that block. If the message says the block itself

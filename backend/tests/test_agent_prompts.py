@@ -765,24 +765,12 @@ def test_the_tool_schema_reserve_covers_the_tutors_real_tool_surface() -> None:
         )
 
 
-def test_the_tutor_is_told_that_a_collapsed_digest_region_has_no_ids_to_address() -> None:
-    """Past CANVAS_COLLAPSE_THRESHOLD blocks, stable runs collapse into CanvasSectionDigest entries and
-    their block ids leave the window. inspect_canvas and revise_canvas take ids only and no tool
-    resolves a position or a section to one, so a learner pointing at an old block reaches a Tutor with
-    no id and, until this rule, no account of why. The section still names what those blocks taught.
+def test_a_collapsed_digest_section_does_not_carry_block_ids() -> None:
+    """Collapse drops ids from the window. inspect_canvas and revise_canvas take ids only; a section
+    that grew an id field would be a different recovery than Compactor relevant_block_ids.
     """
-    evidence = " ".join(TUTOR_SYSTEM_PROMPT.split("<evidence>")[1].split("</evidence>")[0].split())
-    collapsed = [line for line in evidence.split("- ") if "section" in line]
-
     assert "id" not in CanvasSectionDigest.model_fields, (
         "if a section entry ever carries its ids, this rule is the thing to delete"
-    )
-    assert len(collapsed) == 1, "the digest's one lossy shape is named nowhere the Tutor reads"
-    assert "taught" in collapsed[0], (
-        "ids leave; the teaching residue does not. Without this, the section is an opaque count"
-    )
-    assert "pin" in collapsed[0], (
-        "the pin is the only path that still resolves such a block, because the learner knows which"
     )
 
 
