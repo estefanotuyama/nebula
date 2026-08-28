@@ -44,6 +44,21 @@ test("the primitive does not opt out of the base focus ring", () => {
   expect(screen.getByRole("button").className).not.toMatch(/outline-none/);
 });
 
+test("a filled primary's focus indicator is distinguishable from its fill", () => {
+  // --color-ring is --fg; the primary is bg-fg. A 1px flush halo in the ring token is the fill
+  // itself, which is what happened when Tab left the composer textarea for Send.
+  const css = readFileSync(join(SRC, "styles/globals.css"), "utf8");
+  const primitive = readFileSync(join(SRC, "components/ui/button.tsx"), "utf8");
+
+  expect(primitive).toMatch(/primary:\s*"bg-fg\b/);
+
+  const override = /button\.bg-fg:focus-visible\s*\{([^}]*)\}/.exec(css)?.[1] ?? "";
+  const token = /outline-color:\s*var\((--[a-z0-9-]+)\)/.exec(override)?.[1];
+
+  expect(token).toBeTruthy();
+  expect(["--color-ring", "--fg", "--nebula-accent", "--ring"]).not.toContain(token);
+});
+
 test.each([
   ["Continue: Application", continueButton],
   ["Accept plan", acceptButton],
