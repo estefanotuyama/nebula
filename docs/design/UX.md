@@ -13,6 +13,8 @@ Two references, used for different things:
 
 The test for every element: *would Linear ship this?* If it has a border it doesn't need, a color that isn't carrying meaning, or a text label where an icon is conventional, the answer is no.
 
+Hallmark (`.cursor/skills/hallmark/`) is a taste lens for visual-UI work; spec authority remains this document and `EXPERIENCE.md`.
+
 ## 1. Design language
 
 ### 1.1 Color: monochrome chrome, color only in content
