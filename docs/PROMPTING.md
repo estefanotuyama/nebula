@@ -69,7 +69,7 @@ Formatting conventions inside sections (uniform across all roles):
 - Each role's prompt is **one static string literal, first in context**, in `agents/<role>/prompts.py`. Doctrine-derived sections are compiled constants imported at build time — inspectable, diffable, testable. Never assembled per-request from fragments.
 - Dynamic context (the §3 injection contract: memory, canvas digest, plan, assignment, source manifest, today's date) is appended **after** the static prompt, data only. This is load-bearing for §6.2's cost model: the Tutor's ~80% cache-hit assumption dies if the static prefix isn't byte-stable across turns.
 - Token budgets are spec'd (§3 cast table: Tutor ~1.5–2k; sub-agents lean). A prompt PR that blows its budget needs a reason.
-- **Prompt tests** (prompts are build artifacts, CLAUDE.md): a snapshot test per role (any wording change is a visible diff in review) plus assertions that the static literal contains no runtime placeholders, stays within budget, and includes required sections.
+- **Prompt tests** (prompts are build artifacts, CLAUDE.md): assertions that the static literal contains no runtime placeholders and includes required sections in order. Do not snapshot wording or floor/cap token counts.
 
 ## 5. Rules for rules
 
