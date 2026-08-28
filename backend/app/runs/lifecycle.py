@@ -57,7 +57,7 @@ from app.sources.models import Source
 from app.sources.service import SourceService, prepare_source
 from app.sources.storage import AssetStorage
 from app.studies.models import Study, StudyMessage
-from app.studies.projection import build_study_projection
+from app.studies.projection import bound_stale_tool_results, build_study_projection
 
 TerminalMode = Literal["completed", "failed", "cancelled", "interrupted"]
 
@@ -495,7 +495,7 @@ class RunLifecycle:
                 run.status = "completed"
                 if execution_result is None:
                     raise RuntimeError("A completed run requires its model messages and usage")
-                run.model_messages = execution_result.model_messages
+                run.model_messages = bound_stale_tool_results(execution_result.model_messages)
                 run.usage = execution_result.usage
                 events.append(
                     RunEvent(

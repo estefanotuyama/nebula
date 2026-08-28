@@ -1,4 +1,5 @@
 import asyncio
+import json
 from datetime import UTC, datetime, timedelta
 from typing import Any, cast
 from uuid import UUID, uuid4
@@ -7,11 +8,13 @@ import pytest
 from pydantic import ValidationError
 from pydantic_ai.messages import (
     ModelMessage,
+    ModelMessagesTypeAdapter,
     ModelRequest,
     ModelResponse,
     TextPart,
     ToolCallPart,
     ToolReturnPart,
+    UserPromptPart,
 )
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 from sqlalchemy import select
@@ -44,14 +47,24 @@ from app.memory.service import (
 )
 from app.plans.schemas import AdoptionReceipt, LessonLaunch
 from app.runs.commands import RunCommands
-from app.runs.executor import FakeRunExecutor, _tool_return_count
+from app.runs.executor import (
+    FakeRunExecutor,
+    RunExecutionContext,
+    RunExecutionResult,
+    RunPhaseSink,
+    TextSink,
+    ToolActivitySink,
+    _tool_return_count,
+)
 from app.runs.lifecycle import RunLifecycle
 from app.runs.live_chat import LiveChatHub
 from app.runs.models import Run, RunEvent
 from app.runs.tasks import RunControl
-from app.studies.models import UNDETERMINED_LANGUAGE, Study
+from app.studies.models import UNDETERMINED_LANGUAGE, Study, StudyMessage
 from app.studies.projection import (
     PROJECTION_TOKEN_BUDGET,
+    RECENT_TURN_TOKEN_BUDGET,
+    STALE_TOOL_RESULT_CHAR_LIMIT,
     _canvas_digest,
     build_study_projection,
     canvas_digest_statement,
@@ -503,6 +516,122 @@ async def test_projection_caps_global_and_topic_memory(db_session: AsyncSession)
     assert len(projection.snapshot.topic_memory) == 12
 
 
+async def test_stale_inspect_and_source_reads_do_not_eat_the_recent_turn_tail(
+    db_session: AsyncSession,
+) -> None:
+    """Historical inspect_canvas / read_source_pages used to splice and persist verbatim.
+
+    The newest completed run is always kept, so one unbounded dump occupied the entire 6k
+    recent-turn budget and dropped every earlier learner turn. Spec §3 forbids stale raw
+    tool results in the window; §4.2 size-bounds them in storage.
+    """
+    user = User()
+    db_session.add(user)
+    await db_session.flush()
+    study = Study(
+        user_id=user.id,
+        title="Stale tool results",
+        language="en",
+        canvas_version=0,
+        last_activity_at=datetime.now(UTC),
+    )
+    db_session.add(study)
+    await db_session.flush()
+    earlier = _completed_chat_turn("EARLIER_LEARNER_TURN")
+    inspect_marker = "STALE_INSPECT_PAYLOAD"
+    source_marker = "STALE_SOURCE_PAGE"
+    huge = _completed_stale_tool_turn(
+        user_text="show me that block and page",
+        inspect_text=inspect_marker * 3_000,
+        source_text=source_marker * 3_000,
+    )
+    huge_chars = json.dumps(huge, separators=(",", ":"))
+    assert (len(huge_chars) + 3) // 4 > RECENT_TURN_TOKEN_BUDGET
+    assert len(inspect_marker * 3_000) > STALE_TOOL_RESULT_CHAR_LIMIT
+    assert len(source_marker * 3_000) > STALE_TOOL_RESULT_CHAR_LIMIT
+
+    earlier_run = Run(
+        study_id=study.id,
+        run_seq=1,
+        trigger="message",
+        status="completed",
+        model_messages=earlier,
+        schema_version=1,
+        completed_at=datetime.now(UTC),
+    )
+    huge_run = Run(
+        study_id=study.id,
+        run_seq=2,
+        trigger="message",
+        status="completed",
+        model_messages=huge,
+        schema_version=1,
+        completed_at=datetime.now(UTC),
+    )
+    current = Run(
+        study_id=study.id,
+        run_seq=3,
+        trigger="message",
+        status="running",
+        model_messages=[],
+        schema_version=1,
+        started_at=datetime.now(UTC),
+    )
+    db_session.add_all([earlier_run, huge_run, current])
+    await db_session.flush()
+    db_session.add_all(
+        [
+            StudyMessage(
+                study_id=study.id,
+                seq=1,
+                run_id=earlier_run.id,
+                role="user",
+                content="EARLIER_LEARNER_TURN",
+            ),
+            StudyMessage(
+                study_id=study.id,
+                seq=2,
+                run_id=huge_run.id,
+                role="user",
+                content="show me that block and page",
+            ),
+        ]
+    )
+    await db_session.commit()
+
+    factory = session_factory(db_session)
+    lifecycle = RunLifecycle(
+        session_factory=factory,
+        wake_channel=InMemoryStudyEventBus(),
+        live_chat=LiveChatHub(),
+    )
+    created = await lifecycle.create_study(user_id=user.id, message="persist bound")
+    await lifecycle.execute_run(
+        created.run_id,
+        RunControl(),
+        _FixedMessagesExecutor(huge),
+    )
+    projection = await build_study_projection(
+        db_session,
+        run_id=current.id,
+        system_prompt=TUTOR_SYSTEM_PROMPT,
+    )
+
+    assert projection is not None
+    history = ModelMessagesTypeAdapter.dump_json(list(projection.message_history)).decode()
+    assert "EARLIER_LEARNER_TURN" in history
+    assert inspect_marker not in history
+    assert source_marker not in history
+    assert history.count('"tool_name":"inspect_canvas"') % 2 == 0
+    assert history.count('"tool_name":"read_source_pages"') % 2 == 0
+    async with factory() as session:
+        stored = await session.get(Run, created.run_id)
+    assert stored is not None
+    stored_json = json.dumps(stored.model_messages)
+    assert inspect_marker not in stored_json
+    assert source_marker not in stored_json
+
+
 async def test_filtered_toolset_hides_topic_tools_and_rechecks_after_state_change() -> None:
     study_id = uuid4()
     user_id = uuid4()
@@ -857,6 +986,124 @@ def _tool_returns(messages: list[ModelMessage], tool_name: str) -> list[object]:
         for part in message.parts
         if isinstance(part, ToolReturnPart) and part.tool_name == tool_name
     ]
+
+
+class _FixedMessagesExecutor:
+    def __init__(self, model_messages: list[dict[str, object]]) -> None:
+        self._model_messages = model_messages
+
+    async def execute(
+        self,
+        context: RunExecutionContext,
+        *,
+        services: AgentServices,
+        event_emitter: StudyWakeChannel,
+        cancellation: CancellationToken,
+        text_sink: TextSink,
+        tool_activity_sink: ToolActivitySink,
+        phase_sink: RunPhaseSink,
+    ) -> RunExecutionResult:
+        del context, services, event_emitter, cancellation, tool_activity_sink, phase_sink
+        await text_sink("done")
+        return RunExecutionResult(
+            assistant_text="done",
+            model_messages=self._model_messages,
+            usage={},
+        )
+
+
+def _completed_chat_turn(marker: str) -> list[dict[str, object]]:
+    return json.loads(
+        ModelMessagesTypeAdapter.dump_json(
+            [
+                ModelRequest(parts=[UserPromptPart(content=marker)]),
+                ModelResponse(parts=[TextPart(content=f"{marker} answer")]),
+            ]
+        ).decode()
+    )
+
+
+def _completed_stale_tool_turn(
+    *,
+    user_text: str,
+    inspect_text: str,
+    source_text: str,
+) -> list[dict[str, object]]:
+    inspect_id = str(uuid4())
+    source_id = str(uuid4())
+    return json.loads(
+        ModelMessagesTypeAdapter.dump_json(
+            [
+                ModelRequest(parts=[UserPromptPart(content=user_text)]),
+                ModelResponse(
+                    parts=[
+                        ToolCallPart(
+                            tool_name="inspect_canvas",
+                            tool_call_id="look",
+                            args={"request": {"block_ids": [inspect_id]}},
+                        )
+                    ]
+                ),
+                ModelRequest(
+                    parts=[
+                        ToolReturnPart(
+                            tool_name="inspect_canvas",
+                            tool_call_id="look",
+                            content={
+                                "kind": "canvas_inspection",
+                                "blocks": [
+                                    {
+                                        "id": inspect_id,
+                                        "position": 0,
+                                        "type": "text",
+                                        "revision": 1,
+                                        "status": "active",
+                                        "semantic_label": "Huge block",
+                                        "payload": {"content": inspect_text},
+                                        "source_refs": [],
+                                    }
+                                ],
+                            },
+                        )
+                    ]
+                ),
+                ModelResponse(
+                    parts=[
+                        ToolCallPart(
+                            tool_name="read_source_pages",
+                            tool_call_id="read",
+                            args={"request": {"source_id": source_id, "pages": [1]}},
+                        )
+                    ]
+                ),
+                ModelRequest(
+                    parts=[
+                        ToolReturnPart(
+                            tool_name="read_source_pages",
+                            tool_call_id="read",
+                            content={
+                                "kind": "source_pages",
+                                "source_id": source_id,
+                                "filename": "deck.pptx",
+                                "page_count": 1,
+                                "pages": [
+                                    {
+                                        "number": 1,
+                                        "title": None,
+                                        "text": source_text,
+                                        "notes": None,
+                                        "token_count": (len(source_text) + 3) // 4,
+                                    }
+                                ],
+                                "missing_pages": [],
+                            },
+                        )
+                    ]
+                ),
+                ModelResponse(parts=[TextPart(content="Here is what that page said.")]),
+            ]
+        ).decode()
+    )
 
 
 class _RejectingPlans:

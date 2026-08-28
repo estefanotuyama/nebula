@@ -1,11 +1,11 @@
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from typing import Literal, cast
 from uuid import UUID
 
 from pydantic_ai import ModelMessage, ModelRequest, SystemPromptPart
-from pydantic_ai.messages import ModelMessagesTypeAdapter, UserPromptPart
+from pydantic_ai.messages import ModelMessagesTypeAdapter, ToolReturnPart, UserPromptPart
 from sqlalchemy import and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -48,6 +48,13 @@ CANVAS_COLLAPSE_THRESHOLD = 60
 LATEST_CANVAS_BLOCK_COUNT = 12
 RECENT_RUN_LIMIT = 24
 RECENT_TURN_TOKEN_BUDGET = 6_000
+# inspect_canvas and read_source_pages are count-capped at the tool, not size-capped. A completed
+# turn that splices them verbatim can exceed RECENT_TURN_TOKEN_BUDGET alone; the newest run is
+# always kept, so that dump evicts every earlier learner turn. Spec §3: never stale raw tool
+# results in the window. Spec §4.2: persisted tool results are size-bounded.
+STALE_TOOL_RESULT_CHAR_LIMIT = 1_000
+_STALE_TOOL_RETURN_NAMES = frozenset({"inspect_canvas", "read_source_pages"})
+_TRUNCATED_STALE_TOOL_RESULT: dict[str, object] = {"truncated": True}
 # Measured against the real surface, not assumed: tests/test_agent_prompts.py probes tutor_agent with
 # a FunctionModel and estimates every tool's name, description and schema. All fourteen come to ~5 273
 # once revise_canvas carries source_policy, and the smallest reachable set -- no Topic, no Source --
@@ -482,12 +489,56 @@ def _turn_from_run(
     if schema_version != 1:
         raise RuntimeError(f"Unsupported run model_messages schema version: {schema_version}")
     if status == "completed":
-        return cast(list[dict[str, object]], payload)
+        return bound_stale_tool_results(cast(list[dict[str, object]], payload))
     # Dead runs keep the learner's StudyMessage but not a framework log. Splicing only
     # completed model_messages would drop that turn from every later projection.
     if user_content is None:
         return None
     return _user_prompt_turn(user_content)
+
+
+def bound_stale_tool_results(payload: list[dict[str, object]]) -> list[dict[str, object]]:
+    messages = ModelMessagesTypeAdapter.validate_python(payload)
+    changed = False
+    bounded: list[ModelMessage] = []
+    for message in messages:
+        next_message = _bound_stale_tool_message(message)
+        changed = changed or next_message is not message
+        bounded.append(next_message)
+    if not changed:
+        return payload
+    return cast(
+        list[dict[str, object]],
+        json.loads(ModelMessagesTypeAdapter.dump_json(bounded).decode()),
+    )
+
+
+def _bound_stale_tool_message(message: ModelMessage) -> ModelMessage:
+    if not isinstance(message, ModelRequest):
+        return message
+    parts = []
+    changed = False
+    for part in message.parts:
+        next_part = _bound_stale_tool_return(part) if isinstance(part, ToolReturnPart) else part
+        changed = changed or next_part is not part
+        parts.append(next_part)
+    if not changed:
+        return message
+    return replace(message, parts=parts)
+
+
+def _bound_stale_tool_return(part: ToolReturnPart) -> ToolReturnPart:
+    if part.tool_name not in _STALE_TOOL_RETURN_NAMES:
+        return part
+    if _tool_content_chars(part.content) <= STALE_TOOL_RESULT_CHAR_LIMIT:
+        return part
+    return replace(part, content=dict(_TRUNCATED_STALE_TOOL_RESULT))
+
+
+def _tool_content_chars(content: object) -> int:
+    if isinstance(content, str):
+        return len(content)
+    return len(json.dumps(content, default=str, separators=(",", ":")))
 
 
 def _user_prompt_turn(content: str) -> list[dict[str, object]]:
