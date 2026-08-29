@@ -10,6 +10,7 @@ import {
 } from "@xyflow/react";
 
 import type { CanvasBlock } from "../types";
+import { VISUAL_BREAKOUT_WIDE } from "./containers";
 import { optionalString, records } from "./payload";
 import {
   FRAME_PADDING_EACH_SIDE,
@@ -59,72 +60,118 @@ export function FlowBlock({ block }: FlowBlockProps) {
   );
 
   return (
-    <section ref={frame}>
+    <section>
       <BlockTitle className="mb-3">{title}</BlockTitle>
-      {plan === null || plan.kind === "summary" ? (
-        <FlowSummary nodes={nodes} />
-      ) : (
-        // The rule's one exception (blocks/containers.ts): this frame is filled from bg-elev, at the
-        // canvas's own step, so there is no elevation to read and the hairline is its only boundary.
-        <div
-          className="max-w-full overflow-hidden rounded-lg border border-edge bg-bg-elev"
-          style={{ height: `${plan.frameHeight}px`, width: `${plan.frameWidth}px` }}
-        >
-          <ReactFlowProvider>
-            <ReactFlow
-              edges={plan.edges}
-              // xyflow puts every node and edge in the tab order by default, so a six-node diagram
-              // adds eleven focus stops reading "Edge from request to tutor". Nothing here is
-              // actionable -- not draggable, not connectable -- so the stops are pure noise. The
-              // nodes stay in the DOM and readable; they just stop being keyboard destinations.
-              edgesFocusable={false}
-              fitView
-              // The floor is the point: below it the drawing is present but unreadable, and
-              // planFlow has already chosen the summary rather than let that happen.
-              fitViewOptions={{
-                maxZoom: 1,
-                minZoom: LEGIBLE_SCALE,
-                padding: `${FRAME_PADDING_EACH_SIDE}px`,
-              }}
-              nodes={plan.nodes}
-              nodeTypes={nodeTypes}
-              nodesConnectable={false}
-              nodesDraggable={false}
-              nodesFocusable={false}
-              // A diagram is a picture the lesson scrolls past, not a viewport the learner drives.
-              // Measured at 1440x900: eight wheel notches over an 841x638 frame in a 928px pane took
-              // the flow 0.977 -> 0.500 and left the canvas at scrollTop 1700, because xyflow calls
-              // preventDefault on every wheel it handles. preventScrolling hands the wheel back to
-              // the page; the zoom flags stop the gesture meaning anything here. Nothing needs
-              // zooming: planFlow picks the scale and degrades to a summary when it cannot.
-              panOnDrag={false}
-              preventScrolling={false}
-              proOptions={{ hideAttribution: true }}
-              zoomOnDoubleClick={false}
-              zoomOnPinch={false}
-              zoomOnScroll={false}
-            >
-              <Background color="var(--edge-faint)" />
-            </ReactFlow>
-          </ReactFlowProvider>
-        </div>
-      )}
+      <div className={VISUAL_BREAKOUT_WIDE} ref={frame}>
+        {plan === null || plan.kind === "summary" ? (
+          <div className="mx-auto w-full max-w-lg">
+            <FlowSummary edges={edges} nodes={nodes} />
+          </div>
+        ) : (
+          // The rule's one exception (blocks/containers.ts): this frame is filled from bg-elev, at the
+          // canvas's own step, so there is no elevation to read and the hairline is its only boundary.
+          <div
+            className="mx-auto max-w-full overflow-hidden rounded-lg border border-edge bg-bg-elev"
+            style={{ height: `${plan.frameHeight}px`, width: `${plan.frameWidth}px` }}
+          >
+            <ReactFlowProvider>
+              <ReactFlow
+                edges={plan.edges}
+                // xyflow puts every node and edge in the tab order by default, so a six-node diagram
+                // adds eleven focus stops reading "Edge from request to tutor". Nothing here is
+                // actionable -- not draggable, not connectable -- so the stops are pure noise. The
+                // nodes stay in the DOM and readable; they just stop being keyboard destinations.
+                edgesFocusable={false}
+                fitView
+                // The floor is the point: below it the drawing is present but unreadable, and
+                // planFlow has already chosen the summary rather than let that happen.
+                fitViewOptions={{
+                  maxZoom: 1,
+                  minZoom: LEGIBLE_SCALE,
+                  padding: `${FRAME_PADDING_EACH_SIDE}px`,
+                }}
+                nodes={plan.nodes}
+                nodeTypes={nodeTypes}
+                nodesConnectable={false}
+                nodesDraggable={false}
+                nodesFocusable={false}
+                // A diagram is a picture the lesson scrolls past, not a viewport the learner drives.
+                // Measured at 1440x900: eight wheel notches over an 841x638 frame in a 928px pane took
+                // the flow 0.977 -> 0.500 and left the canvas at scrollTop 1700, because xyflow calls
+                // preventDefault on every wheel it handles. preventScrolling hands the wheel back to
+                // the page; the zoom flags stop the gesture meaning anything here. Nothing needs
+                // zooming: planFlow picks the scale and degrades to a summary when it cannot.
+                panOnDrag={false}
+                preventScrolling={false}
+                proOptions={{ hideAttribution: true }}
+                zoomOnDoubleClick={false}
+                zoomOnPinch={false}
+                zoomOnScroll={false}
+              >
+                <Background color="var(--edge-faint)" />
+              </ReactFlow>
+            </ReactFlowProvider>
+          </div>
+        )}
+      </div>
     </section>
   );
 }
 
-function FlowSummary({ nodes }: { nodes: Record<string, unknown>[] }) {
+function FlowSummary({
+  edges,
+  nodes,
+}: {
+  edges: Record<string, unknown>[];
+  nodes: Record<string, unknown>[];
+}) {
+  const labels = new Map<string, string>();
+  for (const node of nodes) {
+    const id = optionalString(node, "id");
+    if (id !== undefined) {
+      labels.set(id, optionalString(node, "label") ?? id);
+    }
+  }
+  const relations = edges.flatMap((edge) => {
+    const sourceId = optionalString(edge, "source");
+    const targetId = optionalString(edge, "target");
+    if (sourceId === undefined || targetId === undefined) {
+      return [];
+    }
+    return [
+      {
+        label: optionalString(edge, "label"),
+        source: labels.get(sourceId) ?? sourceId,
+        target: labels.get(targetId) ?? targetId,
+      },
+    ];
+  });
+
   return (
-    <ol className="grid gap-2 rounded-lg bg-surface p-4">
-      {nodes.map((node, index) => (
-        <li
-          className="rounded-md bg-surface-2 px-3 py-2 text-sm text-fg-secondary"
-          key={index}
-        >
-          {optionalString(node, "label")}
-        </li>
-      ))}
-    </ol>
+    <ul
+      aria-label="Flow relationships"
+      className="space-y-2 rounded-lg bg-surface px-4 py-3 text-sm text-fg-secondary"
+    >
+      {relations.length === 0
+        ? nodes.map((node, index) => (
+            <li className="leading-relaxed" key={index}>
+              {optionalString(node, "label") ?? optionalString(node, "id")}
+            </li>
+          ))
+        : relations.map((relation, index) => (
+            <li
+              aria-label={`${relation.source} leads to ${relation.target}${relation.label === undefined ? "" : `: ${relation.label}`}`}
+              className="leading-relaxed"
+              key={index}
+            >
+              <span>{relation.source}</span> <span aria-hidden="true">→</span>{" "}
+              <span>{relation.target}</span>
+              {relation.label === undefined ? null : (
+                <span className="text-fg-muted"> — {relation.label}</span>
+              )}
+            </li>
+          ))}
+    </ul>
   );
 }
 

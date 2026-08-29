@@ -77,6 +77,7 @@ function canvas(blocks: CanvasBlock[]) {
       onAcceptPlan={noop}
       onPinBlock={() => undefined}
       onSubmitInteraction={noop}
+      pinnedBlockId={null}
       showProvenance={false}
       sources={[]}
     />
@@ -136,26 +137,27 @@ test("the block action is present when animations are disabled", () => {
   expect(screen.getByRole("button", { name: "Ask about this" })).toBeInTheDocument();
 });
 
-// A 923px canvas pane put body prose at 100 characters per line and card text at 112, roughly half
-// again the 45-75 band. The cap is on the prose shell, not on the pane, because a table, a diagram,
-// a chart or a code listing is not read line by line and loses legibility when it is squeezed.
-test("prose carries a bounded measure and a table keeps the pane", () => {
+test("every block shares one stable document spine while visual bodies can break out", () => {
   render(canvas([textBlock(), tableBlock()]));
 
   expect(blockShell("A streamed explanation.")).toHaveClass("mx-auto", "w-full", "max-w-lg");
-  expect(blockShell("Mutex")).not.toHaveClass("max-w-lg");
+  expect(blockShell("Mutex")).toHaveClass("mx-auto", "w-full", "max-w-lg");
+  expect(screen.getByRole("table").parentElement).toHaveClass(
+    "canvas-visual-breakout",
+    "canvas-visual-breakout-intrinsic",
+  );
+  expect(screen.getByRole("region", { name: "Lesson canvas" })).toHaveClass("lesson-canvas");
 });
 
-// Pictures were on the prose track because they are not in FULL_BLEED_TYPES, then stretched with
-// w-full, so a real image was squeezed to 32rem and upscaled inside it. Width follows the drawing,
-// capped by the pane; the measure is a rule about reading a line of text.
-test("a picture is not squeezed into the prose measure", () => {
+test("a picture keeps the spine while its body follows the intrinsic drawing width", () => {
   render(canvas([textBlock(), imageBlock()]));
 
   expect(blockShell("A streamed explanation.")).toHaveClass("max-w-lg");
-  expect(blockShell("The data flows left to right.")).not.toHaveClass("max-w-lg");
-  expect(screen.getByRole("img", { name: "A pipeline diagram" })).toHaveClass("max-w-full");
-  expect(screen.getByRole("img", { name: "A pipeline diagram" })).not.toHaveClass("w-full");
+  expect(blockShell("The data flows left to right.")).toHaveClass("max-w-lg");
+  const image = screen.getByRole("img", { name: "A pipeline diagram" });
+  expect(image.parentElement).toHaveClass("canvas-visual-breakout-intrinsic");
+  expect(image).toHaveClass("max-w-full");
+  expect(image).not.toHaveClass("w-full");
 });
 
 // All 45 gaps in the catalog study measured exactly 24px, so one value was the paragraph gap, the

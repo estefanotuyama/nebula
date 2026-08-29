@@ -1,6 +1,7 @@
 import { PhraseMarkdown } from "@/components/Markdown";
 
 import type { CanvasBlock } from "../types";
+import { VISUAL_BREAKOUT_WIDE } from "./containers";
 import { optionalString, records } from "./payload";
 import { BLOCK_SUBTITLE, BlockTitle } from "./typography";
 
@@ -18,7 +19,9 @@ export function TimelineBlock({ block }: TimelineBlockProps) {
       <BlockTitle className="mb-4">{title}</BlockTitle>
       <ol
         className={
-          horizontal ? "grid gap-3 md:grid-cols-2 lg:grid-cols-3" : "space-y-3"
+          horizontal
+            ? `${steps.length > 1 ? VISUAL_BREAKOUT_WIDE : ""} grid grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))] gap-3`
+            : "space-y-3"
         }
       >
         {steps.map((step, index) => (

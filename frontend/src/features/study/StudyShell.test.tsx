@@ -244,6 +244,20 @@ test("renders the split layout with the chat rail left of the canvas", () => {
   expect(rail.compareDocumentPosition(canvas) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
 
+test("the resize separator has a quiet discoverable grab mark", () => {
+  render(shell(streamState([textBlock()])));
+
+  const divider = screen.getByRole("separator", { name: "Resize chat rail" });
+  const mark = screen.getByTestId("rail-resize-grab-mark");
+  expect(divider).toContainElement(mark);
+  expect(mark).toHaveClass(
+    "opacity-0",
+    "group-hover:opacity-100",
+    "group-focus-visible:opacity-100",
+  );
+  expect(mark).not.toHaveClass("transition-opacity");
+});
+
 test("dragging the divider toward the canvas widens the chat rail", async () => {
   try {
     render(shell(streamState([textBlock()])));

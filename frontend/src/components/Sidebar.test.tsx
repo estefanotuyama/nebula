@@ -216,16 +216,19 @@ function manyStudies(count: number) {
   }));
 }
 
-// Titles are model-assigned, so the list fills with near-duplicates and greetings. A hard slice at
-// twelve made every study past the twelfth unreachable: there is no other list of studies anywhere.
-test("Recents lists every study the library returns, not the first twelve", async () => {
+test("Recents rests at twelve studies while search reaches the full library", async () => {
   server.use(
     http.get("/library", () => HttpResponse.json({ topics: [], studies: manyStudies(15) })),
   );
   renderShell();
 
   expect(await screen.findByText("Study number 1")).toBeInTheDocument();
-  expect(screen.getByText("Study number 13")).toBeInTheDocument();
+  expect(screen.getByText("Study number 12")).toBeInTheDocument();
+  expect(screen.queryByText("Study number 13")).not.toBeInTheDocument();
+
+  fireEvent.change(screen.getByRole("textbox", { name: "Search the library" }), {
+    target: { value: "Study number 15" },
+  });
   expect(screen.getByText("Study number 15")).toBeInTheDocument();
 });
 
@@ -311,7 +314,7 @@ test("a Recents title sits on its own line, with the stamp below it", async () =
   expect(within(row!).getByRole("button", { name: "Delete study Untitled study" })).toBeInTheDocument();
 });
 
-test("library row actions are visible at rest, not only on group hover", async () => {
+test("library row actions use progressive disclosure without losing keyboard reach", async () => {
   server.use(http.get("/library", () => HttpResponse.json(library)));
   renderShell();
 
@@ -320,11 +323,11 @@ test("library row actions are visible at rest, not only on group hover", async (
   const trash = screen.getByRole("button", { name: "Delete study Sorting basics" });
   const topicTrash = screen.getByRole("button", { name: "Delete topic Algorithms" });
   for (const action of [rename, trash, topicTrash]) {
-    expect(action).not.toHaveClass("opacity-0");
-    expect(action).not.toHaveClass("group-hover:opacity-100");
+    expect(action).toHaveClass("contextual-row-action");
+    expect(action).not.toHaveClass("transition-opacity");
+    expect(action.closest("li")).toHaveClass("contextual-row");
     action.focus();
     expect(action).toHaveFocus();
-    expect(action).not.toHaveClass("opacity-0");
   }
 });
 
@@ -452,7 +455,8 @@ test("the library leads with topics, and search matches more than a model-assign
   expect(topics.compareDocumentPosition(recents) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
     Node.DOCUMENT_POSITION_FOLLOWING,
   );
-  expect(screen.getByText("Study number 15")).toBeInTheDocument();
+  expect(screen.getByText("Study number 12")).toBeInTheDocument();
+  expect(screen.queryByText("Study number 15")).not.toBeInTheDocument();
 
   fireEvent.change(screen.getByRole("textbox", { name: "Search the library" }), {
     target: { value: "photosynthesis" },
@@ -490,9 +494,9 @@ function sequentialStops(): HTMLElement[] {
   );
 }
 
-// Skip-to-content is the first stop and only shortens *forward* travel. Home autofocuses the
-// composer, so the hole was reverse: Shift+Tab from the prompt landed on Delete of the last
-// Recents row, and every row was three sequential stops (open, rename, delete).
+// Skip-to-content is the first stop and only shortens *forward* travel. From the composer, the
+// reverse path used to land on Delete of the last Recents row, and every row was three sequential
+// stops (open, rename, delete).
 test("Shift+Tab from the home composer does not land on a Delete control", async () => {
   server.use(http.get("/library", () => HttpResponse.json(library)));
   window.localStorage.removeItem("nebula.sidebar.collapsed");
@@ -505,7 +509,7 @@ test("Shift+Tab from the home composer does not land on a Delete control", async
     </QueryClientProvider>,
   );
 
-  await screen.findByText("Sorting basics");
+  await screen.findAllByText("Sorting basics");
   const composer = screen.getByRole("textbox", { name: "Ask a question or name a topic" });
   composer.focus();
   expect(composer).toHaveFocus();
@@ -521,6 +525,54 @@ test("Shift+Tab from the home composer does not land on a Delete control", async
   expect(stops).not.toContain(rename);
   expect(stops).not.toContain(trash);
   expect(stops).not.toContain(topicTrash);
+});
+
+test("Home stays passive on load and New study explicitly focuses its composer", async () => {
+  server.use(http.get("/library", () => HttpResponse.json(library)));
+  window.localStorage.removeItem("nebula.sidebar.collapsed");
+  const client = new QueryClient();
+  render(
+    <QueryClientProvider client={client}>
+      <AppShell route={{ name: "home" }}>
+        <HomePage />
+      </AppShell>
+    </QueryClientProvider>,
+  );
+
+  await screen.findAllByText("Sorting basics");
+  const composer = screen.getByRole("textbox", { name: "Ask a question or name a topic" });
+  expect(composer).not.toHaveFocus();
+  expect(composer).not.toHaveAttribute("autofocus");
+
+  fireEvent.click(screen.getByRole("button", { name: "New study" }));
+  await waitFor(() => expect(composer).toHaveFocus());
+});
+
+test("returning Home offers one quiet continuation anchor for the most recent study", async () => {
+  server.use(
+    http.get("/library", () =>
+      HttpResponse.json({
+        topics: [],
+        studies: [
+          { id: "older", title: "Older study", language: "en", last_activity_at: "2026-07-18T12:00:00Z" },
+          { id: "recent", title: "Most recent study", language: "en", last_activity_at: "2026-07-19T12:00:00Z" },
+        ],
+      }),
+    ),
+  );
+  window.localStorage.removeItem("nebula.sidebar.collapsed");
+  const client = new QueryClient();
+  render(
+    <QueryClientProvider client={client}>
+      <AppShell route={{ name: "home" }}>
+        <HomePage />
+      </AppShell>
+    </QueryClientProvider>,
+  );
+
+  const home = await screen.findByRole("main", { name: "Nebula" });
+  expect(await within(home).findByRole("button", { name: "Continue: Most recent study" })).toBeInTheDocument();
+  expect(within(home).queryByRole("button", { name: "Continue: Older study" })).not.toBeInTheDocument();
 });
 
 test("library row actions stay off the tab highway and are reached with arrows", async () => {

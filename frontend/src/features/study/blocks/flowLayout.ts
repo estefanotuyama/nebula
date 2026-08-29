@@ -40,6 +40,9 @@ export const LEGIBLE_SCALE = 0.8;
 export const NODE_RENDER_WIDTH = NODE_WIDTH;
 
 const MAX_FRAME_HEIGHT = 640;
+const TALL_FRAME_THRESHOLD = MAX_FRAME_HEIGHT * 0.75;
+const MIN_TALL_ASPECT_RATIO = 0.5;
+const MIN_TALL_OCCUPIED_AREA = 0.3;
 
 /**
  * Decide how a flow renders, or that it cannot: direction, frame size, and fitted scale.
@@ -74,17 +77,28 @@ export function planFlow(
     return { kind: "summary" };
   }
 
+  const frameHeight = Math.min(
+    Math.round(best.layout.height * best.scale) + FRAME_PADDING,
+    MAX_FRAME_HEIGHT,
+  );
+  const frameWidth = Math.min(
+    Math.round(best.layout.width * best.scale) + FRAME_PADDING,
+    paneWidth,
+  );
+  const aspectRatio = frameWidth / frameHeight;
+  const occupiedArea = (frameWidth * frameHeight) / (paneWidth * MAX_FRAME_HEIGHT);
+  if (
+    frameHeight >= TALL_FRAME_THRESHOLD &&
+    (aspectRatio < MIN_TALL_ASPECT_RATIO || occupiedArea < MIN_TALL_OCCUPIED_AREA)
+  ) {
+    return { kind: "summary" };
+  }
+
   return {
     direction: best.direction,
     edges: best.layout.edges,
-    frameHeight: Math.min(
-      Math.round(best.layout.height * best.scale) + FRAME_PADDING,
-      MAX_FRAME_HEIGHT,
-    ),
-    frameWidth: Math.min(
-      Math.round(best.layout.width * best.scale) + FRAME_PADDING,
-      paneWidth,
-    ),
+    frameHeight,
+    frameWidth,
     kind: "graph",
     nodes: best.layout.nodes,
     scale: best.scale,

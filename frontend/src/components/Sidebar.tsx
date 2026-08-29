@@ -38,7 +38,9 @@ export function Sidebar({
   };
   const startNewStudy = () => {
     navigate("/");
-    window.dispatchEvent(new CustomEvent(NEW_STUDY_EVENT));
+    // Let a newly mounted Home subscribe before asking its composer to focus. On Home, the same
+    // deferred event simply refocuses the composer that is already there.
+    window.setTimeout(() => window.dispatchEvent(new CustomEvent(NEW_STUDY_EVENT)), 0);
     onNavigate?.();
   };
 
@@ -51,16 +53,15 @@ export function Sidebar({
     }
   };
 
-  // Titles are model-assigned, so the list fills with near-duplicates and greetings; the list was
-  // also sliced to twelve, which made everything older than that unreachable. It is now the whole
-  // library, ordered by recency, with a filter for the weeks-later return.
+  // Resting navigation is a bounded recent set. Search still starts from the whole library, so an
+  // older study remains retrievable without making every return visit scan an unbounded list.
   const allStudies = [...(library?.studies ?? [])].sort((left, right) =>
     left.last_activity_at < right.last_activity_at ? 1 : -1,
   );
   const needle = query.trim().toLowerCase();
   const studies =
     needle === ""
-      ? allStudies
+      ? allStudies.slice(0, 12)
       : allStudies.filter((study) => study.title.toLowerCase().includes(needle));
   // The field sits above both lists, so it narrows both. Topics match name *and* goal: a model-
   // assigned study title is not the words a learner typed when they named the topic.
@@ -120,7 +121,7 @@ export function Sidebar({
       <div className="mt-5 min-h-0 flex-1 space-y-5 overflow-y-auto">
         {allTopics.length === 0 ? null : (
           <section>
-            {/* Topics lead. Recents stays every study, uncapped, below. */}
+            {/* Topics lead. Recents stays bounded below; search reaches the full library. */}
             <SectionLabel>Topics</SectionLabel>
             {topics.length === 0 ? (
               <p className="mt-2 px-2 text-xs text-fg-faint">No topics match that search</p>
@@ -299,7 +300,7 @@ function SidebarRow({
 
   return (
     <li
-      className={`flex rounded-[7px] pr-1 ${
+      className={`contextual-row flex rounded-[7px] pr-1 ${
         meta === undefined ? "items-center" : "flex-col"
       } ${active ? "bg-surface-2" : "hover:bg-surface-2"}`}
       onKeyDown={moveAlongRow}
@@ -358,11 +359,10 @@ function RowAction({ label, onClick, children }: RowActionProps) {
   return (
     <button
       aria-label={label}
-      className="flex size-6 shrink-0 items-center justify-center rounded-md text-fg-muted hover:bg-surface-2 hover:text-fg"
+      className="contextual-row-action flex size-6 shrink-0 items-center justify-center rounded-md text-fg-muted hover:bg-surface-2 hover:text-fg"
       onClick={onClick}
-      // Visible at rest (UX.md §2.1) but not a sequential stop: reverse-tab from the
-      // autofocused home composer landed on Delete of the last Recents row, and every row was
-      // three highway stops. Left/Right from the title reaches these.
+      // Actions stay out of the sequential highway. Left/Right from the title reaches them, and
+      // focus-within reveals them before the focused action is painted.
       tabIndex={-1}
       type="button"
     >

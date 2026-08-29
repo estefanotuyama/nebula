@@ -1,7 +1,7 @@
 import { PhraseMarkdown } from "@/components/Markdown";
 
 import type { CanvasBlock } from "../types";
-import { BLOCK_CARD_BLEED } from "./containers";
+import { BLOCK_CARD_BLEED, VISUAL_BREAKOUT_INTRINSIC } from "./containers";
 import { optionalString, records } from "./payload";
 import { BlockTitle } from "./typography";
 
@@ -19,36 +19,38 @@ export function TableBlock({ block }: TableBlockProps) {
   const rows = records(block.payload.rows);
 
   return (
-    <section className={`${BLOCK_CARD_BLEED} overflow-x-auto`}>
-      <BlockTitle className="px-5 pt-4">{title}</BlockTitle>
-      <table className="w-full border-collapse text-left text-sm">
-        <thead className="border-b border-edge bg-surface-2 text-fg">
-          <tr>
-            {columns.map((column) => (
-              <th className="px-4 py-3 font-medium" key={column}>
-                <PhraseMarkdown>{column}</PhraseMarkdown>
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody className="text-fg-secondary">
-          {rows.map((row, index) => {
-            const cells = Array.isArray(row.cells) ? row.cells : [];
-            return (
-              <tr
-                className="border-b border-edge-faint last:border-0"
-                key={index}
-              >
-                {cells.map((cell, cellIndex) => (
-                  <td className="px-4 py-3" key={cellIndex}>
-                    <PhraseMarkdown>{typeof cell === "string" ? cell : ""}</PhraseMarkdown>
-                  </td>
-                ))}
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+    <section>
+      <BlockTitle className="mb-3">{title}</BlockTitle>
+      <div className={`${VISUAL_BREAKOUT_INTRINSIC} ${BLOCK_CARD_BLEED} overflow-x-auto`}>
+        <table className="w-max min-w-full border-collapse text-left text-sm">
+          <thead className="border-b border-edge bg-surface-2 text-fg">
+            <tr>
+              {columns.map((column) => (
+                <th className="px-4 py-3 font-medium" key={column}>
+                  <PhraseMarkdown>{column}</PhraseMarkdown>
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="text-fg-secondary">
+            {rows.map((row, index) => {
+              const cells = Array.isArray(row.cells) ? row.cells : [];
+              return (
+                <tr
+                  className="border-b border-edge-faint last:border-0"
+                  key={index}
+                >
+                  {cells.map((cell, cellIndex) => (
+                    <td className="px-4 py-3" key={cellIndex}>
+                      <PhraseMarkdown>{typeof cell === "string" ? cell : ""}</PhraseMarkdown>
+                    </td>
+                  ))}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
     </section>
   );
 }

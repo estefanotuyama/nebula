@@ -2,7 +2,7 @@ import { PhraseMarkdown } from "@/components/Markdown";
 import { illustrationCeiling, sanitizeIllustrationSvg } from "@/lib/svg";
 
 import type { CanvasBlock } from "../types";
-import { BLOCK_CARD, BLOCK_CARD_BLEED } from "./containers";
+import { BLOCK_CARD_BLEED, VISUAL_BREAKOUT_INTRINSIC } from "./containers";
 import { optionalString } from "./payload";
 import { BlockTitle } from "./typography";
 
@@ -33,11 +33,11 @@ export function IllustrationBlock({ block }: IllustrationBlockProps) {
   // every authored size scales with it, and at 2.14x a 16-unit label outranked the lesson's own h1.
   const ceiling = drawing === null ? null : illustrationCeiling(drawing);
   return (
-    <figure className={BLOCK_CARD}>
+    <figure>
       {drawing === null ? (
         <div
           aria-label={altText}
-          className="flex h-44 items-center justify-center rounded-md bg-bg-elev text-sm text-fg-muted"
+          className="flex h-44 items-center justify-center rounded-lg bg-surface text-sm text-fg-muted"
         >
           Illustration unavailable
         </div>
@@ -45,9 +45,9 @@ export function IllustrationBlock({ block }: IllustrationBlockProps) {
         <div
           role="img"
           aria-label={altText}
-          className="[&_svg]:h-auto [&_svg]:w-full mx-auto flex w-full justify-center overflow-hidden rounded-md bg-bg-elev"
+          className={`${VISUAL_BREAKOUT_INTRINSIC} [&_svg]:h-auto [&_svg]:w-full flex justify-center overflow-hidden rounded-md bg-bg-elev`}
           dangerouslySetInnerHTML={{ __html: drawing }}
-          style={ceiling === null ? undefined : { maxWidth: `${ceiling}px` }}
+          style={ceiling === null ? undefined : { width: `${ceiling}px` }}
         />
       )}
       <figcaption className="mt-3">
