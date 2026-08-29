@@ -299,6 +299,15 @@ export function StudyShell() {
                 : "bg-edge-faint group-hover:bg-edge-strong group-focus-visible:bg-edge-strong"
             }`}
           />
+          <span
+            aria-hidden="true"
+            className={`absolute left-1/2 top-1/2 h-5 w-[3px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-fg-faint ${
+              isResizing
+                ? "opacity-100"
+                : "opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100"
+            }`}
+            data-testid="rail-resize-grab-mark"
+          />
         </div>
         <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
           {/* Overflow is pointer-only unless this region can take focus. Gutter pins leave the
@@ -326,6 +335,7 @@ export function StudyShell() {
                 onAcceptPlan={state.topic === null ? acceptVisiblePlan : undefined}
                 onPinBlock={pinBlockAndFocusComposer}
                 onSubmitInteraction={submitInteraction}
+                pinnedBlockId={pinnedBlock?.id ?? null}
                 showProvenance={lensOn}
                 sources={state.sources}
               />
@@ -644,4 +654,3 @@ function SkipToCanvas() {
     </a>
   );
 }
-

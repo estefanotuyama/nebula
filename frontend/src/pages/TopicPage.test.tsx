@@ -68,6 +68,16 @@ function renderTopic() {
   );
 }
 
+test("the loading cards stay single-column until the desktop breakpoint", () => {
+  server.use(http.get("/topics/topic-1", () => HttpResponse.json(dashboard())));
+  const view = renderTopic();
+
+  const grid = view.container.querySelector("main .grid");
+  expect(grid).toHaveClass("grid-cols-1", "xl:grid-cols-[5fr_3fr]");
+  expect(grid).not.toHaveClass("lg:grid-cols-[5fr_3fr]");
+  view.unmount();
+});
+
 test("shows progress math and the continue button, and routes rows by started state", async () => {
   server.use(
     http.get("/topics/topic-1", () => HttpResponse.json(dashboard())),
@@ -77,6 +87,7 @@ test("shows progress math and the continue button, and routes rows by started st
 
   expect(await screen.findByText("1 of 2 covered")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Continue: Application" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "New study in this topic" })).toBeInTheDocument();
   // Same face, same size, one optical treatment: see App.test.tsx.
   expect(screen.getByRole("heading", { name: "Databases" })).toHaveClass("serif", "tracking-tight");
 
@@ -249,7 +260,7 @@ test("omits the continue button when the plan has no next item", async () => {
   expect(screen.queryByRole("button", { name: /Continue:/ })).not.toBeInTheDocument();
 });
 
-test("keeps Continue on the title row instead of wrapping it under the heading", async () => {
+test("stacks the Topic header and cards until xl, then restores the desktop layout", async () => {
   const plan = dashboard().accepted_plan;
   if (plan === null) {
     throw new Error("expected a plan");
@@ -276,13 +287,18 @@ test("keeps Continue on the title row instead of wrapping it under the heading",
   const heading = await screen.findByRole("heading", { name: "Concurrency control, end to end" });
   const header = heading.closest("header");
   expect(header).not.toBeNull();
-  // jsdom does no layout, so this asserts the mechanism rather than the pixels. Verified at
-  // 1440×900 and 1280×800 on the review fixture: flex-wrap dropped Continue under the h1
-  // (Continue y=136 vs h1 y=40) when the title column's max-content plus the 28ch primary
-  // overflowed max-w-5xl by a few dozen pixels. nowrap + min-w-0 lets the h1 wrap in the
-  // leftover width instead of reflowing the view's one primary onto a second row.
-  expect(header).toHaveClass("flex-nowrap");
-  expect(header).not.toHaveClass("flex-wrap");
+  // At 1024px, the docked 240px sidebar left only 774px for this page while the viewport-based lg
+  // rules still forced the desktop row and 5fr/3fr cards, producing 880px of horizontal content.
+  expect(header).toHaveClass("flex-col", "xl:flex-row", "xl:flex-nowrap", "xl:justify-between");
+  expect(header).not.toHaveClass("lg:flex-row", "flex-nowrap");
   expect(heading.parentElement).toHaveClass("min-w-0", "flex-1");
-  expect(screen.getByRole("button", { name: /Continue:/ }).parentElement).toHaveClass("shrink-0");
+  const continueButton = screen.getByRole("button", {
+    name: "Continue: Isolation levels as a trade, not a ladder",
+  });
+  expect(continueButton).toHaveTextContent("Continue: Isolation levels as a trade…");
+  expect(continueButton.parentElement).toHaveClass("shrink-0");
+
+  const contentGrid = screen.getByText("Learning plan").closest("section")?.parentElement;
+  expect(contentGrid).toHaveClass("grid-cols-1", "xl:grid-cols-[5fr_3fr]");
+  expect(contentGrid).not.toHaveClass("lg:grid-cols-[5fr_3fr]");
 });

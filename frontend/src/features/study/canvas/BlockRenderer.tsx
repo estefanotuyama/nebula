@@ -33,6 +33,7 @@ type BlockRendererProps = {
   onPinBlock?: (blockId: string) => void;
   onSubmitInteraction?: (command: SubmitInteractionCommand) => Promise<void>;
   onAcceptPlan?: (planId: string, version: number) => Promise<void>;
+  pinned?: boolean;
 };
 
 const blockRenderers: Record<string, ComponentType<BlockRendererProps>> = {
@@ -65,6 +66,7 @@ export const BlockRenderer = memo(
     onPinBlock,
     onSubmitInteraction,
     onAcceptPlan,
+    pinned = false,
   }: BlockRendererProps) {
     if (block.status === "pending") {
       if (block.type === "illustration") {
@@ -98,8 +100,9 @@ export const BlockRenderer = memo(
 
     return (
       <div
-        className="relative space-y-3 rounded-lg outline-1 outline-offset-4 outline-transparent transition-[outline-color] hover:outline-edge"
+        className="contextual-block relative space-y-3 rounded-lg outline-1 outline-offset-4 outline-transparent transition-[outline-color] hover:outline-edge"
         data-block-id={block.id}
+        data-pinned={pinned ? "true" : undefined}
       >
         {onPinBlock === undefined ? null : (
           <BlockActions blockId={block.id} onPinBlock={onPinBlock} />
@@ -128,6 +131,7 @@ export const BlockRenderer = memo(
     previous.provenance === next.provenance &&
     previous.interaction?.event_id === next.interaction?.event_id &&
     previous.interaction?.state === next.interaction?.state &&
+    previous.pinned === next.pinned &&
     previous.onPinBlock === next.onPinBlock &&
     previous.onSubmitInteraction === next.onSubmitInteraction &&
     previous.onAcceptPlan === next.onAcceptPlan,
@@ -163,10 +167,10 @@ function BlockActions({
     <div className="absolute right-full top-0 flex flex-col gap-1 pr-2">
       <button
         aria-label="Ask about this"
-        className="flex size-7 items-center justify-center rounded-md text-fg-muted hover:bg-surface-2 hover:text-fg"
+        className="contextual-block-action flex size-7 items-center justify-center rounded-md text-fg-muted hover:bg-surface-2 hover:text-fg"
         onClick={() => onPinBlock(blockId)}
-        // Visible at rest (UX.md §7.4) but not a sequential stop: a taught canvas can
-        // put a dozen of these ahead of Check. Left/Right from the canvas pane reaches them.
+        // It stays out of the sequential highway: a taught canvas can put a dozen of these ahead
+        // of Check. Left/Right from the canvas pane reaches and reveals it.
         tabIndex={-1}
         title="Ask about this"
         type="button"

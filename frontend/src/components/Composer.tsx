@@ -105,12 +105,11 @@ export function Composer({
     }
   };
 
-  // The textarea keeps outline-none, so the surface around it carries the focus indicator instead,
-  // scoped to the textarea's own focus-visible because the docked icon buttons ring themselves.
-  // --color-ring (white) rather than edge-strong: edge-strong measures ~2:1 against this surface.
+  // The textarea keeps outline-none, so the surface carries a crisp focus boundary instead. It is
+  // flush with the component border; no outer halo competes with the composer itself.
   return (
     <form
-      className="rounded-[14px] border border-edge bg-surface p-3 has-[textarea:focus-visible]:ring-1 has-[textarea:focus-visible]:ring-ring"
+      className="rounded-[14px] border border-edge bg-surface p-3 has-[textarea:focus-visible]:border-fg-faint"
       onSubmit={(event) => {
         event.preventDefault();
         void submit();

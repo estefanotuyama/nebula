@@ -496,8 +496,8 @@ test("the block action pins the block and stays off the tab highway", () => {
   expect(pinned).toEqual(["text-active"]);
 });
 
-test("Ask about this is visible at rest, not only on group hover", () => {
-  render(
+test("Ask about this uses contextual disclosure and stays visible while pinned", () => {
+  const { rerender } = render(
     <BlockRenderer
       block={block("text", { content: "A concise explanation.", style: "lead" })}
       onPinBlock={() => undefined}
@@ -505,8 +505,19 @@ test("Ask about this is visible at rest, not only on group hover", () => {
   );
 
   const action = screen.getByRole("button", { name: "Ask about this" });
-  expect(action).not.toHaveClass("opacity-0");
-  expect(action).not.toHaveClass("group-hover:opacity-100");
+  expect(action).toHaveClass("contextual-block-action");
+  expect(action).not.toHaveClass("transition-opacity");
+  expect(action.closest("[data-block-id]")).toHaveClass("contextual-block");
+  expect(action.closest("[data-block-id]")).not.toHaveAttribute("data-pinned");
+
+  rerender(
+    <BlockRenderer
+      block={block("text", { content: "A concise explanation.", style: "lead" })}
+      onPinBlock={() => undefined}
+      pinned
+    />,
+  );
+  expect(action.closest("[data-block-id]")).toHaveAttribute("data-pinned", "true");
 });
 
 test("the block body is not a pin target", () => {
@@ -642,7 +653,7 @@ test("a system failure does not wear the misconception's treatment", () => {
     />,
   );
 
-  const misconception = screen.getByText("Common misconception").closest("section");
+  const misconception = screen.getByText("The mistaken belief").closest(".bg-study-rose-soft");
   expect(misconception?.className).toContain("study-rose");
   expect(misconception?.className).not.toContain("warning");
 });

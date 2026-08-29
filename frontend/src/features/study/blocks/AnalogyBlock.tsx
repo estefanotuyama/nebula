@@ -18,14 +18,14 @@ export function AnalogyBlock({ block }: AnalogyBlockProps) {
     <section className={BLOCK_CARD}>
       <p className={`${BLOCK_EYEBROW} text-brand`}>Analogy</p>
       <BlockTitle className="mt-2">{optionalString(block.payload, "title")}</BlockTitle>
-      <div className="mt-4 grid grid-cols-[1fr_auto_1fr] gap-3 text-sm">
+      <div className="analogy-grid mt-4 gap-3 text-sm">
         <h4 className="text-fg-muted">
           <PhraseMarkdown>{baseDomain}</PhraseMarkdown>
         </h4>
-        <span aria-hidden="true" className="text-brand">
+        <span aria-hidden="true" className="analogy-arrow text-brand">
           →
         </span>
-        <h4 className="text-right text-fg-muted">
+        <h4 className="analogy-target text-right text-fg-muted">
           <PhraseMarkdown>{targetDomain}</PhraseMarkdown>
         </h4>
         {records(block.payload.mappings).map((mapping, index) => (
@@ -48,10 +48,10 @@ function Mapping({ mapping }: { mapping: Record<string, unknown> }) {
       <p className="text-fg-secondary">
         <PhraseMarkdown>{optionalString(mapping, "base")}</PhraseMarkdown>
       </p>
-      <span aria-hidden="true" className="text-fg-muted">
+      <span aria-hidden="true" className="analogy-arrow text-fg-muted">
         →
       </span>
-      <p className="text-right text-fg-secondary">
+      <p className="analogy-target text-right text-fg-secondary">
         <PhraseMarkdown>{optionalString(mapping, "target")}</PhraseMarkdown>
       </p>
     </>

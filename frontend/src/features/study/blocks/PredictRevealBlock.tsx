@@ -62,7 +62,7 @@ export function PredictRevealBlock({
         </p>
       )}
       {revealed ? (
-        <div className="mt-4 rounded-md bg-bg-elev px-4 py-3 text-sm leading-relaxed text-fg-secondary">
+        <div className="mt-4 border-t border-edge-faint pt-4 text-sm leading-relaxed text-fg-secondary">
           <span className="font-medium text-fg">Answer: </span>
           <PhraseMarkdown>{answer}</PhraseMarkdown>
         </div>

@@ -74,7 +74,7 @@ Order matters: each step constrains the ones after it. Every capability we defin
 
 ### The three surfaces
 
-1. **Home** — one centered chat input ("What do you want to learn?") + the library below (Topics and loose Studies). Typing starts a Study. Attaching a file to that same input is how slides enter.
+1. **Home** — one centered composer ("What do you want to learn?"). The full library lives in the AppShell sidebar; a returning learner also gets one quiet continuation link to the most recently active Study. Typing starts a Study. Attaching a file to that same composer is how slides enter.
 2. **Study view** — chat + canvas. The conversation starts centered, chat-first; when the agent first renders canvas content, the layout animates — chat compresses to a side rail, the canvas takes the stage (default ~35/65, draggable up to 50/50). Reopening a study that has canvas content opens pre-split. The intake-to-teaching transition is the product's signature moment. *(ratified 2026-07-18)* Studies inside a Topic get a **topic strip** at the top: topic name · current plan item · progress; expanding it (slide-over or modal, build-time choice) shows the full plan outline with a "you are here" marker, items navigating to their Studies. Standalone Studies have no strip.
 3. **Topic view** — a pure dashboard, **no chat** (ratified 2026-07-18). Centerpiece: the Plan as an interactive outline — per-item status (done / in progress / next / not started), each item linking to its Study. Primary action: "Continue: *next item*". Secondary: all Studies, chronological (planning session included). A "+ New study" button opens a fresh Study in the Topic with the input focused (chat-first at one click). Conversation only ever happens inside Studies.
 
@@ -115,7 +115,7 @@ The canvas is a **living document**: a flat, ordered list of **blocks with stabl
 - **Agent operations:** append (the default teaching motion), insert, and update/replace by block id — "let me redraw that diagram" edits the block you're looking at. Exact tool surface defined in step 3.
 - **Blocks stream in as they're generated** (fixes v1's progress-bar-only delivery). The user watches the lesson being written.
 - **The canvas talks back.** User interactions with blocks — quiz answers, predict-reveal flips — flow to the agent as events it can react to in conversation (delivery mechanism in steps 3–4). This feeds teaching ("you missed the quiz on X, let's revisit") and learner memory.
-- **Block-pinned chat [MVP]:** click any block to reference it in the conversation (the one v1 chat feature worth stealing). Inline text-selection → "explain this" is [LATER].
+- **Block-pinned chat [MVP]:** the dedicated contextual **Ask about this** action references the block in the conversation; the block itself is not a click target. Inline text-selection → "explain this" is [LATER].
 - **Practice is a conversational move, not a surface [decided 2026-07-18]:** "quiz me" → the agent appends quiz blocks. A dedicated practice surface is [LATER] and lives at the **Topic** level (drill everything covered, weighted by learner memory — half a spaced-repetition system), not inside a study. Build only if usage demands it.
 
 ### Widget catalog
@@ -510,14 +510,14 @@ React 19 + Vite + TS + Tailwind v4 + shadcn/ui. v1's conventions carry unchanged
 - Append animates in as blocks stream; insert/replace animate in place (Framer Motion layout).
 - Pending / degraded / failed are **first-class visual states**: themed skeleton for an `illustration` placeholder; an honest "couldn't produce the illustration — showing a structured fallback" banner for `degraded` (§A6); failed blocks show an error state, never vanish (v1's silent-degradation lesson, client side).
 - Libraries: KaTeX, Shiki, @xyflow/react + dagre survive from v1. `chart` → **Recharts ⚑**, fed **only bounded numeric series — expressions are validated (strict AST allowlist) and sampled into points server-side before persistence** (audit I12: Recharts doesn't evaluate expressions, and v1's client-side expression sandbox stays dead). `illustration` → sanitized SVG injected via `dangerouslySetInnerHTML` with **defense in depth (audit I11):** the hardened §A6 server pipeline + a strict SVG-profile DOMPurify pass in the browser + CSP as depth, not as the sanitizer.
-- Block-pinned chat: click a block → reference chip in the composer → `pinned_block_id` on the message.
+- Block-pinned chat: the dedicated contextual **Ask about this** gutter action → reference chip in the composer → `pinned_block_id` on the message. The block itself is not a click target.
 
 ### 5.5 The signature transition & layout
 
 - Study view has **three explicit phases — `loading`, `chat_only`, `split` (audit I9):** a loading shell until restore lands; a snapshot that already has blocks mounts directly in `split` with `initial={false}` (a reopened study must never replay the signature animation); only the first patch after an empty snapshot triggers `chat_only → split` — chat compresses to the rail, canvas takes the stage (~35/65). Stream subscriptions carry a connection-generation token so React Strict Mode double-mounts can't double-connect.
 - Rail resizable by drag up to 50/50; width persisted in `localStorage`.
 - Topic strip: collapsed bar (topic · current item · progress). Expands as a **slide-over ⚑** (decision proposed here: a modal steals focus from the lesson; a slide-over keeps the canvas visible) showing the plan outline, "you are here", items linking to their Studies.
-- Home: the centered input (with attach) + the library below (TanStack Query). Typing → `POST /studies` → navigate.
+- Home: the centered composer (with attach) is primary; the full library lives in the AppShell sidebar, and returning learners get one quiet continuation link to their most recently active Study. Typing → `POST /studies` → navigate.
 
 ### 5.6 Interactions
 

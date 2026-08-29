@@ -459,6 +459,47 @@ html, body { background: var(--bg-deep); }
    highlighter nests inside <pre>. */
 code, kbd, pre, samp, .mono { font-variant-ligatures: none; }
 
+/* The canvas owns the available width. Every block keeps one document spine; only a measured
+   visual body may break out from it, centered and never wider than the actual pane. */
+.lesson-canvas { container-type: inline-size; }
+.canvas-visual-breakout {
+  position: relative;
+  left: 50%;
+  max-width: 100cqw;
+  transform: translateX(-50%);
+}
+.canvas-visual-breakout-wide { width: 100cqw; }
+.canvas-visual-breakout-intrinsic { width: max-content; }
+
+.analogy-grid {
+  display: grid;
+  grid-template-columns: minmax(12rem, 1fr) auto minmax(12rem, 1fr);
+}
+@container (max-width: 28rem) {
+  .analogy-grid { grid-template-columns: minmax(0, 1fr); }
+  .analogy-grid > :nth-child(3n + 1):not(:first-child) { margin-top: 0.75rem; }
+  .analogy-arrow { justify-self: start; transform: rotate(90deg); }
+  .analogy-target { text-align: left; }
+}
+
+/* Pointer-idle chrome disappears only where hover is a reliable way to retrieve it. Coarse and
+   non-hover input keeps the controls visible; keyboard focus and pinned state always reveal them. */
+@media (hover: hover) and (pointer: fine) {
+  .contextual-row-action,
+  .contextual-block-action {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .contextual-row:hover .contextual-row-action,
+  .contextual-row:focus-within .contextual-row-action,
+  .contextual-block:hover .contextual-block-action,
+  .contextual-block:focus-within .contextual-block-action,
+  .contextual-block[data-pinned="true"] .contextual-block-action {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
 /* === Illustration SVG theme classes (§A5) ===
    The only color source for agent-drawn SVG: the sanitizer allowlists exactly these class names, so
    every illustration is token-driven and dark-safe. Keep in sync with ILLUSTRATION_CLASSES on the server.

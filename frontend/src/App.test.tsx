@@ -139,6 +139,26 @@ test("creates a study from Home and opens the bootstrap shell", async () => {
   ).toBeInTheDocument();
 });
 
+test("New study navigation explicitly focuses Home without passive autofocus", async () => {
+  server.use(
+    http.get("/library", () =>
+      HttpResponse.json({
+        topics: [{ id: "topic-1", name: "Databases", goal: "Understand transactions" }],
+        studies: [],
+      }),
+    ),
+    http.get("/topics/topic-1", () => HttpResponse.json(topicDashboard)),
+  );
+  window.history.replaceState(null, "", "/topics/topic-1");
+  render(<App />);
+
+  expect(await screen.findByRole("heading", { name: "Databases" })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "New study" }));
+
+  const composer = await screen.findByRole("textbox", { name: "Ask a question or name a topic" });
+  await waitFor(() => expect(composer).toHaveFocus());
+});
+
 test("keeps the split study frame with the canvas scroll pane viewport-bound", async () => {
   const splitBootstrap: StudyRestore = {
     ...bootstrap,

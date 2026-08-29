@@ -1,15 +1,16 @@
 import { useEffect, useState } from "react";
-import { useMutation } from "@tanstack/react-query";
-import { FileText } from "lucide-react";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { ArrowRight, FileText } from "lucide-react";
 
 import { Composer, type ComposerChip } from "@/components/Composer";
 import { NEW_STUDY_EVENT } from "@/components/Sidebar";
-import { createStudy } from "@/lib/api";
+import { createStudy, getLibrary } from "@/lib/api";
 import { navigate } from "@/lib/navigation";
 
 export function HomePage() {
   const [file, setFile] = useState<File | null>(null);
-  const [focusSignal, setFocusSignal] = useState(0);
+  const [focusSignal, setFocusSignal] = useState<number | undefined>(undefined);
+  const library = useQuery({ queryKey: ["library"], queryFn: getLibrary });
 
   const create = useMutation({
     mutationFn: ({ content, source }: { content: string; source: File | null }) => createStudy(content, source),
@@ -17,10 +18,14 @@ export function HomePage() {
   });
 
   useEffect(() => {
-    const refocus = () => setFocusSignal((value) => value + 1);
+    const refocus = () => setFocusSignal((value) => (value ?? 0) + 1);
     window.addEventListener(NEW_STUDY_EVENT, refocus);
     return () => window.removeEventListener(NEW_STUDY_EVENT, refocus);
   }, []);
+
+  const recentStudy = [...(library.data?.studies ?? [])].sort((left, right) =>
+    left.last_activity_at < right.last_activity_at ? 1 : -1,
+  )[0];
 
   const chips: ComposerChip[] =
     file === null ? [] : [{ id: "attachment", label: file.name, icon: FileText, onRemove: () => setFile(null) }];
@@ -40,7 +45,6 @@ export function HomePage() {
         </h1>
         <div className="mt-6">
           <Composer
-            autoFocus
             busy={create.isPending}
             canSubmitEmpty={file !== null}
             chips={chips}
@@ -50,6 +54,18 @@ export function HomePage() {
             onSubmit={submit}
             placeholder="Ask a question or name a topic"
           />
+          {recentStudy === undefined ? null : (
+            <button
+              aria-label={`Continue: ${recentStudy.title}`}
+              className="mx-auto mt-4 flex max-w-full items-center gap-2 text-[13px] text-fg-muted transition-colors hover:text-fg"
+              onClick={() => navigate(`/studies/${recentStudy.id}`)}
+              type="button"
+            >
+              <span className="text-fg-faint">Continue</span>
+              <span className="truncate">{recentStudy.title}</span>
+              <ArrowRight aria-hidden="true" className="shrink-0" size={14} />
+            </button>
+          )}
         </div>
       </div>
     </main>

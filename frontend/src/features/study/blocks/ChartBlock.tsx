@@ -14,7 +14,7 @@ import {
 } from "recharts";
 
 import type { CanvasBlock } from "../types";
-import { BLOCK_CARD } from "./containers";
+import { BLOCK_CARD, VISUAL_BREAKOUT_WIDE } from "./containers";
 import { optionalString, records } from "./payload";
 import { BlockTitle } from "./typography";
 
@@ -70,22 +70,24 @@ export function ChartBlock({ block }: ChartBlockProps) {
   const series = chartSeries(block.payload.series);
 
   return (
-    <section className={BLOCK_CARD}>
+    <section>
       <BlockTitle className="mb-3">{title}</BlockTitle>
       {series.length < 2 ? null : <ChartLegend series={series} />}
-      <div className="h-72 min-w-0" role="img" aria-label={title ?? "Chart"}>
-        {chartType === "scatter" ? (
-          <ScatterSeries series={series} xLabel={xLabel} yLabel={yLabel} />
-        ) : (
-          <CartesianSeries
-            chartType={chartType}
-            series={series}
-            xLabel={xLabel}
-            yLabel={yLabel}
-          />
-        )}
+      <div className={`${VISUAL_BREAKOUT_WIDE} ${BLOCK_CARD}`}>
+        <div className="h-72 min-w-0" role="img" aria-label={title ?? "Chart"}>
+          {chartType === "scatter" ? (
+            <ScatterSeries series={series} xLabel={xLabel} yLabel={yLabel} />
+          ) : (
+            <CartesianSeries
+              chartType={chartType}
+              series={series}
+              xLabel={xLabel}
+              yLabel={yLabel}
+            />
+          )}
+        </div>
+        <ChartDataTable series={series} title={title} xLabel={xLabel} />
       </div>
-      <ChartDataTable series={series} title={title} xLabel={xLabel} />
     </section>
   );
 }

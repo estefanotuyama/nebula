@@ -69,8 +69,11 @@ test("an illustration is never blown up past the size it was drawn at", () => {
   render(<IllustrationBlock block={activeSvg(svg)} />);
 
   expect(screen.getByRole("img", { name: "Particles spreading out" })).toHaveStyle({
-    maxWidth: "220px",
+    width: "220px",
   });
+  expect(screen.getByRole("img", { name: "Particles spreading out" })).toHaveClass(
+    "canvas-visual-breakout-intrinsic",
+  );
 });
 
 test("an illustration wider than the figure still shrinks to fit", () => {
@@ -80,6 +83,6 @@ test("an illustration wider than the figure still shrinks to fit", () => {
   render(<IllustrationBlock block={activeSvg(svg)} />);
 
   const panel = screen.getByRole("img", { name: "Particles spreading out" });
-  expect(panel).toHaveStyle({ maxWidth: "900px" });
-  expect(panel).toHaveClass("w-full");
+  expect(panel).toHaveStyle({ width: "900px" });
+  expect(panel).toHaveClass("canvas-visual-breakout-intrinsic");
 });

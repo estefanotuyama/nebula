@@ -1,4 +1,4 @@
-import { render } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test } from "vitest";
 
 import { FlowBlock } from "./FlowBlock";
@@ -65,14 +65,66 @@ afterEach(() => {
   Reflect.deleteProperty(HTMLElement.prototype, "clientWidth");
 });
 
-test("lays a six-node chain out top-down, where left-to-right is illegible", () => {
+test("summarizes a legible but pathologically narrow and tall flow", () => {
   const { edges, nodes } = chain(6);
 
-  // 1376x52 laid out LR, which fits this pane only at 0.67; 176x632 laid out TB, which fits at 0.96.
-  expect(planFlow(nodes, edges, "process", PANE_WIDTH)).toMatchObject({
-    direction: "TB",
-    kind: "graph",
+  // The best legible layout is a 203×640 tower. It occupies only 21% of the available frame area,
+  // so the diagram adds scanning cost without using the space that would make a drawing useful.
+  expect(planFlow(nodes, edges, "process", PANE_WIDTH)).toEqual({ kind: "summary" });
+});
+
+test("keeps the pathological tower summarized when the canvas itself is narrow", () => {
+  const { edges, nodes } = chain(6);
+
+  // At the browser-QA 343px pane, occupied area rises only because the denominator shrinks. The
+  // resulting 203×640 frame is still a 0.317-aspect tower and remains worse than the summary.
+  expect(planFlow(nodes, edges, "process", 343)).toEqual({ kind: "summary" });
+});
+
+test("the fallback preserves labeled relationships without nesting cards", () => {
+  Object.defineProperty(HTMLElement.prototype, "clientWidth", {
+    configurable: true,
+    value: 100,
   });
+  const { container } = render(
+    <FlowBlock
+      block={{
+        ...flowBlock(),
+        payload: {
+          title: "Decision flow",
+          flow_type: "process",
+          nodes: [
+            { id: "start", label: "Start" },
+            { id: "decision", label: "Decision" },
+            { id: "left", label: "Branch A" },
+            { id: "right", label: "Branch B" },
+          ],
+          edges: [
+            { source: "start", target: "decision", label: "next" },
+            { source: "decision", target: "left", label: "yes" },
+            { source: "decision", target: "right", label: "no" },
+            { source: "right", target: "start", label: "retry" },
+          ],
+        },
+      }}
+    />,
+  );
+
+  const summary = screen.getByRole("list", { name: "Flow relationships" });
+  expect(
+    within(summary).getByRole("listitem", { name: "Start leads to Decision: next" }),
+  ).toHaveTextContent("Start → Decision — next");
+  expect(
+    within(summary).getByRole("listitem", { name: "Decision leads to Branch A: yes" }),
+  ).toBeInTheDocument();
+  expect(
+    within(summary).getByRole("listitem", { name: "Decision leads to Branch B: no" }),
+  ).toBeInTheDocument();
+  expect(
+    within(summary).getByRole("listitem", { name: "Branch B leads to Start: retry" }),
+  ).toBeInTheDocument();
+  expect(summary).toHaveClass("rounded-lg", "bg-surface");
+  expect(container.querySelector("li.rounded-md, li.bg-surface-2")).toBeNull();
 });
 
 test("keeps a hierarchy top-down even where left-to-right fits better", () => {
@@ -107,24 +159,14 @@ test("lays a fan-out left-to-right, where top-down is the tighter fit", () => {
 
 test("derives the frame size from the graph rather than a constant", () => {
   const short = planFlow(chain(3).nodes, chain(3).edges, "process", PANE_WIDTH);
-  const tall = planFlow(chain(6).nodes, chain(6).edges, "process", PANE_WIDTH);
+  const broad = planFlow(fanOut().nodes, fanOut().edges, "process", PANE_WIDTH);
 
-  // One rank of nodes plus the fit padding, against a six-rank column at the height cap whose
-  // width is the node, not the pane.
+  // One rank of nodes plus the fit padding, against a useful fan-out that earns more height.
   expect(short).toMatchObject({ frameHeight: 86, frameWidth: 690 });
-  expect(tall).toMatchObject({ frameHeight: 640, frameWidth: 203 });
+  expect(broad).toMatchObject({ frameHeight: 486, kind: "graph" });
 });
 
-// The six-node catalog chain is a 176px-wide column. The frame used to report only a height, and
-// the renderer stretched it with w-full, so the pane's leftover width (~82% at both review
-// viewports) painted as an empty dot grid around a picture that did not need it.
 test("sizes the frame to the drawing rather than stretching it across the pane", () => {
-  const tall = planFlow(chain(6).nodes, chain(6).edges, "process", PANE_WIDTH);
-  if (tall.kind !== "graph") {
-    throw new Error("expected a drawable graph");
-  }
-  expect(tall.frameWidth).toBeLessThan(PANE_WIDTH / 2);
-
   const short = planFlow(chain(3).nodes, chain(3).edges, "process", PANE_WIDTH);
   if (short.kind !== "graph") {
     throw new Error("expected a drawable graph");
@@ -133,6 +175,7 @@ test("sizes the frame to the drawing rather than stretching it across the pane",
   const { container } = render(<FlowBlock block={flowBlock()} />);
   const frame = container.querySelector(".react-flow")?.parentElement;
   expect(frame).not.toHaveClass("w-full");
+  expect(frame).toHaveClass("mx-auto");
   expect(frame?.style.width).toBe(`${short.frameWidth}px`);
 });
 
@@ -140,7 +183,7 @@ test("hands each node the direction, so its handles face the way the graph flows
   // Regression: handles were pinned Left/Right for the LR-only era. Once a chain lays out top-down
   // those handles draw every edge as an S-curve between two stacked nodes -- caught in a browser,
   // invisible to jsdom, which lays nothing out.
-  const plan = planFlow(chain(6).nodes, chain(6).edges, "process", PANE_WIDTH);
+  const plan = planFlow(fanOut().nodes, fanOut().edges, "hierarchy", PANE_WIDTH);
   if (plan.kind !== "graph") {
     throw new Error("expected a drawable graph");
   }

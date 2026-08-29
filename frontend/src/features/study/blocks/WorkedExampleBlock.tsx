@@ -44,7 +44,7 @@ export function WorkedExampleBlock({ block }: WorkedExampleBlockProps) {
         ))}
       </ol>
       {takeaway === undefined ? null : (
-        <p className="mt-5 rounded-md bg-bg-elev px-4 py-3 text-sm text-fg-secondary">
+        <p className="mt-5 border-t border-edge-faint pt-4 text-sm text-fg-secondary">
           <span className="font-medium text-fg">Takeaway: </span>
           <PhraseMarkdown>{takeaway}</PhraseMarkdown>
         </p>

@@ -29,7 +29,7 @@ export function TopicPage({ topicId }: TopicPageProps) {
         <div className="mx-auto max-w-5xl">
           <div className="h-9 w-64 animate-pulse rounded-md bg-surface-2" />
           <div className="mt-3 h-4 w-96 max-w-full animate-pulse rounded bg-surface-2" />
-          <div className="mt-8 grid grid-cols-1 gap-4 lg:grid-cols-[5fr_3fr]">
+          <div className="mt-8 grid grid-cols-1 gap-4 xl:grid-cols-[5fr_3fr]">
             <SkeletonCard />
             <SkeletonCard />
           </div>
@@ -67,7 +67,7 @@ export function TopicPage({ topicId }: TopicPageProps) {
   return (
     <main aria-label="Topic" className="min-h-full px-8 py-10 text-fg">
       <div className="mx-auto max-w-5xl">
-        <header className="flex flex-nowrap items-start justify-between gap-5">
+        <header className="flex flex-col items-start gap-5 xl:flex-row xl:flex-nowrap xl:justify-between">
           <div className="min-w-0 flex-1">
             <h1 className="serif text-[2rem] leading-tight tracking-tight sm:text-[2.125rem]">
               {data.name}
@@ -81,10 +81,11 @@ export function TopicPage({ topicId }: TopicPageProps) {
               onClick={() => createStudy.mutate()}
               type="button"
             >
-              New study
+              New study in this topic
             </button>
             {nextItem === null ? null : (
               <Button
+                aria-label={`${launchingId === nextItem.id ? "Starting" : "Continue"}: ${nextItem.title}`}
                 disabled={launchingId === nextItem.id}
                 onClick={() => continueLesson(nextItem)}
               >
@@ -110,7 +111,7 @@ export function TopicPage({ topicId }: TopicPageProps) {
           </div>
         )}
 
-        <div className="mt-8 grid grid-cols-1 gap-4 lg:grid-cols-[5fr_3fr]">
+        <div className="mt-8 grid grid-cols-1 gap-4 xl:grid-cols-[5fr_3fr]">
           <section className="rounded-xl border border-edge-faint bg-surface p-5">
             {plan === null ? (
               <div>

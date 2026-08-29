@@ -19,26 +19,6 @@ import type {
 // before this, and it costs the lesson half the screen, so the rail was never the fix.
 const PROSE_MEASURE = "mx-auto w-full max-w-lg";
 
-// A measure is a rule about reading a line of prose left to right, so it governs prose and nothing
-// else. These block types lay out horizontally instead — columns, a plotted area, a drawn graph,
-// display math, code lines, a picture — and narrowing them costs legibility rather than buying it:
-// planFlow already degrades a diagram to a text summary when the pane cannot hold it above
-// LEGIBLE_SCALE, and 32rem would push graphs that render today over that edge. The pane is their
-// ceiling, not their box: a table still uses the width it has, a picture sizes to its drawing so
-// it is never stretched to fill the track and never squeezed into the measure.
-const FULL_BLEED_TYPES = new Set([
-  "chart",
-  "code",
-  "comparison",
-  "flow",
-  "formula",
-  "image",
-  "illustration",
-  "misconception",
-  "table",
-  "timeline",
-]);
-
 // The measure above is a rule about the horizontal axis; this is the vertical one, and until now
 // there was none. A flat 24px ran between every pair of blocks, so one value was the paragraph gap,
 // the section gap and the heading gap at once — while a paragraph's own leading is 29.25px, which
@@ -72,6 +52,7 @@ type CanvasProps = {
   onPinBlock: (blockId: string) => void;
   onSubmitInteraction: (command: SubmitInteractionCommand) => Promise<void>;
   onAcceptPlan?: (planId: string, version: number) => Promise<void>;
+  pinnedBlockId: string | null;
 };
 
 export function Canvas({
@@ -82,6 +63,7 @@ export function Canvas({
   onPinBlock,
   onSubmitInteraction,
   onAcceptPlan,
+  pinnedBlockId,
 }: CanvasProps) {
   const initialBlockRevisions = useRef(
     new Set(blocks.map((block) => `${block.id}-${block.revision}`)),
@@ -95,14 +77,14 @@ export function Canvas({
     //
     // The left padding is the block gutter: BlockRenderer hangs each block's actions 36px into it,
     // and the canvas pane clips horizontal overflow, so it never drops below that.
-    <section aria-label="Lesson canvas" className="py-8 pl-10 pr-6 wrap-anywhere lg:pr-10">
+    <section aria-label="Lesson canvas" className="lesson-canvas py-8 pl-10 pr-6 wrap-anywhere lg:pr-10">
       {blocks.map((block, index) => {
         const revisionKey = `${block.id}-${block.revision}`;
         return (
           <motion.div
             className={cn(
               gapAbove(block, blocks[index - 1]),
-              FULL_BLEED_TYPES.has(block.type) ? undefined : PROSE_MEASURE,
+              PROSE_MEASURE,
             )}
             layout="position"
             key={block.id}
@@ -122,6 +104,7 @@ export function Canvas({
                 onPinBlock={onPinBlock}
                 onSubmitInteraction={onSubmitInteraction}
                 onAcceptPlan={onAcceptPlan}
+                pinned={block.id === pinnedBlockId}
               />
             </BlockEntrance>
           </motion.div>
