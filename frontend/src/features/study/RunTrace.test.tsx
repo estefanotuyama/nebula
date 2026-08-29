@@ -54,6 +54,18 @@ test("uses contextual active and completed copy for a single tool call", () => {
   expect(screen.getByText("Built the canvas")).toBeInTheDocument();
 });
 
+test("reports memory work inline as run activity", () => {
+  const view = render(
+    trace({ steps: [{ event_seq: 1, tool_name: "remember_note" }], phase: "tool" }),
+  );
+
+  expect(screen.getByText("Noting what helps you")).toBeInTheDocument();
+  expect(screen.queryByText(/Memory (?:created|updated):/)).not.toBeInTheDocument();
+
+  view.rerender(trace({ steps: [{ event_seq: 1, tool_name: "remember_note" }], phase: null }));
+  expect(screen.getByText("Noted what helps you")).toBeInTheDocument();
+});
+
 test("a completed multi-step run names what happened instead of counting steps", () => {
   render(trace({ steps: [compose, coverage], phase: null, startedMs: 0, endedMs: 24_700 }));
 
