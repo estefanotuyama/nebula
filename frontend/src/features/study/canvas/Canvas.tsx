@@ -12,12 +12,9 @@ import type {
   SubmitInteractionCommand,
 } from "../types";
 
-// The column is chosen for text-sm, the app's smallest and most-used prose size, since that is what
-// runs the most characters at any given width: measured at 1440x900 with the rail at its 35%
-// default, 32rem puts 14px card text at 71 characters, a 16px key point at 61 and an 18px lead at
-// 60, against 87 / 66 / 106 with no cap. The rail's 50% maximum was the only way to a readable line
-// before this, and it costs the lesson half the screen, so the rail was never the fix.
-const PROSE_MEASURE = "mx-auto w-full max-w-lg";
+// 42rem reaches roughly half the app viewport at normal desktop geometry while leaving the 35%
+// chat rail intact. The pane padding and max width keep the same spine usable at tablet widths.
+const DOCUMENT_SPINE = "mx-auto w-full max-w-2xl";
 
 // The measure above is a rule about the horizontal axis; this is the vertical one, and until now
 // there was none. A flat 24px ran between every pair of blocks, so one value was the paragraph gap,
@@ -84,7 +81,7 @@ export function Canvas({
           <motion.div
             className={cn(
               gapAbove(block, blocks[index - 1]),
-              PROSE_MEASURE,
+              DOCUMENT_SPINE,
             )}
             layout="position"
             key={block.id}

@@ -140,8 +140,8 @@ test("the block action is present when animations are disabled", () => {
 test("every block shares one stable document spine while visual bodies can break out", () => {
   render(canvas([textBlock(), tableBlock()]));
 
-  expect(blockShell("A streamed explanation.")).toHaveClass("mx-auto", "w-full", "max-w-lg");
-  expect(blockShell("Mutex")).toHaveClass("mx-auto", "w-full", "max-w-lg");
+  expect(blockShell("A streamed explanation.")).toHaveClass("mx-auto", "w-full", "max-w-2xl");
+  expect(blockShell("Mutex")).toHaveClass("mx-auto", "w-full", "max-w-2xl");
   expect(screen.getByRole("table").parentElement).toHaveClass(
     "canvas-visual-breakout",
     "canvas-visual-breakout-intrinsic",
@@ -152,8 +152,8 @@ test("every block shares one stable document spine while visual bodies can break
 test("a picture keeps the spine while its body follows the intrinsic drawing width", () => {
   render(canvas([textBlock(), imageBlock()]));
 
-  expect(blockShell("A streamed explanation.")).toHaveClass("max-w-lg");
-  expect(blockShell("The data flows left to right.")).toHaveClass("max-w-lg");
+  expect(blockShell("A streamed explanation.")).toHaveClass("max-w-2xl");
+  expect(blockShell("The data flows left to right.")).toHaveClass("max-w-2xl");
   const image = screen.getByRole("img", { name: "A pipeline diagram" });
   expect(image.parentElement).toHaveClass("canvas-visual-breakout-intrinsic");
   expect(image).toHaveClass("max-w-full");

@@ -53,6 +53,7 @@ test("keeps the lead and default typography", () => {
   rerender(<TextBlock block={textBlock("Default sentence.")} />);
   const paragraph = screen.getByText("Default sentence.").parentElement;
   expect(paragraph).toHaveClass("leading-relaxed", "text-fg-secondary");
+  expect(paragraph).toHaveClass("max-w-[75ch]");
   expect(paragraph).not.toHaveClass("text-lg");
 });
 

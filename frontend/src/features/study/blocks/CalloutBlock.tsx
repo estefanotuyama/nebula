@@ -32,7 +32,9 @@ export function CalloutBlock({ block }: CalloutBlockProps) {
     <aside className={BLOCK_CARD} data-variant={variant}>
       <p className={`${BLOCK_EYEBROW} ${tone}`}>{label}</p>
       <BlockTitle className="mt-2">{title}</BlockTitle>
-      <InlineMarkdown className="mt-2 leading-relaxed text-fg-secondary">{content ?? ""}</InlineMarkdown>
+      <InlineMarkdown className="mt-2 max-w-[75ch] leading-relaxed text-fg-secondary">
+        {content ?? ""}
+      </InlineMarkdown>
     </aside>
   );
 }
