@@ -25,11 +25,11 @@ export function TopicPage({ topicId }: TopicPageProps) {
 
   if (topic.isLoading) {
     return (
-      <main aria-label="Topic" className="min-h-full px-8 py-10 text-fg">
-        <div className="mx-auto max-w-5xl">
+      <main aria-label="Topic" className="min-h-full min-w-0 px-8 py-10 text-fg">
+        <div className="mx-auto w-full min-w-0 max-w-5xl wrap-anywhere">
           <div className="h-9 w-64 animate-pulse rounded-md bg-surface-2" />
           <div className="mt-3 h-4 w-96 max-w-full animate-pulse rounded bg-surface-2" />
-          <div className="mt-8 grid grid-cols-1 gap-4 xl:grid-cols-[5fr_3fr]">
+          <div className="mt-8 grid min-w-0 grid-cols-1 gap-4 xl:grid-cols-[5fr_3fr]">
             <SkeletonCard />
             <SkeletonCard />
           </div>
@@ -39,8 +39,8 @@ export function TopicPage({ topicId }: TopicPageProps) {
   }
   if (topic.isError || topic.data === undefined) {
     return (
-      <main aria-label="Topic" className="min-h-full px-8 py-10">
-        <p className="mx-auto max-w-5xl text-sm text-warning" role="alert">
+      <main aria-label="Topic" className="min-h-full min-w-0 px-8 py-10">
+        <p className="mx-auto w-full min-w-0 max-w-5xl wrap-anywhere text-sm text-warning" role="alert">
           This topic could not be loaded. Try again.
         </p>
       </main>
@@ -65,8 +65,8 @@ export function TopicPage({ topicId }: TopicPageProps) {
   };
 
   return (
-    <main aria-label="Topic" className="min-h-full px-8 py-10 text-fg">
-      <div className="mx-auto max-w-5xl">
+    <main aria-label="Topic" className="min-h-full min-w-0 px-8 py-10 text-fg">
+      <div className="mx-auto w-full min-w-0 max-w-5xl wrap-anywhere">
         <header className="flex flex-col items-start gap-5 xl:flex-row xl:flex-nowrap xl:justify-between">
           <div className="min-w-0 flex-1">
             <h1 className="serif text-[2rem] leading-tight tracking-tight sm:text-[2.125rem]">
@@ -74,7 +74,7 @@ export function TopicPage({ topicId }: TopicPageProps) {
             </h1>
             <p className="mt-2 line-clamp-2 max-w-2xl text-fg-secondary">{data.goal}</p>
           </div>
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex max-w-full shrink-0 flex-wrap items-center gap-2">
             <button
               className="rounded-lg border border-edge px-3 py-1.5 text-sm text-fg-secondary transition-colors hover:bg-surface hover:text-fg disabled:cursor-not-allowed disabled:opacity-60"
               disabled={createStudy.isPending}
@@ -111,8 +111,8 @@ export function TopicPage({ topicId }: TopicPageProps) {
           </div>
         )}
 
-        <div className="mt-8 grid grid-cols-1 gap-4 xl:grid-cols-[5fr_3fr]">
-          <section className="rounded-xl border border-edge-faint bg-surface p-5">
+        <div className="mt-8 grid min-w-0 grid-cols-1 gap-4 xl:grid-cols-[5fr_3fr]">
+          <section className="min-w-0 rounded-xl border border-edge-faint bg-surface p-5">
             {plan === null ? (
               <div>
                 <p className="text-sm font-medium text-fg">No plan yet</p>
@@ -153,7 +153,7 @@ export function TopicPage({ topicId }: TopicPageProps) {
             )}
           </section>
 
-          <section className="rounded-xl border border-edge-faint bg-surface p-5">
+          <section className="min-w-0 rounded-xl border border-edge-faint bg-surface p-5">
             <div className="flex items-baseline justify-between">
               <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-fg-faint">Studies</p>
               <span className="text-[13px] text-fg-muted">{data.studies.length}</span>
@@ -245,7 +245,7 @@ function StudyRow({ study }: { study: TopicStudy }) {
 
 function SkeletonCard() {
   return (
-    <div className="rounded-xl border border-edge-faint bg-surface p-5">
+    <div className="min-w-0 rounded-xl border border-edge-faint bg-surface p-5">
       <div className="h-3 w-24 animate-pulse rounded bg-surface-2" />
       <div className="mt-4 space-y-3">
         {[0, 1, 2].map((row) => (

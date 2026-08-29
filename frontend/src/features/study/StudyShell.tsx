@@ -63,7 +63,7 @@ export function StudyLoadingShell() {
         </div>
         {/* The canvas's own two tracks: prose centred at the measure, figures on the full pane. */}
         <div className="min-h-0 min-w-0 flex-1 space-y-6 py-8 pl-10 pr-6 lg:pr-10">
-          <div className="mx-auto w-full max-w-lg space-y-3">
+          <div className="mx-auto w-full max-w-2xl space-y-3">
             <div className="h-8 w-3/4 animate-pulse rounded-md bg-surface-2" />
             <div className="h-3.5 w-full animate-pulse rounded bg-surface-2" />
             <div className="h-3.5 w-10/12 animate-pulse rounded bg-surface-2" />
@@ -122,21 +122,17 @@ export function StudyShell() {
     pinnedBlock,
     pinBlock,
     clearPinnedBlock,
-    memoryUndo,
-    dismissMemoryUndo,
     compactionNotice,
     dismissCompactionNotice,
     sendMessage,
     submitInteraction,
     acceptPlan,
-    undoMemory,
   } = useStudy();
   const { openSidebar } = useAppShell();
   const [flyoutOpen, setFlyoutOpen] = useState(false);
   const [lensOn, setLensOn] = useState(false);
   const [isResizing, setIsResizing] = useState(false);
   const [railWidth, setRailWidth] = useState(readStoredRailWidth);
-  const [undoHeld, setUndoHeld] = useState(false);
   const layoutRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
   const resizeCleanupRef = useRef<(() => void) | null>(null);
@@ -184,17 +180,6 @@ export function StudyShell() {
     const timer = window.setTimeout(dismissCompactionNotice, 6_000);
     return () => window.clearTimeout(timer);
   }, [compactionNotice, dismissCompactionNotice]);
-
-  // 8s, the same as the delete undo toast this one copies: both are an undo offer, and both stop
-  // being one long before the learner stops reading past them. Held while the learner is on it:
-  // an offer that expires under the hand reaching for it was never eight seconds long.
-  useEffect(() => {
-    if (memoryUndo === null || undoHeld) {
-      return;
-    }
-    const timer = window.setTimeout(dismissMemoryUndo, 8_000);
-    return () => window.clearTimeout(timer);
-  }, [memoryUndo, undoHeld, dismissMemoryUndo]);
 
   useEffect(
     () => () => {
@@ -353,33 +338,6 @@ export function StudyShell() {
         <p className="absolute inset-x-0 top-12 z-10 px-6 py-2 text-sm text-fg-muted" role="status">
           {resyncError}
         </p>
-      )}
-      {memoryUndo === null ? null : (
-        <aside
-          aria-live="polite"
-          className="absolute bottom-4 right-4 z-20 flex max-w-sm items-center gap-3 rounded-lg border border-edge bg-surface-2 px-4 py-3 text-sm text-fg shadow-lg"
-          onBlur={() => setUndoHeld(false)}
-          onFocus={() => setUndoHeld(true)}
-          onMouseEnter={() => setUndoHeld(true)}
-          onMouseLeave={() => setUndoHeld(false)}
-        >
-          <span className="line-clamp-2">Memory updated: {memoryUndo.observation}</span>
-          <button
-            className="font-medium text-fg-muted underline-offset-2 hover:text-fg hover:underline"
-            onClick={() => void undoMemory()}
-            type="button"
-          >
-            Undo
-          </button>
-          <button
-            aria-label="Dismiss memory update"
-            className="flex size-6 shrink-0 items-center justify-center rounded-md text-fg-muted hover:text-fg"
-            onClick={dismissMemoryUndo}
-            type="button"
-          >
-            <X aria-hidden="true" size={14} />
-          </button>
-        </aside>
       )}
       {compactionNotice === null ? null : (
         <aside

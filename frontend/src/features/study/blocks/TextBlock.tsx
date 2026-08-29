@@ -12,7 +12,11 @@ export function TextBlock({ block }: TextBlockProps) {
 
   return (
     <InlineMarkdown
-      className={isLead ? "text-lg leading-relaxed text-fg-secondary" : "leading-relaxed text-fg-secondary"}
+      className={
+        isLead
+          ? "max-w-[75ch] text-lg leading-relaxed text-fg-secondary"
+          : "max-w-[75ch] leading-relaxed text-fg-secondary"
+      }
     >
       {content}
     </InlineMarkdown>

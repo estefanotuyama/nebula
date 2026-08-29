@@ -22,6 +22,7 @@ type ComposerProps = {
   chips?: ComposerChip[];
   error?: string | null;
   busy?: boolean;
+  disabled?: boolean;
   autoFocus?: boolean;
   // Home enables send with no text once a file is attached.
   canSubmitEmpty?: boolean;
@@ -39,6 +40,7 @@ export function Composer({
   chips = [],
   error = null,
   busy = false,
+  disabled = false,
   autoFocus = false,
   canSubmitEmpty = false,
   focusSignal,
@@ -75,7 +77,7 @@ export function Composer({
     textareaRef.current?.focus();
   }, [focusSignal]);
 
-  const canSubmit = !busy && (content.trim() !== "" || canSubmitEmpty);
+  const canSubmit = !busy && !disabled && (content.trim() !== "" || canSubmitEmpty);
 
   const submit = async () => {
     if (!canSubmit) {
@@ -109,6 +111,7 @@ export function Composer({
   // flush with the component border; no outer halo competes with the composer itself.
   return (
     <form
+      aria-busy={busy || disabled}
       className="rounded-[14px] border border-edge bg-surface p-3 has-[textarea:focus-visible]:border-fg-faint"
       onSubmit={(event) => {
         event.preventDefault();
@@ -145,7 +148,8 @@ export function Composer({
       </label>
       <textarea
         autoFocus={autoFocus}
-        className="block max-h-44 w-full resize-none overflow-y-auto bg-transparent text-fg outline-none placeholder:text-fg-muted"
+        className="block max-h-44 w-full resize-none overflow-y-auto bg-transparent text-fg outline-none placeholder:text-fg-muted disabled:cursor-not-allowed disabled:text-fg-muted"
+        disabled={disabled}
         id={inputId}
         onChange={(event) => setContent(event.target.value)}
         onKeyDown={onKeyDown}
@@ -178,9 +182,6 @@ export function Composer({
           <span />
         )}
         <div className="flex items-center gap-2">
-          {/* Stop sits beside send rather than replacing it: sending mid-run is a supported way to
-              redirect the tutor (the backend cancels the running turn and starts a new one), and a
-              swap would take that away from anyone who has already typed. */}
           {onStop === undefined ? null : (
             <button
               aria-label={stopping ? "Stopping the tutor" : "Stop the tutor"}
@@ -194,7 +195,7 @@ export function Composer({
           )}
           <Button
             aria-label="Send message"
-            busy={busy}
+            busy={busy || disabled}
             disabled={!canSubmit}
             size="icon"
             type="submit"

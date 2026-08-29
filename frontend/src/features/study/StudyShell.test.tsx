@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { http, HttpResponse } from "msw";
 
@@ -166,16 +166,13 @@ function shell(state: StudyStreamState, overrides: Partial<StudyContextValue> = 
     state,
     resyncError: null,
     pinnedBlock: null,
-    memoryUndo: null,
     compactionNotice: null,
     dismissCompactionNotice: () => undefined,
-    dismissMemoryUndo: () => undefined,
     pinBlock: () => undefined,
     clearPinnedBlock: () => undefined,
     sendMessage: () => Promise.resolve(),
     submitInteraction: () => Promise.resolve(),
     acceptPlan: () => Promise.reject(new Error("unused in layout tests")),
-    undoMemory: () => Promise.resolve(),
     ...overrides,
   };
   return (
@@ -494,42 +491,6 @@ test("the canvas control takes the learner to the new blocks and then stops offe
 
   expect(canvas.top).toBe(6698);
   expect(screen.queryByRole("button", { name: "Jump to latest" })).not.toBeInTheDocument();
-});
-
-// Its two siblings in this file get this right: the delete toast lapses at 8s and the compaction
-// notice at 6s with an x as well. This one was cleared only by the undo handler, so a learner who
-// did not want to undo watched it sit over the canvas through two further complete turns.
-test("the memory toast can be dismissed", () => {
-  const dismiss = vi.fn();
-  render(
-    shell(streamState([textBlock()]), {
-      memoryUndo: { eventId: 7, observation: "Prefers worked examples" },
-      dismissMemoryUndo: dismiss,
-    }),
-  );
-
-  fireEvent.click(screen.getByRole("button", { name: "Dismiss memory update" }));
-
-  expect(dismiss).toHaveBeenCalled();
-});
-
-test("the memory toast also lapses on its own, like the undo toast it copies", () => {
-  vi.useFakeTimers();
-  try {
-    const dismiss = vi.fn();
-    render(
-      shell(streamState([textBlock()]), {
-        memoryUndo: { eventId: 7, observation: "Prefers worked examples" },
-        dismissMemoryUndo: dismiss,
-      }),
-    );
-
-    act(() => vi.advanceTimersByTime(8_000));
-
-    expect(dismiss).toHaveBeenCalled();
-  } finally {
-    vi.useRealTimers();
-  }
 });
 
 test("Accept plan is offered on a validated plan that is not yet a Topic", () => {
@@ -1001,26 +962,4 @@ test("pinning a block puts the caret in the composer", () => {
   fireEvent.click(screen.getAllByRole("button", { name: "Ask about this" })[0]);
 
   expect(composer).toHaveFocus();
-});
-
-test("the memory toast waits while the learner is reaching for its undo", () => {
-  vi.useFakeTimers();
-  try {
-    const dismiss = vi.fn();
-    render(
-      shell(streamState([textBlock()]), {
-        memoryUndo: { eventId: 7, observation: "Prefers worked examples" },
-        dismissMemoryUndo: dismiss,
-      }),
-    );
-    // The delete toast already holds for a keyboard user standing on it. A pointer crossing the
-    // toast is the same reach, and neither toast held for it.
-    fireEvent.mouseEnter(screen.getByText("Memory updated: Prefers worked examples").closest("aside")!);
-
-    act(() => vi.advanceTimersByTime(20_000));
-
-    expect(dismiss).not.toHaveBeenCalled();
-  } finally {
-    vi.useRealTimers();
-  }
 });

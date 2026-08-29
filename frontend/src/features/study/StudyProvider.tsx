@@ -7,7 +7,6 @@ import {
   HttpError,
   sendStudyMessage,
   submitStudyInteraction,
-  undoMemoryEvent,
 } from "@/lib/api";
 import { type StreamResetReason } from "@/lib/stream/client";
 import { type StudyStreamEvent } from "@/lib/stream/events.generated";
@@ -19,7 +18,7 @@ import {
 import { useStudyStream } from "@/lib/stream/useStudyStream";
 
 import type { AdoptionReceipt, SendMessageCommand, StudyRestore, SubmitInteractionCommand } from "./types";
-import { StudyContext, type MemoryUndoToast, type StudyContextValue } from "./studyContext";
+import { StudyContext, type StudyContextValue } from "./studyContext";
 
 type StudyProviderProps = {
   initial: StudyRestore;
@@ -43,7 +42,6 @@ export function StudyProvider({ initial, onStudyGone, children }: StudyProviderP
   const [state, dispatch] = useReducer(streamReducer, initial, createStudyStreamState);
   const [resyncError, setResyncError] = useState<string | null>(null);
   const [pinnedBlockId, setPinnedBlockId] = useState<string | null>(null);
-  const [memoryUndo, setMemoryUndo] = useState<MemoryUndoToast | null>(null);
   const [compactionNotice, setCompactionNotice] = useState<string | null>(null);
   const stateRef = useRef(state);
   const resyncingRef = useRef(false);
@@ -66,10 +64,6 @@ export function StudyProvider({ initial, onStudyGone, children }: StudyProviderP
       }
       if (application.status === "applied" && refreshesStudyRestore(event)) {
         resyncRef.current("stream_reset");
-      }
-      const toast = memoryUndoToast(event);
-      if (application.status === "applied" && toast !== null) {
-        setMemoryUndo(toast);
       }
       if (application.status === "applied" && event.kind === "study.compacted") {
         setCompactionNotice(COMPACTION_NOTICE);
@@ -150,29 +144,18 @@ export function StudyProvider({ initial, onStudyGone, children }: StudyProviderP
     [initial.id, queryClient],
   );
 
-  const undoMemory = useCallback(async () => {
-    if (memoryUndo === null) {
-      return;
-    }
-    await undoMemoryEvent(memoryUndo.eventId);
-    setMemoryUndo(null);
-  }, [memoryUndo]);
-
   const pinnedBlock = useMemo(
     () => state.blocks.find((block) => block.id === pinnedBlockId) ?? null,
     [pinnedBlockId, state.blocks],
   );
 
   const dismissCompactionNotice = useCallback(() => setCompactionNotice(null), []);
-  const dismissMemoryUndo = useCallback(() => setMemoryUndo(null), []);
 
   const value = useMemo<StudyContextValue>(
     () => ({
       state,
       resyncError,
       pinnedBlock,
-      memoryUndo,
-      dismissMemoryUndo,
       compactionNotice,
       dismissCompactionNotice,
       pinBlock: setPinnedBlockId,
@@ -180,20 +163,16 @@ export function StudyProvider({ initial, onStudyGone, children }: StudyProviderP
       sendMessage,
       submitInteraction,
       acceptPlan,
-      undoMemory,
     }),
     [
       acceptPlan,
       compactionNotice,
       dismissCompactionNotice,
-      dismissMemoryUndo,
-      memoryUndo,
       pinnedBlock,
       resyncError,
       sendMessage,
       state,
       submitInteraction,
-      undoMemory,
     ],
   );
 
@@ -210,24 +189,4 @@ function updatesTopic(event: StudyStreamEvent): boolean {
 
 function refreshesStudyRestore(event: StudyStreamEvent): boolean {
   return event.kind === "topic.updated" || event.kind === "coverage.updated";
-}
-
-function memoryUndoToast(event: StudyStreamEvent): MemoryUndoToast | null {
-  if (event.kind !== "memory.updated") {
-    return null;
-  }
-  const undoable = event.payload.undoable;
-  const eventId = event.payload.undo_event_id;
-  const note = event.payload.note;
-  if (undoable !== true || typeof eventId !== "number" || !isRecord(note)) {
-    return null;
-  }
-  return {
-    eventId,
-    observation: typeof note.observation === "string" ? note.observation : "Learner memory updated.",
-  };
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }

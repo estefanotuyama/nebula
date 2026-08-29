@@ -72,7 +72,7 @@ export function ChatPanel({
   };
 
   const send = async (content: string) => {
-    if (content === "") {
+    if (content === "" || activeRunId !== null) {
       return;
     }
     setIsSending(true);
@@ -233,12 +233,17 @@ export function ChatPanel({
           autoFocus={!lessonOnCanvas && state.messages.length === 0}
           busy={isSending}
           chips={chips}
+          disabled={activeRunId !== null}
           focusSignal={composerFocusSignal}
           error={sendError ?? attachError ?? stopError}
           onAttach={(file) => void attach(file)}
           onStop={activeRunId === null ? undefined : () => void stop()}
           onSubmit={send}
-          placeholder="Ask a question or continue the lesson"
+          placeholder={
+            activeRunId === null
+              ? "Ask a question or continue the lesson"
+              : "Wait for the tutor to finish this turn"
+          }
           stopping={stoppingRunId !== null && stoppingRunId === activeRunId}
         />
       </div>
