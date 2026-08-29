@@ -360,7 +360,7 @@ function RowAction({ label, onClick, children }: RowActionProps) {
       aria-label={label}
       className="flex size-6 shrink-0 items-center justify-center rounded-md text-fg-muted hover:bg-surface-2 hover:text-fg"
       onClick={onClick}
-      // Visible at rest (UX.md 2026-08-27) but not a sequential stop: reverse-tab from the
+      // Visible at rest (UX.md §2.1) but not a sequential stop: reverse-tab from the
       // autofocused home composer landed on Delete of the last Recents row, and every row was
       // three highway stops. Left/Right from the title reaches these.
       tabIndex={-1}

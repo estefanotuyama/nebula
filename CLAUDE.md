@@ -2,7 +2,7 @@
 
 Conversational learning product: an agent (the Tutor) teaches on a live canvas beside the chat. FastAPI + Pydantic AI + Postgres backend, React 19 + Vite + TS frontend, SSE streaming.
 
-**`NEBULA_V2_SPEC.md` is the constitution.** This file tells you how to work in the repo; the spec defines what the product is. On any conflict, the spec wins — stop and report, don't improvise. The build is phased: `docs/build/BUILD_PLAN.md` tracks state; your work order is `docs/build/phase-NN-*.md`. `notes/` is a gitignored scratch area for plans, status, and durable context between sessions (`notes/DEFERRED_WORK.md` lists work that was postponed on purpose, and why) — read it for context, but never treat it as authoritative and never put anything a reader of the repo would need there.
+**`NEBULA_V2_SPEC.md` is the constitution.** This file tells you how to work in the repo; the spec defines what the product is. On any conflict, the spec wins — stop and report, don't improvise. `docs/PROMPTING.md` owns model-facing standards and `docs/design/UX.md` owns user-facing experience and design. Git history preserves retired build plans, audits, and handoffs; they are not active instructions.
 
 ## The core rule: strive for simplicity
 
@@ -93,7 +93,7 @@ Frontend `frontend/src/`: `lib/stream/` (**the only SSE code in the app**), `fea
 - **`pydantic_ai.models.ALLOW_MODEL_REQUESTS = False` in conftest — tests never call a real LLM provider.** Agent behavior via `FunctionModel` (scripted turns + tool calls); `TestModel` for wiring checks only.
 - Layers: schema constraint tests · service behavior tests (the bulk) · endpoint contract tests (httpx: status codes, idempotency, problem-details) · `tests/seam/` protocol suite with **golden stream fixtures shared with the frontend reducer tests**.
 - Frontend: Vitest + RTL co-located; RTL queries only; MSW for HTTP. Priority: stream reducer fixtures → block renderer tests → interaction flows.
-- Every work order pre-names the tests that define done. Every bug found later gets a regression test **before** its fix. Coverage is measured, never gated.
+- Every task names the tests that define done. Every bug found later gets a regression test **before** its fix. Coverage is measured, never gated.
 
 ## Behavioral guidelines
 

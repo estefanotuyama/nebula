@@ -1,6 +1,6 @@
 # Nebula v2 — Spec
 
-**Status: DEFINITION ROUND COMPLETE** (2026-07-18, sections 0–7 all closed in one day). This file is the single source of truth for the v2 pivot: decisions, interaction model, architecture, stack. The build phase is governed by `docs/build/BUILD_PLAN.md`; work orders point into this spec, which stays normative throughout.
+**Status: DEFINITION ROUND COMPLETE** (2026-07-18, sections 0–7 closed). This file is the single source of truth for the v2 pivot: decisions, interaction model, architecture, and stack. Implementation guidance lives in `CLAUDE.md`; this specification remains normative.
 
 Nebula v2 is the rebirth of Nebula as a fully agentic conversational learning product — the Jacques pattern applied to learning. It is the public, playable portfolio proof (see workstation `CAREER.md`), which means the spec optimizes for: a core loop that feels magical, production rigor visible in the code, and a hard stop condition.
 
@@ -25,7 +25,7 @@ Order matters: each step constrains the ones after it. Every capability we defin
 - [x] **4. Backend spec** — jacques-api pattern mapping, streaming protocol, data model & persistence, slides pipeline *(closed 2026-07-18: drafted → schema review → Sol audit → hardened → ratified)*
 - [x] **5. Frontend spec** — layout, canvas rendering, state management, stream consumption *(closed 2026-07-18, same path)*
 - [x] **6. Cross-cutting** — model choice & cost budget, quality/eval story, auth, deployment, abuse control, observability *(closed 2026-07-18: market-scan-backed model assignments + EXP-1/2/3; evals DEFERRED, shape pinned; Logfire; scope tags)*
-- [x] **7. MVP cut & build plan** — phase tags reconciled, build order, the stop condition (final) *(closed 2026-07-18: 14-phase work-order build under docs/build/BUILD_PLAN.md; repo mechanics decided; stop condition finalized per the portfolio-scope correction)*
+- [x] **7. MVP cut & stop condition** — scope tags reconciled, repo mechanics decided, stop condition finalized
 
 ---
 
@@ -154,7 +154,7 @@ Each block carries a one-line decision rule; this table seeds the agent's block-
 
 ## 3. Agent architecture
 
-**Closed 2026-07-18.** Merged from two independent designs: our strawman + an adversarial consultation with GPT-5.6-Sol (xhigh effort, blind to our decomposition; full text: `docs/2026-07-18-sol-agent-architecture-consultation.md`). Both converged on the same cast — treated as strong validation.
+**Closed 2026-07-18.** Two independent designs converged on the same cast; the resulting architecture was ratified here.
 
 ### Governing rules
 
@@ -259,7 +259,7 @@ Not the Tutor prompt — the **streaming Composer coupled to the durable canvas*
 
 ## 4. Backend spec
 
-**Closed 2026-07-18.** Drafted, hardened via schema review + an adversarial GPT-5.6-Sol audit (full text: `docs/2026-07-18-sol-sections-4-5-audit.md`; finding ids C1–C6 / I1–I15 / M1–M5 referenced inline), then ratified. Contentious calls are marked **⚑**. Everything implements §3's governing rules; where a detail *refines* a §3 statement, it says so. Repo mechanics (fresh `backend/` in the nebula repo vs. new repo, what happens to v1) are a step-7 decision, not made here.
+**Closed 2026-07-18.** Drafted, hardened through schema and adversarial review, then ratified. Contentious calls are marked **⚑**. Everything implements §3's governing rules; where a detail *refines* a §3 statement, it says so.
 
 ### 4.1 Shape
 
@@ -482,7 +482,7 @@ One Source per Study/Topic in MVP (explicit, per audit). Whole-deck grounding pa
 
 ## 5. Frontend spec
 
-**Closed 2026-07-18.** Drafted, hardened via the Sol audit (finding ids referenced inline, full text in `docs/2026-07-18-sol-sections-4-5-audit.md`), then ratified. Same convention: **⚑** marks the debated calls.
+**Closed 2026-07-18.** Drafted, hardened through adversarial review, then ratified. Same convention: **⚑** marks the debated calls.
 
 ### 5.1 Shape
 
@@ -614,9 +614,9 @@ Monthly at real scale — Estéfano as the user (~20 studies) ≈ **$12/mo**. *(
 - **Deployment: [MVP = local].** Locked decision: local-first, single worker, Postgres in Docker. Public deploy is its own milestone whose timing belongs to §7's build order and stop condition, not here.
 - **Abuse control: [LATER, gated on public deploy].** Until strangers can log in, the only thing to abuse is the wallet — the §6.2 budget line + Logfire usage metrics are the MVP-era control. At public deploy: per-user rate limits and daily token caps; upload size/type limits are already enforced by the §4.7 parser.
 
-## 7. MVP cut & build plan
+## 7. MVP cut & stop condition
 
-**Closed 2026-07-18.** The definition round ends here. The build is governed by `docs/build/BUILD_PLAN.md` (state tracker + driver protocol) and one work order per phase (`docs/build/phase-NN-*.md`); code-level standards live in the repo `CLAUDE.md` (authored 2026-07-18, installed at phase 0, maintained as part of every phase's definition of done). Work orders **point into this spec and never restate its contracts** — on conflict the spec wins and the conflict is reported, never improvised around.
+**Closed 2026-07-18.** The definition round ends here. The implementation is complete; current repository mechanics and code-level standards live in `CLAUDE.md`. This specification remains the product authority.
 
 ### 7.1 The MVP cut (tag reconciliation)
 
@@ -630,13 +630,9 @@ Monthly at real scale — Estéfano as the user (~20 studies) ≈ **$12/mo**. *(
 
 Same nebula repo. v1 is preserved as branch `v1` + tag `v1-final`; v2 is built fresh on `master` (new scaffolds; v1 code ported only where this spec says it survives — the slides parser, the frontend conventions and design tokens). One repo keeps the v1→v2 story, which is itself portfolio material. The repo `CLAUDE.md` is rewritten for v2 at phase 0; `AGENTS.md` is a one-line pointer to it.
 
-### 7.3 Build order & method
+### 7.3 Implementation status
 
-Fourteen phases, each a bounded implementer session ending with the repo green (`make verify` + CI) and a commit; full definitions in `docs/build/phase-NN-*.md`. The order front-loads the §3 riskiest seam:
-
-0 scaffold & repo mechanics · 1 schema + constraint suite · 2 patch engine (**Sol**) · 3 streaming protocol + run infrastructure (**Sol**) · 4 frontend stream layer + shell · 5 **the seam, live** (minimal Tutor + Composer; includes the §6.1 Composer-vs-Gemini check; green = **EXP-1 unlocks**) (**Sol**) · 6 full block catalog + renderers · 7 interactions + block-pinned chat · 8 Tutor completion (tools, projection, memory) · 9 Planner + Plans + Topics + adoption · 10 Illustrator + jobs · 11 Sources · 12 Compactor + polish + soft delete · 13 hardening + latency + README.
-
-**Method:** implementer = GPT-5.6 (Terra xhigh default; Sol xhigh on the protocol-subtle phases 2/3/5, and as escalation when Terra fails two fix rounds). The driver (Claude) verifies every phase — DoD re-run, diff traceability, test honesty (the work orders pre-name the tests precisely because §6.1's risk register records GPT-5.6's test-gaming), standards — then commits. Fix findings return to the same codex session; sessions that go sideways are abandoned, not argued with. The implementer never commits.
+The v2 architecture and product surfaces described above are implemented on `master`. Future work is governed by the current task, this specification, `CLAUDE.md`, and executable tests rather than the retired phase protocol.
 
 ### 7.4 Stop condition (final — supersedes §0's draft)
 
