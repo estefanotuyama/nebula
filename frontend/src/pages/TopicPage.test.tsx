@@ -302,3 +302,40 @@ test("stacks the Topic header and cards until xl, then restores the desktop layo
   expect(contentGrid).toHaveClass("grid-cols-1", "xl:grid-cols-[5fr_3fr]");
   expect(contentGrid).not.toHaveClass("lg:grid-cols-[5fr_3fr]");
 });
+
+test("owns long plan content without horizontal page or card overflow", async () => {
+  const plan = dashboard().accepted_plan;
+  if (plan === null) {
+    throw new Error("expected a plan");
+  }
+  const token = "prerequisite".repeat(24);
+  server.use(
+    http.get("/topics/topic-1", () =>
+      HttpResponse.json(
+        dashboard({
+          name: token,
+          goal: token,
+          accepted_plan: {
+            ...plan,
+            title: token,
+            overview: token,
+            items: [{ ...plan.items[0], title: token, objective: token }, plan.items[1]],
+          },
+        }),
+      ),
+    ),
+  );
+  const view = renderTopic();
+
+  const heading = await screen.findByRole("heading", { name: token });
+  const main = screen.getByRole("main", { name: "Topic" });
+  const page = heading.parentElement?.parentElement?.parentElement;
+  const planCard = screen.getByText("Learning plan").closest("section");
+  const studiesCard = screen.getByText("Studies").closest("section");
+
+  expect(main).toHaveClass("min-w-0");
+  expect(page).toHaveClass("min-w-0", "w-full", "wrap-anywhere");
+  expect(planCard).toHaveClass("min-w-0");
+  expect(studiesCard).toHaveClass("min-w-0");
+  expect(view.container.querySelector(".grid")).toHaveClass("min-w-0");
+});
