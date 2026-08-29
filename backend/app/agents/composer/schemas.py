@@ -90,12 +90,6 @@ class AudienceFrame(Schema):
             "given no language signal at all."
         )
     )
-    relevant_memory: tuple[NonEmptyText, ...] = Field(
-        description=(
-            "Observations already recorded about this learner that this segment must honor, such as "
-            "a preference or a prior misconception. Leave it empty when none apply."
-        )
-    )
 
 
 class PlanItemContext(Schema):

@@ -49,6 +49,17 @@ class LearnerNoteView(MemorySchema):
     last_observed_at: datetime
 
 
+class LearnerMemoryPromptNote(MemorySchema):
+    kind: MemoryKind
+    basis: MemoryBasis
+    observation: str
+
+
+class LearnerMemoryContext(MemorySchema):
+    global_notes: tuple[LearnerMemoryPromptNote, ...] = ()
+    current_topic_notes: tuple[LearnerMemoryPromptNote, ...] = ()
+
+
 class MemoryMutationReceipt(MemorySchema):
     kind: Literal["memory_mutation_receipt"] = "memory_mutation_receipt"
     action: Literal["upsert", "resolve"]

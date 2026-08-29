@@ -144,8 +144,12 @@ class StudySnapshot(SnapshotSchema):
     source_manifest: tuple[SourceManifestItem, ...]
     grounding_omitted_pages: int = Field(default=0, ge=0)
     grounding_omitted: tuple[GroundingOmittedPage, ...] = ()
-    user_memory: tuple[MemoryProjection, ...]
-    topic_memory: tuple[MemoryProjection, ...]
+    user_memory: tuple[MemoryProjection, ...] = Field(exclude=True)
+    topic_memory: tuple[MemoryProjection, ...] = Field(exclude=True)
+    # Per-run references are the only model-facing identity for learner notes. They cover notes in
+    # the injected snapshot plus notes returned by memory tools later in this run; they are neither
+    # persisted nor valid in another run.
+    memory_note_refs: dict[str, UUID] = Field(default_factory=dict, exclude=True)
     topic: TopicProjection | None
     canvas_digest: tuple[CanvasDigestEntry, ...]
     interaction_signals: tuple[InteractionSignal, ...]

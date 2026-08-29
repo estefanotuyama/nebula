@@ -16,6 +16,10 @@ from app.memory.schemas import MemoryBasis, MemoryKind, MemoryScope
 from app.plans.schemas import CoverageState, TopicCreateRequest
 
 NonEmptyText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+MemoryReference = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, pattern=r"^[UT][1-9][0-9]*$"),
+]
 
 
 class TutorSchema(BaseModel):
@@ -71,8 +75,15 @@ class RememberNoteArgs(TutorSchema):
 
 
 class ResolveNoteArgs(TutorSchema):
-    note_id: UUID
+    note_ref: MemoryReference
     reason: NonEmptyText
+
+
+class TutorMemoryMutationReceipt(TutorSchema):
+    kind: Literal["memory_mutation_receipt"] = "memory_mutation_receipt"
+    action: Literal["upsert", "resolve"]
+    note_ref: MemoryReference
+    concept_key: NonEmptyText
 
 
 class MarkCoverageArgs(TutorSchema):

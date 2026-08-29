@@ -763,7 +763,6 @@ def _compose_brief() -> dict[str, object]:
         "audience": {
             "level": "intermediate",
             "language": "en",
-            "relevant_memory": [],
         },
         "constraints": [],
         "style_contract": ["Prefer short paragraphs and explicit transitions."],

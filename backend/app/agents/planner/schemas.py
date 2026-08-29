@@ -13,7 +13,6 @@ class PlannerSchema(BaseModel):
 class PlannerAudience(PlannerSchema):
     level: Literal["beginner", "intermediate", "advanced", "mixed"]
     language: NonEmptyText
-    relevant_memory: tuple[NonEmptyText, ...]
 
 
 class PlanPageRange(PlannerSchema):
