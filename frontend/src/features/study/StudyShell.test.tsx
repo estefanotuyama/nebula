@@ -844,7 +844,7 @@ test("a graded quiz at the bottom stays on screen when the tutor appends", () =>
   expect(screen.getByRole("button", { name: "Jump to latest" })).toBeInTheDocument();
 });
 
-// Check itself must not grow the worksheet (UX.md 2026-08-27). The hold that keeps a later
+// Check itself must not grow the worksheet (UX.md §7.4). The hold that keeps a later
 // append from chasing the grade used to announce Jump for the verdict's own ~60px of in-place
 // growth, covering the explanation.
 test("a graded quiz at the bottom does not raise Jump to latest for its own verdict", () => {

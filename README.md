@@ -10,14 +10,12 @@ It is a portfolio project built to prove one pattern is repeatable: a conversati
 
 _A demo GIF and video are pending (a stop-condition item, produced from real study sessions)._
 
-<!-- ![Nebula demo](docs/demo.gif) -->
-
 ## Status
 
-Nebula v2 is a local-first beta, built and running end to end without any real model calls yet.
+Nebula v2 is a local-first beta, built and running end to end.
 
 - **Local and single-user.** No public deploy, no auth, no billing. Those are explicitly out of scope for v2.
-- **Provider-free build.** Every phase was built and tested with a fake-model harness (`FAKE_MODEL=1`). Tests never call a real LLM provider. The real-provider runs (latency numbers, model feel-checks) are batched into human-present checkpoints, one of which is still ahead.
+- **Provider-safe development.** The full app runs with a fake-model harness (`FAKE_MODEL=1`), and tests never call a real LLM provider. Real-provider runs are explicit, human-authorized checks.
 - **What is not done yet.** The eval harness is deferred by design (seeded from real failures, built pre-ship). The demo video and case study are pending. The stop condition and remaining work live in the spec (section 7.4).
 
 This is v2, a ground-up rebirth of an earlier slides-to-study app. The v1 code is preserved on the `v1` branch and tag `v1-final`.

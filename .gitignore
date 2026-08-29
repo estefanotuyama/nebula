@@ -53,9 +53,9 @@ coverage/
 var/
 backend/var/
 
-# AI (commands are committed — the /phase driver command is part of the build's definition package)
-.claude/*
-!.claude/commands/
+# Agent-local configuration
+.claude/
+.cursor/
 
 # Python
 __pycache__/
