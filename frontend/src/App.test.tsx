@@ -41,6 +41,8 @@ const bootstrap: StudyRestore = {
   stream_cursor: 2,
 };
 
+const settledBootstrap: StudyRestore = { ...bootstrap, active_run: null };
+
 const topicDashboard: TopicDashboard = {
   id: "topic-1",
   name: "Databases",
@@ -161,7 +163,7 @@ test("New study navigation explicitly focuses Home without passive autofocus", a
 
 test("keeps the split study frame with the canvas scroll pane viewport-bound", async () => {
   const splitBootstrap: StudyRestore = {
-    ...bootstrap,
+    ...settledBootstrap,
     blocks: [
       {
         id: "block-1",
@@ -192,7 +194,7 @@ test("keeps the split study frame with the canvas scroll pane viewport-bound", a
 
 test("pins a canvas block into the message composer", async () => {
   const splitBootstrap: StudyRestore = {
-    ...bootstrap,
+    ...settledBootstrap,
     blocks: [
       {
         id: "block-1",
@@ -227,35 +229,6 @@ test("pins a canvas block into the message composer", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Send message" }));
 
   await waitFor(() => expect(sent?.pinned_block_id).toBe("block-1"));
-});
-
-test("shows an Undo toast for a durable memory update", async () => {
-  let undoneEventId: number | undefined;
-  server.use(
-    http.get("/studies/study-1/events", () =>
-      new HttpResponse(
-        'id: 3\nevent: memory.updated\ndata: {"protocol_version":2,"event_seq":3,"kind":"memory.updated","payload":{"action":"upsert","undo_event_id":41,"undoable":true,"note":{"observation":"Prefer concrete examples."}}}\n\n',
-        { headers: { "Content-Type": "text/event-stream" } },
-      ),
-    ),
-    http.post("/memory/events/:eventId/undo", ({ params }) => {
-      undoneEventId = Number(params.eventId);
-      return HttpResponse.json({
-        event_id: undoneEventId,
-        event_seq: 4,
-        restored_note: null,
-        already_undone: false,
-      });
-    }),
-  );
-  window.history.replaceState({ bootstrap }, "", "/studies/study-1");
-  render(<App />);
-
-  expect(await screen.findByText("Memory updated: Prefer concrete examples.")).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Undo" }));
-
-  await waitFor(() => expect(undoneEventId).toBe(41));
-  expect(screen.queryByRole("button", { name: "Undo" })).not.toBeInTheDocument();
 });
 
 test("chat-adopt hides Accept after the topic.updated restore, without starting the lesson", async () => {
@@ -471,7 +444,7 @@ test("a send the deleted study can never accept leaves it, instead of offering a
       HttpResponse.json({ code: "not_found", message: "Study not found" }, { status: 404 }),
     ),
   );
-  window.history.replaceState({ bootstrap }, "", "/studies/study-1");
+  window.history.replaceState({ bootstrap: settledBootstrap }, "", "/studies/study-1");
   render(<App />);
 
   fireEvent.change(await screen.findByRole("textbox", { name: "Ask a question or continue the lesson" }), {

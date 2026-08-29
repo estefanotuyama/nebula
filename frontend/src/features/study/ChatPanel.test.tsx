@@ -382,6 +382,20 @@ test("the stop control exists only while a turn is running", () => {
   expect(screen.queryByRole("button", { name: "Stop the tutor" })).not.toBeInTheDocument();
 });
 
+test("a running turn locks the composer instead of queuing another message", () => {
+  const onSendMessage = vi.fn(() => Promise.resolve());
+  render(panel(streamState({ active_run: activeRun() }), onSendMessage));
+
+  const textarea = screen.getByRole("textbox", { name: "Wait for the tutor to finish this turn" });
+  expect(textarea).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Send message" })).toBeDisabled();
+
+  fireEvent.keyDown(textarea, { key: "Enter" });
+  fireEvent.submit(textarea.closest("form")!);
+
+  expect(onSendMessage).not.toHaveBeenCalled();
+});
+
 test("a stop that fails says so instead of leaving the turn looking stopped", async () => {
   server.use(
     http.post("/runs/:runId/cancel", () =>

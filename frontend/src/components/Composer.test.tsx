@@ -29,6 +29,22 @@ test("send is enabled with no content when canSubmitEmpty is set", () => {
   expect(screen.getByRole("button", { name: "Send message" })).toBeEnabled();
 });
 
+test("a disabled composer blocks button and keyboard submission", () => {
+  const onSubmit = vi.fn();
+  render(<Composer disabled onSubmit={onSubmit} placeholder="Wait for the tutor to finish this turn" />);
+  const textarea = screen.getByRole("textbox", { name: "Wait for the tutor to finish this turn" });
+
+  expect(textarea).toBeDisabled();
+  expect(textarea.closest("form")).toHaveAttribute("aria-busy", "true");
+  expect(screen.getByRole("button", { name: "Send message" })).toBeDisabled();
+
+  fireEvent.change(textarea, { target: { value: "interrupt" } });
+  fireEvent.keyDown(textarea, { key: "Enter" });
+  fireEvent.submit(textarea.closest("form")!);
+
+  expect(onSubmit).not.toHaveBeenCalled();
+});
+
 test("renders chips and removes them", () => {
   const onRemove = vi.fn();
   render(
