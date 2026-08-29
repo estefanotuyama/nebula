@@ -190,7 +190,7 @@ The 7.3k-word teaching doctrine is the **canonical policy source**, kept as vers
 - `adopt_plan(plan_id, expected_version, topic, current_study_item_id?, ...) -> AdoptionReceipt` — atomic: create/select Topic, promote exact plan version, adopt current Study, optional item mapping + coverage init, promote Sources. **No `auto_start` parameter exists**; cannot invoke the Composer; validator requires explicit user acceptance in the current turn (a model-supplied boolean is not evidence). *(the lesson rule, structurally enforced)*
 - `start_lesson(plan_item_id?) -> LessonLaunch` — resolves next/requested item, **always creates a fresh Study**, returns its route. Never repurposes the current conversation.
 - `mark_coverage(plan_item_id, state, evidence)` — `covered` means the objective was taught, not mastery proven; quiz failures become notes, never silent coverage resets.
-- `remember_note(scope: user|topic, kind, concept_key, observation, basis)` / `resolve_note(note_id, reason)` — see memory. Every memory mutation emits a visible, undoable `memory.updated` UI event (invariant 5 applied to memory).
+- `remember_note(scope: user|topic, kind, concept_key, observation, basis)` / `resolve_note(note_id, reason)` — see memory. Memory work is visible in the run's inline tool activity; `memory.updated` remains the durable state event and does not create a toast.
 - `search_source(query, ...) / read_source_pages(source_id, pages≤8)` — only when Sources are attached; `attach_source_to_topic(source_id)` requires explicit intent.
 
 **Composer:** `inspect_canvas` (scoped), `apply_canvas_patch(operations≤3 blocks) -> PatchReceipt` (`Append | InsertAfter(block_id) | Replace(block_id)`; service validates payloads + source refs, assigns/preserves ids, commits transactionally, bumps canvas version, emits after commit), `queue_illustration(request incl. mandatory pre-authored fallback) -> placeholder immediately`, source tools when grounded.
@@ -214,7 +214,7 @@ Per-turn projection target ~12–20k tokens: static prompt (~2k) + active tool s
 - **Topic memory:** coverage (structured, UI-rendered) + concept-anchored notes (`struggle`, `misconception`, `clicked`, `prior_knowledge`, `goal_constraint`, keyed by `concept_key`). Cap ~12 injected / ~100 active; deterministic ranking (current-concept relevance → unresolved struggles → preferences → recency).
 - **The scope razor** (Tutor applies at write time): *would this note still be true and useful in a completely different topic?* Yes → user scope; no → topic scope.
 - Shape: `{scope, concept_key, kind, observation, basis: stated|inferred, status, evidence_refs}`; upsert by `(scope_id, concept_key, kind)` — bounded by construction; resolve/supersede, don't delete. Not stored: correct clicks, moods, praise, facts coverage already holds.
-- Write path: Tutor tools, opportunistic (invariant 4); every mutation → visible, undoable UI event. Coverage: starting a linked lesson deterministically marks `in_progress`; `covered` is a Tutor judgment with evidence. LLM memory consolidation: [LATER] — structured upsert + deterministic ranking suffice for one user.
+- Write path: Tutor tools, opportunistic (invariant 4); every mutation is visible in the run's inline tool activity. The durable event retains its undo token for the command API, but the Study UI does not open a memory toast. Coverage: starting a linked lesson deterministically marks `in_progress`; `covered` is a Tutor judgment with evidence. LLM memory consolidation: [LATER] — structured upsert + deterministic ranking suffice for one user.
 
 ### Injection contract (final)
 
@@ -524,7 +524,7 @@ React 19 + Vite + TS + Tailwind v4 + shadcn/ui. v1's conventions carry unchanged
 - Quiz / predict-reveal submit `POST .../interactions` with a client-generated `event_id` (uuid4) + `block_revision`. The UI shows a brief pending state and reveals on the server ack — **revised per audit C5: "optimistic is safe" was wrong** (a stale `block_revision` rejection would have already revealed the answer). Answered/revealed state persists in the interaction projection, so a reload restores it (invariant 6); any repair turn arrives as a normal run on the stream.
 - Plan block: interactive outline; Accept = the deterministic POST; a simple "what changed" list from consecutive `plan_versions` snapshots — polished added/moved/removed diff highlighting is [LATER] (audit simplification).
 - Action chips (Start first lesson…) are **derived from durable state in `StudyRestore`**, with events as notifications only (audit C5: an event-only chip vanishes on reload); the click hits the deterministic route; typing achieves the same thing (§1's affordances-not-modes).
-- Toasts: `memory.updated` (with Undo), `study.compacted` ("condensed the earlier conversation — the full transcript is untouched"), run failures.
+- Feedback: memory tools appear in the inline run trace; `study.compacted` keeps its notice; run failures stay inline with their trace.
 
 ### 5.7 Testing
 
