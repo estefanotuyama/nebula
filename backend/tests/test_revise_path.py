@@ -226,9 +226,15 @@ async def _seed(factory: async_sessionmaker[AsyncSession], *, block_count: int =
         )
 
 
-def _composer_capture(captured: list[dict[str, Any]]) -> FunctionModel:
+def _composer_capture(
+    captured: list[dict[str, Any]],
+    prompts: list[str] | None = None,
+) -> FunctionModel:
     def composer_fn(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
-        captured.append(json.loads(_current_user_prompt(messages) or "{}"))
+        prompt = _current_user_prompt(messages) or "{}"
+        if prompts is not None:
+            prompts.append(prompt)
+        captured.append(json.loads(prompt.split("\n<learner_memory>", 1)[0]))
         return ModelResponse(
             parts=[ToolCallPart(tool_name=info.output_tools[0].name, tool_call_id="done", args=COMPLETION)]
         )
@@ -483,7 +489,7 @@ def _composer_replacing(
     def composer_fn(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
         retries.extend(text for text in _retry_texts(messages) if text not in retries)
         if _tool_return_count(messages, "apply_canvas_patch") == 0 and not retries:
-            brief = json.loads(_current_user_prompt(messages) or "{}")
+            brief = json.loads((_current_user_prompt(messages) or "{}").split("\n<learner_memory>", 1)[0])
             block: dict[str, Any] = {"type": "text", "content": "Rewritten.", "style": "default"}
             if source_ref is not None:
                 block["source_refs"] = [source_ref]
@@ -641,7 +647,7 @@ async def test_compose_canvas_cannot_be_handed_a_revise_brief(db_session: AsyncS
                 "mode": "revise",
                 "objective": "Rewrite the opening block.",
                 "depth": "standard",
-                "audience": {"level": "mixed", "language": "en", "relevant_memory": []},
+                "audience": {"level": "mixed", "language": "en"},
                 "constraints": [],
                 "style_contract": [],
                 "block_count": {"minimum": 1, "maximum": 1},
@@ -775,12 +781,13 @@ async def test_a_new_composition_carries_the_audience_frame_the_composer_is_told
     )
 
     captured: list[dict[str, Any]] = []
+    prompts: list[str] = []
     await tutor_agent.run(
         "Me ensine fotossíntese.",
         deps=_deps(
             seed,
             services,
-            _composer_capture(captured),
+            _composer_capture(captured, prompts),
             language="Brazilian Portuguese (pt-BR)",
             user_memory=memory,
         ),
@@ -791,10 +798,11 @@ async def test_a_new_composition_carries_the_audience_frame_the_composer_is_told
     audience = captured[0]["audience"]
     assert audience["language"] == "Brazilian Portuguese (pt-BR)"
     assert audience["level"] == "mixed"
-    assert audience["relevant_memory"] == ["Prefers a concrete example before notation."], (
-        "the Composer is told the audience frame is a commitment already made to the learner; "
-        "an empty one is a commitment silently dropped"
+    assert (
+        "<global>\n- preference (stated): Prefers a concrete example before notation.\n</global>"
+        in prompts[0]
     )
+    assert "concept_key" not in prompts[0]
 
 
 async def test_a_language_note_recorded_this_turn_reaches_the_composer(
@@ -809,12 +817,13 @@ async def test_a_language_note_recorded_this_turn_reaches_the_composer(
     services = _services(factory, tmp_path)
 
     captured: list[dict[str, Any]] = []
+    prompts: list[str] = []
     await tutor_agent.run(
         "Me ensine fotossíntese.",
         deps=_deps(
             seed,
             services,
-            _composer_capture(captured),
+            _composer_capture(captured, prompts),
             language=UNDETERMINED_LANGUAGE,
         ),
         model=_tutor_recording_language_then_composing(
@@ -828,6 +837,7 @@ async def test_a_language_note_recorded_this_turn_reaches_the_composer(
         "a language recorded this turn must reach the Composer for this composition, not the "
         f"frozen snapshot or the brief's English fill: got {captured[0]['audience']['language']!r}"
     )
+    assert "<learner_memory>" not in prompts[0], "language already has a first-class audience field"
 
 
 async def test_a_revision_carries_the_audience_frame_the_composer_is_told_to_honor(
@@ -850,12 +860,13 @@ async def test_a_revision_carries_the_audience_frame_the_composer_is_told_to_hon
     )
 
     captured: list[dict[str, Any]] = []
+    prompts: list[str] = []
     await tutor_agent.run(
         "Simplifique este bloco.",
         deps=_deps(
             seed,
             services,
-            _composer_capture(captured),
+            _composer_capture(captured, prompts),
             language="Brazilian Portuguese (pt-BR)",
             user_memory=memory,
         ),
@@ -865,10 +876,11 @@ async def test_a_revision_carries_the_audience_frame_the_composer_is_told_to_hon
     assert captured
     audience = captured[0]["audience"]
     assert audience["language"] == "Brazilian Portuguese (pt-BR)"
-    assert audience["relevant_memory"] == ["Prefers a concrete example before notation."], (
-        "the Composer is told the audience frame is a commitment already made to the learner; "
-        "an empty one is a commitment silently dropped"
+    assert (
+        "<global>\n- preference (stated): Prefers a concrete example before notation.\n</global>"
+        in prompts[0]
     )
+    assert "concept_key" not in prompts[0]
 
 
 async def test_an_appended_composition_never_narrows_its_grounding_to_an_invented_focus_block(
@@ -923,7 +935,7 @@ async def test_an_appended_composition_never_narrows_its_grounding_to_an_invente
                 "schema_version": 1,
                 "objective": "Teach what both decks cover.",
                 "depth": "standard",
-                "audience": {"level": "beginner", "language": "en", "relevant_memory": []},
+                "audience": {"level": "beginner", "language": "en"},
                 "constraints": [],
                 "style_contract": [],
                 "block_count": {"minimum": 3, "maximum": 5},
@@ -1032,7 +1044,7 @@ def _grounded_brief(source_policy: str) -> dict[str, Any]:
         "schema_version": 1,
         "objective": "Teach what the deck covers.",
         "depth": "standard",
-        "audience": {"level": "beginner", "language": "en", "relevant_memory": []},
+        "audience": {"level": "beginner", "language": "en"},
         "constraints": [],
         "style_contract": [],
         "block_count": {"minimum": 3, "maximum": 5},
@@ -1163,7 +1175,9 @@ def _composer_recovering_from_an_oversized_patch(
 
     def composer_fn(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
         committed = _tool_return_count(messages, "apply_canvas_patch")
-        focus = json.loads(_current_user_prompt(messages) or "{}")["focus_blocks"]
+        focus = json.loads((_current_user_prompt(messages) or "{}").split("\n<learner_memory>", 1)[0])[
+            "focus_blocks"
+        ]
         retried = bool(_retry_texts(messages))
 
         def patch(window: list[dict[str, Any]], call_id: str) -> ModelResponse:
@@ -1349,7 +1363,7 @@ async def test_an_illustration_swap_does_not_trap_a_follow_up_revision_on_a_stal
     def composer_fn(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
         retries.extend(text for text in _retry_texts(messages) if text not in retries)
         if _tool_return_count(messages, "apply_canvas_patch") == 0:
-            brief = json.loads(_current_user_prompt(messages) or "{}")
+            brief = json.loads((_current_user_prompt(messages) or "{}").split("\n<learner_memory>", 1)[0])
             focus = brief["focus_blocks"][0]
             return ModelResponse(
                 parts=[

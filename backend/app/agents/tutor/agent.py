@@ -46,6 +46,7 @@ from app.agents.tutor.schemas import (
     ReviseCanvasArgs,
     RevisePlanArgs,
     StartLessonArgs,
+    TutorMemoryMutationReceipt,
 )
 from app.canvas.schemas import AppendOperation, PlanBlock, PlanBlockItem, ReplaceOperation, SourceRef
 from app.canvas.service import QUICK_BLOCK_LIMIT
@@ -58,7 +59,8 @@ from app.core.exceptions import (
     StaleCanvasVersionError,
     rejected_items,
 )
-from app.memory.schemas import LearnerNoteView, MemoryMutationReceipt
+from app.memory.prompt import append_learner_memory, learner_memory_context
+from app.memory.schemas import LearnerMemoryContext, LearnerNoteView, MemoryMutationReceipt
 from app.memory.service import LANGUAGE_NOTE_KEY
 from app.plans.schemas import (
     AdoptionReceipt,
@@ -272,7 +274,10 @@ async def _compose(
         role="composer",
     ):
         result = await composer_agent.run(
-            brief.model_dump_json(),
+            append_learner_memory(
+                brief.model_dump_json(),
+                _learner_memory_context(ctx),
+            ),
             deps=composer_deps,
             model=ctx.deps.composer_model.model,
             model_settings=ctx.deps.composer_model.settings,
@@ -464,7 +469,7 @@ async def inspect_canvas(
 async def remember_note(
     ctx: RunContext[AppDeps],
     note: RememberNoteArgs,
-) -> MemoryMutationReceipt | CanvasInspectionError:
+) -> TutorMemoryMutationReceipt | CanvasInspectionError:
     """Upsert one durable learner-memory observation.
 
     The note's identity is scope, concept_key and kind together: repeating all three rewrites that note,
@@ -476,8 +481,8 @@ async def remember_note(
     and its variety, such as "Brazilian Portuguese (pt-BR)". That note is the only record of it, and
     every plan, lesson and summary authored for this learner is written in what it says, including a
     composition or plan drafted later this turn. Pass the observation and whether the learner stated
-    it or it was inferred. Returns the updated note and an undo event id after the visible update
-    commits.
+    it or it was inferred. Returns a safe per-run U/T reference and concept key after the visible
+    update commits.
     """
     try:
         receipt = await ctx.deps.services.memory.remember_note(
@@ -493,31 +498,46 @@ async def remember_note(
     except (ConflictError, NotFoundError) as exc:
         return _inspection_error(exc)
     _sync_audience_language(ctx, receipt.note)
-    return receipt
+    return _tutor_memory_receipt(ctx, receipt)
 
 
 @tutor_toolset.tool(strict=True, sequential=True)
 async def resolve_note(
     ctx: RunContext[AppDeps],
     resolution: ResolveNoteArgs,
-) -> MemoryMutationReceipt | CanvasInspectionError:
+) -> TutorMemoryMutationReceipt | CanvasInspectionError:
     """Resolve one learner-memory note without deleting its evidence.
 
-    Pass the note id from injected memory and a concise resolution reason. Returns the changed note and an
-    undo event id after the visible update commits, or a non-retryable state error.
+    Pass the U/T reference from injected memory or a memory receipt in this run, plus a concise
+    resolution reason. References are per-run: U means global learner memory and T means current-topic
+    memory. Returns the same safe reference after the visible update commits, or a non-retryable state
+    error.
     """
+    note_id = ctx.deps.study.memory_note_refs.get(resolution.note_ref)
+    if note_id is None:
+        return CanvasInspectionError(
+            code="memory_ref_not_found",
+            message="learner-memory reference is not available in this run",
+            detail={"note_ref": resolution.note_ref},
+        )
     try:
         receipt = await ctx.deps.services.memory.resolve_note(
             study_id=ctx.deps.study.study_id,
             user_id=ctx.deps.study.user_id,
             run_id=ctx.deps.run_id,
-            note_id=resolution.note_id,
+            note_id=note_id,
             reason=resolution.reason,
         )
-    except (ConflictError, NotFoundError) as exc:
+    except NotFoundError:
+        return CanvasInspectionError(
+            code="memory_ref_not_found",
+            message="learner-memory reference is no longer available",
+            detail={"note_ref": resolution.note_ref},
+        )
+    except ConflictError as exc:
         return _inspection_error(exc)
     _sync_audience_language(ctx, receipt.note)
-    return receipt
+    return _tutor_memory_receipt(ctx, receipt)
 
 
 @tutor_toolset.tool(strict=True, sequential=True)
@@ -550,20 +570,42 @@ def _inspection_error(exc: ConflictError | NotFoundError) -> CanvasInspectionErr
     return CanvasInspectionError(code=exc.code, message=exc.message, detail=exc.detail)
 
 
-def _relevant_memory(ctx: RunContext[AppDeps]) -> tuple[str, ...]:
-    return tuple(note.observation for note in ctx.deps.study.user_memory) + tuple(
-        note.observation for note in ctx.deps.study.topic_memory
-    )
-
-
 def _audience_frame(ctx: RunContext[AppDeps]) -> AudienceFrame:
     # level stays "mixed" because nothing records one: the snapshot carries no learner level, and a
     # guess here would reach the Composer as a commitment the learner never made.
     return AudienceFrame(
         level="mixed",
         language=ctx.deps.study.language,
-        relevant_memory=_relevant_memory(ctx),
     )
+
+
+def _learner_memory_context(ctx: RunContext[AppDeps]) -> LearnerMemoryContext:
+    return learner_memory_context(ctx.deps.study.user_memory, ctx.deps.study.topic_memory)
+
+
+def _tutor_memory_receipt(
+    ctx: RunContext[AppDeps],
+    receipt: MemoryMutationReceipt,
+) -> TutorMemoryMutationReceipt:
+    note_ref = _memory_reference(ctx, receipt.note)
+    return TutorMemoryMutationReceipt(
+        action=receipt.action,
+        note_ref=note_ref,
+        concept_key=receipt.note.concept_key,
+    )
+
+
+def _memory_reference(ctx: RunContext[AppDeps], note: LearnerNoteView) -> str:
+    for reference, note_id in ctx.deps.study.memory_note_refs.items():
+        if note_id == note.id:
+            return reference
+    prefix = "U" if note.scope == "user" else "T"
+    indices = tuple(
+        int(reference[1:]) for reference in ctx.deps.study.memory_note_refs if reference.startswith(prefix)
+    )
+    reference = f"{prefix}{max(indices, default=0) + 1}"
+    ctx.deps.study.memory_note_refs[reference] = note.id
+    return reference
 
 
 def _sync_audience_language(ctx: RunContext[AppDeps], note: LearnerNoteView) -> None:
@@ -1053,7 +1095,10 @@ async def _run_planner(ctx: RunContext[AppDeps], brief: PlanBrief):
         role="planner",
     ):
         result = await planner_agent.run(
-            brief.model_dump_json(),
+            append_learner_memory(
+                brief.model_dump_json(),
+                _learner_memory_context(ctx),
+            ),
             model=ctx.deps.planner_model.model,
             model_settings=ctx.deps.planner_model.settings,
             usage=ctx.usage,
@@ -1097,7 +1142,6 @@ def _plan_brief(
         audience=PlannerAudience(
             level="mixed",
             language=ctx.deps.study.language,
-            relevant_memory=_relevant_memory(ctx),
         ),
         constraints=constraints,
         source_manifest=tuple(

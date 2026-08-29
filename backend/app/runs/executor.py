@@ -324,7 +324,6 @@ def fake_model_bindings(delay_seconds: float) -> AgentModelBindings:
                 "audience": {
                     "level": "beginner",
                     "language": "en",
-                    "relevant_memory": [],
                 },
                 "constraints": [],
                 "style_contract": ["Prefer short paragraphs and explicit transitions."],
@@ -642,7 +641,7 @@ def _snapshot_has_ready_source(messages: list[ModelMessage]) -> bool:
 
 def _brief_payload(brief_text: str) -> dict[str, object]:
     try:
-        brief = json.loads(brief_text)
+        brief = json.loads(brief_text.split("\n<learner_memory>", maxsplit=1)[0])
     except (json.JSONDecodeError, TypeError):
         return {}
     return brief if isinstance(brief, dict) else {}

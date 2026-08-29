@@ -219,7 +219,6 @@ async def test_a_source_ref_to_a_study_page_omitted_from_this_composition_is_rej
                                 "audience": {
                                     "level": "beginner",
                                     "language": "en",
-                                    "relevant_memory": [],
                                 },
                                 "constraints": [],
                                 "style_contract": [],
@@ -244,7 +243,12 @@ async def test_a_source_ref_to_a_study_page_omitted_from_this_composition_is_rej
             for part in message.parts
             if isinstance(part, RetryPromptPart) and str(part.content) not in retries
         )
-        grounding = json.loads(_current_user_prompt(messages) or "{}").get("grounding") or []
+        grounding = (
+            json.loads((_current_user_prompt(messages) or "{}").split("\n<learner_memory>", 1)[0]).get(
+                "grounding"
+            )
+            or []
+        )
         if not given_pages:
             given_pages.append({page["source_ref"]["page_number"] for page in grounding})
         if _tool_return_count(messages, "apply_canvas_patch") == 0 and not retries:
@@ -370,7 +374,7 @@ async def test_composer_receives_grounding_and_marks_supplemental_blocks(
                 "schema_version": 1,
                 "objective": "Teach the uploaded deck grounded in its pages.",
                 "depth": "standard",
-                "audience": {"level": "beginner", "language": "en", "relevant_memory": []},
+                "audience": {"level": "beginner", "language": "en"},
                 "constraints": [],
                 "style_contract": ["Ground claims in the deck."],
                 "block_count": {"minimum": 3, "maximum": 5},
@@ -502,7 +506,7 @@ async def test_planner_brief_carries_the_deck_grounding(db_session: AsyncSession
     def planner_fn(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
         from app.runs.executor import _current_user_prompt
 
-        brief = json.loads(_current_user_prompt(messages) or "{}")
+        brief = json.loads((_current_user_prompt(messages) or "{}").split("\n<learner_memory>", 1)[0])
         seen_grounding.append(brief.get("grounding", []))
         return ModelResponse(
             parts=[
@@ -612,7 +616,7 @@ async def test_a_plan_revision_keeps_the_deck_a_draft_chose_not_to_map(
     def planner_fn(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
         from app.runs.executor import _current_user_prompt
 
-        brief = json.loads(_current_user_prompt(messages) or "{}")
+        brief = json.loads((_current_user_prompt(messages) or "{}").split("\n<learner_memory>", 1)[0])
         briefs.append(brief)
         return ModelResponse(
             parts=[
@@ -716,7 +720,7 @@ async def test_a_plan_revision_keeps_the_constraints_the_draft_was_built_under(
     def planner_fn(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
         from app.runs.executor import _current_user_prompt
 
-        briefs.append(json.loads(_current_user_prompt(messages) or "{}"))
+        briefs.append(json.loads((_current_user_prompt(messages) or "{}").split("\n<learner_memory>", 1)[0]))
         return ModelResponse(
             parts=[
                 ToolCallPart(
@@ -814,7 +818,9 @@ async def test_the_planner_brief_counts_the_pages_the_pack_dropped(
     def planner_fn(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
         from app.runs.executor import _current_user_prompt
 
-        seen_briefs.append(json.loads(_current_user_prompt(messages) or "{}"))
+        seen_briefs.append(
+            json.loads((_current_user_prompt(messages) or "{}").split("\n<learner_memory>", 1)[0])
+        )
         return ModelResponse(
             parts=[
                 ToolCallPart(
@@ -920,7 +926,7 @@ async def test_compose_grounds_a_plan_item_in_the_pages_the_assignment_mapped(
                                 "schema_version": 1,
                                 "objective": "Teach the Calvin cycle, the item this lesson is for.",
                                 "depth": "standard",
-                                "audience": {"level": "beginner", "language": "en", "relevant_memory": []},
+                                "audience": {"level": "beginner", "language": "en"},
                                 "constraints": [],
                                 "style_contract": [],
                                 "block_count": {"minimum": 3, "maximum": 5},
@@ -937,7 +943,9 @@ async def test_compose_grounds_a_plan_item_in_the_pages_the_assignment_mapped(
     def composer_fn(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
         from app.runs.executor import _current_user_prompt
 
-        seen_briefs.append(json.loads(_current_user_prompt(messages) or "{}"))
+        seen_briefs.append(
+            json.loads((_current_user_prompt(messages) or "{}").split("\n<learner_memory>", 1)[0])
+        )
         return ModelResponse(
             parts=[
                 ToolCallPart(
@@ -1022,7 +1030,7 @@ async def test_first_lesson_compose_copies_the_assignment_onto_plan_item(
                                 "schema_version": 1,
                                 "objective": "Teach whatever seems nearby in the slides.",
                                 "depth": "standard",
-                                "audience": {"level": "beginner", "language": "en", "relevant_memory": []},
+                                "audience": {"level": "beginner", "language": "en"},
                                 "constraints": [],
                                 "style_contract": [],
                                 "block_count": {"minimum": 3, "maximum": 5},
@@ -1039,7 +1047,9 @@ async def test_first_lesson_compose_copies_the_assignment_onto_plan_item(
     def composer_fn(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
         from app.runs.executor import _current_user_prompt
 
-        seen_briefs.append(json.loads(_current_user_prompt(messages) or "{}"))
+        seen_briefs.append(
+            json.loads((_current_user_prompt(messages) or "{}").split("\n<learner_memory>", 1)[0])
+        )
         return ModelResponse(
             parts=[
                 ToolCallPart(
@@ -1127,7 +1137,7 @@ async def test_a_page_the_tutor_read_by_hand_reaches_the_composer(db_session: As
                                 "schema_version": 1,
                                 "objective": "Teach the Calvin cycle from the slide that covers it.",
                                 "depth": "standard",
-                                "audience": {"level": "beginner", "language": "en", "relevant_memory": []},
+                                "audience": {"level": "beginner", "language": "en"},
                                 "constraints": [],
                                 "style_contract": [],
                                 "block_count": {"minimum": 3, "maximum": 5},
@@ -1145,7 +1155,9 @@ async def test_a_page_the_tutor_read_by_hand_reaches_the_composer(db_session: As
     def composer_fn(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
         from app.runs.executor import _current_user_prompt
 
-        seen_briefs.append(json.loads(_current_user_prompt(messages) or "{}"))
+        seen_briefs.append(
+            json.loads((_current_user_prompt(messages) or "{}").split("\n<learner_memory>", 1)[0])
+        )
         return ModelResponse(
             parts=[
                 ToolCallPart(
@@ -1239,7 +1251,6 @@ async def test_a_this_turn_hand_read_reaches_the_composer_without_required_pages
                                 "audience": {
                                     "level": "beginner",
                                     "language": "en",
-                                    "relevant_memory": [],
                                 },
                                 "constraints": [],
                                 "style_contract": [],
@@ -1258,7 +1269,9 @@ async def test_a_this_turn_hand_read_reaches_the_composer_without_required_pages
         from app.runs.executor import _current_user_prompt
 
         composer_payloads.append(ModelMessagesTypeAdapter.dump_json(messages).decode())
-        seen_briefs.append(json.loads(_current_user_prompt(messages) or "{}"))
+        seen_briefs.append(
+            json.loads((_current_user_prompt(messages) or "{}").split("\n<learner_memory>", 1)[0])
+        )
         return ModelResponse(
             parts=[
                 ToolCallPart(

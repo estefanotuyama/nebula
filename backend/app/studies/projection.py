@@ -4,8 +4,8 @@ from datetime import date
 from typing import Literal, cast
 from uuid import UUID
 
-from pydantic_ai import ModelMessage, ModelRequest, SystemPromptPart
-from pydantic_ai.messages import ModelMessagesTypeAdapter, ToolReturnPart, UserPromptPart
+from pydantic_ai import ModelMessage, ModelRequest, ModelResponse, SystemPromptPart
+from pydantic_ai.messages import ModelMessagesTypeAdapter, ToolCallPart, ToolReturnPart, UserPromptPart
 from sqlalchemy import and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -27,6 +27,7 @@ from app.agents.deps import (
 from app.canvas.models import CanvasBlock
 from app.core.config import settings
 from app.memory.models import LearnerNote
+from app.memory.prompt import render_tutor_learner_memory, tutor_memory_references
 from app.memory.service import (
     TOPIC_MEMORY_INJECTION_CAP,
     USER_MEMORY_INJECTION_CAP,
@@ -55,6 +56,11 @@ RECENT_TURN_TOKEN_BUDGET = 6_000
 STALE_TOOL_RESULT_CHAR_LIMIT = 1_000
 _STALE_TOOL_RETURN_NAMES = frozenset({"inspect_canvas", "read_source_pages"})
 _TRUNCATED_STALE_TOOL_RESULT: dict[str, object] = {"truncated": True}
+_MEMORY_TOOL_NAMES = frozenset({"remember_note", "resolve_note"})
+_HISTORICAL_MEMORY_RESULT: dict[str, object] = {
+    "kind": "memory_mutation_receipt",
+    "historical": True,
+}
 # Measured against the real surface, not assumed: tests/test_agent_prompts.py probes tutor_agent with
 # a FunctionModel and estimates every tool's name, description and schema. All fourteen come to ~5 273
 # once revise_canvas carries source_policy, and the smallest reachable set -- no Topic, no Source --
@@ -179,6 +185,7 @@ async def build_study_projection(
         grounding_omitted=omitted,
         user_memory=user_memory,
         topic_memory=topic_memory,
+        memory_note_refs=tutor_memory_references(user_memory, topic_memory),
         topic=topic,
         canvas_digest=_canvas_digest(digest_rows),
         interaction_signals=interaction_signals,
@@ -514,12 +521,17 @@ def bound_stale_tool_results(payload: list[dict[str, object]]) -> list[dict[str,
 
 
 def _bound_stale_tool_message(message: ModelMessage) -> ModelMessage:
-    if not isinstance(message, ModelRequest):
+    if not isinstance(message, (ModelRequest, ModelResponse)):
         return message
     parts = []
     changed = False
     for part in message.parts:
-        next_part = _bound_stale_tool_return(part) if isinstance(part, ToolReturnPart) else part
+        if isinstance(part, ToolReturnPart):
+            next_part = _bound_stale_tool_return(part)
+        elif isinstance(part, ToolCallPart):
+            next_part = _bound_stale_tool_call(part)
+        else:
+            next_part = part
         changed = changed or next_part is not part
         parts.append(next_part)
     if not changed:
@@ -527,7 +539,15 @@ def _bound_stale_tool_message(message: ModelMessage) -> ModelMessage:
     return replace(message, parts=parts)
 
 
+def _bound_stale_tool_call(part: ToolCallPart) -> ToolCallPart:
+    if part.tool_name not in _MEMORY_TOOL_NAMES:
+        return part
+    return replace(part, args=dict(_HISTORICAL_MEMORY_RESULT))
+
+
 def _bound_stale_tool_return(part: ToolReturnPart) -> ToolReturnPart:
+    if part.tool_name in _MEMORY_TOOL_NAMES:
+        return replace(part, content=dict(_HISTORICAL_MEMORY_RESULT))
     if part.tool_name not in _STALE_TOOL_RETURN_NAMES:
         return part
     if _tool_content_chars(part.content) <= STALE_TOOL_RESULT_CHAR_LIMIT:
@@ -559,11 +579,19 @@ def _projection_from_parts(
     selected_turns: list[list[dict[str, object]]],
     user_prompt: str | None,
 ) -> StudyProjection:
+    memory = render_tutor_learner_memory(
+        snapshot.user_memory,
+        snapshot.topic_memory,
+        snapshot.memory_note_refs,
+    )
+    injected_context = f"<study_snapshot>{snapshot.model_dump_json()}</study_snapshot>"
+    if memory:
+        injected_context = f"{injected_context}\n{memory}"
     history: list[ModelMessage] = [
         ModelRequest(
             parts=[
                 SystemPromptPart(system_prompt),
-                SystemPromptPart(f"<study_snapshot>{snapshot.model_dump_json()}</study_snapshot>"),
+                SystemPromptPart(injected_context),
             ]
         )
     ]

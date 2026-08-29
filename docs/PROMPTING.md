@@ -13,7 +13,7 @@ The system prompt is the behavioral spec of a software component, not a persuasi
 | System prompt (static literal) | Role, priorities, invariants, success criteria, cross-tool routing policy, conversation contract | Per-tool mechanics, runtime data, domain knowledge the model already has |
 | Tool docstrings + arg schemas | That tool's mechanics: when to use / not use, parameter semantics, side effects, invalidation warnings | Cross-tool routing, product policy |
 | Tool returns | Outcome signals: receipts, ids, versions, state changes, warnings, structured errors | Policy essays, prompt repetition |
-| Injected projection (dynamic) | Data true *now*: §3's injection contract (memory, digest, plan, coverage, date) | Rules of any kind |
+| Injected projection (dynamic) | Current application projection: §3's injection contract (fallible delimited learner-memory prose, digest, plan, coverage, date) | Rules of any kind |
 | Tutor system prompt, `<decisions>` | Reacting to `interaction_signals`, `pinned_block` and `thread_summary`: when a signal owns the turn, when a pin revises rather than scopes, that a summary carries no pending request | The fields' values — the projection carries those as data |
 | Code | Hard guarantees: validation, caps, ownership scoping, commit-before-emit | — |
 | Doctrine (`agents/doctrine/`) | Tagged teaching/visual rules compiled into role projections | Untagged prose nobody can trace |
@@ -67,7 +67,7 @@ Formatting conventions inside sections (uniform across all roles):
 ## 4. Static-first, cache-aligned, tested
 
 - Each role's prompt is **one static string literal, first in context**, in `agents/<role>/prompts.py`. Doctrine-derived sections are compiled constants imported at build time — inspectable, diffable, testable. Never assembled per-request from fragments.
-- Dynamic context (the §3 injection contract: memory, canvas digest, plan, assignment, source manifest, today's date) is appended **after** the static prompt, data only. This is load-bearing for §6.2's cost model: the Tutor's ~80% cache-hit assumption dies if the static prefix isn't byte-stable across turns.
+- Dynamic context (the §3 injection contract: escaped `<learner_memory>` prose, canvas digest, plan, assignment, source manifest, today's date) is appended **after** the static prompt, data only. Omit empty memory scopes and the whole block when no note applies. This is load-bearing for §6.2's cost model: the Tutor's ~80% cache-hit assumption dies if the static prefix isn't byte-stable across turns.
 - Token budgets are spec'd (§3 cast table: Tutor ~1.5–2k; sub-agents lean). A prompt PR that blows its budget needs a reason.
 - **Prompt tests** (prompts are build artifacts, CLAUDE.md): assertions that the static literal contains no runtime placeholders and includes required sections in order. Do not snapshot wording or floor/cap token counts.
 
@@ -94,8 +94,8 @@ Tools are prompt surface: the model sees names, docstrings, and schemas — writ
 
 One voice (§3): sub-agents never see the conversation, and never speak to the learner. Everything a sub-agent knows arrives in its input message.
 
-- **Every inter-agent message is a typed Pydantic model** — never a free-form string. Briefs in, artifacts out: `ComposeBrief → composed blocks (patch commands)`, `PlanBrief → PlanDraft`, `IllustrationRequest → SVG payload`, `CompactionInput → ThreadSummary`, `DigestInput → SourceDigest`.
-- **Briefs are self-contained by construction.** A brief carries: the task, the audience frame (level, language, relevant memory), grounding (source pages/refs), and explicit constraints (length, block-count envelope, style contract). If the Composer would need the transcript to do its job, the brief is wrong, not the isolation.
+- **Every inter-agent task starts from a typed Pydantic model.** The application serializes that brief and may append escaped, delimited dynamic context such as `<learner_memory>`; it never asks a caller to improvise a free-form brief. Briefs in, artifacts out: `ComposeBrief → composed blocks (patch commands)`, `PlanBrief → PlanDraft`, `IllustrationRequest → SVG payload`, `CompactionInput → ThreadSummary`, `DigestInput → SourceDigest`.
+- **Briefs are self-contained by construction.** A brief carries the task, audience scalars, escaped `<learner_memory>` prose grouped by scope, grounding (source pages/refs), and explicit constraints (length, block-count envelope, style contract). If the Composer would need the transcript to do its job, the brief is wrong, not the isolation.
 - **The canvas neighborhood is not a brief field.** Spec §3 grants the Composer a scoped `inspect_canvas`, so it reads the blocks its segment lands among itself rather than making every brief pay to serialize context most compositions never read. Self-containment is about the *conversation*: a sub-agent reads its own artifact, never the transcript.
 - **Provenance rides the message:** grounding content carries `source_refs`; the sub-agent must not introduce claims attributed to sources beyond what the brief supplies.
 - **Persisted messages are versioned** (`schema_version`, like `runs.model_messages`) so old rows survive model/framework upgrades.

@@ -264,7 +264,9 @@ async def _briefs_for_digest(
     captured: list[dict[str, Any]] = []
 
     def composer_fn(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
-        captured.append(json.loads(_current_user_prompt(messages) or "{}"))
+        captured.append(
+            json.loads((_current_user_prompt(messages) or "{}").split("\n<learner_memory>", 1)[0])
+        )
         return ModelResponse(
             parts=[
                 ToolCallPart(
@@ -338,7 +340,7 @@ def _brief() -> dict[str, Any]:
         "schema_version": 1,
         "objective": "Explain commit ordering.",
         "depth": "standard",
-        "audience": {"level": "beginner", "language": "en", "relevant_memory": []},
+        "audience": {"level": "beginner", "language": "en"},
         "constraints": ["Stay concrete."],
         "style_contract": [],
         "block_count": {"minimum": 3, "maximum": 6},
