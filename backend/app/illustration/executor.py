@@ -7,6 +7,7 @@ from pydantic_ai.messages import ModelMessage
 from app.agents.illustrator.agent import illustrator_agent
 from app.agents.illustrator.schemas import IllustrationRequest
 from app.agents.models import ModelBinding, build_agent_model_bindings
+from app.agents.prompting import prompt_json
 from app.canvas.sanitizer import SanitizationError, sanitize_svg
 from app.core.config import Settings
 
@@ -63,7 +64,7 @@ class PydanticIllustrationExecutor:
         max_retries: int,
     ) -> IllustrationOutcome:
         binding = self._model_binding()
-        prompt = request.model_dump_json()
+        prompt = prompt_json(request)
         history: list[ModelMessage] | None = None
         last_error = "no illustration was produced"
         for attempt in range(1, max_retries + 2):

@@ -1,5 +1,5 @@
 from dataclasses import replace
-from typing import Literal
+from typing import Literal, cast
 from uuid import NAMESPACE_URL, UUID, uuid5
 
 from pydantic_ai import Agent, ModelRetry, RunContext
@@ -26,6 +26,7 @@ from app.agents.planner.schemas import (
     PlannerGroundingPage,
     PlannerSource,
 )
+from app.agents.prompting import escape_prompt_data, escape_prompt_text, prompt_json
 from app.agents.tutor.prompts import TUTOR_SYSTEM_PROMPT
 from app.agents.tutor.schemas import (
     AdoptPlanArgs,
@@ -259,7 +260,7 @@ async def _compose(
     )
     result = await composer_agent.run(
         append_learner_memory(
-            brief.model_dump_json(),
+            prompt_json(brief),
             _learner_memory_context(ctx),
         ),
         conversation_id=str(ctx.deps.study.study_id),
@@ -423,9 +424,12 @@ async def inspect_canvas(
                 type=block.type,
                 revision=block.revision,
                 status=block.status,
-                semantic_label=block.semantic_label,
-                payload=block.payload,
-                source_refs=tuple(block.source_refs or ()),
+                semantic_label=escape_prompt_text(block.semantic_label),
+                payload=cast(dict[str, object], escape_prompt_data(block.payload)),
+                source_refs=cast(
+                    tuple[dict[str, object], ...],
+                    escape_prompt_data(tuple(block.source_refs or ())),
+                ),
             )
             for block in blocks
         )
@@ -885,6 +889,21 @@ async def read_source_pages(
     )
     if isinstance(result, SourceReadResult):
         ctx.deps.pages_read_this_turn.update((result.source_id, page.number) for page in result.pages)
+        return result.model_copy(
+            update={
+                "filename": escape_prompt_text(result.filename),
+                "pages": tuple(
+                    page.model_copy(
+                        update={
+                            "title": (escape_prompt_text(page.title) if page.title is not None else None),
+                            "text": escape_prompt_text(page.text),
+                            "notes": (escape_prompt_text(page.notes) if page.notes is not None else None),
+                        }
+                    )
+                    for page in result.pages
+                ),
+            }
+        )
     return result
 
 
@@ -1057,7 +1076,7 @@ async def _attach_planner_grounding(ctx: RunContext[AppDeps], brief: PlanBrief) 
 async def _run_planner(ctx: RunContext[AppDeps], brief: PlanBrief):
     result = await planner_agent.run(
         append_learner_memory(
-            brief.model_dump_json(),
+            prompt_json(brief),
             _learner_memory_context(ctx),
         ),
         conversation_id=str(ctx.deps.study.study_id),

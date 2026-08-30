@@ -11,10 +11,10 @@ from pydantic_ai.messages import (
     ModelRequest,
     ModelResponse,
     RetryPromptPart,
-    SystemPromptPart,
     TextPart,
     ToolCallPart,
     ToolReturnPart,
+    UserPromptPart,
 )
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 from sqlalchemy import select
@@ -1371,14 +1371,19 @@ async def test_the_tutor_snapshot_names_pages_the_grounding_pack_omitted(
         (source_id, 2),
         (source_id, 3),
     ]
-    payload = json.loads(projection.snapshot.model_dump_json())
+    payload = projection.snapshot.model_dump(mode="json")
     injected = next(
-        part.content[len("<study_snapshot>") : -len("</study_snapshot>")]
+        part.content.split("<study_snapshot>\n", 1)[1].split("\n</study_snapshot>", 1)[0]
         for message in projection.message_history
         if isinstance(message, ModelRequest)
         for part in message.parts
-        if isinstance(part, SystemPromptPart) and part.content.startswith("<study_snapshot>")
+        if (
+            isinstance(part, UserPromptPart)
+            and isinstance(part.content, str)
+            and part.content.startswith("<study_context>")
+        )
     )
     assert json.loads(injected) == payload
     assert payload["grounding_omitted_pages"] == 2
+    assert "study_id" not in payload and "user_id" not in payload and "topic_id" not in payload
     assert [page["page_number"] for page in payload["grounding_omitted"]] == [2, 3]

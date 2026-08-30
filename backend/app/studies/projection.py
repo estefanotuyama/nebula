@@ -24,6 +24,7 @@ from app.agents.deps import (
     TopicPlanProjection,
     TopicProjection,
 )
+from app.agents.prompting import prompt_json
 from app.canvas.models import CanvasBlock
 from app.core.config import settings
 from app.memory.models import LearnerNote
@@ -576,19 +577,14 @@ def _projection_from_parts(
         snapshot.topic_memory,
         snapshot.memory_note_refs,
     )
-    injected_context = f"<study_snapshot>{snapshot.model_dump_json()}</study_snapshot>"
+    injected_context = f"<study_context>\n<study_snapshot>\n{prompt_json(snapshot)}\n</study_snapshot>"
     if memory:
         injected_context = f"{injected_context}\n{memory}"
-    history: list[ModelMessage] = [
-        ModelRequest(
-            parts=[
-                SystemPromptPart(system_prompt),
-                SystemPromptPart(injected_context),
-            ]
-        )
-    ]
+    injected_context = f"{injected_context}\n</study_context>"
+    history: list[ModelMessage] = [ModelRequest(parts=[SystemPromptPart(system_prompt)])]
     for turn in reversed(selected_turns):
         history.extend(ModelMessagesTypeAdapter.validate_python(turn))
+    history.append(ModelRequest(parts=[UserPromptPart(content=injected_context)]))
     return StudyProjection(
         snapshot=snapshot,
         message_history=tuple(history),
