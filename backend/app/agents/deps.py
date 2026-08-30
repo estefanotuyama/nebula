@@ -133,9 +133,9 @@ class TopicProjection(SnapshotSchema):
 
 class StudySnapshot(SnapshotSchema):
     schema_version: Literal[1] = 1
-    study_id: UUID
-    user_id: UUID
-    topic_id: UUID | None
+    study_id: UUID = Field(exclude=True)
+    user_id: UUID = Field(exclude=True)
+    topic_id: UUID | None = Field(exclude=True)
     title: str
     language: str
     canvas_version: int = Field(ge=0)

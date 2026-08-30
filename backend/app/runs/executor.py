@@ -20,7 +20,6 @@ from pydantic_ai.messages import (
     ModelMessage,
     ModelRequest,
     ModelResponse,
-    SystemPromptPart,
     ToolCallPart,
     ToolReturnPart,
     UserPromptPart,
@@ -620,7 +619,9 @@ def _snapshot_has_ready_source(messages: list[ModelMessage]) -> bool:
             continue
         for part in message.parts:
             if (
-                isinstance(part, SystemPromptPart)
+                isinstance(part, UserPromptPart)
+                and isinstance(part.content, str)
+                and part.content.startswith("<study_context>")
                 and "source_manifest" in part.content
                 and '"status":"ready"' in part.content
             ):

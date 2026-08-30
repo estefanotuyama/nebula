@@ -1,8 +1,8 @@
 from collections.abc import Sequence
-from html import escape
 from typing import Protocol, cast
 from uuid import UUID
 
+from app.agents.prompting import escape_prompt_text
 from app.memory.schemas import (
     LearnerMemoryContext,
     LearnerMemoryPromptNote,
@@ -106,4 +106,4 @@ def _render_block(global_lines: tuple[str, ...], topic_lines: tuple[str, ...]) -
 
 
 def _safe(value: str) -> str:
-    return escape(" ".join(value.split()), quote=False)
+    return escape_prompt_text(" ".join(value.split()))

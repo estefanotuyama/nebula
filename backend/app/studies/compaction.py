@@ -13,6 +13,7 @@ from app.agents.compactor import (
     compactor_agent,
 )
 from app.agents.models import ModelBinding, build_compactor_binding
+from app.agents.prompting import prompt_json
 from app.canvas.models import CanvasBlock
 from app.core.config import Settings
 from app.core.logfire import safe_exception_attributes
@@ -38,7 +39,7 @@ class PydanticCompactorExecutor:
     async def summarize(self, brief: CompactionInput, *, study_id: UUID) -> StudyThreadSummary:
         binding = self._model_binding()
         result = await compactor_agent.run(
-            brief.model_dump_json(),
+            prompt_json(brief),
             conversation_id=str(study_id),
             deps=None,
             model=binding.model,

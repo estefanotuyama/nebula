@@ -7,7 +7,6 @@ from pydantic_ai.messages import (
     ModelMessagesTypeAdapter,
     ModelRequest,
     ModelResponse,
-    SystemPromptPart,
     TextPart,
     UserPromptPart,
 )
@@ -276,9 +275,8 @@ def _assert_new_model_call_sees_the_miss(
     state = signals[0]["state"]
     assert isinstance(state, dict)
     assert state["correct"] is False
-    # Decision 2 teaches the distinction the chosen answer missed; those fields are the card the
-    # learner just saw. They live on the block, not on the attempt row, and the digest does not
-    # carry them.
+    # The interaction decision teaches the distinction the chosen answer missed. Those fields are
+    # the card the learner just saw; they live on the block, not on the attempt row or digest.
     assert state["question"] == "Which lock has one owner?"
     assert state["options"] == ["Mutex", "Semaphore"]
     assert state["correct_answer"] == "Mutex"
@@ -286,7 +284,11 @@ def _assert_new_model_call_sees_the_miss(
     user_texts = _user_prompt_texts(messages)
     for expected in expected_user_texts:
         assert expected in user_texts
-    leftover = [text for text in user_texts if text not in expected_user_texts]
+    leftover = [
+        text
+        for text in user_texts
+        if text not in expected_user_texts and not text.startswith("<study_context>")
+    ]
     assert all(not text.strip() for text in leftover), "do not fake a learner sentence"
 
 
@@ -297,7 +299,11 @@ def _study_snapshot(messages: list[ModelMessage]) -> dict[str, object]:
         if not isinstance(message, ModelRequest):
             continue
         for part in message.parts:
-            if not isinstance(part, SystemPromptPart):
+            if (
+                not isinstance(part, UserPromptPart)
+                or not isinstance(part.content, str)
+                or not part.content.startswith("<study_context>")
+            ):
                 continue
             start = part.content.find(marker)
             end = part.content.find(closer)

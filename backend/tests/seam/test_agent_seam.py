@@ -98,7 +98,9 @@ def _learner_turns(projection: StudyProjection) -> list[str]:
         texts.extend(
             part.content
             for part in message.parts
-            if isinstance(part, UserPromptPart) and isinstance(part.content, str)
+            if isinstance(part, UserPromptPart)
+            and isinstance(part.content, str)
+            and not part.content.startswith("<study_context>")
         )
     return texts
 
@@ -488,7 +490,15 @@ async def test_projection_splices_completed_model_messages_as_one_whole_turn(
     assert first_run is not None
     assert projection is not None
     expected_turn = ModelMessagesTypeAdapter.validate_python(first_run.model_messages)
-    assert list(projection.message_history[1:]) == expected_turn
+    assert list(projection.message_history[1:-1]) == expected_turn
+    current_context = projection.message_history[-1]
+    assert isinstance(current_context, ModelRequest)
+    assert any(
+        isinstance(part, UserPromptPart)
+        and isinstance(part.content, str)
+        and part.content.startswith("<study_context>")
+        for part in current_context.parts
+    )
     assert projection.user_prompt == "Now connect that to isolation levels"
 
 
