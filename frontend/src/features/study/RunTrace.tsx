@@ -42,7 +42,7 @@ const TOOL_ACTIVITY: Record<string, ActivityDefinition> = {
   quick_block: { kind: "compose", active: "Adding to the canvas", completed: "Added to the canvas" },
   draft_plan: { kind: "plan", active: "Drafting a plan", completed: "Drafted a plan" },
   revise_plan: { kind: "plan", active: "Revising the plan", completed: "Revised the plan" },
-  remember_note: { kind: "memory", active: "Noting what helps you", completed: "Noted what helps you" },
+  remember_note: { kind: "memory", active: "Saving a memory", completed: "Saved a memory" },
   resolve_note: { kind: "memory", active: "Updating its notes", completed: "Updated its notes" },
   mark_coverage: { kind: "progress", active: "Tracking progress", completed: "Tracked progress" },
   create_topic: { kind: "topic", active: "Creating the topic", completed: "Created the topic" },
