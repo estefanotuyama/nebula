@@ -9,15 +9,6 @@ class Schema(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
-# 2026-08-26 -- language gained the description AudienceFrame.language has carried all along. This
-# model is filled by the Composer, which receives its own brief as brief.model_dump_json(), where
-# Field(description=...) does not survive: the convention that an unrecorded language arrives as the
-# literal "undetermined" reached the Tutor and never the role that copies it here. The Illustrator's
-# <conversation> rule for that literal only fires if it is passed through. Hypothesis: nothing
-# measures the language of an SVG label.
-#
-# 2026-08-28 -- level gained the same copy-through. The application always writes mixed, and without
-# a description the Composer can pick beginner, intermediate, or advanced for the drawing on its own.
 class IllustrationAudience(Schema):
     level: Literal["beginner", "intermediate", "advanced", "mixed"] = Field(
         description=(

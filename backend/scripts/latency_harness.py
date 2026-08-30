@@ -1,9 +1,9 @@
-"""Warm-path latency harness (§4.8) — NOT part of CI.
+"""Measure warm-path latency outside CI.
 
 Drives the real streaming path end to end (create study -> run -> committed patches -> SSE),
 timing from user submit to first chat token (TTFT) and to first canvas block, split free-form vs
-source. Built to dry-run under FAKE_MODEL=1; the real-provider numbers land at Checkpoint C. There
-is no gating here — this is measurement and honesty, never a pass/fail bar.
+source. FAKE_MODEL=1 exercises the path without measuring provider latency. This harness reports
+observations rather than enforcing a pass/fail threshold.
 
 Usage: FAKE_MODEL=1 uv run python scripts/latency_harness.py [samples]
 """

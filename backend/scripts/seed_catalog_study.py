@@ -396,7 +396,7 @@ async def _apply_illustration(study_id: UUID) -> None:
         )
 
     # Namespaced by block id exactly as PydanticIllustrationExecutor does, so the fixture is rejected
-    # here if it ever drifts outside the §A6 allowlist rather than landing unrenderable on the canvas.
+    # here if it ever drifts outside the sanitizer allowlist rather than landing unrenderable.
     svg = sanitize_svg(CATALOG_ILLUSTRATION_SVG, namespace=queued.block_id.hex)
     drawn = BLOCK_ADAPTER.validate_python({**payload, "svg": svg})
 

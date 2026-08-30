@@ -130,7 +130,7 @@ def durable_event(row: RunEvent) -> DurableEvent:
     )
 
 
-# §4.2 keeps every committed patch in run_events so replay is the audit trail, so the answer key is
+# Every committed patch stays in run_events for replay, so the answer key is
 # dropped where the event leaves the server rather than where it is written. Redacting at write would
 # both hollow out the audit trail and leave every already-stored patch leaking.
 def _client_payload(kind: str, payload: dict[str, object]) -> dict[str, object]:

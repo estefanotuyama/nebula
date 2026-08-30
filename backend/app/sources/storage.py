@@ -13,7 +13,7 @@ _MIME_TO_EXT = {
 
 
 class AssetStorage:
-    """Local-disk source storage (§4.7 — Supabase dropped; a local-first MVP owns no cloud bucket)."""
+    """Local-disk storage for source uploads and extracted assets."""
 
     def __init__(self, base_dir: str) -> None:
         self._base = Path(base_dir)

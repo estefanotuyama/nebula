@@ -1,5 +1,3 @@
-"""A wrong closed-quiz answer queues a signal; the next learner turn still reaches the tutor."""
-
 import json
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
@@ -39,7 +37,6 @@ def session_factory(db_session: AsyncSession) -> async_sessionmaker[AsyncSession
 async def seed_study_with_quiz(
     session: AsyncSession,
 ) -> tuple[UUID, UUID, UUID]:
-    """Seed a study with a closed multiple-choice quiz."""
     now = datetime.now(UTC)
     user = User()
     session.add(user)

@@ -105,7 +105,6 @@ def test_rejects_unparsable_path_data_in_linear_time() -> None:
     # event loop of a WEB_CONCURRENCY=1 process, so that is a total denial of service rather than a
     # slow parse. Path data is the worst case and therefore the guard for the shared root cause; a
     # trailing unit suffix is the realistic trigger, since models emit "50%" routinely.
-    # Measured with the ambiguous pattern: 6 segments took 3.5s, 7 took 31.8s, growing ~9x each.
     value = "M10 20 " + " ".join("L13 17" for _ in range(6)) + " 50%"
 
     started = time.perf_counter()
@@ -147,16 +146,11 @@ def test_illustration_classes_are_the_only_color_source() -> None:
 
 
 def test_the_catalog_fixtures_illustration_is_a_real_drawing_the_sanitizer_accepts() -> None:
-    """The catalog seeded the illustration through the real queue-then-swap and swapped in a payload
-    with no svg, so the one block whose drawn state can only be judged from a fixture landed active
-    showing "Illustration unavailable". Nothing runs a seed script, so this is the drift guard."""
     from scripts.seed_catalog_study import CATALOG_ILLUSTRATION_SVG
 
     sanitized = sanitize_svg(CATALOG_ILLUSTRATION_SVG, namespace=NS)
 
-    # Authored at the Illustrator prompt's safe width so the canvas renders it at roughly 1:1.
     assert 'viewBox="0 0 440 200"' in sanitized
     assert "<text" in sanitized, "a drawing with no label cannot expose a text-scale defect"
-    # The people are the marks. Soft fills on them measured ~1.2:1 on the panel (WCAG 1.4.11).
     assert "ill-fill-a-soft" not in CATALOG_ILLUSTRATION_SVG
     assert "ill-fill-b-soft" not in CATALOG_ILLUSTRATION_SVG

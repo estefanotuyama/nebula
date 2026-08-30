@@ -112,11 +112,8 @@ async def _seed_study_with_runs(
 
 
 def test_plan_fold_math() -> None:
-    # Below threshold: nothing folds.
     assert _plan_fold(((1, 100), (2, 100)), threshold=1_000) is None
-    # A single run cannot fold (the newest turn is always kept verbatim).
     assert _plan_fold(((1, 5_000),), threshold=1_000) is None
-    # Above threshold: oldest fold, newest tail stays; through_run_seq is the last folded run.
     plan = _plan_fold(((1, 400), (2, 400), (3, 400), (4, 400)), threshold=500)
     assert plan is not None
     assert plan.folded_run_seqs == (1, 2, 3)
@@ -186,7 +183,6 @@ async def test_projection_consumes_summary_and_drops_folded_turns(db_session: As
     )
     await service.maybe_compact(study_id)
 
-    # A fresh run to build the projection for.
     async with factory() as session, session.begin():
         study = await session.get(Study, study_id)
         assert study is not None
@@ -208,12 +204,10 @@ async def test_projection_consumes_summary_and_drops_folded_turns(db_session: As
         projection = await build_study_projection(session, run_id=run_id, system_prompt=TUTOR_SYSTEM_PROMPT)
     assert projection is not None
     history_json = ModelMessagesTypeAdapter.dump_json(list(projection.message_history)).decode()
-    # The summary rides in the snapshot; folded turns are gone, later turns stay verbatim.
     assert projection.snapshot.thread_summary is not None
     assert "run1 learner" not in history_json
     assert f"run{through} question" not in history_json
     assert f"run{through + 1} question" in history_json
-    # Tool-call/result pairs in the kept tail survive intact.
     assert history_json.count('"tool_name":"compose_canvas"') % 2 == 0
 
 
@@ -282,7 +276,6 @@ async def test_completed_run_flags_compaction_and_transcript_stays_intact(
         live_chat=LiveChatHub(),
     )
     followups = await lifecycle.execute_run(run_id, RunControl(), _TextOnlyExecutor())
-    # A completed run reports its study for a post-run compaction pass (runtime._execute wiring).
     assert followups.compact_study_id == study_id
 
     service = CompactionService(
@@ -293,7 +286,7 @@ async def test_completed_run_flags_compaction_and_transcript_stays_intact(
     )
     assert await service.maybe_compact(study_id) is True
 
-    # Invariant 6 is UI-level: the DB transcript is never touched by compaction.
+    # Compaction affects model context, never the learner-visible transcript.
     restore = await get_study_restore(
         session_factory=factory,
         live_chat=LiveChatHub(),
@@ -305,11 +298,8 @@ async def test_completed_run_flags_compaction_and_transcript_stays_intact(
 
 
 async def test_the_compactor_is_told_the_language_the_learner_writes_in(db_session: AsyncSession) -> None:
-    """The Compactor has no Tutor in the loop, so its language cannot ride a brief field the Tutor
-    fills: it has to be durable state. Its prompt pins summaries to the learner's language."""
     study_id = await _seed_study_with_runs(db_session, run_count=4)
     user_id = await _study_user_id(session_factory(db_session), study_id)
-    # The literal every study row was created with before this column stopped being read.
     await db_session.execute(update(Study).where(Study.id == study_id).values(language="und"))
     db_session.add(
         LearnerNote(
@@ -388,14 +378,6 @@ async def test_compactor_functionmodel_produces_schema_valid_summary() -> None:
 
 
 def test_nothing_survives_a_fold_that_the_window_cannot_carry() -> None:
-    """Every completed run is either in the model's window or in the summary -- never neither.
-
-    The trigger and the window were two constants in two files with nothing relating them: compaction
-    folded down to its 20k threshold while build_recent_turns stopped at 6k, so the runs in between
-    were unsummarized (they come after summary_through_run_seq) and unread (the window stopped
-    short). Measured at those constants: six runs, 15k tokens, of the learner's own conversation
-    covered by nothing. Spec §442 says the trigger measures the projection's recent-turn tail.
-    """
     assert settings.compaction_token_threshold <= RECENT_TURN_TOKEN_BUDGET, (
         "a trigger above the window's budget reopens the band on every turn before the next fold"
     )

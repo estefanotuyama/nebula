@@ -48,7 +48,6 @@ from app.studies.models import Study
 from app.studies.service import rename_study
 
 UNTITLED = "Untitled study"
-# The FakeRunExecutor's composer opens with this heading and puts a second one in its next patch.
 FIRST_FAKE_HEADING = "A clear starting point"
 SECOND_FAKE_HEADING = "Make it concrete"
 
@@ -77,7 +76,6 @@ async def _seed_user(db_session: AsyncSession) -> UUID:
 
 
 async def _signed_in_user(db_session: AsyncSession) -> UUID:
-    """The user the `client` fixture authenticates as, which its own fixture already created."""
     user = await db_session.scalar(select(User))
     assert user is not None
     return user.id
@@ -258,7 +256,6 @@ def _mentions_heading(constraints: object) -> bool:
 async def _briefs_for_digest(
     db_session: AsyncSession, tmp_path: Any, *, digest: tuple[Any, ...], canvas_version: int = 0
 ) -> list[dict[str, Any]]:
-    """Run one scripted compose_canvas turn and return the briefs the Composer actually received."""
     factory = _factory(db_session)
     user_id = await _seed_user(db_session)
     captured: list[dict[str, Any]] = []
@@ -369,7 +366,6 @@ def _services(factory: async_sessionmaker[AsyncSession], tmp_path: Any) -> Agent
 
 
 def _bindings(*, heading: str) -> AgentModelBindings:
-    """A tutor that composes once and a composer that commits a single heading-led patch."""
 
     async def tutor_stream(messages: list[ModelMessage], _: AgentInfo):
         if _tool_return_count(messages, "compose_canvas") == 0:

@@ -1,25 +1,3 @@
-# 2026-08-29 -- <evidence> separates learner memory from binding goals and constraints. The old rule
-# called memory a meaningful limit, which made inferred observations authoritative. Hypothesis: this
-# improves plan calibration; no real-model planning eval covers it. behavior-unverified.
-#
-# 2026-08-26 -- <conversation> gained the undetermined-language bullet, alongside the same clause in
-# the Composer, Compactor and Illustrator. Every plan draft and revision arrived with an audience
-# language that named no language, and this artifact is versioned and permanent. It extends the rule
-# that already owned the audience language rather than adding a sibling. Hypothesis: nothing measures
-# the language a plan is written in, and no backend test can, since FunctionModel scripts the draft.
-#
-# 2026-08-26 -- <evidence> gained the grounding bullet. _attach_planner_grounding has been filling
-# PlanBrief.grounding with whole pages of deck text under no owning rule at all, and the pack
-# truncates at a token budget the brief never reported. The Composer was given the same clause this
-# week; the Planner needed it more, because its artifact is a versioned snapshot that outlives every
-# lesson taught from it. It gates on the brief's grounding_omitted_pages, not on the model's sense of
-# completeness. Hypothesis: nothing measures how a plan states a scope boundary, and no backend test
-# can, since FunctionModel scripts the overview. At risk: over-hedging on a genuinely thin deck.
-#
-# 2026-08-28 -- plan rule 5 names that audience.level is mixed because nothing records prior
-# knowledge. The Planner reads brief.model_dump_json(), so AudienceFrame.level's description never
-# reached it, and "when the brief contains mixed" still read as one of four Tutor-authored values.
-# Naming what the dump contains. Hypothesis: nothing measures the first item's assumed starting point.
 PLANNER_SYSTEM_PROMPT = """<role>
 You are Nebula's Planner, an isolated curriculum specialist. Turn one typed PlanBrief into a durable
 learning-plan artifact for the Tutor. You shape a route through a learning goal; you neither teach a

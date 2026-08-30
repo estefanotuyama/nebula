@@ -17,7 +17,7 @@ from app.studies.models import Study
 
 
 class SourceIngestionService:
-    """Persisted ingestion job: parse an uploaded source, then promote or fail its waiting run (§4.7)."""
+    """Parse an uploaded source, then promote or fail its waiting run."""
 
     def __init__(
         self,
@@ -54,7 +54,7 @@ class SourceIngestionService:
                 await self._fail(source_id, study_id, exc.code)
                 return None
         if control.shutdown_requested.is_set():
-            # Leave the row 'parsing' for the startup sweep, the single owner of source recovery (§4.5).
+            # Leave the row 'parsing' for the startup sweep, the single recovery owner.
             return None
         return await self._succeed(source_id, study_id, parsed)
 
@@ -69,7 +69,7 @@ class SourceIngestionService:
                 return None
             content = self._storage.read_original(source.storage_key)
             study_id = source.study_id
-            # §4.4: the studies row is the serialization point for next_event_seq. Every run_events
+            # The studies row serializes next_event_seq. Every run_events
             # writer takes it before emitting, or two writers can allocate the same event_seq.
             await session.scalar(select(Study).where(Study.id == study_id).with_for_update())
             source.status = "parsing"

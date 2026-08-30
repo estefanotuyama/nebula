@@ -49,7 +49,7 @@ class CanvasSectionDigest(SnapshotSchema):
     section: str | None
     block_count: int = Field(ge=1)
     block_types: tuple[str, ...]
-    # §3: collapse drops ids; the labels are the cheap residue of what those blocks taught.
+    # Collapse drops ids; labels preserve what those blocks taught at low token cost.
     semantic_labels: tuple[str, ...] = Field(min_length=1)
 
 

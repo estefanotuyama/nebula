@@ -370,9 +370,7 @@ async def test_third_quick_block_returns_structured_error_without_committing(
     messages = ModelMessagesTypeAdapter.validate_python(run.model_messages)
     quick_returns = _tool_returns(messages, "quick_block")
     assert len(quick_returns) == 3
-    # The cap is the spec's canonical structural wall, and the model met it as a bare "conflict"
-    # naming tutor_quick -- a PatchOrigin literal that appears in no prompt and no tool name -- with
-    # no next move. Every other refusal the Tutor can hit names its recovery.
+    # The model cannot recover from a bare conflict naming an internal PatchOrigin literal.
     assert quick_returns[-1].content == {
         "kind": "tool_error",
         "code": "quick_block_limit",

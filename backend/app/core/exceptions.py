@@ -64,8 +64,7 @@ class QuickBlockLimitError(ConflictError):
 
 def rejected_items(exc: DomainError) -> str:
     """Render a rejection's structured detail as a clause a model can act on."""
-    # PROMPTING.md §6 asks every rejection to name its offender. The HTTP handler below renders the
-    # same field for a browser; this renders it for the model that has to fix the payload.
+    # The HTTP handler renders the same detail for a browser; this form is for model repair.
     return "" if exc.detail is None else f" Rejected: {json.dumps(exc.detail, default=str)}"
 
 

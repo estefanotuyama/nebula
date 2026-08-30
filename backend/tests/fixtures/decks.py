@@ -1,5 +1,3 @@
-"""Synthetic source decks, authored programmatically (§4.8). No real course material lives in the repo."""
-
 from io import BytesIO
 
 import fitz

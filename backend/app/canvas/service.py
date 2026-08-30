@@ -38,7 +38,7 @@ from app.studies.models import Study
 QUICK_BLOCK_TYPES = frozenset({"text", "callout", "formula", "code", "table", "quiz", "key_points"})
 QUICK_BLOCK_LIMIT = 2
 SEMANTIC_LABEL_LENGTH = 80
-# Matches the spec §3 inspect_canvas ceiling and the digest's individually described tail.
+# Keep inspection bounded to the digest's individually described tail.
 NEIGHBORHOOD_BLOCK_LIMIT = 10
 
 
@@ -112,7 +112,7 @@ async def apply_patch(
             _reject_cancelled_run(run)
             await _validate_quick_block_cap(session, command)
 
-            # A job swap guards on its block revision (§4.3), not the canvas version: unrelated blocks
+            # A job swap guards on its block revision, not the canvas version: unrelated blocks
             # may have advanced the version while the placeholder waited, and that must not reject it.
             if command.origin != "job" and study.canvas_version != command.expected_canvas_version:
                 raise StaleCanvasVersionError(
@@ -176,7 +176,7 @@ async def apply_patch(
                 ),
             ]
             if job_event is not None:
-                # §4.4 canvas.job rides the same commit as its swap so restore and replay agree.
+                # canvas.job shares the swap commit so restore and replay agree.
                 rows.append(
                     RunEvent(
                         study_id=study.id,
@@ -205,7 +205,7 @@ async def queue_illustration(
     session: AsyncSession,
     wake_channel: StudyWakeChannel,
 ) -> QueueIllustrationResult:
-    """Append a pending illustration placeholder and enqueue its job in one transaction (§3)."""
+    """Append a pending illustration placeholder and enqueue its job atomically."""
     if placeholder.svg is not None:
         raise BadRequestError("an illustration placeholder must not carry svg markup")
     should_poke = False
@@ -421,7 +421,7 @@ def _validate_static_origin_rules(command: PatchCommand) -> None:
             raise BadRequestError("image blocks require a supplied source asset, which no brief carries")
         # Guarding svg alone left the empty half open: an illustration committed outside the swap goes
         # in active with no drawing and renders "Illustration unavailable" permanently, with none of
-        # the pre-authored fallback that queue_illustration makes mandatory (§3 illustration contract).
+        # the pre-authored fallback that queue_illustration makes mandatory.
         if isinstance(block, IllustrationBlock) and command.origin != "job":
             raise BadRequestError("illustration blocks may only be committed by the sanitized job swap")
         # A plan block carries the plan_id and version the Accept button posts, so an authored one is

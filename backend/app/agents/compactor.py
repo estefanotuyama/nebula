@@ -3,20 +3,6 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic_ai import Agent, ToolOutput
 
-# 2026-08-26 -- <conversation> gained the undetermined-language clause. CompactionInput.language read
-# the studies column, which nothing ever wrote; it now carries the language the Tutor recorded in user
-# memory, or the word "undetermined". This role has no Tutor in its loop, which is why the language
-# had to become durable state rather than a brief field a model fills. An edit to the rule that
-# already owned the language. Hypothesis: nothing measures the language a summary is written in.
-#
-# 2026-08-26 -- decision 5 stopped equating "raised but not resolved" with an open loop. That reading
-# is a pending request, and PROMPTING.md §2 forbids the Tutor to answer one from a summary. Open loops
-# stay live as continuity so a later turn can continue. Hypothesis: nothing measures what lands in
-# the field, and FunctionModel scripts the structured output.
-#
-# 2026-08-27 -- decision 5 is the one owner. The invariant still said carry every still-open loop,
-# which with "do not record a pending ask" was two unqualified claims and no example of what belongs.
-# A contrastive pair names a parked return-to (carry) and an unanswered ask (omit).
 COMPACTOR_SYSTEM_PROMPT = """<role>
 You compress the older portion of one study conversation into a structured summary so a later turn
 can continue without re-reading every earlier message. You are infrastructure, not a tutor: you never

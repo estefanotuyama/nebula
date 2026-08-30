@@ -5,9 +5,8 @@ from xml.etree.ElementTree import Element, ParseError
 from defusedxml.common import DefusedXmlException
 from defusedxml.ElementTree import fromstring
 
-# §A6 allowlist sanitizer. Everything not enumerated here is rejected, never stripped-and-kept:
-# an SVG that violates the contract raises SanitizationError, which the job runner feeds back to
-# the Illustrator as a correction error (§3 "validation failure feeds the error back").
+# Everything not enumerated here is rejected rather than stripped and retained. The job runner
+# returns violations to the Illustrator for correction.
 
 MAX_BYTES = 20_000
 MAX_NODES = 400
@@ -16,8 +15,7 @@ MAX_DEPTH = 16
 
 SVG_NAMESPACE = "http://www.w3.org/2000/svg"
 
-# Color and stroke come exclusively from these theme-token classes (§A5 "explicit style class,
-# theme tokens only"); they are defined against Nebula tokens in globals.css and are dark-safe.
+# Color and stroke come exclusively from these dark-safe theme-token classes in globals.css.
 ILLUSTRATION_CLASSES = frozenset(
     {
         "ill-text",
@@ -72,7 +70,7 @@ _LOCAL_REF_RE = re.compile(r"^url\(#([A-Za-z][\w-]{0,63})\)$")
 
 
 class SanitizationError(ValueError):
-    """Raised when SVG markup violates the §A6 allowlist contract."""
+    """Raised when SVG markup violates the allowlist contract."""
 
 
 def _enum(*values: str) -> "re.Pattern[str]":

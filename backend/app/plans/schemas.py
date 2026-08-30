@@ -33,14 +33,9 @@ class PlanSnapshot(PlanSchema):
     title: NonEmptyText
     overview: NonEmptyText
     goal: NonEmptyText
-    # The sources this route was drafted against. Reconstructing them from the item page ranges loses
-    # the mapping whenever the Planner justifies none (its rule 19 permits exactly that), and a
-    # revision would then be briefed as if the deck did not exist. Rows written before this field
-    # existed default to empty, which is what they already reconstructed to.
+    # Source ownership cannot be reconstructed from optional item page ranges.
     source_ids: tuple[UUID, ...] = ()
-    # The constraints the route was drafted under. They are not reconstructable from items or
-    # overview: a later "reorder these two" would then be briefed without "weekend, no proofs."
-    # Rows written before this field existed default to empty, which is what revise already passed.
+    # Revision briefs retain constraints that are not reconstructable from plan items.
     constraints: tuple[NonEmptyText, ...] = ()
     items: tuple[PlanSnapshotItem, ...]
 

@@ -40,7 +40,6 @@ async def test_study_soft_delete_hides_from_library_and_restore_returns_it(
     assert deleted.json() == {"id": study_id, "deleted": True}
     assert (await client.get("/library")).json()["studies"] == []
 
-    # Re-delete is idempotent.
     assert (await client.delete(f"/studies/{study_id}")).status_code == 200
 
     restored = await client.post(f"/studies/{study_id}/restore")
@@ -73,7 +72,6 @@ async def test_topic_soft_delete_hides_from_library_and_keeps_children(
 
     assert (await client.delete(f"/topics/{topic_id}")).status_code == 200
     assert (await client.get("/library")).json()["topics"] == []
-    # The child study survives (shallow soft delete, not cascade).
     assert (await client.get(f"/studies/{child_id}")).status_code == 200
 
     assert (await client.post(f"/topics/{topic_id}/restore")).status_code == 200

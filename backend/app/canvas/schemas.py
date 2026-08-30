@@ -426,7 +426,7 @@ class IllustrationBlock(BlockBase):
     title: NonEmptyText
     alt_text: NonEmptyText
     description: NonEmptyText
-    # Filled only by the sanitized job swap (§A6). apply_patch rejects any non-job patch that carries it.
+    # Filled only by the sanitized job swap; apply_patch rejects it from every other origin.
     svg: NonEmptyText | None = None
 
 
@@ -506,7 +506,7 @@ class PatchCommand(Schema):
     origin: PatchOrigin
     expected_canvas_version: int = Field(ge=0)
     operations: tuple[PatchOperation, ...]
-    # Present only for origin='job': the illustration swap resolves the placeholder and its outcome (§4.3).
+    # Present only for origin='job', which resolves the placeholder and records its outcome.
     job_completion: JobCompletion | None = None
     # Pages this composition was given. None skips the pack gate (non-composition callers).
     # An empty tuple means cite nothing. composition_scope is canvas block ids and empty on

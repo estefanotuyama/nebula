@@ -32,7 +32,7 @@ async def build_grounding_pack(
     required_pages: frozenset[tuple[UUID, int]] = frozenset(),
     required_only: bool = False,
 ) -> GroundingPack:
-    """Whole-deck pack of ready-source pages, capped at the grounding token budget (§4.7)."""
+    """Build a token-bounded pack of ready-source pages."""
     ownership = [Source.study_id == study.id]
     if study.topic_id is not None:
         ownership.append(Source.topic_id == study.topic_id)

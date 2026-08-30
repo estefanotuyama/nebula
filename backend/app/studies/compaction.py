@@ -77,8 +77,7 @@ class CompactionService:
             study = await session.get(Study, study_id)
             if study is None or study.deleted_at is not None:
                 return False
-            # No Tutor runs in this path, so the language cannot ride a brief field a model fills:
-            # it has to be durable state, which §3 places in user memory.
+            # No Tutor runs in this path, so language must come from durable user memory.
             language = audience_language(
                 await select_active_notes(session, user_id=study.user_id, scope="user", topic_id=None)
             )
@@ -104,8 +103,7 @@ class CompactionService:
 
         changed = False
         async with self._session_factory() as session, session.begin():
-            # The study row lock is the serialization point: a new run's projection build takes the
-            # same lock, so it cannot read a torn state mid-write (§4.5).
+            # A new run's projection build takes the same study lock and cannot read a torn state.
             study = await session.scalar(select(Study).where(Study.id == study_id).with_for_update())
             if study is None or study.deleted_at is not None:
                 return False
@@ -191,13 +189,8 @@ def _plan_fold(tail: tuple[tuple[int, int], ...], threshold: int) -> _FoldPlan |
     total = sum(tokens for _, tokens in tail)
     if len(tail) < 2 or total <= threshold:
         return None
-    # The threshold decides *when* to pay for a compaction; the window decides *how much* is worth
-    # keeping verbatim. Folding down to the threshold left every run between the window and the
-    # threshold covered by nothing: the summary stops at the last folded run, and build_recent_turns
-    # stops at RECENT_TURN_TOKEN_BUDGET. Measured at the shipped 20k/6k, that orphaned six runs and
-    # 15k tokens -- turns the learner had, that the Tutor can neither read nor recall.
-    #
-    # Whole runs are the fold unit, so tool-call/result pairs (contained in a run) are never split.
+    # Match the verbatim window so every run is represented exactly once. Whole-run folding also
+    # preserves tool-call/result pairs.
     keep_budget = min(threshold, RECENT_TURN_TOKEN_BUDGET)
     keep_from = len(tail) - 1
     kept = tail[-1][1]

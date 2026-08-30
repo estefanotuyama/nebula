@@ -193,8 +193,6 @@ async def test_patch_with_a_nonexistent_source_page_is_rejected(db_session: Asyn
 async def test_a_source_ref_to_a_study_page_omitted_from_this_composition_is_rejected(
     db_session: AsyncSession, tmp_path
 ) -> None:
-    """A truncated pack drops page 2 while that page still exists on the Study. Existence-on-Study
-    used to let the citation commit, and the provenance lens then printed it as a fact."""
     factory = _factory(db_session)
     storage = AssetStorage(str(tmp_path))
     bus = InMemoryStudyEventBus()
@@ -565,10 +563,6 @@ def _draft_receipt(messages: list[ModelMessage]) -> PlanDraftReceipt:
 async def test_a_plan_revision_keeps_the_deck_a_draft_chose_not_to_map(
     db_session: AsyncSession, tmp_path
 ) -> None:
-    """The Planner's rule 19 permits a draft with no page ranges at all. If the revision rebuilds its
-    source list from the ranges the draft happened to emit, an empty mapping erases the deck: the
-    Planner's own invariant reads an unlisted source as unavailable, and the range it would add back
-    is then rejected as a source that was never selected."""
     factory = _factory(db_session)
     storage = AssetStorage(str(tmp_path))
     bus = InMemoryStudyEventBus()
@@ -633,7 +627,7 @@ async def test_a_plan_revision_keeps_the_deck_a_draft_chose_not_to_map(
                                 "title": "Foundations",
                                 "objective": "Cover the opening slides.",
                                 "prerequisites": [],
-                                # Rule 19: empty page_ranges is a permitted, correct answer.
+                                # Empty page_ranges is a permitted, correct answer.
                                 "page_ranges": [],
                             }
                         ],
@@ -668,10 +662,6 @@ async def test_a_plan_revision_keeps_the_deck_a_draft_chose_not_to_map(
 async def test_a_plan_revision_keeps_the_constraints_the_draft_was_built_under(
     db_session: AsyncSession, tmp_path
 ) -> None:
-    """PlanSnapshot used to store goal, source_ids, and items — not the constraint tuple the Planner
-    is told is load-bearing. revise_plan then rebuilt the brief with constraints=(), so a later
-    "reorder these two" dropped "weekend, no proofs." The snapshot now persists them and the revision
-    brief must still carry them."""
     factory = _factory(db_session)
     storage = AssetStorage(str(tmp_path))
     bus = InMemoryStudyEventBus()
@@ -785,9 +775,6 @@ async def test_a_plan_revision_keeps_the_constraints_the_draft_was_built_under(
 async def test_the_planner_brief_counts_the_pages_the_pack_dropped(
     db_session: AsyncSession, tmp_path
 ) -> None:
-    """The Composer is told how many pages the budget dropped; the Planner was told nothing, and it
-    writes the artifact that lives longest. A plan version is immutable, so a route built around "the
-    deck stops at chapter 2" survives every later lesson that reads the pages it never saw."""
     factory = _factory(db_session)
     storage = AssetStorage(str(tmp_path))
     bus = InMemoryStudyEventBus()
@@ -877,8 +864,6 @@ async def _owner(factory: async_sessionmaker[AsyncSession], study_id: UUID) -> U
 async def test_a_required_page_survives_truncation_and_the_pack_counts_what_it_dropped(
     db_session: AsyncSession, tmp_path
 ) -> None:
-    """The tail of a deck is always what the budget drops, so a page the Tutor read by hand is the
-    page most likely to disappear on its way to the Composer."""
     factory = _factory(db_session)
     storage = AssetStorage(str(tmp_path))
     bus = InMemoryStudyEventBus()
@@ -902,10 +887,6 @@ async def test_a_required_page_survives_truncation_and_the_pack_counts_what_it_d
 async def test_compose_grounds_a_plan_item_in_the_pages_the_assignment_mapped(
     db_session: AsyncSession, tmp_path
 ) -> None:
-    """Planner rule 19 stores page_ranges on the assignment. Compose used to ignore them and send
-    the whole-deck prefix, so a late-deck item either taught from the opening slides or reported a
-    coverage gap for pages sitting past the 12k pack. The mapped pages are the selector; they must
-    reach the Composer even when the Tutor never copied them onto the brief or read them by hand."""
     factory = _factory(db_session)
     storage = AssetStorage(str(tmp_path))
     bus = InMemoryStudyEventBus()
@@ -1006,10 +987,6 @@ async def test_compose_grounds_a_plan_item_in_the_pages_the_assignment_mapped(
 async def test_first_lesson_compose_copies_the_assignment_onto_plan_item(
     db_session: AsyncSession, tmp_path
 ) -> None:
-    """Start lesson injects current_assignment into an empty, no-message run. compose_canvas
-    already grounds that assignment's pages even when the Tutor leaves plan_item null; title and
-    objective did not arrive, so the first lesson taught whatever objective the Tutor invented
-    from the right slides. Follow-ups stay Tutor-authored — only this triple copies the item."""
     factory = _factory(db_session)
     storage = AssetStorage(str(tmp_path))
     bus = InMemoryStudyEventBus()
@@ -1105,8 +1082,6 @@ async def test_first_lesson_compose_copies_the_assignment_onto_plan_item(
 
 
 async def test_a_page_the_tutor_read_by_hand_reaches_the_composer(db_session: AsyncSession, tmp_path) -> None:
-    """The Tutor prompt names read_source_pages as the recovery path for a page the pack omitted.
-    That path only exists if the page it read survives into the brief the Composer receives."""
     factory = _factory(db_session)
     storage = AssetStorage(str(tmp_path))
     bus = InMemoryStudyEventBus()
@@ -1213,10 +1188,6 @@ async def test_a_page_the_tutor_read_by_hand_reaches_the_composer(db_session: As
 async def test_a_this_turn_hand_read_reaches_the_composer_without_required_pages(
     db_session: AsyncSession, tmp_path
 ) -> None:
-    """required_pages is the only pin of a hand-read page, but compose_canvas's provide-list never
-    asks for it and the Tutor prompt never names it. A Tutor that follows the docstring still
-    compose_canvas after read_source_pages with the field empty; those pages must be in the pack.
-    Isolation stays: the Composer sees the stored page through grounding, not the raw tool return."""
     factory = _factory(db_session)
     storage = AssetStorage(str(tmp_path))
     bus = InMemoryStudyEventBus()
@@ -1334,7 +1305,6 @@ async def test_a_this_turn_hand_read_reaches_the_composer_without_required_pages
 async def test_read_pages_names_requested_numbers_that_are_missing(
     db_session: AsyncSession, tmp_path
 ) -> None:
-    """PROMPTING.md §6: a shorter pages tuple with no named miss is silent substitution."""
     factory = _factory(db_session)
     storage = AssetStorage(str(tmp_path))
     bus = InMemoryStudyEventBus()
@@ -1356,7 +1326,6 @@ async def test_read_pages_names_requested_numbers_that_are_missing(
 async def test_read_pages_does_not_label_the_unqueried_tail_as_missing(
     db_session: AsyncSession, tmp_path
 ) -> None:
-    """The eight-page cap truncates the query; those numbers were not looked up, so they are not missing."""
     factory = _factory(db_session)
     storage = AssetStorage(str(tmp_path))
     bus = InMemoryStudyEventBus()
@@ -1383,7 +1352,6 @@ async def test_read_pages_does_not_label_the_unqueried_tail_as_missing(
 async def test_the_tutor_snapshot_names_pages_the_grounding_pack_omitted(
     db_session: AsyncSession, tmp_path
 ) -> None:
-    """The Tutor is told to read pages the pack omitted; that trigger has to be in the snapshot it sees."""
     factory = _factory(db_session)
     storage = AssetStorage(str(tmp_path))
     bus = InMemoryStudyEventBus()

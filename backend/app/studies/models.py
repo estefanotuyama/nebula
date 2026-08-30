@@ -24,8 +24,8 @@ from app.core.models import CreatedAtMixin, UpdatedAtMixin, UUIDPrimaryKeyMixin
 # carrying this placeholder may be retitled, so a study names itself once and then keeps that name.
 UNTITLED_STUDY_TITLE = "Untitled study"
 
-# A study is likewise born with no language recorded: §3 places the learner's language in user
-# memory, and only the Tutor can put it there. This is what the column carries until it does, and
+# A study is likewise born with no language recorded. Only the Tutor can write language to user
+# memory. This is what the column carries until it does, and
 # the same word an unresolved audience frame carries -- so it must stay a word the sub-agent prompts
 # have a rule for, never a locale code no standard defines.
 UNDETERMINED_LANGUAGE = "undetermined"

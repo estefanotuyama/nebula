@@ -816,11 +816,8 @@ class PlanService:
                     PlanVersion.plan_id == plan_id, PlanVersion.version == version
                 )
             )
-        # §3: acceptance answers a proposal the learner had already read. A version authored later in
-        # this same turn is the Tutor agreeing with itself, and it is the hole that reading the reply
-        # for assent used to cover by accident. Postgres stamps plan_versions and the application
-        # stamps study_messages: sound at this resolution, where either gap is a model turn plus a
-        # human reply rather than a clock's worth of milliseconds.
+        # Acceptance must answer a proposal the learner had already read, not one authored this turn.
+        # The ordering spans a model turn and human reply, so timestamp resolution is sufficient.
         if proposed_at is None or proposed_at >= spoken_at:
             return "unseen_proposal"
         return "refused" if _refuses(content) else None

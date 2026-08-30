@@ -94,11 +94,7 @@ def test_single_worker_enforcement() -> None:
 
 
 def test_usage_payload_is_json_native_when_the_provider_reports_a_cost() -> None:
-    # RunUsage is a third-party dataclass, so its field types are not ours to hold still: pydantic-ai
-    # 2.32 added `cost` as a Decimal, which dataclasses.asdict preserves verbatim and the JSONB
-    # serializer then dies on, failing the whole run at _finish_run. Only real providers populate it
-    # (genai-prices has nothing to price a FunctionModel with), so every scripted test sees cost=None
-    # and this is invisible until a real key is used.
+    # Real providers may supply Decimal values that the JSONB serializer cannot encode directly.
     usage = RunUsage(
         input_tokens=3632,
         cache_write_tokens=3629,
@@ -108,15 +104,14 @@ def test_usage_payload_is_json_native_when_the_provider_reports_a_cost() -> None
 
     payload = _usage_payload(usage)
 
-    # json.dumps is what SQLAlchemy calls for a JSONB column, so this is the persistence boundary.
+    # json.dumps matches the JSONB persistence boundary.
     json.dumps(payload)
     assert payload["cost"] == "0.00042"
     assert payload["input_tokens"] == 3632
 
 
 def test_a_replayed_canvas_patch_carries_no_quiz_answer_key() -> None:
-    # run_events keeps the committed payload verbatim (spec 4.2: the audit trail comes free with
-    # replay), so the key is dropped where the event leaves the server, not where it is written.
+    # The durable payload stays verbatim, so redact the answer key only as the event leaves the server.
     quiz = {
         "id": str(uuid4()),
         "position": 0,
@@ -151,5 +146,4 @@ def test_a_replayed_canvas_patch_carries_no_quiz_answer_key() -> None:
     assert "correct_answer" not in json.dumps(event.payload)
     assert isinstance(operations, list)
     assert operations[0]["blocks"][0]["payload"]["question"] == "Which lock has one owner?"
-    # The stored row is the audit trail and stays whole.
     assert row.payload["operations"][0]["blocks"][0]["payload"]["correct_answer"] == "Mutex"

@@ -61,7 +61,7 @@ async def set_study_deleted(
     study_id: UUID,
     deleted: bool,
 ) -> None:
-    # §4.6 soft delete is shallow: only the target row's deleted_at moves; children are never cascaded.
+    # Soft deletion changes only the target row; children are never cascaded.
     study = await session.scalar(
         select(Study).where(Study.id == study_id, Study.user_id == user_id).with_for_update()
     )

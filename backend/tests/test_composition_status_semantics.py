@@ -1,5 +1,3 @@
-"""M4: completed means the whole composed segment is on the canvas, not merely no patch failures."""
-
 from typing import Any
 
 from pydantic_ai.messages import (
@@ -29,7 +27,6 @@ from tests.test_revise_path import (
 
 
 def _composer_appending(count: int) -> FunctionModel:
-    """Commit `count` blocks in one append, then emit a completed ComposerCompletion."""
 
     def composer_fn(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
         if _tool_return_count(messages, "apply_canvas_patch") == 0:
@@ -77,7 +74,6 @@ ILLUSTRATION_QUEUE_ARGS = {
 
 
 def _composer_appending_with_illustration() -> FunctionModel:
-    """Commit two authored blocks, queue one illustration, then emit a completed ComposerCompletion."""
 
     def composer_fn(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
         if _tool_return_count(messages, "apply_canvas_patch") == 0:
@@ -135,13 +131,6 @@ def _compose_report(messages: list[ModelMessage]) -> CompositionReport:
 async def test_an_undersized_append_is_never_reported_as_completed(
     db_session: AsyncSession, tmp_path
 ) -> None:
-    """The Tutor is told only completed means the whole segment is on the canvas.
-
-    For append, `_compose` currently sets completed whenever a composer patch landed and no
-    patch failure was recorded. The brief's envelope is the application's only measure of
-    "the whole segment"; a two-block landing against a three-to-five envelope is a short
-    lesson with a success receipt. Parallel to incomplete_revision on the revise path.
-    """
     factory = _factory(db_session)
     seed = await _seed(factory)
     services = _services(factory, tmp_path)
@@ -186,12 +175,6 @@ async def test_an_undersized_append_is_never_reported_as_completed(
 async def test_a_queued_illustration_counts_toward_the_composition_envelope(
     db_session: AsyncSession, tmp_path
 ) -> None:
-    """An intuition-heavy append is complete once the placeholder is on the canvas.
-
-    `queue_illustration` is a first-class teaching move and writes a pending block, but it does not
-    go through apply_canvas_patch. Two authored blocks plus that placeholder used to report
-    incomplete_segment against a three-block envelope and invite a second append.
-    """
     factory = _factory(db_session)
     seed = await _seed(factory)
     services = _services(factory, tmp_path)

@@ -14,7 +14,7 @@ _PARSERS = {"pptx": parse_pptx, "pdf": parse_pdf}
 
 
 def sniff_mime(content: bytes) -> tuple[_Kind, str]:
-    """Identify a source by content, never by its client-supplied name (audit I15)."""
+    """Identify a source by content, never by its client-supplied name."""
     guess = filetype.guess(content)
     mime = getattr(guess, "mime", None)
     if mime == PDF_MIME:

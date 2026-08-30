@@ -436,8 +436,6 @@ def plan_block() -> PlanBlock:
 
 
 async def test_only_the_plan_projection_may_commit_a_plan_block(db_session: AsyncSession) -> None:
-    """The Accept button trusts a plan block's plan_id/version, so an authored one is a forged consent
-    surface: the learner accepts the items they read while the backend adopts a different snapshot."""
     study_id, run_id = await create_study_and_run(db_session)
     assert run_id is not None
     factory = session_factory(db_session)
@@ -476,9 +474,6 @@ async def test_only_the_plan_projection_may_commit_a_plan_block(db_session: Asyn
 
 
 async def test_no_origin_may_commit_an_image_block(db_session: AsyncSession) -> None:
-    """Nothing routes a stored source asset into a brief, so every url an image block could carry is
-    invented, and the canvas renders it into <img src> with no CSP behind it. The learner's own deck
-    is what reaches the Composer, so the invented url is an injection channel, not just a broken one."""
     study_id, run_id = await create_study_and_run(db_session)
     assert run_id is not None
     factory = session_factory(db_session)

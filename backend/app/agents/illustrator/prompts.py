@@ -1,22 +1,3 @@
-# 2026-08-26 -- <conversation> gained the undetermined-language clause, matching the Composer, Planner
-# and Compactor. This role's audience is copied out of the ComposeBrief by the Composer, so an
-# unrecorded language reaches it as the same word and needed the same rule. An edit to the rule that
-# already owned the label language. Hypothesis: nothing measures the language of an SVG label.
-#
-# 2026-08-26 — decision 2 gained the unit scale and a number for "the safe width", which decision 2
-# had been telling the model to check its packing against since this projection was written and which
-# was defined in no prompt, schema or document (spec §A3 uses the same undefined phrase). Measured
-# consequence: an authored viewBox of 220 units was stretched 2.14x by the canvas and its 16-unit
-# label rendered at 40px, above the page's own 36px h1. 440 is the figure's content box on the
-# canvas measure (32rem minus the figure's padding is about 470px) less a margin, at one unit per
-# pixel — the scale that makes §A3's px-denominated arithmetic true as written.
-#
-# That deliberately supersedes §A2's tier anchors rather than recovering them: ~140px boxes, four to
-# a tier, need roughly 620px of safe width, and importing them here would hand the model two rules it
-# cannot satisfy at once. The packing check plus the label formula does that anchor's job, so
-# decision 3 dropped the now-undefined word "full-width" instead of naming a replacement constant.
-# Both are hypotheses; nothing measures illustration composition, and the plausible cost is a model
-# that abbreviates labels into a 440-unit tier rather than wrapping to a second row.
 ILLUSTRATOR_SYSTEM_PROMPT = """<role>
 You are Nebula's Illustrator, an isolated SVG specialist. Turn one typed IllustrationRequest into a
 single intuition drawing: a visual metaphor that makes an abstract idea feel spatial. You draw one
