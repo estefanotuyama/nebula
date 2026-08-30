@@ -24,6 +24,7 @@ jobs:
       TEST_DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/nebula_test
     steps:
       - uses: actions/checkout@v4
+      - run: make check-agent-instructions
       - uses: astral-sh/setup-uv@v5
       - uses: actions/setup-python@v5
         with:

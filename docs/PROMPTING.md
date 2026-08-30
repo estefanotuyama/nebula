@@ -1,6 +1,6 @@
 # Nebula prompting standard
 
-Normative for every model-facing surface in this repo: system prompts, tool docstrings/schemas, tool returns, and inter-agent messages. Phases 5, 8, 9, 10 and 12 implement against it; the driver verifies against the checklist at the end. It synthesizes OpenAI's and Google's prompting guides and a practice-validated internal playbook, adapted to one hard local fact: **our roster is small, fast models, most of them at low or no reasoning** (Tutor/Composer = Luna at `thinking: medium`, Compactor/SourceDigest with thinking off, Planner/Illustrator = v4-flash at `thinking: high`, fallbacks = Gemini Flash; `core/config.py` is the source of truth). These are "junior colleague" models — they get precise, explicit, structured instructions, not high-level vibes.
+This document owns the standard for every model-facing surface in this repo: system prompts, tool docstrings/schemas, tool returns, and inter-agent messages. Prompt literals remain in `backend/app/agents/<role>/prompts.py`; tool docstrings remain beside their tools. Phases 5, 8, 9, 10 and 12 implement against this standard; the driver verifies against the checklist at the end. It synthesizes OpenAI's and Google's prompting guides and a practice-validated internal playbook, adapted to one hard local fact: **our roster is small, fast models, most of them at low or no reasoning** (Tutor/Composer = Luna at `thinking: medium`, Compactor/SourceDigest with thinking off, Planner/Illustrator = v4-flash at `thinking: high`, fallbacks = Gemini Flash; `core/config.py` is the source of truth). These are "junior colleague" models — they get precise, explicit, structured instructions, not high-level vibes.
 
 ## 1. A prompt is a specification
 
@@ -69,7 +69,7 @@ Formatting conventions inside sections (uniform across all roles):
 - Each role's prompt is **one static string literal, first in context**, in `agents/<role>/prompts.py`. Doctrine-derived sections are compiled constants imported at build time — inspectable, diffable, testable. Never assembled per-request from fragments.
 - Dynamic context (the §3 injection contract: escaped `<learner_memory>` prose, canvas digest, plan, assignment, source manifest, today's date) is appended **after** the static prompt, data only. Omit empty memory scopes and the whole block when no note applies. This is load-bearing for §6.2's cost model: the Tutor's ~80% cache-hit assumption dies if the static prefix isn't byte-stable across turns.
 - Token budgets are spec'd (§3 cast table: Tutor ~1.5–2k; sub-agents lean). A prompt PR that blows its budget needs a reason.
-- **Prompt tests** (prompts are build artifacts, CLAUDE.md): assertions that the static literal contains no runtime placeholders and includes required sections in order. Do not snapshot wording or floor/cap token counts.
+- **Prompt tests** (prompts are build artifacts, `AGENTS.md`): assertions that the static literal contains no runtime placeholders and includes required sections in order. Do not snapshot wording or floor/cap token counts.
 
 ## 5. Rules for rules
 
@@ -99,7 +99,7 @@ One voice (§3): sub-agents never see the conversation, and never speak to the l
 - **The canvas neighborhood is not a brief field.** Spec §3 grants the Composer a scoped `inspect_canvas`, so it reads the blocks its segment lands among itself rather than making every brief pay to serialize context most compositions never read. Self-containment is about the *conversation*: a sub-agent reads its own artifact, never the transcript.
 - **Provenance rides the message:** grounding content carries `source_refs`; the sub-agent must not introduce claims attributed to sources beyond what the brief supplies.
 - **Persisted messages are versioned** (`schema_version`, like `runs.model_messages`) so old rows survive model/framework upgrades.
-- Briefs/artifacts live in the calling domain's `schemas.py` next to their validators; the run loop passes them through `deps` (CLAUDE.md DI convention).
+- Briefs/artifacts live in the calling domain's `schemas.py` next to their validators; the run loop passes them through `deps` (`AGENTS.md` DI convention).
 
 ## 8. Driver verification checklist (per prompt-bearing phase)
 
@@ -110,4 +110,4 @@ One voice (§3): sub-agents never see the conversation, and never speak to the l
 - [ ] Examples: contrastive or format-defining only, format-exact; no incidental instances inside rules.
 - [ ] Tool docstrings/returns follow §6; schemas strict-safe; no silent substitution paths.
 - [ ] Inter-agent messages typed, self-contained, provenance-carrying.
-- [ ] Token budget respected; snapshot + structure tests exist; pt-BR pinned explicitly where learner language matters.
+- [ ] Token budget respected; structural-contract tests cover required sections, ordering, and static-prefix rules; pt-BR pinned explicitly where learner language matters.

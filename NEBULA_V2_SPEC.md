@@ -1,6 +1,6 @@
 # Nebula v2 — Spec
 
-**Status: DEFINITION ROUND COMPLETE** (2026-07-18, sections 0–7 closed). This file is the single source of truth for the v2 pivot: decisions, interaction model, architecture, and stack. Implementation guidance lives in `CLAUDE.md`; this specification remains normative.
+**Status: DEFINITION ROUND COMPLETE** (2026-07-18, sections 0–7 closed). This file is the single source of truth for the v2 pivot: decisions, interaction model, architecture, and stack. Implementation guidance lives in `AGENTS.md`; this specification remains normative.
 
 Nebula v2 is the rebirth of Nebula as a fully agentic conversational learning product — the Jacques pattern applied to learning. It is the public, playable portfolio proof (see workstation `CAREER.md`), which means the spec optimizes for: a core loop that feels magical, production rigor visible in the code, and a hard stop condition.
 
@@ -616,7 +616,7 @@ Monthly at real scale — Estéfano as the user (~20 studies) ≈ **$12/mo**. *(
 
 ## 7. MVP cut & stop condition
 
-**Closed 2026-07-18.** The definition round ends here. The implementation is complete; current repository mechanics and code-level standards live in `CLAUDE.md`. This specification remains the product authority.
+**Closed 2026-07-18.** The definition round ends here. The implementation is complete; current repository mechanics and code-level standards live in `AGENTS.md`. This specification remains the product authority.
 
 ### 7.1 The MVP cut (tag reconciliation)
 
@@ -628,11 +628,11 @@ Monthly at real scale — Estéfano as the user (~20 studies) ≈ **$12/mo**. *(
 
 ### 7.2 Repo mechanics (decided)
 
-Same nebula repo. v1 is preserved as branch `v1` + tag `v1-final`; v2 is built fresh on `master` (new scaffolds; v1 code ported only where this spec says it survives — the slides parser, the frontend conventions and design tokens). One repo keeps the v1→v2 story, which is itself portfolio material. The repo `CLAUDE.md` is rewritten for v2 at phase 0; `AGENTS.md` is a one-line pointer to it.
+Historical phase-zero record: the repo `CLAUDE.md` was rewritten for v2 and `AGENTS.md` was a one-line pointer to it. v1 is preserved as branch `v1` + tag `v1-final`; v2 was built fresh on `master` (new scaffolds; v1 code ported only where this spec says it survives — the slides parser, the frontend conventions and design tokens). One repo keeps the v1→v2 story, which is itself portfolio material.
 
 ### 7.3 Implementation status
 
-The v2 architecture and product surfaces described above are implemented on `master`. Future work is governed by the current task, this specification, `CLAUDE.md`, and executable tests rather than the retired phase protocol.
+The v2 architecture and product surfaces described above are implemented on `master`. Future work is governed by the current task, this specification, `AGENTS.md`, and executable tests rather than the retired phase protocol.
 
 ### 7.4 Stop condition (final — supersedes §0's draft)
 

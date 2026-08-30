@@ -1,4 +1,4 @@
-.PHONY: bdev fdev backend-up backend-migrate backend-test frontend-test frontend-typecheck lint ruff typecheck gen-events check-gen-events verify seed reset-db gen-fixtures
+.PHONY: bdev fdev backend-up backend-migrate backend-test frontend-test frontend-typecheck lint ruff typecheck gen-events check-gen-events check-agent-instructions verify seed reset-db gen-fixtures
 
 bdev:
 	cd backend && uv run uvicorn app.main:app --reload --port 8031
@@ -36,7 +36,10 @@ gen-events:
 check-gen-events: gen-events
 	git diff --exit-code -- backend/app/runs/study_stream_event.schema.json frontend/src/lib/stream/events.generated.ts
 
-verify: check-gen-events ruff typecheck backend-test frontend-typecheck lint frontend-test
+check-agent-instructions:
+	@printf '@AGENTS.md\n' | cmp -s - CLAUDE.md
+
+verify: check-agent-instructions check-gen-events ruff typecheck backend-test frontend-typecheck lint frontend-test
 
 seed:
 	cd backend && uv run python scripts/seed_dev_data.py
