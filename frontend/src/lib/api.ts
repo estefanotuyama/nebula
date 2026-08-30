@@ -29,9 +29,7 @@ async function requestJson<T>(input: RequestInfo | URL, init?: RequestInit): Pro
   return (await response.json()) as T;
 }
 
-// Carries the status so callers can tell "this will never work" from "try again". Without it every
-// failure looks retryable, and a deleted study sits on a loading screen through three retries before
-// it can offer a way out -- indefinitely if the tab is backgrounded, since retries pause there.
+// Callers use the status to distinguish permanent rejection from retriable failure.
 export class HttpError extends Error {
   constructor(
     message: string,

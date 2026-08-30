@@ -60,10 +60,6 @@ function renderFlyout() {
   );
 }
 
-// UX.md §6 inherits §5's rows ("has study -> open it; else -> start lesson"), and the topic dashboard
-// implements exactly that. The flyout instead rendered the unstarted majority as disabled buttons
-// pixel-identical to the live ones -- measured on the seeded plan, 4 of 7 rows carried opacity 1, the
-// same rgb(246, 247, 249) title and the same cursor, and left the tab order with nothing saying why.
 test("an unstarted plan item is a live control that starts its lesson", async () => {
   let body: unknown = null;
   server.use(
@@ -118,10 +114,6 @@ test("a lesson that could not be started says so in the flyout", async () => {
   );
 });
 
-// `current_plan_item_id` is this study's own plan item; the topic dashboard's "Next" tag comes from
-// `next_plan_item_id`, the first item not yet covered. For most of a plan's life those are different
-// rows, so a flyout borrowing the dashboard's word points a learner scanning for what is left at the
-// lesson already open on their screen.
 test("the flyout marks where the learner is standing and never calls it next", async () => {
   server.use(http.get("/topics/topic-1", () => HttpResponse.json(dashboard)));
   renderFlyout();
@@ -135,8 +127,6 @@ test("a plan row says its state and where the learner is, to a screen reader too
   server.use(http.get("/topics/topic-1", () => HttpResponse.json(dashboard)));
   renderFlyout();
 
-  // aria-label on a button replaces everything inside it. The status glyph carries its own label and
-  // the tag was just added beside the title, and neither of them reached the accessible name.
   const current = await screen.findByRole("button", { name: /What a transaction promises/ });
   expect(current.getAttribute("aria-label")).toBeNull();
   expect(current.textContent).toContain("You’re here");

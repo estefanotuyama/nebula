@@ -22,7 +22,6 @@ import { StudyContext, type StudyContextValue } from "./studyContext";
 
 type StudyProviderProps = {
   initial: StudyRestore;
-  // Raised when the study this provider speaks for is gone, so the page can stop presenting it.
   onStudyGone: () => void;
   children: ReactNode;
 };
@@ -31,7 +30,6 @@ type StreamAction = {
   state: StudyStreamState;
 };
 
-// §5.6 compaction toast copy. The DB transcript is untouched; only the model projection shrinks.
 const COMPACTION_NOTICE = "Condensed the earlier conversation. The full transcript is untouched.";
 
 function streamReducer(_: StudyStreamState, action: StreamAction): StudyStreamState {
@@ -106,9 +104,7 @@ export function StudyProvider({ initial, onStudyGone, children }: StudyProviderP
 
   resyncRef.current = resync;
 
-  // A 404 here is not a send that failed, it is a study that is no longer there: nothing the learner
-  // can do to this message makes it deliverable, and every other control on the page is aimed at the
-  // same missing row. The page owes them the way out it already has, not a warning line.
+  // A missing study invalidates the whole page, not only the attempted message.
   const sendMessage = useCallback(
     async (command: SendMessageCommand) => {
       try {

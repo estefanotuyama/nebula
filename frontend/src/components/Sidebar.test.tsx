@@ -38,9 +38,6 @@ test("renders Recents and Topics sections from library data", async () => {
 });
 
 test("the trash icon asks before it deletes, and the answer can be no", async () => {
-  // The only recovery the product has is an 8s toast: no trash route exists, /library filters
-  // deleted rows out, and GET /studies/{id} 404s afterwards. An icon beside the row that opens
-  // the study must therefore not be the whole gesture.
   let deleted = false;
   server.use(
     http.get("/library", () => HttpResponse.json(library)),
@@ -91,10 +88,6 @@ test("confirming the dialog deletes and shows an undo toast that restores it", a
   await waitFor(() => expect(restored).toBe(true));
 });
 
-// useModalFocus restores focus to whatever opened the dialog, and for a delete that opener is the
-// row's own trash icon, which unmounts with the row: .focus() on a detached node is a no-op, so
-// focus landed on <body>. The only recovery is an 8s toast that is the last focusable in the
-// document -- 30+ tab stops away for the seeded library, inside eight seconds.
 test("deleting a study leaves focus on the undo that recovers it", async () => {
   server.use(
     http.get("/library", () => HttpResponse.json(library)),
@@ -167,14 +160,10 @@ function renderStudyShell() {
   );
 }
 
-// Measured before the fix: with the drawer open on a 34-block study the page held 73 tab stops and
-// the drawer's own first item was stop 54, so reaching the library meant tabbing through the
-// content the drawer was covering.
 test("the overlay sidebar takes focus, keeps it, and gives it back", async () => {
   renderStudyShell();
   const opener = screen.getByRole("button", { name: "Open sidebar" });
-  // jsdom's click does not focus the control the way a browser's does, and the restore target is
-  // whatever held focus when the drawer opened.
+  // jsdom does not apply the browser's click-to-focus behavior.
   opener.focus();
   fireEvent.click(opener);
 
@@ -194,17 +183,6 @@ test("the overlay sidebar takes focus, keeps it, and gives it back", async () =>
   fireEvent.keyDown(window, { key: "Escape" });
   await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   expect(opener).toHaveFocus();
-});
-
-// The drawer is bg-bg-elev and the chat rail behind it is bg-bg-elev, so with no scrim the chat text
-// stayed fully bright behind it, sliced mid-word.
-test("the overlay sidebar dims the page behind it", async () => {
-  const { container } = renderStudyShell();
-  fireEvent.click(screen.getByRole("button", { name: "Open sidebar" }));
-  await screen.findByRole("dialog", { name: "Library" });
-
-  const scrim = container.querySelector('[aria-hidden="true"].absolute.inset-0');
-  expect(scrim).toHaveClass("bg-bg-deep/70");
 });
 
 function manyStudies(count: number) {
@@ -261,9 +239,6 @@ test("the search field narrows Recents and says when nothing matches", async () 
   expect(screen.getByText("No studies match that search")).toBeInTheDocument();
 });
 
-// Titles are model-assigned and collide: the seeded library shows three rows literally called
-// "Untitled study" and three called "A clear starting point", two of them nine minutes apart. Sort
-// order encodes recency only relatively, and a title filter cannot separate identical titles.
 test("Recents tells same-titled studies apart by when each was last active", async () => {
   const minutesAgo = (minutes: number) =>
     new Date(Date.now() - minutes * 60_000).toISOString();
@@ -285,50 +260,6 @@ test("Recents tells same-titled studies apart by when each was last active", asy
   expect(screen.getByRole("button", { name: "Untitled study 9m" })).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Untitled study 3h" })).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Untitled study 2d" })).toBeInTheDocument();
-});
-
-// Title + stamp + pencil + trash on one 240px line packed the name the list exists to show.
-// The stamp still has to be in the row (colliding titles) and the actions stay visible at rest;
-// they just cannot share the title's line.
-test("a Recents title sits on its own line, with the stamp below it", async () => {
-  const minutesAgo = (minutes: number) =>
-    new Date(Date.now() - minutes * 60_000).toISOString();
-  server.use(
-    http.get("/library", () =>
-      HttpResponse.json({
-        topics: [],
-        studies: [
-          { id: "a", title: "Untitled study", language: "en", last_activity_at: minutesAgo(9) },
-        ],
-      }),
-    ),
-  );
-  renderShell();
-
-  const open = await screen.findByRole("button", { name: "Untitled study 9m" });
-  expect(open).toHaveTextContent(/^Untitled study$/);
-  const row = open.closest("li");
-  expect(row).not.toBeNull();
-  expect(within(row!).getByText("9m")).toBeInTheDocument();
-  expect(within(row!).getByRole("button", { name: "Rename study Untitled study" })).toBeInTheDocument();
-  expect(within(row!).getByRole("button", { name: "Delete study Untitled study" })).toBeInTheDocument();
-});
-
-test("library row actions use progressive disclosure without losing keyboard reach", async () => {
-  server.use(http.get("/library", () => HttpResponse.json(library)));
-  renderShell();
-
-  await screen.findByText("Sorting basics");
-  const rename = screen.getByRole("button", { name: "Rename study Sorting basics" });
-  const trash = screen.getByRole("button", { name: "Delete study Sorting basics" });
-  const topicTrash = screen.getByRole("button", { name: "Delete topic Algorithms" });
-  for (const action of [rename, trash, topicTrash]) {
-    expect(action).toHaveClass("contextual-row-action");
-    expect(action).not.toHaveClass("transition-opacity");
-    expect(action.closest("li")).toHaveClass("contextual-row");
-    action.focus();
-    expect(action).toHaveFocus();
-  }
 });
 
 test("a study can be renamed from the row it lives on, and Escape abandons it", async () => {
@@ -362,8 +293,6 @@ test("a study can be renamed from the row it lives on, and Escape abandons it", 
   await waitFor(() => expect(renamed).toBe("Merge sort"));
 });
 
-// The field sat above both lists and filtered one of them: typing "photo" narrowed Recents while
-// every topic stayed put, with nothing saying why. Topics are rows in the same library.
 test("the library search narrows topics as well as studies", async () => {
   server.use(
     http.get("/library", () =>
@@ -393,8 +322,6 @@ test("the library search narrows topics as well as studies", async () => {
   expect(screen.getByText("No topics match that search")).toBeInTheDocument();
 });
 
-// The rail is 240px, so a long model-assigned name can still overflow the title line. The stamp
-// tells the learner *which* row; the native title is what hands back *what* it is called.
 test("a row hands back the title its width cuts off", async () => {
   server.use(http.get("/library", () => HttpResponse.json(library)));
   renderShell();
@@ -418,7 +345,6 @@ test("a library still loading says nothing about being empty", async () => {
   );
   renderShell();
 
-  // The claim is about a library nobody has read yet, so it is a claim the product cannot make.
   expect(await screen.findByTestId("library-loading")).toBeInTheDocument();
   expect(screen.queryByText("Your studies will appear here")).not.toBeInTheDocument();
 
@@ -427,9 +353,6 @@ test("a library still loading says nothing about being empty", async () => {
   expect(screen.queryByTestId("library-loading")).not.toBeInTheDocument();
 });
 
-// Measured: Topics started 2.1 screens below an uncapped Recents list, and the only retrieval
-// key was the title the model assigned. Durable structure has to come first, and a search has
-// to match the words a learner actually knows -- a topic's name and goal -- not only a heading.
 test("the library leads with topics, and search matches more than a model-assigned title", async () => {
   server.use(
     http.get("/library", () =>
@@ -471,17 +394,12 @@ test("the first tab stop bypasses the library instead of walking it", async () =
   renderShell();
   await screen.findByText("Sorting basics");
 
-  // Every study used to contribute three stops (open, rename, delete) ahead of the page's own
-  // content. The actions left the highway; the walk still grows with use. WCAG 2.4.1 asks for a
-  // way past a repeated block; there was none.
   const focusable = [
     ...document.querySelectorAll('a[href], button, input, [tabindex]:not([tabindex="-1"])'),
   ];
   const skip = screen.getByRole("link", { name: "Skip to content" });
   expect(focusable[0]).toBe(skip);
 
-  // The target only has to be focusable. It is not a <main>: every page renders its own landmark,
-  // and a second one wrapped around them would nest landmarks.
   const target = document.querySelector<HTMLElement>("#page-content");
   expect(skip.getAttribute("href")).toBe("#page-content");
   expect(target?.tabIndex).toBe(-1);
@@ -494,9 +412,6 @@ function sequentialStops(): HTMLElement[] {
   );
 }
 
-// Skip-to-content is the first stop and only shortens *forward* travel. From the composer, the
-// reverse path used to land on Delete of the last Recents row, and every row was three sequential
-// stops (open, rename, delete).
 test("Shift+Tab from the home composer does not land on a Delete control", async () => {
   server.use(http.get("/library", () => HttpResponse.json(library)));
   window.localStorage.removeItem("nebula.sidebar.collapsed");

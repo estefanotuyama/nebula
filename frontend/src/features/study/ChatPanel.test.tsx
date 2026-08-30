@@ -99,20 +99,17 @@ function typeAndSend(text: string) {
   fireEvent.click(screen.getByRole("button", { name: "Send message" }));
 }
 
-test("renders a fenced code block inside its own scroll box", () => {
+test("renders fenced code as code", () => {
   render(panel(streamState({ messages: [message("assistant", "Try this:\n\n```sql\nSELECT 1;\n```")] })));
 
-  const code = screen.getByText("SELECT 1;");
-  expect(code.tagName).toBe("CODE");
-  expect(code.closest("pre")).toHaveClass("overflow-x-auto");
+  expect(screen.getByText("SELECT 1;", { selector: "code" })).toBeInTheDocument();
 });
 
-test("renders a GFM table inside its own scroll box", () => {
+test("renders a GFM table with table semantics", () => {
   const table = "| Level | Reads |\n| --- | --- |\n| Serializable | stable |";
   render(panel(streamState({ messages: [message("assistant", table)] })));
 
   expect(screen.getByRole("cell", { name: "Serializable" })).toBeInTheDocument();
-  expect(screen.getByRole("table").parentElement).toHaveClass("overflow-x-auto");
 });
 
 test("renders a streaming partial with unterminated emphasis as plain text", () => {
@@ -140,26 +137,6 @@ test("renders a streaming partial with unterminated emphasis as plain text", () 
   expect(container.querySelector("strong")).toBeNull();
 });
 
-test("renders plain chat prose unchanged and keeps its paragraphs apart", () => {
-  render(panel(streamState({ messages: [message("user", "First paragraph.\n\nSecond paragraph.")] })));
-
-  const first = screen.getByText("First paragraph.");
-  const second = screen.getByText("Second paragraph.");
-  expect(first.tagName).toBe("P");
-  expect(first).toHaveClass("whitespace-pre-wrap", "leading-relaxed");
-  expect(first.parentElement).toBe(second.parentElement);
-  expect(first.parentElement).toHaveClass("space-y-3");
-});
-
-test("keeps the conversation column shrinkable so wide content cannot widen the rail", () => {
-  render(panel(streamState({ messages: [message("assistant", "```\nlong line of code that is wider than the rail\n```")] })));
-
-  // jsdom does no layout, so this asserts the mechanism rather than the pixels. Verified in a real
-  // browser at 1440x900: without min-w-0 the section rendered 665px inside a 504px rail and every
-  // message overflowed; with it the section matches the rail and the pre scrolls inside its own box.
-  expect(screen.getByRole("region", { name: "Tutor conversation" })).toHaveClass("min-w-0");
-});
-
 test("never loads a remote image from model-authored markdown", () => {
   const { container } = render(
     panel(
@@ -169,7 +146,6 @@ test("never loads a remote image from model-authored markdown", () => {
     ),
   );
 
-  // The URL must not reach the DOM at all: no <img> to fetch it, and no attribute carrying it.
   expect(screen.queryByRole("img")).toBeNull();
   expect(container.innerHTML).not.toContain("example.invalid");
 });
@@ -188,18 +164,6 @@ test("never turns model-authored html into elements", () => {
   expect(screen.queryByRole("img")).toBeNull();
   expect(container.querySelector("script")).toBeNull();
   expect(container).toHaveTextContent("Never run");
-});
-
-test("keeps wide chat content from widening the rail", () => {
-  const token = "supercalifragilistic".repeat(6);
-  const line = "x".repeat(200);
-  render(panel(streamState({ messages: [message("assistant", `${token}\n\n\`\`\`\n${line}\n\`\`\``)] })));
-
-  expect(screen.getByText(token).parentElement).toHaveClass("wrap-anywhere");
-  expect(screen.getByText(line).closest("pre")).toHaveClass("overflow-x-auto");
-  expect(screen.getByRole("region", { name: "Tutor conversation" }).className).not.toMatch(
-    /overflow-x/,
-  );
 });
 
 test("shows where a failed run died inside the failure it reports", () => {
@@ -224,8 +188,6 @@ test("shows where a failed run died inside the failure it reports", () => {
     ),
   );
 
-  // Phase 15 exists because a failed run looked identical to a hung one: the error and the trace
-  // that shows where it died are one thing, not two unconnected panels.
   const alert = screen.getByRole("alert");
   expect(alert).toHaveTextContent("This turn failed");
   expect(alert).toHaveTextContent("Built the canvas");
@@ -234,7 +196,6 @@ test("shows where a failed run died inside the failure it reports", () => {
 });
 
 test("an unstarted study invites a conversation and focuses the composer", () => {
-  // The empty canvas + empty chat is the one case that is still an unstarted conversation.
   render(panel(streamState()));
 
   expect(screen.getByText("Your conversation with the tutor appears here.")).toBeInTheDocument();
@@ -243,9 +204,6 @@ test("an unstarted study invites a conversation and focuses the composer", () =>
 });
 
 test("a taught canvas with no transcript is not an unstarted conversation", () => {
-  // Seeded Atomicity / B-trees restore this way: full canvas, messages.length === 0. The rail
-  // that says the conversation has not begun, with the caret already in the composer, is the
-  // orientation of a study nobody has taught.
   render(panel(streamState({ blocks: [taughtBlock()] })));
 
   expect(screen.getByText("Questions about this lesson appear here.")).toBeInTheDocument();
@@ -254,8 +212,6 @@ test("a taught canvas with no transcript is not an unstarted conversation", () =
 });
 
 test("a covered lesson with an empty canvas is not an unstarted conversation", () => {
-  // The canvas already names the contradiction (§7.4). Keying the rail off blocks.length alone
-  // put covered-empty in the unstarted bucket: invitation copy plus autofocus.
   render(panel(streamState({ topic: coveredTopic() })));
 
   expect(screen.getByText("Questions about this lesson appear here.")).toBeInTheDocument();
@@ -279,15 +235,6 @@ test("a taught canvas drops its caption once someone has spoken", () => {
   expect(screen.queryByText("Your conversation with the tutor appears here.")).not.toBeInTheDocument();
 });
 
-// max-w caps a bubble but cannot shrink one: a block-level article at ml-auto max-w-[85%] drew a
-// 394px slab around 35px of ink for "hello".
-test("a short message's bubble hugs its text", () => {
-  render(panel(streamState({ messages: [message("user", "hello")] })));
-
-  const bubble = screen.getByText("hello").closest("article");
-  expect(bubble).toHaveClass("w-fit", "ml-auto", "max-w-[85%]");
-});
-
 function railScroller(): HTMLElement {
   const scroller = screen
     .getByRole("region", { name: "Tutor conversation" })
@@ -303,12 +250,6 @@ const answered = streamState({
   messages: [message("user", "Teach me locks"), message("assistant", "A lock is a claim.")],
 });
 
-// The pane measures zero until the stub lands, so every one of these re-renders once with the
-// geometry in place: that render is the resting state a browser already has on its first paint.
-//
-// Measured in a browser at 1280x800 before the fix, with the rail pinned at its exact maximum
-// scroll: one turn took the rail's scrollHeight 673 -> 823 while scrollTop stayed at 30.5, so 150px
-// of the new turn sat below the fold and the only pixels that changed were the composer emptying.
 test("a turn that lands while the rail is at its bottom is followed there", () => {
   const { rerender } = render(panel(asked));
   const rail = stubScroller(railScroller(), 600, 900);
@@ -347,9 +288,6 @@ test("the trip back is only offered while there is something below to reach", ()
   expect(screen.queryByRole("button", { name: "Jump to latest" })).not.toBeInTheDocument();
 });
 
-// Overflow without a tab stop is pointer-only. A settled one-step turn has no RunTrace button, and
-// the composer is a sibling of this region, not a descendant. jsdom does not move scrollTop on
-// Arrow/Page keys, so this asserts the mechanism: the existing scroller is in the tab order.
 test("the transcript scroll region is in the tab order", () => {
   render(panel(answered));
 

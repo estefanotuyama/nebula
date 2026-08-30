@@ -55,8 +55,7 @@ export function TopicPage({ topicId }: TopicPageProps) {
   const launchingId = launchLesson.isPending ? launchLesson.variables : undefined;
 
   const continueLesson = (item: TopicPlanItem) => {
-    // Covered is a visit, not a launch: starting it would mint or reuse an empty canvas
-    // under a checkmark. Continue still starts an in-progress item that has no canvas.
+    // Covered items open their existing study even when its canvas is empty.
     if (item.study_id !== null && (item.has_canvas || item.state === "covered")) {
       navigate(`/studies/${item.study_id}`);
       return;
@@ -193,8 +192,7 @@ function PlanRow({
         onClick={onOpen}
         type="button"
       >
-        {/* Composed from the row's own contents rather than replaced by a label: the state glyph,
-            the Next tag and the objective all belong in the name, and an aria-label hid all three. */}
+        {/* Preserve the row contents in its accessible name. */}
         <span className="sr-only">{item.study_id !== null ? "Open study" : "Start lesson"}</span>
         <PlanStatusIcon state={item.state} />
         <span className="min-w-0 flex-1">

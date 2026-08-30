@@ -58,9 +58,6 @@ test("a pane that grew only because it was narrowed announces nothing", () => {
   const { result, rerender } = openPane(pane);
   expect(result.current.hasNewBelow).toBe(false);
 
-  // The rail splitter moves 15 steps: the canvas narrows, its prose reflows into more lines, and
-  // scrollHeight grows with nothing having arrived. The pill's wrapper is aria-live, so showing it
-  // here tells a screen-reader user that content landed when none did.
   pane.offsetWidth = 972;
   pane.scrollHeight = 4920;
   rerender();
@@ -78,9 +75,6 @@ test("a pane that grew at its own width announces it", () => {
   expect(result.current.hasNewBelow).toBe(true);
 });
 
-// Pinning a block re-renders the canvas (layout="position") and can spike scrollHeight for one
-// frame with nothing new below the fold. A later equal height used to return early and leave
-// Jump to latest up. UX.md §7.4: the control exists only while new content landed below.
 test("a re-render that does not leave the pane taller announces nothing", () => {
   const pane = { scrollHeight: 4897, scrollTop: 0, clientHeight: 700, offsetWidth: 995 };
   const { result, rerender } = openPane(pane);
@@ -116,9 +110,6 @@ test("a reader standing at the bottom stays there through a resize", () => {
   expect(pane.scrollTop).toBe(4920);
 });
 
-// Measured answering a quiz mid-canvas: scrollHeight grew 42px, width unchanged, and Jump to
-// latest rose even though the extra height was the verdict on a block already on screen. 200px
-// here is the same class, not a size cutoff: a reveal, a callout, any in-place expansion.
 test("a pane that grew above the fold announces nothing", () => {
   const pane = { scrollHeight: 4897, scrollTop: 0, clientHeight: 700, offsetWidth: 995 };
   const above = { top: 120, height: 280 };
@@ -180,9 +171,6 @@ test("a new hold token does not follow the next growth from the bottom", () => {
   expect(pane.scrollTop).toBe(7200);
 });
 
-// The click and the compose it starts can land in one render (interaction.recorded batched with
-// the first canvas.patch). Arming the hold in a finally after that growth has already been
-// followed is how follow-latest overrode the post-Check grade.
 test("a hold token that arrives with the growth does not follow it", () => {
   const pane = { scrollHeight: 5881, scrollTop: 5029, clientHeight: 852, offsetWidth: 995 };
   const ref = { current: stubPane(pane) };
@@ -198,9 +186,6 @@ test("a hold token that arrives with the growth does not follow it", () => {
   expect(result.current.hasNewBelow).toBe(true);
 });
 
-// Measured at 1440x900 on "What a transaction actually promises": Check starts below the fold;
-// after scrolling it into view, Check grows the card ~60px (scrollTop unchanged) and Jump sat
-// on the explanation. The hold is for a later append, not the verdict that armed it.
 test("a hold does not announce the in-place growth that armed it", () => {
   const pane = { scrollHeight: 5881, scrollTop: 5029, clientHeight: 852, offsetWidth: 995 };
   const quiz = { top: 5200, height: 400, id: "quiz-1" };

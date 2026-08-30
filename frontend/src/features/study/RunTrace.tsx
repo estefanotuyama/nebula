@@ -61,12 +61,9 @@ const FALLBACK_ACTIVITY = {
   completed: "Completed a step",
 } as const;
 
-// Tenths of a second are worth ten re-renders a second only while the number is still small: this
-// rail is streaming canvas patches at the same time, so past this the clock drops to whole seconds
-// and one tick a second.
+// Reduce clock updates once sub-second precision stops helping the learner.
 const PRECISE_ELAPSED_MS = 5_000;
 
-// A 3x3 grid whose diagonals light in sequence: cell (row + column) sets the wavefront delay.
 const LOADER_DELAYS = [0, 1, 2, 3, 4, 5, 6, 7, 8].map(
   (index) => (Math.floor(index / 3) + (index % 3)) * 110,
 );
@@ -75,10 +72,8 @@ type StepState = "done" | "running" | "failed";
 
 export type RunTraceProps = {
   steps: ToolActivityStep[];
-  /** The run's live phase, or null once it is no longer running. */
   phase: RunPhase | null;
   failure: RunError | null;
-  /** Client clock; null for a run this client never watched, so no duration is claimed. */
   startedMs: number | null;
   endedMs: number | null;
 };
@@ -94,8 +89,7 @@ export function RunTrace({ steps, phase, failure, startedMs, endedMs }: RunTrace
 
   useEffect(() => {
     if (!userToggled.current) {
-      // A failure is the one state where hiding the detail is exactly wrong (phase 15: a failed run
-      // looked identical to a hung one), so only a successful run collapses when it settles.
+      // Keep failure detail open so the failed step remains visible.
       setOpen(live || failed);
     }
   }, [failed, live]);
@@ -136,8 +130,7 @@ export function RunTrace({ steps, phase, failure, startedMs, endedMs }: RunTrace
       {elapsedLabel === null ? null : (
         <>
           <Separator />
-          {/* Announcing a clock that reticks ten times a second is noise, so it is read only once
-              the run has settled on its final duration. */}
+          {/* Announce duration only after the clock settles. */}
           <span
             aria-hidden={live ? "true" : undefined}
             className="shrink-0 whitespace-nowrap tabular-nums"
@@ -210,8 +203,6 @@ export function RunTrace({ steps, phase, failure, startedMs, endedMs }: RunTrace
   );
 }
 
-// Only the label may give up width: at the rail's 340px floor an unpinned count or clock wraps
-// mid-word and doubles the header's height instead of letting the label ellipsize.
 function Separator() {
   return (
     <span aria-hidden="true" className="shrink-0 text-fg-faint">
@@ -220,9 +211,7 @@ function Separator() {
   );
 }
 
-// The cells rest at their dim opacity and the animation only brightens them, so the loader is fully
-// visible with no animation frame ever running — a hidden tab or reduced motion freezes it dim
-// rather than blanking it.
+// Resting cells remain visible when animation is suspended or disabled.
 function RunLoader() {
   return (
     <span aria-hidden="true" className="grid shrink-0 grid-cols-3 gap-px">

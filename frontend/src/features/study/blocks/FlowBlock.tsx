@@ -32,9 +32,7 @@ export function FlowBlock({ block }: FlowBlockProps) {
   const frame = useRef<HTMLDivElement>(null);
   const [paneWidth, setPaneWidth] = useState<number | null>(null);
 
-  // Measured, not assumed: the canvas pane is user-resizable, and the fit decision this feeds is
-  // what keeps a diagram legible. Measuring in a layout effect settles it before paint, so the
-  // frame never renders at one height and then jumps to another.
+  // Measure the resizable canvas before paint so the chosen flow layout does not jump.
   useLayoutEffect(() => {
     const element = frame.current;
     if (element === null) {
@@ -68,8 +66,6 @@ export function FlowBlock({ block }: FlowBlockProps) {
             <FlowSummary edges={edges} nodes={nodes} />
           </div>
         ) : (
-          // The rule's one exception (blocks/containers.ts): this frame is filled from bg-elev, at the
-          // canvas's own step, so there is no elevation to read and the hairline is its only boundary.
           <div
             className="mx-auto max-w-full overflow-hidden rounded-lg border border-edge bg-bg-elev"
             style={{ height: `${plan.frameHeight}px`, width: `${plan.frameWidth}px` }}
@@ -77,14 +73,9 @@ export function FlowBlock({ block }: FlowBlockProps) {
             <ReactFlowProvider>
               <ReactFlow
                 edges={plan.edges}
-                // xyflow puts every node and edge in the tab order by default, so a six-node diagram
-                // adds eleven focus stops reading "Edge from request to tutor". Nothing here is
-                // actionable -- not draggable, not connectable -- so the stops are pure noise. The
-                // nodes stay in the DOM and readable; they just stop being keyboard destinations.
+                // Non-interactive nodes and edges must not add keyboard stops.
                 edgesFocusable={false}
                 fitView
-                // The floor is the point: below it the drawing is present but unreadable, and
-                // planFlow has already chosen the summary rather than let that happen.
                 fitViewOptions={{
                   maxZoom: 1,
                   minZoom: LEGIBLE_SCALE,
@@ -95,12 +86,7 @@ export function FlowBlock({ block }: FlowBlockProps) {
                 nodesConnectable={false}
                 nodesDraggable={false}
                 nodesFocusable={false}
-                // A diagram is a picture the lesson scrolls past, not a viewport the learner drives.
-                // Measured at 1440x900: eight wheel notches over an 841x638 frame in a 928px pane took
-                // the flow 0.977 -> 0.500 and left the canvas at scrollTop 1700, because xyflow calls
-                // preventDefault on every wheel it handles. preventScrolling hands the wheel back to
-                // the page; the zoom flags stop the gesture meaning anything here. Nothing needs
-                // zooming: planFlow picks the scale and degrades to a summary when it cannot.
+                // The lesson owns wheel and drag gestures; the diagram is not an interactive viewport.
                 panOnDrag={false}
                 preventScrolling={false}
                 proOptions={{ hideAttribution: true }}

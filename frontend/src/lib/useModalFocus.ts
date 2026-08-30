@@ -9,13 +9,7 @@ const FOCUSABLE = [
   '[tabindex]:not([tabindex="-1"])',
 ].join(",");
 
-/**
- * Keep the keyboard inside an open overlay, and hand focus back to whatever opened it.
- *
- * An overlay that covers the page but leaves the tab order alone is worse than no overlay: measured
- * on a 34-block study, the sidebar drawer's own first item was tab stop 54, so reaching the library
- * meant walking every control the drawer was covering. Escape closing is handled by the caller.
- */
+/** Trap focus in an open overlay and restore its connected opener. */
 export function useModalFocus(container: RefObject<HTMLElement | null>, open: boolean): void {
   useEffect(() => {
     const element = container.current;
@@ -27,7 +21,7 @@ export function useModalFocus(container: RefObject<HTMLElement | null>, open: bo
 
     const onKeyDown = (event: KeyboardEvent) => {
       const active = document.activeElement;
-      // A second overlay above this one owns the focus; wrapping it back here would fight it.
+      // A nested overlay owns focus while the active element is outside this container.
       if (event.key !== "Tab" || active === null || !element.contains(active)) {
         return;
       }
@@ -43,10 +37,7 @@ export function useModalFocus(container: RefObject<HTMLElement | null>, open: bo
     document.addEventListener("keydown", onKeyDown);
     return () => {
       document.removeEventListener("keydown", onKeyDown);
-      // An opener that unmounted with the thing it opened -- the delete confirmation's own trash
-      // icon leaves with its row -- cannot take focus back: .focus() on a detached node is a silent
-      // no-op that drops the learner on <body>. Restoring is the overlay's job only while the
-      // opener still exists; where it does not, the caller owes focus a destination of its own.
+      // Detached openers cannot receive focus; the caller must provide another destination.
       if (opener instanceof HTMLElement && opener.isConnected) {
         opener.focus();
       }
@@ -55,6 +46,5 @@ export function useModalFocus(container: RefObject<HTMLElement | null>, open: bo
 }
 
 function focusables(element: HTMLElement): HTMLElement[] {
-  // `button` matches every enabled button, including those taken off the highway with tabindex=-1.
   return [...element.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((node) => node.tabIndex >= 0);
 }

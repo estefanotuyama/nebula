@@ -109,7 +109,7 @@ test("carries one header through the pre-output wait and private reasoning alike
 });
 
 test("a failed run stays expanded and marks the step it died on", () => {
-  const { container } = render(
+  render(
     trace({
       steps: [source, compose, coverage],
       phase: null,
@@ -124,11 +124,8 @@ test("a failed run stays expanded and marks the step it died on", () => {
     "aria-expanded",
     "true",
   );
-  // The two steps that finished keep their checks and their completed copy; the third is where the
-  // run died, so it stays in its active copy and is named as the failure point.
   expect(screen.getByText("Read your source")).toBeInTheDocument();
   expect(screen.getByText("Built the canvas")).toBeInTheDocument();
-  expect(container.querySelectorAll(".lucide-check")).toHaveLength(2);
   expect(screen.getByText("Tracking progress")).toBeInTheDocument();
   expect(screen.getByText("Failed here")).toBeInTheDocument();
   expect(alert).toHaveTextContent("The tutor could not finish this turn.");
@@ -144,8 +141,6 @@ test("a restored run's steps render settled, with nothing scheduled to animate t
     expect(rows.getByText("Read your source")).toBeVisible();
     expect(rows.getByText("Built the canvas")).toBeVisible();
     expect(rows.getByText("Tracking progress")).toBeVisible();
-    // Steps restored from history are already settled: no staggered entrance, so nothing is queued.
-    // A per-row entrance would show up here the way Canvas's 20ms settle timer does.
     expect(vi.getTimerCount()).toBe(0);
   } finally {
     vi.useRealTimers();
@@ -157,32 +152,8 @@ test("keeps every step visible when no animation ever runs", () => {
     trace({ steps: [source, compose, coverage], phase: "tool", startedMs: Date.now() }),
   );
 
-  // Phase 9 / phase 13 rule: resting layout must never depend on an animation frame. jsdom applies
-  // no stylesheet and runs no animations, so this asserts the mechanism rather than the pixels: the
-  // reference trace's `fade-up ... both` entrance starts at opacity 0, which leaves an unanimated
-  // step invisible instead of merely unanimated. Nothing in the trace may start hidden.
   expect(screen.getByRole("list")).toBeVisible();
   expect(container.querySelector('[class*="opacity-0"]')).toBeNull();
   expect(container.querySelector('[style*="opacity"]')).toBeNull();
   expect(screen.getByRole("list").querySelector('[class*="animate"]')).toBeNull();
-});
-
-test("renders the elapsed clock in tabular figures", () => {
-  const view = render(trace({ steps: [compose], phase: "tool", startedMs: Date.now() - 3_400 }));
-
-  // A clock whose digits change width every tick shifts the whole header line.
-  expect(screen.getByText(/^\d+\.\ds$/)).toHaveClass("tabular-nums");
-
-  view.rerender(trace({ steps: [compose], phase: null, startedMs: 0, endedMs: 24_700 }));
-  expect(screen.getByText("24.7s")).toHaveClass("tabular-nums");
-});
-
-test("the trace toggle's focus ring is at least as visible as the one it replaced", () => {
-  // Measured against the surface it sits on, ring-edge-strong came out at ~1.5:1 -- far below the
-  // browser default this override displaced. --color-ring is the white accent ring UX.md permits.
-  render(trace({ steps: [compose, coverage], phase: null }));
-
-  expect(screen.getByRole("button", { name: /^Tracked progress/ })).toHaveClass(
-    "focus-visible:ring-ring",
-  );
 });

@@ -5,10 +5,7 @@ type JumpToLatestProps = {
   onClick: () => void;
 };
 
-// The live region stays mounted so the control's arrival is itself the announcement: a pane that
-// grew past the fold has to say so to a learner who cannot see a scrollbar move either. Nothing
-// fades in — the button rests at full opacity, because a pane that grew is not news that can wait
-// on an animation frame.
+// Keep the live region mounted so the control's arrival announces off-screen content.
 export function JumpToLatest({ show, onClick }: JumpToLatestProps) {
   return (
     <div

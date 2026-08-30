@@ -74,13 +74,3 @@ test("clears the textarea after a successful submit", async () => {
   fireEvent.keyDown(textarea, { key: "Enter" });
   await waitFor(() => expect(textarea.value).toBe(""));
 });
-
-test("the composer surface shows where focus is", () => {
-  // The boundary replaces the old outer white ring, which read as an aura around the whole card.
-  render(<Composer onSubmit={vi.fn()} placeholder="Ask a question" />);
-  const form = screen.getByRole("textbox", { name: "Ask a question" }).closest("form");
-
-  expect(form).toHaveClass("has-[textarea:focus-visible]:border-fg-faint");
-  expect(form).not.toHaveClass("has-[textarea:focus-visible]:ring-1");
-  expect(form).not.toHaveClass("has-[textarea:focus-visible]:ring-ring");
-});

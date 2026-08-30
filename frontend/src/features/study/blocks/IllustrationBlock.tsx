@@ -27,10 +27,8 @@ export function IllustrationBlock({ block }: IllustrationBlockProps) {
   }
   const svg = optionalString(block.payload, "svg");
   const altText = optionalString(block.payload, "alt_text");
-  // A payload that sanitizes down to nothing is the same to the learner as no payload at all.
   const drawing = svg === undefined ? null : sanitizeIllustrationSvg(svg) || null;
-  // The figure may shrink a drawing to fit the pane; it may never enlarge one. Past 1x the viewBox
-  // every authored size scales with it, and at 2.14x a 16-unit label outranked the lesson's own h1.
+  // The figure may shrink an authored drawing but never enlarge it past its viewBox.
   const ceiling = drawing === null ? null : illustrationCeiling(drawing);
   return (
     <figure>

@@ -6,7 +6,7 @@ import { navigate } from "@/lib/navigation";
 
 export const NEW_STUDY_EVENT = "nebula:new-study";
 
-// Matches the StudyTitle constraint the rename command validates (backend studies/schemas.py).
+// Must match the backend StudyTitle constraint.
 const STUDY_TITLE_MAX = 120;
 
 export type DeleteTarget = { kind: "study" | "topic"; id: string; label: string };
@@ -38,8 +38,7 @@ export function Sidebar({
   };
   const startNewStudy = () => {
     navigate("/");
-    // Let a newly mounted Home subscribe before asking its composer to focus. On Home, the same
-    // deferred event simply refocuses the composer that is already there.
+    // Home must subscribe before the focus request is emitted.
     window.setTimeout(() => window.dispatchEvent(new CustomEvent(NEW_STUDY_EVENT)), 0);
     onNavigate?.();
   };
@@ -53,8 +52,7 @@ export function Sidebar({
     }
   };
 
-  // Resting navigation is a bounded recent set. Search still starts from the whole library, so an
-  // older study remains retrievable without making every return visit scan an unbounded list.
+  // Search covers the full library while resting navigation stays bounded.
   const allStudies = [...(library?.studies ?? [])].sort((left, right) =>
     left.last_activity_at < right.last_activity_at ? 1 : -1,
   );
@@ -63,8 +61,6 @@ export function Sidebar({
     needle === ""
       ? allStudies.slice(0, 12)
       : allStudies.filter((study) => study.title.toLowerCase().includes(needle));
-  // The field sits above both lists, so it narrows both. Topics match name *and* goal: a model-
-  // assigned study title is not the words a learner typed when they named the topic.
   const allTopics = library?.topics ?? [];
   const topics =
     needle === ""
@@ -121,7 +117,6 @@ export function Sidebar({
       <div className="mt-5 min-h-0 flex-1 space-y-5 overflow-y-auto">
         {allTopics.length === 0 ? null : (
           <section>
-            {/* Topics lead. Recents stays bounded below; search reaches the full library. */}
             <SectionLabel>Topics</SectionLabel>
             {topics.length === 0 ? (
               <p className="mt-2 px-2 text-xs text-fg-faint">No topics match that search</p>
@@ -144,8 +139,6 @@ export function Sidebar({
 
         <section>
           <SectionLabel>Recents</SectionLabel>
-          {/* Undefined is "nobody has read the library yet", which is not the same claim as "it is
-              empty" -- flattening the two told a learner with 34 studies they had none. */}
           {library === undefined ? (
             <LibraryLoading />
           ) : studies.length === 0 ? (
@@ -180,11 +173,7 @@ export function Sidebar({
   );
 }
 
-// Titles are model-assigned and collide: the seeded library shows three rows literally called
-// "Untitled study" and three called "A clear starting point", two of them nine minutes apart. Sort
-// order encodes recency only relatively and a title filter cannot separate identical titles, so the
-// row prints when it was last touched. Sub-day granularity is the load-bearing part -- a date alone
-// reads the same on every study opened today.
+// Sub-day timestamps distinguish otherwise identical study titles.
 function lastActive(iso: string): string {
   const minutes = Math.floor((Date.now() - new Date(iso).getTime()) / 60_000);
   if (minutes < 1) {
@@ -242,8 +231,7 @@ function SidebarRow({
   onRename,
 }: SidebarRowProps) {
   const [draft, setDraft] = useState<string | null>(null);
-  // Enter, Escape and blur all leave through finish, and only Escape says "leave the name alone".
-  // The flag survives the re-render because a keyboard exit can be followed by a blur on the way out.
+  // A keyboard exit can be followed by blur, so cancellation must survive the re-render.
   const keep = useRef(true);
 
   const finish = () => {
@@ -276,7 +264,6 @@ function SidebarRow({
           maxLength={STUDY_TITLE_MAX}
           onBlur={finish}
           onChange={(event) => setDraft(event.target.value)}
-          // The name being replaced is usually one the model picked, so typing replaces it.
           onFocus={(event) => event.currentTarget.select()}
           onKeyDown={onKeyDown}
           value={draft}
@@ -306,14 +293,11 @@ function SidebarRow({
       onKeyDown={moveAlongRow}
     >
       <button
-        // The stamp lives on the line below so it cannot come from contents; without it, three
-        // rows all called "Untitled study" are three identical accessible names.
         aria-label={meta === undefined ? undefined : `${label} ${meta}`}
         className={`min-w-0 px-2 text-left text-[13px] transition-colors ${
           meta === undefined ? "flex-1 py-1.5" : "w-full pt-1.5"
         } ${active ? "text-fg" : "text-fg-muted hover:text-fg"}`}
         onClick={onOpen}
-        // 240px still clips a long model-assigned name; the native title is the whole string.
         title={label}
         type="button"
       >
@@ -361,8 +345,7 @@ function RowAction({ label, onClick, children }: RowActionProps) {
       aria-label={label}
       className="contextual-row-action flex size-6 shrink-0 items-center justify-center rounded-md text-fg-muted hover:bg-surface-2 hover:text-fg"
       onClick={onClick}
-      // Actions stay out of the sequential highway. Left/Right from the title reaches them, and
-      // focus-within reveals them before the focused action is painted.
+      // Row arrows expose these actions without adding them to sequential tab order.
       tabIndex={-1}
       type="button"
     >

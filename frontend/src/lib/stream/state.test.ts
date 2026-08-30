@@ -185,8 +185,6 @@ test("requests snapshot resync for the golden stream reset", () => {
   expect(application.state).toBe(state);
 });
 
-// §4.4 crash matrix, final stage: a reducer error after receipt triggers snapshot reconciliation
-// (a resync request), never a mutated state or a thrown handler that only reconnects the stream.
 test("requests snapshot resync when a durable payload fails to reduce", () => {
   const state = createStudyStreamState(restore(1));
 
@@ -282,7 +280,6 @@ test("applies study.compacted as a replayable no-op that only advances the curso
 
   expect(application.status).toBe("applied");
   expect(application.state.cursor).toBe(5);
-  // Invariant 6 is UI-level: the visible transcript is never touched by compaction.
   expect(application.state.messages).toEqual(state.messages);
 });
 

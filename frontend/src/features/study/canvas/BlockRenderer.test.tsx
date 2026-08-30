@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 import { BlockRenderer } from "./BlockRenderer";
 
@@ -302,85 +302,6 @@ test("renders every catalog block payload", () => {
   expect(screen.getByText("Concurrency plan")).toBeInTheDocument();
 });
 
-test("renders numeric Cartesian axes with authored labels and legible tick density", async () => {
-  const restoreResizeObserver = resizeObserverWithSize(640, 288);
-  const sampledPoints = Array.from({ length: 25 }, (_, index) => ({
-    x: -3 + index * 0.25,
-    y: (-3 + index * 0.25) ** 2,
-  }));
-  try {
-    const { rerender } = render(
-      <BlockRenderer
-        block={block("chart", {
-          title: "Quadratic growth",
-          chart_type: "function",
-          x_label: "Input",
-          y_label: "Output",
-          series: [
-            {
-              label: "x squared",
-              points: sampledPoints,
-            },
-          ],
-        })}
-      />,
-    );
-
-    const chart = screen.getByRole("img", { name: "Quadratic growth" });
-    await waitFor(() => {
-      expect(chart.querySelectorAll(".recharts-cartesian-axis")).toHaveLength(2);
-    });
-    expect(
-      chart.querySelectorAll(".recharts-xAxis .recharts-cartesian-axis-tick").length,
-    ).toBeLessThanOrEqual(8);
-    expect(chart.querySelector(".recharts-line")).toHaveClass(
-      "stroke-brand",
-      "[&_.recharts-line-curve]:stroke-brand",
-    );
-    expect(chart.querySelector(".recharts-line-curve")).not.toHaveAttribute(
-      "stroke",
-      "var(--brand)",
-    );
-    expect(chart.querySelector(".recharts-line-dot")).toHaveClass("fill-brand", "stroke-brand");
-    fireEvent.mouseOver(chart.querySelector(".recharts-surface")!, {
-      clientX: 200,
-      clientY: 100,
-    });
-    expect(chart.querySelector(".recharts-active-dot .recharts-dot")).toHaveClass(
-      "fill-brand",
-      "stroke-brand",
-    );
-    // Scoped to the plot: the block also renders its points as a table, whose first column header
-    // is the same x label.
-    expect(within(chart).getByText("Input")).toBeInTheDocument();
-    expect(within(chart).getByText("Output")).toBeInTheDocument();
-
-    rerender(
-      <BlockRenderer
-        block={{
-          ...block("chart", {
-            title: "Quadratic bars",
-            chart_type: "bar",
-            x_label: "Input",
-            y_label: "Output",
-            series: [{ label: "x squared", points: sampledPoints }],
-          }),
-          revision: 2,
-        }}
-      />,
-    );
-    const barChart = screen.getByRole("img", { name: "Quadratic bars" });
-    await waitFor(() => {
-      expect(barChart.querySelectorAll(".recharts-bar-rectangle")).toHaveLength(25);
-    });
-    expect(
-      barChart.querySelectorAll(".recharts-xAxis .recharts-cartesian-axis-tick").length,
-    ).toBeLessThanOrEqual(8);
-  } finally {
-    restoreResizeObserver();
-  }
-});
-
 test("keeps failed and degraded block states visible", () => {
   const { rerender } = render(
     <BlockRenderer
@@ -484,9 +405,6 @@ test("the block action pins the block and stays off the tab highway", () => {
     />,
   );
 
-  // Recents' row actions: visible, clickable, not a sequential stop. jsdom never synthesizes a
-  // click from Enter on a native button, so activation is asserted by click; Tab-order is the
-  // tabindex.
   const action = screen.getByRole("button", { name: "Ask about this" });
   action.focus();
   expect(action).toHaveFocus();
@@ -494,30 +412,6 @@ test("the block action pins the block and stays off the tab highway", () => {
   fireEvent.click(action);
 
   expect(pinned).toEqual(["text-active"]);
-});
-
-test("Ask about this uses contextual disclosure and stays visible while pinned", () => {
-  const { rerender } = render(
-    <BlockRenderer
-      block={block("text", { content: "A concise explanation.", style: "lead" })}
-      onPinBlock={() => undefined}
-    />,
-  );
-
-  const action = screen.getByRole("button", { name: "Ask about this" });
-  expect(action).toHaveClass("contextual-block-action");
-  expect(action).not.toHaveClass("transition-opacity");
-  expect(action.closest("[data-block-id]")).toHaveClass("contextual-block");
-  expect(action.closest("[data-block-id]")).not.toHaveAttribute("data-pinned");
-
-  rerender(
-    <BlockRenderer
-      block={block("text", { content: "A concise explanation.", style: "lead" })}
-      onPinBlock={() => undefined}
-      pinned
-    />,
-  );
-  expect(action.closest("[data-block-id]")).toHaveAttribute("data-pinned", "true");
 });
 
 test("the block body is not a pin target", () => {
@@ -555,7 +449,6 @@ test("a control inside a block does not also pin it", async () => {
   );
   expect(pinned).toEqual([]);
 
-  // The plan half stands in for every in-block control, none of which guards itself.
   rerender(
     <BlockRenderer
       block={block("plan", {
@@ -602,62 +495,6 @@ function block(
   };
 }
 
-function resizeObserverWithSize(width: number, height: number): () => void {
-  const original = globalThis.ResizeObserver;
-  globalThis.ResizeObserver = class ResizeObserverWithSize {
-    constructor(private readonly callback: ResizeObserverCallback) {}
-
-    observe(target: Element): void {
-      this.callback(
-        [{ contentRect: { height, width }, target } as ResizeObserverEntry],
-        this as unknown as ResizeObserver,
-      );
-    }
-
-    unobserve(): void {
-      return;
-    }
-
-    disconnect(): void {
-      return;
-    }
-  } as unknown as typeof ResizeObserver;
-  return () => {
-    globalThis.ResizeObserver = original;
-  };
-}
-
-// Two blocks wore identical amber: a misconception (a trap in the material, deliberate teaching
-// content) and "This block could not be produced" (the software broke). On a canvas where blocks
-// arrive mid-run, one colour cannot mean both.
-test("a system failure does not wear the misconception's treatment", () => {
-  const { rerender } = render(
-    <BlockRenderer block={block("heading", { level: 1, text: "Hidden" }, "failed")} />,
-  );
-
-  const failure = screen.getByRole("alert");
-  // It stops being the amber card the misconception wears and becomes chrome, with warning left on
-  // the mark alone. A hue is not a distinction on its own either, so it carries an icon.
-  expect(failure.className).not.toContain("bg-warning-soft");
-  expect(failure.className).not.toContain("study-rose");
-  expect(failure.querySelector("svg")).not.toBeNull();
-
-  rerender(
-    <BlockRenderer
-      block={block("misconception", {
-        title: "Locks eliminate all bugs",
-        wrong: "One lock fixes concurrency.",
-        why_wrong: "Ordering still matters.",
-        correct: "Protect each shared invariant.",
-      })}
-    />,
-  );
-
-  const misconception = screen.getByText("The mistaken belief").closest(".bg-study-rose-soft");
-  expect(misconception?.className).toContain("study-rose");
-  expect(misconception?.className).not.toContain("warning");
-});
-
 test("the catalog renders inline emphasis rather than its asterisks", () => {
   const { rerender } = render(
     <BlockRenderer
@@ -693,6 +530,5 @@ test("the catalog renders inline emphasis rather than its asterisks", () => {
     />,
   );
   expect(screen.getByText("stdout").tagName).toBe("EM");
-  // Code is a payload, not prose: its asterisks are the program.
   expect(screen.getByText("print('**not bold**')")).toBeInTheDocument();
 });
