@@ -2,7 +2,6 @@ from dataclasses import replace
 from typing import Literal
 from uuid import NAMESPACE_URL, UUID, uuid5
 
-import logfire
 from pydantic_ai import Agent, ModelRetry, RunContext
 from pydantic_ai.tools import ToolDefinition
 from pydantic_ai.toolsets import FilteredToolset, FunctionToolset
@@ -258,28 +257,18 @@ async def _compose(
             (page.source_ref.source_id, page.source_ref.page_number) for page in brief.grounding
         ),
     )
-    with logfire.span(
-        "compose canvas",
-        study_id=str(ctx.deps.study.study_id),
-        run_id=str(ctx.deps.run_id),
-        role="composer",
-    ):
-        result = await composer_agent.run(
-            append_learner_memory(
-                brief.model_dump_json(),
-                _learner_memory_context(ctx),
-            ),
-            deps=composer_deps,
-            model=ctx.deps.composer_model.model,
-            model_settings=ctx.deps.composer_model.settings,
-            usage=ctx.usage,
-            usage_limits=ctx.usage_limits,
-            metadata={
-                "study_id": str(ctx.deps.study.study_id),
-                "run_id": str(ctx.deps.run_id),
-                "role": "composer",
-            },
-        )
+    result = await composer_agent.run(
+        append_learner_memory(
+            brief.model_dump_json(),
+            _learner_memory_context(ctx),
+        ),
+        conversation_id=str(ctx.deps.study.study_id),
+        deps=composer_deps,
+        model=ctx.deps.composer_model.model,
+        model_settings=ctx.deps.composer_model.settings,
+        usage=ctx.usage,
+        usage_limits=ctx.usage_limits,
+    )
     committed = tuple(
         patch for patch in ctx.deps.canvas.committed[committed_cursor:] if patch.origin == "composer"
     )
@@ -1066,27 +1055,17 @@ async def _attach_planner_grounding(ctx: RunContext[AppDeps], brief: PlanBrief) 
 
 
 async def _run_planner(ctx: RunContext[AppDeps], brief: PlanBrief):
-    with logfire.span(
-        "draft plan",
-        study_id=str(ctx.deps.study.study_id),
-        run_id=str(ctx.deps.run_id),
-        role="planner",
-    ):
-        result = await planner_agent.run(
-            append_learner_memory(
-                brief.model_dump_json(),
-                _learner_memory_context(ctx),
-            ),
-            model=ctx.deps.planner_model.model,
-            model_settings=ctx.deps.planner_model.settings,
-            usage=ctx.usage,
-            usage_limits=ctx.usage_limits,
-            metadata={
-                "study_id": str(ctx.deps.study.study_id),
-                "run_id": str(ctx.deps.run_id),
-                "role": "planner",
-            },
-        )
+    result = await planner_agent.run(
+        append_learner_memory(
+            brief.model_dump_json(),
+            _learner_memory_context(ctx),
+        ),
+        conversation_id=str(ctx.deps.study.study_id),
+        model=ctx.deps.planner_model.model,
+        model_settings=ctx.deps.planner_model.settings,
+        usage=ctx.usage,
+        usage_limits=ctx.usage_limits,
+    )
     return result.output
 
 

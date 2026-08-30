@@ -1,7 +1,10 @@
+import json
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
+import logfire
 import pytest
+from logfire.testing import CaptureLogfire
 from pydantic_ai.messages import ModelMessage, ModelRequest, ModelResponse, ToolCallPart, UserPromptPart
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 from sqlalchemy import select
@@ -203,7 +206,52 @@ async def test_successful_job_swaps_a_sanitized_illustration(db_session: AsyncSe
         assert len(job_events) == 1 and job_events[0].payload["status"] == "active"
 
 
-async def test_repeated_failure_feeds_errors_back_then_degrades(db_session: AsyncSession) -> None:
+async def test_illustration_lifecycle_correlates_native_agent_and_redacts_svg(
+    db_session: AsyncSession,
+    capfire: CaptureLogfire,
+) -> None:
+    secret = "private-svg-sentinel-67aa"
+    factory = _factory(db_session)
+    async with factory() as session:
+        study_id, run_id = await _seed_study_and_run(session)
+    bus = InMemoryStudyEventBus()
+    job_id, _block_id = await _enqueue(factory, study_id=study_id, run_id=run_id, bus=bus)
+    svg = VALID_SVG.replace("Minimum", secret)
+    logfire.instrument_pydantic_ai(
+        include_content=False,
+        include_binary_content=False,
+        include_model_request_parameters=False,
+        version=5,
+    )
+
+    await _service(factory, bus, [svg], []).run_job(job_id, RunControl())
+
+    spans = capfire.exporter.exported_spans_as_dict(parse_json_attributes=True)
+    lifecycle = next(span for span in spans if span["name"] == "illustration job")
+    assert lifecycle["attributes"]["study_id"] == str(study_id)
+    assert lifecycle["attributes"]["run_id"] == str(run_id)
+    assert lifecycle["attributes"]["outcome"] == "succeeded"
+    illustrator_spans = [
+        span for span in spans if span["attributes"].get("gen_ai.agent.name") == "illustrator"
+    ]
+    assert illustrator_spans
+    assert all(
+        span["attributes"].get("gen_ai.conversation.id") == str(study_id) for span in illustrator_spans
+    )
+    exported = json.dumps(
+        {
+            "spans": spans,
+            "metrics": capfire.get_collected_metrics(),
+            "logs": [record.to_json() for record in capfire.log_exporter.get_finished_logs()],
+        }
+    )
+    assert secret not in exported
+
+
+async def test_repeated_failure_feeds_errors_back_then_degrades(
+    db_session: AsyncSession,
+    capfire: CaptureLogfire,
+) -> None:
     factory = _factory(db_session)
     async with factory() as session:
         study_id, run_id = await _seed_study_and_run(session)
@@ -243,6 +291,9 @@ async def test_repeated_failure_feeds_errors_back_then_degrades(db_session: Asyn
         assert job_events[0].payload["degraded_from"] == "illustration"
         assert swap_patch is not None
         assert swap_patch.payload["operations"][0]["block"]["status"] == "degraded"
+    spans = capfire.exporter.exported_spans_as_dict(parse_json_attributes=True)
+    lifecycle = next(span for span in spans if span["name"] == "illustration job")
+    assert lifecycle["attributes"]["outcome"] == "degraded"
 
 
 async def test_degraded_fallback_with_unresolvable_source_refs_resolves_the_placeholder(

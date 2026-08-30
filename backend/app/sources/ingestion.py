@@ -5,6 +5,7 @@ import logfire
 from sqlalchemy import case, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.core.logfire import safe_exception_attributes
 from app.core.wake_channel import StudyWakeChannel
 from app.runs.models import Run, RunEvent
 from app.runs.support import next_event_seq, run_started_payload, run_terminal_payload
@@ -37,30 +38,66 @@ class SourceIngestionService:
         self._timeout_seconds = timeout_seconds
 
     async def run_ingestion(self, source_id: UUID, control: RunControl) -> UUID | None:
-        started = await self._begin(source_id)
-        if started is None or control.shutdown_requested.is_set():
+        study_id = await self._study_id(source_id)
+        if study_id is None:
             return None
-        study_id, content = started
-        with logfire.span("ingest source", role="source", source_id=str(source_id)):
+        pending_error: Exception | None = None
+        with logfire.span(
+            "source ingestion",
+            study_id=str(study_id),
+            source_id=str(source_id),
+            role="source_ingestion",
+        ) as span:
             try:
+                started = await self._begin(source_id)
+                if started is None:
+                    span.set_attribute("outcome", "not_started")
+                    return None
+                _, content = started
+                if control.shutdown_requested.is_set():
+                    span.set_attribute("outcome", "interrupted")
+                    return None
                 parsed, _mime = await parse_source(
                     content,
                     max_bytes=self._max_bytes,
                     max_pages=self._max_pages,
                     timeout_seconds=self._timeout_seconds,
                 )
+                if control.shutdown_requested.is_set():
+                    # Leave the row 'parsing' for the startup sweep, the single recovery owner.
+                    span.set_attribute("outcome", "interrupted")
+                    return None
+                promoted = await self._succeed(source_id, study_id, parsed)
+                span.set_attribute("outcome", "succeeded")
+                if promoted is not None:
+                    span.set_attribute("run_id", str(promoted))
+                return promoted
             except ParseError as exc:
                 logfire.warn("source ingestion failed", source_id=str(source_id), error_code=exc.code)
                 await self._fail(source_id, study_id, exc.code)
+                span.set_attribute("outcome", "failed")
+                span.set_attribute("error_type", exc.code)
                 return None
-        if control.shutdown_requested.is_set():
-            # Leave the row 'parsing' for the startup sweep, the single recovery owner.
-            return None
-        return await self._succeed(source_id, study_id, parsed)
+            except Exception as exc:
+                span.set_attribute("outcome", "failed")
+                span.set_attributes(dict(safe_exception_attributes(exc)))
+                pending_error = exc
+        assert pending_error is not None
+        raise pending_error
 
     async def interrupt_sources(self, source_ids: set[UUID]) -> None:
         if source_ids:
             logfire.info("source ingestion left for startup recovery", count=len(source_ids))
+
+    async def _study_id(self, source_id: UUID) -> UUID | None:
+        async with self._session_factory() as session:
+            return await session.scalar(
+                select(Source.study_id).where(
+                    Source.id == source_id,
+                    Source.status == "uploaded",
+                    Source.study_id.is_not(None),
+                )
+            )
 
     async def _begin(self, source_id: UUID) -> tuple[UUID, bytes] | None:
         async with self._session_factory() as session, session.begin():
