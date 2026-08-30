@@ -32,7 +32,7 @@ async def set_source_deleted(
     source_id: UUID,
     deleted: bool,
 ) -> None:
-    # §4.6 soft delete: the original upload row is hidden, never purged (hard purge is [LATER]).
+    # Soft deletion hides the original upload row without purging it.
     source = await session.scalar(
         select(Source).where(Source.id == source_id, Source.user_id == user_id).with_for_update()
     )

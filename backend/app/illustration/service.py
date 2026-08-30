@@ -80,7 +80,7 @@ class IllustrationJobService:
             await self._swap(job_id, prepared, prepared.fallback, outcome="degraded")
 
     async def interrupt_jobs(self, job_ids: set[UUID]) -> None:
-        # Shutdown leaves rows running/queued on purpose: the startup sweep (§4.5) is the single owner
+        # Shutdown leaves rows running/queued on purpose: the startup sweep is the single owner
         # of job recovery and re-dispatches whatever is still a pending placeholder.
         if job_ids:
             logfire.info("illustration jobs left for startup recovery", count=len(job_ids))

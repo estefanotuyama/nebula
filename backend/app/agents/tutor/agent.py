@@ -73,11 +73,6 @@ from app.plans.schemas import (
 from app.sources.schemas import SourceAttachReceipt, SourceReadError, SourceReadResult
 from app.studies.models import UNDETERMINED_LANGUAGE
 
-# 2026-08-26 -- the two app-authored composition failures gained the imperative every other
-# app-authored refusal on this surface already ends in (ACCEPTANCE_NEXT_STEP, PATCH_CONFLICT_NEXT_STEP).
-# Both stated a true fact and stopped, and they are the only failures the Tutor sees for the two
-# outcomes it has no other evidence of: a composition that committed nothing, and a revision that
-# rewrote some of its ids. Hypothesis: nothing measures what the Tutor does with a failed report.
 ACCEPTANCE_NEXT_STEP: dict[MissingConsent, str] = {
     "no_learner_message": (
         "Nobody accepted: this turn carries no learner message. Offer the plan in your reply and "
@@ -93,10 +88,7 @@ ACCEPTANCE_NEXT_STEP: dict[MissingConsent, str] = {
     ),
 }
 
-# The quick-block cap is the one wall the spec calls structural rather than prompted (§3), and it was
-# also the one refusal that reached the model as an internal PatchOrigin literal with no move after
-# it. Stale canvas versions are absorbed into CanvasRunState and raised as ModelRetry, so they never
-# land here.
+# Stale canvas versions become ModelRetry before this model-facing recovery map.
 PATCH_CONFLICT_NEXT_STEP: dict[str, str] = {
     QuickBlockLimitError.code: (
         f"This turn already committed its {QUICK_BLOCK_LIMIT} quick blocks. Another one is teaching, "
@@ -109,7 +101,6 @@ OPENING_HEADING_CONSTRAINT = (
     "whole, not just its first section."
 )
 TOPIC_TOOL_NAMES = frozenset({"mark_coverage", "start_lesson"})
-# search_source is intentionally NOT built — FTS is deferred wholesale (§4.2/§4.7 [LATER]).
 SOURCE_TOOL_NAMES = frozenset({"read_source_pages", "attach_source_to_topic"})
 
 tutor_toolset = FunctionToolset[AppDeps]()
@@ -150,8 +141,8 @@ async def compose_canvas(
     """
     # An append has nothing in focus, and the field is required, so a model fills it by inventing a
     # block -- whose citations would then narrow the whole-deck grounding pack below.
-    # PROMPTING.md §7: a brief carries the audience frame. The Composer never sees the snapshot, so
-    # language and memory would otherwise never arrive. The frame is taken from the live snapshot,
+    # The Composer never sees the snapshot, so the brief carries its audience frame. The frame is
+    # taken from the live snapshot,
     # which remember_note updates this turn -- not from the Tutor's placeholder.
     plan_item = _first_lesson_plan_item(ctx)
     return await _compose(
@@ -211,8 +202,8 @@ async def revise_canvas(
             "mode": "revise",
             "objective": revision.instruction,
             "depth": "standard",
-            # PROMPTING.md §7: a brief carries the audience frame. The Composer is told constraints
-            # and memory are commitments already made to the learner, so a rewrite that arrives
+            # Constraints and memory are commitments already made to the learner, so a rewrite
+            # that arrives
             # without them is a rewrite licensed to undo them. Same live snapshot as compose_canvas.
             "audience": _audience_frame(ctx),
             "constraints": ("Preserve the requested block identities.",),
@@ -452,19 +443,6 @@ async def inspect_canvas(
     )
 
 
-# 2026-08-26 -- the docstring gained the reserved language key. Spec §3 places the learner's language
-# in user memory under kind `preference`, and the design was never wired: nothing wrote it, so the
-# Planner, Composer and Compactor were each pinned to a literal that names no language. This is an
-# edit to the sentence that already owned concept_key semantics, not a new rule; the Tutor prompt's
-# <conversation> owns *that* it must be recorded. Hypothesis: nothing measures which key a real model
-# picks, and FunctionModel scripts it here.
-#
-# 2026-08-26 -- the docstring gained the key contract. rank_notes boosts a note whose concept_key
-# casefold-matches the current PlanItem.item_key, which the Planner is bound to emit as English
-# snake_case, and no surface had ever told the Tutor the format, the language, or that the upsert
-# identity is (scope, concept_key, kind). A pt-BR study wrote derivadas_parciais against
-# partial_derivatives: the boost never fired and every re-observation forked a new row. Hypothesis:
-# nothing measures the keys a real model picks, and FunctionModel scripts them here.
 @tutor_toolset.tool(strict=True, sequential=True)
 async def remember_note(
     ctx: RunContext[AppDeps],
@@ -995,8 +973,8 @@ def _first_lesson_plan_item(ctx: RunContext[AppDeps]) -> PlanItemContext | None:
 async def _ground_compose_brief(
     ctx: RunContext[AppDeps], brief: ComposeBrief
 ) -> ComposeBrief | CompositionFailure:
-    # Models propose the source policy; the application supplies every page's text (§3 grounding,
-    # rule 2). Pages this turn's read_source_pages already recovered are pinned the same way a
+    # Models propose the source policy; the application supplies every page's text. Pages this
+    # turn's read_source_pages already recovered are pinned the same way a
     # Tutor-named required_page is, so a recovery the pack omitted does not depend on copying those
     # numbers into the brief. required_pages is spent here and never reaches the Composer.
     if brief.source_policy == "general_knowledge" or not ctx.deps.tool_availability.has_source:

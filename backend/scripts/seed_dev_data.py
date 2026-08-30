@@ -1,4 +1,4 @@
-"""Seed one Topic + one Study + a synthetic sample-deck Source into the dev database (§4.8 M5).
+"""Seed one Topic, Study, and synthetic sample-deck Source into the dev database.
 
 The deck is the synthetic fixture from tests/fixtures/decks.py — no real course material lives in the
 repo. Run against a migrated dev database (make backend-migrate); pair with make reset-db for a clean

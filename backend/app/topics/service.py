@@ -24,7 +24,7 @@ async def set_topic_deleted(
     topic_id: UUID,
     deleted: bool,
 ) -> None:
-    # §4.6 soft delete is shallow: studies in the topic keep their own deleted_at (children survive).
+    # Soft deletion is shallow; studies retain their own deletion state.
     topic = await session.scalar(
         select(Topic).where(Topic.id == topic_id, Topic.user_id == user_id).with_for_update()
     )

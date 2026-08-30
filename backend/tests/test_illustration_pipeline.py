@@ -77,8 +77,6 @@ def _job_request(*, marker: str = "a ball rolling downhill") -> dict[str, object
             "alt_text": "An intuition diagram.",
             "description": "A visual metaphor.",
             "intuition": marker,
-            # Plainly named, per IllustrationAudience.language: "en" is a third convention neither
-            # the Composer that fills this field nor the Illustrator that reads it recognizes.
             "audience": {"level": "beginner", "language": "English"},
             "constraints": [],
         },
@@ -216,7 +214,6 @@ async def test_repeated_failure_feeds_errors_back_then_degrades(db_session: Asyn
 
     await service.run_job(job_id, RunControl())
 
-    # Default is two correction retries, so three attempts, each rejection fed back to the model.
     assert len(seen) == 3
     assert "rejected by the sanitizer" in seen[1]
     assert "rejected by the sanitizer" in seen[2]
@@ -244,7 +241,6 @@ async def test_repeated_failure_feeds_errors_back_then_degrades(db_session: Asyn
         assert job is not None and job.status == "failed" and job.attempts == 3
         assert len(job_events) == 1 and job_events[0].payload["status"] == "degraded"
         assert job_events[0].payload["degraded_from"] == "illustration"
-        # The swap event itself reports the degraded status, not the interim active.
         assert swap_patch is not None
         assert swap_patch.payload["operations"][0]["block"]["status"] == "degraded"
 
@@ -252,10 +248,7 @@ async def test_repeated_failure_feeds_errors_back_then_degrades(db_session: Asyn
 async def test_degraded_fallback_with_unresolvable_source_refs_resolves_the_placeholder(
     db_session: AsyncSession,
 ) -> None:
-    # The composer is told to cite the deck on every grounded block, so a hallucinated page number on
-    # the mandatory illustration fallback is a realistic miss. Nothing validates those refs until the
-    # swap, and a BadRequestError escaping here would leave the placeholder pending forever while the
-    # startup sweep re-dispatched -- and re-paid for -- the job on every restart.
+    # Invalid fallback citations must still resolve the placeholder and stop paid re-dispatches.
     factory = _factory(db_session)
     async with factory() as session:
         study_id, run_id = await _seed_study_and_run(session)
@@ -275,7 +268,6 @@ async def test_degraded_fallback_with_unresolvable_source_refs_resolves_the_plac
         assert block.status == "degraded", "placeholder never resolved"
         assert block.payload.get("content", "").startswith("The mechanism settles")
         assert block.payload.get("source_refs", []) == []
-        # Terminal, so the startup sweep cannot re-dispatch this job.
         assert job is not None and job.status == "failed"
 
 
@@ -286,7 +278,6 @@ async def test_stale_job_cannot_clobber_a_revised_block(db_session: AsyncSession
     bus = InMemoryStudyEventBus()
     job_id, block_id = await _enqueue(factory, study_id=study_id, run_id=run_id, bus=bus)
 
-    # The placeholder is revised before the job's swap lands (a stale expected_block_revision).
     async with factory() as session, session.begin():
         block = await session.get(CanvasBlock, block_id)
         assert block is not None
@@ -314,7 +305,6 @@ async def test_startup_sweep_redispatches_a_pending_illustration_job(db_session:
     bus = InMemoryStudyEventBus()
     job_id, _ = await _enqueue(factory, study_id=study_id, run_id=run_id, bus=bus)
 
-    # A restart caught the job mid-flight.
     async with factory() as session, session.begin():
         job = await session.get(IllustrationJob, job_id)
         assert job is not None
@@ -334,9 +324,6 @@ async def test_startup_sweep_redispatches_a_pending_illustration_job(db_session:
 
 
 async def test_non_job_origin_cannot_author_an_illustration(db_session: AsyncSession) -> None:
-    """Guarding svg alone left the empty half open. A directly authored placeholder commits active
-    with no drawing, so the canvas shows "Illustration unavailable" forever -- and because it never
-    went through queue_illustration there is no job, no retry, and no pre-authored fallback."""
     factory = _factory(db_session)
     async with factory() as session:
         study_id, run_id = await _seed_study_and_run(session)

@@ -151,7 +151,6 @@ def _deps(
 
 
 async def _seed(factory: async_sessionmaker[AsyncSession], *, block_count: int = 4) -> Seed:
-    """One study with a ready two-page deck and a canvas whose last block cites page 2."""
     async with factory() as session, session.begin():
         user = User()
         session.add(user)
@@ -268,9 +267,6 @@ def _tutor_revising(*block_ids: UUID, source_policy: str = "grounded") -> Functi
 async def test_a_revision_of_a_cited_block_can_send_strict_sources(
     db_session: AsyncSession, tmp_path
 ) -> None:
-    """revise_canvas used to infer grounded vs general_knowledge from existing citations, so
-    strict_sources could never reach a rewrite. Under grounded, Composer decision 7 still allows
-    unsupported supplemental; the hole is that license, not missing pages."""
     factory = _factory(db_session)
     seed = await _seed(factory)
     services = _services(factory, tmp_path)
@@ -325,7 +321,7 @@ async def test_the_composer_can_inspect_the_canvas_it_authors_into(
         model=_tutor_revising(seed.block_ids[1]),
     )
 
-    assert seen_tools and "inspect_canvas" in seen_tools[0], "spec §3 grants the Composer inspect_canvas"
+    assert seen_tools and "inspect_canvas" in seen_tools[0]
     assert not schemas[0].get("properties"), "the application scopes the read; the model picks nothing"
     blocks = neighborhoods[0].blocks
     assert [block.block_id for block in blocks] == list(seed.block_ids[:2]), (
@@ -403,9 +399,6 @@ async def test_a_revision_is_grounded_only_in_the_sources_it_cites(
 async def test_a_revision_keeps_the_cited_page_when_the_grounding_budget_truncates(
     db_session: AsyncSession, tmp_path
 ) -> None:
-    """revise_canvas asks the Composer to keep citations by grounding the rewrite. The pack truncates
-    from the tail, so a citation of page 2 is exactly the page the budget drops -- after which the
-    Composer is forbidden from keeping the citation it was asked to carry over."""
     factory = _factory(db_session)
     seed = await _seed(factory)
     services = _services(factory, tmp_path, grounding_token_budget=1)
@@ -483,7 +476,6 @@ def _retry_texts(messages: list[ModelMessage]) -> list[str]:
 def _composer_replacing(
     count: int, *, source_ref: dict[str, Any] | None = None
 ) -> tuple[FunctionModel, list[str]]:
-    """Replace the first `count` focus blocks, optionally citing a page that does not resolve."""
     retries: list[str] = []
 
     def composer_fn(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
@@ -520,7 +512,6 @@ def _composer_replacing(
 
 
 def test_revise_canvas_refuses_more_ids_than_one_composition_can_rewrite() -> None:
-    """The envelope tops out at eight blocks, so a ninth id is a request the Composer cannot serve."""
     with pytest.raises(ValidationError, match="revise_canvas"):
         ReviseCanvasArgs(
             block_ids=tuple(uuid4() for _ in range(9)),
@@ -557,9 +548,6 @@ async def test_a_revision_asks_the_composer_to_rewrite_every_block_it_put_in_foc
 async def test_a_half_finished_revision_is_never_reported_as_completed(
     db_session: AsyncSession, tmp_path
 ) -> None:
-    """The status and the named ids were already asserted here. What was not: incomplete_revision is
-    the only thing the Tutor learns about blocks that still hold the text the learner asked to be rid
-    of, and a failure that states a fact and stops leaves the recovery to the model's invention."""
     factory = _factory(db_session)
     seed = await _seed(factory, block_count=4)
     services = _services(factory, tmp_path)
@@ -631,8 +619,6 @@ async def test_a_rejected_patch_tells_the_model_which_source_ref_failed(
 
 
 async def test_compose_canvas_cannot_be_handed_a_revise_brief(db_session: AsyncSession, tmp_path) -> None:
-    """compose_canvas only appends, and the Composer's gate rejects every replace under an append.
-    A revise brief here is a run that can only end failed, so the tool must not accept one."""
     factory = _factory(db_session)
     seed = await _seed(factory)
     services = _services(factory, tmp_path)
@@ -676,11 +662,6 @@ async def test_compose_canvas_cannot_be_handed_a_revise_brief(db_session: AsyncS
 async def test_a_revision_is_never_told_to_open_the_canvas_with_a_heading(
     db_session: AsyncSession, tmp_path
 ) -> None:
-    """The revise contract forbids appending -- <success> says nothing appended, and
-    apply_canvas_patch rejects every non-replace operation -- while the empty-canvas naming rule ran
-    on both placements. On a heading-less canvas (here: text blocks only) a revise brief carried
-    "open the composition with a heading block", an instruction whose only obedient moves are a
-    rejected append or replacing the very block the learner asked to fix."""
     factory = _factory(db_session)
     seed = await _seed(factory)
     services = _services(factory, tmp_path)
@@ -699,9 +680,6 @@ async def test_a_revision_is_never_told_to_open_the_canvas_with_a_heading(
 
 
 async def test_a_revision_cannot_queue_an_illustration(db_session: AsyncSession, tmp_path) -> None:
-    """queue_illustration always appends a placeholder, and there is no canvas delete, so a
-    revise that 'adds intuition' used to leave a permanent extra block. apply_canvas_patch already
-    rejects append-on-revise; this tool must hit the same wall."""
     factory = _factory(db_session)
     seed = await _seed(factory)
     services = _services(factory, tmp_path)
@@ -763,9 +741,6 @@ async def test_a_revision_cannot_queue_an_illustration(db_session: AsyncSession,
 async def test_a_new_composition_carries_the_audience_frame_the_composer_is_told_to_honor(
     db_session: AsyncSession, tmp_path
 ) -> None:
-    """PROMPTING.md §7: a brief carries the audience frame -- level, language, relevant memory.
-    compose_canvas used to pass the Tutor's audience through, so empty memory in the brief reached
-    the Composer as an empty frame; the snapshot that holds the notes never does."""
     factory = _factory(db_session)
     seed = await _seed(factory)
     services = _services(factory, tmp_path)
@@ -808,10 +783,6 @@ async def test_a_new_composition_carries_the_audience_frame_the_composer_is_told
 async def test_a_language_note_recorded_this_turn_reaches_the_composer(
     db_session: AsyncSession, tmp_path
 ) -> None:
-    """compose_canvas replaces audience from the projection snapshot, which is built once per run.
-    A first-turn remember_note therefore never reached the Composer: the frame stayed undetermined,
-    the Tutor-authored brief still said English, OPENING_HEADING_CONSTRAINT is English, and the
-    Composer writes in the language of the material."""
     factory = _factory(db_session)
     seed = await _seed(factory)
     services = _services(factory, tmp_path)
@@ -843,8 +814,6 @@ async def test_a_language_note_recorded_this_turn_reaches_the_composer(
 async def test_a_revision_carries_the_audience_frame_the_composer_is_told_to_honor(
     db_session: AsyncSession, tmp_path
 ) -> None:
-    """PROMPTING.md §7: a brief carries the audience frame -- level, language, relevant memory. This
-    brief is app-synthesized, and the memory and language it drops sit in the deps it is built from."""
     factory = _factory(db_session)
     seed = await _seed(factory)
     services = _services(factory, tmp_path)
@@ -886,9 +855,6 @@ async def test_a_revision_carries_the_audience_frame_the_composer_is_told_to_hon
 async def test_an_appended_composition_never_narrows_its_grounding_to_an_invented_focus_block(
     db_session: AsyncSession, tmp_path
 ) -> None:
-    """focus_blocks is required on the Tutor's only brief and the digest carries no payload, so a
-    model filling it invents one. The append path derives the grounding scope from it, so one
-    invented citation silently cuts the whole-deck pack down to a single source."""
     factory = _factory(db_session)
     seed = await _seed(factory)
     services = _services(factory, tmp_path)
@@ -968,9 +934,6 @@ async def test_an_appended_composition_never_narrows_its_grounding_to_an_invente
 async def test_a_source_policy_never_reaches_the_composer_without_the_pages_it_names(
     db_session: AsyncSession, tmp_path, source_policy: str
 ) -> None:
-    """A policy that needs pages and is given none used to either fail without a cause
-    (strict_sources) or rewrite grounded into a successful general_knowledge lesson the Tutor
-    then announced as using the deck."""
     factory = _factory(db_session)
     seed = await _seed(factory)
     services = _services(factory, tmp_path)
@@ -1002,10 +965,6 @@ async def test_a_source_policy_never_reaches_the_composer_without_the_pages_it_n
 
 
 async def test_a_ready_deck_of_blank_pages_cannot_silently_ground(db_session: AsyncSession, tmp_path) -> None:
-    """Blank extracted pages used to be skipped without counting as omitted, so a ready deck of
-    empty slides still read as page_count=N, omitted=0. grounded then rewrote itself to
-    general_knowledge and the CompositionReport looked completed, which is how the Tutor told
-    the learner the deck was used."""
     factory = _factory(db_session)
     seed = await _seed(factory)
     async with factory() as session, session.begin():
@@ -1080,17 +1039,6 @@ def _latest_report(messages: list[ModelMessage]) -> dict[str, Any]:
 async def test_a_revision_wider_than_one_patch_gets_a_sentence_it_can_act_on(
     db_session: AsyncSession, tmp_path
 ) -> None:
-    """revise_canvas accepts up to eight ids and asks for every one to be rewritten, while a single
-    patch carries at most three blocks -- a band introduced by 2dccbc4 and never executed by a test,
-    because the only committing revise test used three blocks and the six-block test's stub never
-    called apply_canvas_patch.
-
-    The command is built inside commit_patch, so the payload never reaches the canvas service and
-    raises no BadRequestError. pydantic-ai does convert the ValidationError into a retry, so the run
-    survives -- but the model received pydantic's raw error list, a ~1300-character dump repr-ing
-    every operation, with the cap buried in it and no statement of the way around it. PROMPTING.md
-    §90 asks for a corrective message.
-    """
     factory = _factory(db_session)
     seed = await _seed(factory, block_count=6)
     services = _services(factory, tmp_path)
@@ -1135,10 +1083,6 @@ async def test_a_revision_wider_than_one_patch_gets_a_sentence_it_can_act_on(
 async def test_a_composition_that_commits_nothing_hands_the_tutor_a_move_and_not_just_a_fact(
     db_session: AsyncSession, tmp_path
 ) -> None:
-    """no_committed_patches is the whole of what the Tutor learns when a delegated lesson does not
-    exist. Every other app-authored refusal on this surface ends in an imperative (ACCEPTANCE_NEXT_STEP,
-    PATCH_CONFLICT_NEXT_STEP); this one stated a true fact and stopped, next to a <success> that counts
-    a delegation as done."""
     factory = _factory(db_session)
     seed = await _seed(factory)
     services = _services(factory, tmp_path)
@@ -1171,7 +1115,6 @@ async def test_a_composition_that_commits_nothing_hands_the_tutor_a_move_and_not
 def _composer_recovering_from_an_oversized_patch(
     reports: list[dict[str, Any]],
 ) -> FunctionModel:
-    """Send one patch too wide, take the retry, then commit the same blocks three at a time."""
 
     def composer_fn(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
         committed = _tool_return_count(messages, "apply_canvas_patch")
@@ -1221,14 +1164,6 @@ def _composer_recovering_from_an_oversized_patch(
 async def test_a_recovered_retry_does_not_report_a_finished_revision_as_partial(
     db_session: AsyncSession, tmp_path
 ) -> None:
-    """record_failure only appends, and nothing clears it, so a slip the model recovered from
-    permanently poisons the report for the whole composition.
-
-    The scenario is the one test_a_revision_wider_than_one_patch_gets_a_sentence_it_can_act_on
-    already sets up -- and that test asserts the retry string and never reads the CompositionReport,
-    which is why this shipped. Both prompts and schemas promise the report is receipts-derived
-    application truth; a status of partial over six rewritten blocks is not.
-    """
     factory = _factory(db_session)
     seed = await _seed(factory, block_count=6)
     services = _services(factory, tmp_path)
@@ -1337,10 +1272,6 @@ async def _swap_an_illustration(
 async def test_an_illustration_swap_does_not_trap_a_follow_up_revision_on_a_stale_canvas_version(
     db_session: AsyncSession, tmp_path
 ) -> None:
-    """Job-origin swaps skip the canvas-version check and still bump it. CanvasRunState was only
-    advanced on a successful commit, so a follow-up revise that started from the pre-swap version
-    used to get 'expected_canvas_version is stale' with no refresh, and the next patch failed the
-    same way. inspect_canvas does not carry the version, so re-inspect could not recover."""
     factory = _factory(db_session)
     seed = await _seed(factory, block_count=2)
     services = _services(factory, tmp_path)

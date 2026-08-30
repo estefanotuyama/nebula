@@ -166,12 +166,10 @@ async def test_source_first_run_promotes_once_on_ready(db_session: AsyncSession,
     assert run_id is not None
 
     async with factory() as session:
-        # A queued source-first run must not build a projection until the source is ready.
         assert await build_study_projection(session, run_id=run_id, system_prompt="x") is None
 
     ingestion = _ingestion(factory, storage, bus)
     promoted = await ingestion.run_ingestion(source_id, RunControl())
-    # Re-dispatch after completion is a no-op: promotion happens exactly once.
     again = await ingestion.run_ingestion(source_id, RunControl())
 
     assert promoted == run_id
@@ -201,7 +199,6 @@ async def test_ingestion_failure_fails_the_run_and_leaves_the_study_usable(
     study_id, source_id, run_id = await _create_source_first_study(factory, storage, bus, user_id)
     assert run_id is not None
 
-    # A one-page cap makes the three-slide deck fail ingestion with a typed error.
     promoted = await _ingestion(factory, storage, bus, max_pages=1).run_ingestion(source_id, RunControl())
 
     assert promoted is None
@@ -219,7 +216,6 @@ async def test_ingestion_failure_fails_the_run_and_leaves_the_study_usable(
         assert run is not None and run.status == "failed" and run.error_code == "source_ingestion_failed"
         assert failed_status is not None and failed_status["status"] == "failed"
 
-    # The learner continues deck-free: a fresh message starts a new running run.
     commands = RunCommands(session_factory=factory, wake_channel=bus)
     submitted = await commands.send_message(
         user_id=user_id,
@@ -278,7 +274,6 @@ async def test_attach_source_to_topic_moves_ownership_and_enforces_one_per_topic
         moved = await session.get(Source, first_id)
         assert moved is not None and moved.study_id is None and moved.topic_id == topic_id
 
-    # A second study-owned source cannot be attached: the Topic already holds one.
     async with factory() as session, session.begin():
         second = _ready_source(user_id, study_id)
         session.add(second)

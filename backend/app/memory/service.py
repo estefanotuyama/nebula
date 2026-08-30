@@ -28,9 +28,8 @@ USER_MEMORY_INJECTION_CAP = 10
 TOPIC_MEMORY_INJECTION_CAP = 12
 TOPIC_ACTIVE_MEMORY_CAP = 100
 
-# Spec §3 puts the learner's language in user memory ("topic-independent facts -- ... language ...")
-# and gives `preference` as the kind that carries it. This reserves the concept_key, so the
-# application can find that one note without reading prose: the upsert identity is
+# Learner language is a user-scoped preference. This reserves the concept_key so the application
+# can find that note without reading prose: the upsert identity is
 # (scope, concept_key, kind), which makes the three together a single row per learner.
 LANGUAGE_NOTE_KEY = "language"
 
@@ -278,8 +277,7 @@ def rank_notes(
             note.last_observed_at,
         )
 
-    # Spec §3 ranking stops at recency. UUID is last-resort ascending so it does not ride
-    # reverse=True and pick the winner when those keys collide.
+    # UUID is ascending as the last resort so reverse=True cannot choose among semantic ties.
     return tuple(sorted(sorted(notes, key=lambda note: note.id), key=rank_key, reverse=True))
 
 

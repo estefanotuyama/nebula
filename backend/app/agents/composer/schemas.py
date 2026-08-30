@@ -32,7 +32,7 @@ NonEmptyText = Annotated[str, StringConstraints(strip_whitespace=True, min_lengt
 # origin="plan_projection" and image to a supplying path that does not exist, both rejected in
 # canvas/service.py; an illustration reaches the canvas only through queue_illustration, which builds
 # the placeholder itself -- a directly authored one commits active with svg unset and renders a
-# permanent "Illustration unavailable" with none of the fallback the spec makes mandatory.
+# permanent "Illustration unavailable" without the mandatory fallback.
 AuthoredBlock = Annotated[
     HeadingBlock
     | TextBlock

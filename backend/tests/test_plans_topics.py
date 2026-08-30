@@ -86,7 +86,6 @@ async def seed_turn(
     content: str | None,
     seq: int,
 ) -> UUID:
-    """Add one run to a study, carrying the learner message that triggered it when there was one."""
     await db_session.execute(
         update(Run).where(Run.study_id == study_id, Run.status == "running").values(status="completed")
     )
@@ -101,11 +100,7 @@ async def seed_turn(
     db_session.add(run)
     await db_session.flush()
     if content is not None:
-        # The application clock, which is what runs/commands.py stamps a real learner message with.
-        # This used to read Postgres's clock to dodge a host/container disagreement -- but that
-        # disagreement was the bug, not the environment: plan_versions were the only row in this
-        # comparison left to a server default. Mirroring production is what makes the ordering here
-        # mean anything.
+        # Mirror the application clock used for learner messages so consent ordering is comparable.
         spoken_at = datetime.now(UTC)
         db_session.add(
             StudyMessage(
@@ -141,8 +136,6 @@ async def proposed_plan(
 
 
 async def test_a_learner_accepts_a_plan_in_their_own_words(db_session: AsyncSession) -> None:
-    """The Tutor asks "shall I adopt this?" and the learner answers. Every one of these is a yes, and
-    none of them is a word the learner could know to use."""
     _, study_id, service, plan_id, version = await proposed_plan(db_session)
 
     replies = ("yes", "ok", "sounds good", "go ahead", "sim", "pode ser", "bora", "perfeito")
@@ -175,8 +168,6 @@ async def test_a_refusal_never_adopts_however_much_acceptance_vocabulary_it_carr
 async def test_acceptance_needs_a_learner_turn_answering_a_proposal_they_already_saw(
     db_session: AsyncSession,
 ) -> None:
-    """An interaction-only turn has nobody to consent, and a version authored after the learner spoke
-    is one they never read -- which is the whole hole that dropping an assent lexicon would open."""
     user_id, study_id, service, plan_id, version = await proposed_plan(db_session)
 
     silent_run_id = await seed_turn(db_session, study_id=study_id, content=None, seq=1)
@@ -515,12 +506,6 @@ async def test_dashboard_marks_an_unfilled_lesson_as_having_no_canvas(
 async def test_dashboard_points_a_covered_item_at_the_taught_study_not_an_empty_twin(
     db_session: AsyncSession,
 ) -> None:
-    """A Covered row must not open a blank canvas while the lesson that taught it still exists.
-
-    start_lesson mints a new study when the assigned one already has a canvas, so a later empty
-    twin can be the most recently active row. The dashboard used to hand that twin to the topic
-    page, which then launched into it.
-    """
     user_id, study_id = await seed_study(db_session)
     factory = session_factory(db_session)
     service = PlanService(session_factory=factory, wake_channel=InMemoryStudyEventBus())
@@ -657,9 +642,6 @@ async def test_start_lesson_reuses_an_empty_assigned_study(db_session: AsyncSess
 
 
 async def test_start_lesson_of_this_studys_own_lesson_does_not_mint(db_session: AsyncSession) -> None:
-    """Continue on this Study's own item used to mint a second Topic lesson. Empty-assigned reuse
-    only catches canvas_version == 0, and even then it queues a follow-up compose; client_request_id
-    only collapses retries of the same call."""
     user_id, study_id = await seed_study(db_session)
     factory = session_factory(db_session)
     service = PlanService(session_factory=factory, wake_channel=InMemoryStudyEventBus())
@@ -1016,7 +998,6 @@ async def test_fake_lesson_start_teaches_the_named_plan_item(
     client: AsyncClient,
     db_session: AsyncSession,
 ) -> None:
-    """FAKE_MODEL start_lesson must teach the bound item, not the canned catalog lesson."""
     item_title = "Write skew under snapshot isolation"
     item_objective = "Show a history snapshot isolation accepts that serializable rejects."
     user = await db_session.scalar(select(User))

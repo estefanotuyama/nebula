@@ -243,10 +243,6 @@ async def test_canvas_digest_uses_narrow_columns_and_collapses_old_regions(
 
 
 def test_collapsed_digest_sections_say_what_those_blocks_taught() -> None:
-    """§3 collapse is 'blocks 03-18: prerequisites + worked example': ids leave, the teaching
-    residue stays. The old CanvasSectionDigest kept count, types and the heading, so a later turn
-    had no owner for what those twenty blocks taught, and inspect_canvas takes ids only.
-    """
     rows = tuple(
         (
             uuid4(),
@@ -275,9 +271,6 @@ def test_collapsed_digest_sections_say_what_those_blocks_taught() -> None:
 async def test_inspect_canvas_returns_a_current_block_the_digest_no_longer_lists(
     db_session: AsyncSession,
 ) -> None:
-    """Collapse drops ids from the window; inspect still keys off study membership. A digest
-    gate would make thread_summary.relevant_block_ids unusable after the region they name folds.
-    revise_canvas uses this same inspect."""
     user_id, study_id, run_id, _ = await seed_study_and_run(db_session)
     collapsed_id = uuid4()
     rows: list[tuple[UUID, int, str, int, str, str]] = []
@@ -431,9 +424,6 @@ async def test_projection_injects_only_contract_data_and_stays_within_budget(
 async def test_a_studys_audience_language_comes_from_user_memory_not_the_creation_literal(
     db_session: AsyncSession,
 ) -> None:
-    """Spec §3 puts language in user memory, and nothing else in the backend records it. A projection
-    that reads the studies column hands three sub-agents whatever the creation site wrote, which every
-    creation site writes as a placeholder no standard defines."""
     user = User()
     db_session.add(user)
     await db_session.commit()
@@ -480,8 +470,6 @@ async def test_a_studys_audience_language_comes_from_user_memory_not_the_creatio
 
 
 async def test_the_language_note_survives_a_full_user_memory_cap(db_session: AsyncSession) -> None:
-    """The injected notes are ranked and capped at ten. The audience language must be resolved from
-    every active user note, or a learner with a busy memory silently loses their language."""
     user_id, _study_id, run_id, _ = await seed_study_and_run(db_session)
     db_session.add(
         LearnerNote(
@@ -620,12 +608,6 @@ async def test_projection_caps_global_and_topic_memory(db_session: AsyncSession)
 async def test_stale_inspect_and_source_reads_do_not_eat_the_recent_turn_tail(
     db_session: AsyncSession,
 ) -> None:
-    """Historical inspect_canvas / read_source_pages used to splice and persist verbatim.
-
-    The newest completed run is always kept, so one unbounded dump occupied the entire 6k
-    recent-turn budget and dropped every earlier learner turn. Spec §3 forbids stale raw
-    tool results in the window; §4.2 size-bounds them in storage.
-    """
     user = User()
     db_session.add(user)
     await db_session.flush()
@@ -878,9 +860,6 @@ async def test_adopt_plan_rejects_a_model_claim_without_current_turn_acceptance_
 
 
 async def test_adopting_a_plan_makes_start_lesson_usable_in_the_same_turn() -> None:
-    """adopt_plan un-filters start_lesson, whose Topic gate reads the projection snapshot bound before
-    the adoption existed. PROMPTING.md §6: the model never sees a tool it can't use -- and the tool it
-    is shown here contradicts the receipt it has just read, which carries the very Topic id."""
     topic_id = uuid4()
     plans = _AdoptingPlans(topic_id)
     deps = AppDeps(

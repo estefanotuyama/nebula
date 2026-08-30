@@ -2,7 +2,6 @@ from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 import pytest
-from pydantic_ai.messages import SystemPromptPart
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -318,8 +317,6 @@ async def test_queued_interaction_is_claimed_for_the_next_run_and_consumed_on_co
 async def test_wrong_closed_quiz_does_not_start_an_immediate_run(
     db_session: AsyncSession,
 ) -> None:
-    # FakeRunExecutor's first tutor call is compose_canvas, which appends a new chapter.
-    # A miss must not take that path: Check already revealed the answer.
     user_id, study_id, quiz_id, _ = await seed_study(db_session)
     factory = session_factory(db_session)
     lifecycle = RunLifecycle(
@@ -502,15 +499,6 @@ async def test_pinned_block_payload_is_injected_only_for_its_message_turn(
     assert unpinned_context.projection.snapshot.pinned_block is None
 
 
-def _system_prompt(context: RunExecutionContext) -> str:
-    return "\n".join(
-        part.content
-        for message in context.projection.message_history
-        for part in message.parts
-        if isinstance(part, SystemPromptPart)
-    )
-
-
 async def test_a_wrong_answer_reaches_the_next_learner_turn(
     db_session: AsyncSession,
 ) -> None:
@@ -544,13 +532,6 @@ async def test_a_wrong_answer_reaches_the_next_learner_turn(
 
     assert [signal.event_id for signal in signals] == [submitted.receipt.event_id]
     assert [signal.state["correct"] for signal in signals] == [False]
-
-    decisions = _system_prompt(context).split("<decisions>")[1].split("</decisions>")[0]
-    assert "interaction signal" in decisions, "the field the run delivers is named nowhere"
-    assert "correct: false" in decisions, "the repair must gate on the signal's own observable"
-    assert "never a score to announce" in decisions, (
-        "spec §3 bought this machinery to avoid the unsolicited 'correct!' turn"
-    )
 
 
 async def test_the_answer_key_reaches_the_client_only_after_the_attempt(

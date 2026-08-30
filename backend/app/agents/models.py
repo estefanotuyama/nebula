@@ -36,7 +36,7 @@ def build_agent_model_bindings(settings: Settings) -> AgentModelBindings:
 
 
 def build_compactor_binding(settings: Settings) -> ModelBinding:
-    # §3: the Compactor is model-assisted infrastructure, not an agent, so it lives outside
+    # The Compactor is model-assisted infrastructure, not an agent, so it lives outside
     # AgentModelBindings but goes through the same provider-neutral settings gate.
     return _build_binding(settings.compactor, settings)
 

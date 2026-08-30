@@ -33,7 +33,6 @@ async def test_source_first_study_reaches_ready_and_grounds_the_lesson(client: A
     assert created.status_code == 201
     bootstrap = created.json()
     study_id = bootstrap["id"]
-    # The first message depends on the upload, so its run is queued, not running (§4.7).
     assert bootstrap["active_run"] is None
     assert len(bootstrap["queued_runs"]) == 1
     assert len(bootstrap["sources"]) == 1

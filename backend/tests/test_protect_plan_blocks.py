@@ -9,7 +9,6 @@ from app.core.exceptions import BadRequestError
 
 
 def test_replace_row_refuses_to_change_plan_block_type() -> None:
-    """Plan blocks carry the learner consent surface and must not be convertible to other types."""
     plan_block = CanvasBlock(
         id=uuid4(),
         study_id=uuid4(),

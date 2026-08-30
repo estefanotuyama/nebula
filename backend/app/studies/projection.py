@@ -49,10 +49,7 @@ CANVAS_COLLAPSE_THRESHOLD = 60
 LATEST_CANVAS_BLOCK_COUNT = 12
 RECENT_RUN_LIMIT = 24
 RECENT_TURN_TOKEN_BUDGET = 6_000
-# inspect_canvas and read_source_pages are count-capped at the tool, not size-capped. A completed
-# turn that splices them verbatim can exceed RECENT_TURN_TOKEN_BUDGET alone; the newest run is
-# always kept, so that dump evicts every earlier learner turn. Spec §3: never stale raw tool
-# results in the window. Spec §4.2: persisted tool results are size-bounded.
+# Tool results are count-capped but not size-capped, so historical payloads are bounded separately.
 STALE_TOOL_RESULT_CHAR_LIMIT = 1_000
 _STALE_TOOL_RETURN_NAMES = frozenset({"inspect_canvas", "read_source_pages"})
 _TRUNCATED_STALE_TOOL_RESULT: dict[str, object] = {"truncated": True}
@@ -61,11 +58,7 @@ _HISTORICAL_MEMORY_RESULT: dict[str, object] = {
     "kind": "memory_mutation_receipt",
     "historical": True,
 }
-# Measured against the real surface, not assumed: tests/test_agent_prompts.py probes tutor_agent with
-# a FunctionModel and estimates every tool's name, description and schema. All fourteen come to ~5 273
-# once revise_canvas carries source_policy, and the smallest reachable set -- no Topic, no Source --
-# still sits well under this, so 5 200 would understate every projection by the field that lets a
-# rewrite honor strict_sources.
+# The provider-visible Tutor tool surface must fit inside this projection reserve.
 ACTIVE_TOOL_SCHEMA_TOKEN_RESERVE = 5_400
 PROJECTION_TOKEN_BUDGET = 20_000
 _TERMINAL_RUN_STATUSES = ("completed", "cancelled", "failed")
@@ -174,8 +167,7 @@ async def build_study_projection(
         user_id=study.user_id,
         topic_id=study.topic_id,
         title=study.title,
-        # Not studies.language: no write path ever sets it (§3 places language in user memory, and
-        # only the Tutor sees enough of the conversation to record it there).
+        # Only the Tutor sees enough conversation to persist language, so read it from user memory.
         language=audience_language(active_user_notes),
         canvas_version=study.canvas_version,
         current_date=date.today(),
@@ -402,8 +394,8 @@ async def recent_tail_run_tokens(
 ) -> tuple[tuple[int, int], ...]:
     """Return (run_seq, token estimate) per terminal post-summary run, oldest first.
 
-    §4.5 compaction trigger: the projection tail is what actually grows, so its own
-    character-based estimate — not whole-run provider usage — is the trigger signal.
+    The projection tail is what grows, so its character-based estimate, not whole-run provider
+    usage, is the compaction signal.
     """
     rows = (
         await session.execute(

@@ -1,10 +1,7 @@
-"""Cost visibility over runs.usage against the §6.2 budget line (<= $1.00/study p50).
+"""Report per-study cost estimates from persisted run usage.
 
-Aggregates persisted per-run token usage into a per-study cost estimate at the default-config
-prices (§6.1) and reports the p50, flagging any study over $2. Per-run usage already sums the
-delegated Composer/Planner calls (they share the Tutor run's usage), so this is a per-study total,
-not a per-role split; the per-role token/cost breakdown lives in Logfire, where each role is its own
-agent span (§6.4). Estimates carry the spec's stated +/-50%; real numbers recalibrate with real use.
+Delegated calls share the Tutor run's usage, so the persisted total is per study rather than per
+role. The per-role breakdown remains available in Logfire.
 
 Usage: uv run python scripts/cost_report.py
 """
@@ -21,7 +18,6 @@ from sqlalchemy import select
 from app.core.database import async_session
 from app.runs.models import Run
 
-# §6.1 default assignment: Tutor and Composer are both gpt-5.6-luna and ~90% of the bill (§6.2).
 PRICE_INPUT_PER_M = 1.0
 PRICE_CACHE_READ_PER_M = 0.10
 PRICE_OUTPUT_PER_M = 6.0

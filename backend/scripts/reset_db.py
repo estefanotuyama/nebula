@@ -1,4 +1,4 @@
-"""Drop and recreate the dev database and clear the assets directory (§4.8 M5).
+"""Drop and recreate the dev database and clear the assets directory.
 
 Terminates other connections, drops and recreates the application database from the maintenance
 'postgres' database, then empties ASSETS_DIR. The Makefile runs alembic upgrade head afterward, so

@@ -80,8 +80,7 @@ async def apply_canvas_patch(
         raise
     except ValidationError as exc:
         # The command is built inside commit_patch, so a payload the schema rejects never reaches the
-        # service and raises no BadRequestError. PROMPTING.md §90: failed payload validation is a
-        # retryable model mistake -- and a retry is not an outcome, so it is not recorded. The
+        # service and raises no BadRequestError. A retryable model mistake is not an outcome, so the
         # failure list is append-only and feeds the receipts-derived CompositionReport; recording a
         # slip the model then recovers from reported a finished composition as partial forever.
         raise ModelRetry(

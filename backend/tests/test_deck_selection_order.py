@@ -26,12 +26,6 @@ def _note(*, note_id: UUID, observed_at: datetime, concept_key: str) -> LearnerN
 
 
 def test_rank_notes_picks_by_recency_not_reverse_uuid() -> None:
-    """When spec ranking keys match, last_observed_at decides — not reverse UUID sort.
-
-    rank_notes folded str(id) into sorted(..., reverse=True), so a lexicographically
-    larger UUID won whenever concept match, kind class, and recency tied. UUID may
-    only break a remaining tie, and only in ascending order.
-    """
     now = datetime(2026, 8, 26, 19, 0, tzinfo=UTC)
     older = _note(note_id=HIGH_ID, observed_at=now - timedelta(hours=2), concept_key="mechanics")
     newer = _note(note_id=LOW_ID, observed_at=now, concept_key="electromagnetism")

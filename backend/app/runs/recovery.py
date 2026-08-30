@@ -227,7 +227,7 @@ async def startup_sweep(
                     and block.revision == job.expected_block_revision
                 )
                 if still_pending:
-                    # §4.5: a pending placeholder is re-dispatched idempotently, never left stuck.
+                    # A pending placeholder is re-dispatched idempotently rather than left stuck.
                     job.status = "queued"
                     job.started_at = None
                     promoted_jobs.append(job.id)

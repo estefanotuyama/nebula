@@ -164,7 +164,7 @@ class RunCommands:
         message: str | None,
         source: Source,
     ) -> CreatedStudyWithSource:
-        # §4.7 source-first lifecycle: a first message depending on the upload is queued until 'ready'.
+        # A first message that depends on the upload remains queued until the source is ready.
         content = message.strip() if message is not None else None
         now = datetime.now(UTC)
         run_id: UUID | None = None
@@ -557,9 +557,7 @@ def _interaction_outcome(
         if quiz.correct_answer is None:
             raise RuntimeError("closed quiz is missing a correct answer")
         correct = command.payload.answer.strip().lower() == quiz.correct_answer.strip().lower()
-        # §3's table says a miss is an immediate repair turn. Check already revealed the
-        # answer; composing now appends a chapter with no chrome that the tutor is responding.
-        # The miss stays queued for the next learner-initiated turn.
+        # The check already revealed the answer; the miss stays queued for the next learner turn.
         return {"answer": command.payload.answer, "correct": correct}, "queued"
     if block.type != "predict_reveal":
         raise BadRequestError("predict_reveal_flip requires a predict_reveal block")
