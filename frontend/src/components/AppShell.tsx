@@ -53,7 +53,7 @@ export function AppShell({ route, children }: { route: AppRoute; children: React
       if (event.key !== "Escape") {
         return;
       }
-      // The confirmation sits above the overlay sidebar, so Escape dismisses the topmost thing only.
+      // Escape closes only the topmost overlay.
       if (pendingDelete !== null) {
         setPendingDelete(null);
         return;
@@ -104,8 +104,7 @@ export function AppShell({ route, children }: { route: AppRoute; children: React
     setRemoved(null);
   }, [removed, refreshLibrary]);
 
-  // The toast takes focus (below), so it must not expire under the learner who is standing on it:
-  // that would drop focus on <body> eight seconds after the delete instead of immediately.
+  // Do not remove the focused undo action from the document.
   useEffect(() => {
     if (removed === null || undoHeld) {
       return;
@@ -143,9 +142,6 @@ export function AppShell({ route, children }: { route: AppRoute; children: React
           <Content>{children}</Content>
           {overlayOpen ? (
             <div className="fixed inset-0 z-40">
-              {/* The drawer is bg-bg-elev and so is the chat rail behind it, so without a scrim the
-                  conversation stayed fully bright underneath, sliced mid-word by the drawer's edge.
-                  Same treatment as the delete confirmation. */}
               <div
                 aria-hidden="true"
                 className="absolute inset-0 bg-bg-deep/70"
@@ -177,9 +173,7 @@ export function AppShell({ route, children }: { route: AppRoute; children: React
         </div>
       ) : (
         <div className="flex h-dvh">
-          {/* The only layout that walks the library before the page's own content: one stop per
-              row, growing with every study, which WCAG 2.4.1 asks for a way past. The overlay and
-              collapsed layouts put nothing in front of the content, so neither needs the link. */}
+          {/* The docked library needs a bypass before its repeated navigation. */}
           <SkipToContent />
           {renderSidebar("docked")}
           <Content className="min-w-0 flex-1 overflow-y-auto">{children}</Content>
@@ -202,10 +196,6 @@ export function AppShell({ route, children }: { route: AppRoute; children: React
           onMouseLeave={() => setUndoHeld(false)}
         >
           <span className="line-clamp-2">Deleted {removed.label}</span>
-          {/* The dialog's opener was the row's own trash icon, which left with the row, so the
-              overlay had nothing to hand focus back to. This is where it belongs anyway: delete is
-              the one irreversible thing in the product and this is its only recovery, and it was
-              the last focusable in the document -- 30+ tab stops away, inside eight seconds. */}
           <button
             autoFocus
             className="font-medium text-fg-muted underline-offset-2 hover:text-fg hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
@@ -226,14 +216,10 @@ type DeleteConfirmationProps = {
   onConfirm: () => void;
 };
 
-// Delete is the one irreversible thing in the product: no trash route exists (spec §460 puts one
-// out of MVP scope), /library filters deleted rows out, and GET /studies/{id} 404s afterwards, so
-// once the undo toast lapses there is no path back. A timer is not a recovery mechanism, so the
-// gesture that starts it asks first.
+// Recovery exists only while the undo action is present, so deletion requires confirmation.
 const CONTENT_ID = "page-content";
 
-// Every page renders its own <main> landmark, so this is deliberately a plain div: a second one
-// around them would nest landmarks. All a skip target has to be is focusable, which is the tabIndex.
+// Pages own their main landmark; the shared skip target must not nest another one.
 function Content({ children, className }: { children: ReactNode; className?: string }) {
   return (
     <div className={className} id={CONTENT_ID} tabIndex={-1}>
@@ -256,7 +242,6 @@ function SkipToContent() {
 function DeleteConfirmation({ target, onCancel, onConfirm }: DeleteConfirmationProps) {
   const titleId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
-  // Cancel is the first focusable, so this is also the autofocus UX.md 2.1 asks for.
   useModalFocus(dialogRef, true);
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">

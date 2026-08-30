@@ -6,10 +6,7 @@ const STATE_LABEL: Record<PlanItemState, string> = {
   covered: "Covered",
 };
 
-// §5.4: monochrome plan-item status glyphs, shared by the topic dashboard and the plan flyout.
-// SVG presentation attributes reject CSS var(), so color comes from Tailwind fill-/stroke- token classes.
-// All three are painted from the fg ramp: the glyph is the only thing that reports the item's state,
-// so §1.4's edge ramp cannot carry it (styles/tokens.test.ts).
+// SVG presentation attributes reject CSS variables, so token classes paint the status glyphs.
 export function PlanStatusIcon({ state }: { state: PlanItemState }) {
   return (
     <span aria-label={STATE_LABEL[state]} className="inline-flex shrink-0" role="img">

@@ -27,12 +27,9 @@ const CANVAS_ID = "study-canvas";
 const DEFAULT_RAIL_WIDTH = 35;
 const MIN_RAIL_WIDTH = 25;
 const MAX_RAIL_WIDTH = 50;
-// One percent of the split is a nudge at any window width; Home and End cover the whole range.
 const RAIL_KEY_STEP = 1;
 
-// The frame the loaded study will use, at the rail width it will use, so nothing jumps when the
-// restore lands. Every shape rests at full opacity and the pulse only dims it, so a tab that never
-// runs an animation frame still shows the layout.
+// Resting skeleton shapes remain visible when animation is suspended.
 export function StudyLoadingShell() {
   return (
     <main aria-label="Study" className="flex h-dvh flex-col overflow-hidden bg-bg">
@@ -61,7 +58,6 @@ export function StudyLoadingShell() {
         <div className="relative w-2 shrink-0">
           <span className="absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-edge-faint" />
         </div>
-        {/* The canvas's own two tracks: prose centred at the measure, figures on the full pane. */}
         <div className="min-h-0 min-w-0 flex-1 space-y-6 py-8 pl-10 pr-6 lg:pr-10">
           <div className="mx-auto w-full max-w-2xl space-y-3">
             <div className="h-8 w-3/4 animate-pulse rounded-md bg-surface-2" />
@@ -75,10 +71,6 @@ export function StudyLoadingShell() {
   );
 }
 
-// The route's other non-study state. Loading renders the frame it is about to fill; this one renders
-// the frame it never will, and owes the thing the bare error page had no room for: a way back to the
-// rest of the app, on the one route that never docks the sidebar. Muted rather than amber -- a study
-// the learner deleted is an expected outcome, and UX.md 1.1 keeps amber for "the software broke".
 export function StudyUnavailable() {
   const { openSidebar } = useAppShell();
   return (
@@ -96,10 +88,6 @@ export function StudyUnavailable() {
       <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-4 px-6 text-center">
         <FileQuestion aria-hidden="true" className="text-fg-muted" size={28} />
         <div className="space-y-1">
-          {/* This is the page's title, so it takes the treatment every page title takes: the app's
-              serif voice, optically corrected, at the bottom of UX.md 1.2's 30-36px band. The tier
-              it had was `text-base font-medium` -- the canvas's *sub-part* title, 16px system sans,
-              smaller than the 18px body text on the canvas. */}
           <h1 className="serif text-3xl tracking-tight text-fg">This study could not be opened</h1>
           <p className="text-sm text-fg-muted">It may have been deleted.</p>
         </div>
@@ -136,14 +124,8 @@ export function StudyShell() {
   const layoutRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
   const resizeCleanupRef = useRef<(() => void) | null>(null);
-  // A document opens at its beginning, which is the whole of what the canvas asks the hook for.
-  // Following is the hook's own rule and is the same on both panes: from the bottom edge, where the
-  // learner has no reading position to protect, and never from anywhere else — except an in-view
-  // quiz answer, which is a reading position even there (UX.md §7.4).
   const followHoldToken = useFollowHoldToken(canvasRef, state.interactions);
   const canvasFollow = useFollowLatest(canvasRef, false, followHoldToken);
-  // The composer already took a focus signal, wired to "New study" and to nothing else, so pinning
-  // a block put a chip in the composer and left the caret wherever it was.
   const [pinFocusSignal, setPinFocusSignal] = useState<number | undefined>(undefined);
   const pinBlockAndFocusComposer = useCallback(
     (blockId: string) => {
@@ -193,12 +175,9 @@ export function StudyShell() {
     if (layout === null) {
       return;
     }
-    // The default action of a splitter drag is a text selection that starts on the handle
-    // and runs across the canvas. Cancel it on the pointer that begins the drag, and on
-    // every move, or the highlight is already painted and survives pointerup.
+    // Prevent the splitter drag from selecting lesson text.
     event.preventDefault();
     const bounds = layout.getBoundingClientRect();
-    // The rail lives on the left, so its width is measured from the left edge to the pointer.
     const updateRailWidth = (clientX: number) => {
       setRailWidth(clampRailWidth(((clientX - bounds.left) / bounds.width) * 100));
     };
@@ -220,8 +199,6 @@ export function StudyShell() {
     window.addEventListener("pointerup", onPointerUp);
   };
 
-  // A focusable separator is the ARIA window splitter, which owes arrow-key operation as well as a
-  // value: without it the rail is mouse-only and this is a tab stop that does nothing.
   const nudgeRail = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     const next = keyedRailWidth(event.key, railWidth);
     if (next === null) {
@@ -248,9 +225,6 @@ export function StudyShell() {
         topic={state.topic}
       />
       <div className="flex min-h-0 flex-1" ref={layoutRef}>
-        {/* Below ~340px the composer's attach and send buttons plus a pinned-block chip run out of
-            room, and <main> clips rather than scrolls. The floor is capped at 50% -- clampRailWidth's
-            own ceiling -- so it can never starve the canvas on a window too narrow for both. */}
         <aside
           className="flex min-h-0 min-w-[min(21.25rem,50%)] shrink-0"
           style={{ width: `${railWidth}%` }}
@@ -295,8 +269,7 @@ export function StudyShell() {
           />
         </div>
         <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
-          {/* Overflow is pointer-only unless this region can take focus. Gutter pins leave the
-              sequential walk; Left/Right from this pane reaches them. WCAG 2.1.1. */}
+          {/* The canvas scroll region remains keyboard reachable. */}
           <div
             className="min-h-0 flex-1 overflow-y-auto bg-bg"
             id={CANVAS_ID}
@@ -316,7 +289,6 @@ export function StudyShell() {
               <Canvas
                 blocks={state.blocks}
                 interactions={state.interactions}
-                // After adopt, restore has a Topic and the next step is the rail chip, not Accept (§1.3).
                 onAcceptPlan={state.topic === null ? acceptVisiblePlan : undefined}
                 onPinBlock={pinBlockAndFocusComposer}
                 onSubmitInteraction={submitInteraction}
@@ -446,10 +418,7 @@ type ProvenanceMarkProps = {
   onToggleLens: () => void;
 };
 
-// The canvas-level resting mark, and the only control the lens gets: one focus stop in the chrome
-// rather than one per block, because an annotation is not an action. With nothing grounded the lens
-// would answer identically for every block, which is the same as marking none, so it is not offered.
-// The top bar withholds this entirely when the canvas is empty: there is no lesson to provenance.
+// One canvas-level control exposes provenance without adding a focus stop per block.
 function ProvenanceMark({ groundedSourceCount, lensOn, onToggleLens }: ProvenanceMarkProps) {
   if (groundedSourceCount === 0) {
     return <p className="text-[13px] text-fg-muted">From the tutor’s own knowledge</p>;
@@ -475,19 +444,12 @@ type CanvasEmptyStateProps = {
   parsingSource: SourceStatusView | null;
 };
 
-// No title here. The top bar already names the study and persists through scroll, and before the
-// first composition the title is still the placeholder -- rendering it would make "Untitled study"
-// the largest thing on the canvas for the whole wait. The lesson's own opening heading names the
-// canvas, which is what the heading constraint in the compose brief exists to guarantee.
 function CanvasEmptyState({
   runActive,
   conversationStarted,
   coveredEmpty,
   parsingSource,
 }: CanvasEmptyStateProps) {
-  // The invitation is only an invitation until the learner has taken it: keyed off blocks alone, a
-  // study where they had already spoken told them to do the thing they had just done. Covered empty
-  // is a third case: the plan already calls the lesson done, so "send a message to begin" is a lie.
   const caption = runActive
     ? "Your tutor is preparing the lesson…"
     : coveredEmpty
@@ -515,12 +477,10 @@ function useFollowHoldToken(
   paneRef: RefObject<HTMLElement | null>,
   interactions: readonly { event_id: string; block_id: string }[],
 ): string {
-  // Restore is not a new answer: only interactions that arrive after mount arm a hold.
+  // Restored interactions must not arm a new follow hold.
   const seenIds = useRef(new Set(interactions.map((item) => item.event_id)));
   const tokenRef = useRef("");
-  // During this render, not in a layout effect: the compose Check starts can land in the
-  // same React update as interaction.recorded (FAKE_MODEL is fast enough). A token set
-  // after follow-latest has already run is how the viewport left the grade (UX.md §7.4).
+  // Arm during render so an interaction and its append cannot race the follow decision.
   const pane = paneRef.current;
   for (const interaction of interactions) {
     if (seenIds.current.has(interaction.event_id)) {

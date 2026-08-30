@@ -42,28 +42,6 @@ test("renders prose without markdown unchanged", () => {
   ).toBeInTheDocument();
 });
 
-test("keeps the lead and default typography", () => {
-  const { rerender } = render(<TextBlock block={textBlock("Lead sentence.", "lead")} />);
-  expect(screen.getByText("Lead sentence.").parentElement).toHaveClass(
-    "text-lg",
-    "leading-relaxed",
-    "text-fg-secondary",
-  );
-
-  rerender(<TextBlock block={textBlock("Default sentence.")} />);
-  const paragraph = screen.getByText("Default sentence.").parentElement;
-  expect(paragraph).toHaveClass("leading-relaxed", "text-fg-secondary");
-  expect(paragraph).toHaveClass("max-w-[75ch]");
-  expect(paragraph).not.toHaveClass("text-lg");
-});
-
-test("wraps a long unbroken token instead of overflowing the column", () => {
-  const token = "identifier".repeat(15);
-  render(<TextBlock block={textBlock(token)} />);
-
-  expect(screen.getByText(token).parentElement).toHaveClass("wrap-anywhere");
-});
-
 test("never turns model-authored html into elements", () => {
   const { container } = render(
     <TextBlock

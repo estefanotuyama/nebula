@@ -24,11 +24,8 @@ type ComposerProps = {
   busy?: boolean;
   disabled?: boolean;
   autoFocus?: boolean;
-  // Home enables send with no text once a file is attached.
   canSubmitEmpty?: boolean;
-  // Bumping this value refocuses the textarea (sidebar "New study" while already on Home).
   focusSignal?: number;
-  // Present only while there is a run to stop; absent on Home, which has none.
   onStop?: () => void;
   stopping?: boolean;
 };
@@ -63,8 +60,7 @@ export function Composer({
 
   useLayoutEffect(autosize, [autosize, content]);
 
-  // In dev the stylesheet is injected after mount, so the first measure can read
-  // an unstyled height and stick at the max. Re-measure once after the first paint.
+  // Development styles may arrive after mount, so measure again after the first paint.
   useEffect(() => {
     const frame = requestAnimationFrame(autosize);
     return () => cancelAnimationFrame(frame);
@@ -87,7 +83,7 @@ export function Composer({
       await onSubmit(content.trim());
       setContent("");
     } catch {
-      // Keep the text so the learner can retry; the parent renders the error line.
+      // Preserve the draft so a failed submission can be retried.
     }
   };
 
@@ -107,8 +103,6 @@ export function Composer({
     }
   };
 
-  // The textarea keeps outline-none, so the surface carries a crisp focus boundary instead. It is
-  // flush with the component border; no outer halo competes with the composer itself.
   return (
     <form
       aria-busy={busy || disabled}

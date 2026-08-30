@@ -38,7 +38,6 @@ type ChatPanelProps = {
   onClearPinnedBlock: () => void;
   onSendMessage: (command: SendMessageCommand) => Promise<void>;
   onActionChip: (chip: ActionChipView) => Promise<void>;
-  // Undefined until the learner pins a block, so opening a study never steals the caret.
   composerFocusSignal?: number;
 };
 
@@ -58,8 +57,6 @@ export function ChatPanel({
   const runClock = useRunClocks();
   const activeRunId = state.active_run?.id ?? null;
   const transcriptRef = useRef<HTMLDivElement>(null);
-  // The rail is a transcript, so it opens on its latest turn. Following from the bottom edge is the
-  // hook's own rule and is shared with the canvas.
   const follow = useFollowLatest(transcriptRef, true);
 
   const attach = async (file: File) => {
@@ -84,8 +81,6 @@ export function ChatPanel({
         client_message_id: crypto.randomUUID(),
       });
     } catch (error) {
-      // A server that refused this message refuses it identically the next time, so "Try again" is
-      // an instruction that cannot work. isRetriableFailure is the line the app already draws.
       setSendError(
         isRetriableFailure(error)
           ? "Your message could not be sent. Try again."
@@ -97,8 +92,7 @@ export function ChatPanel({
     }
   };
 
-  // Cancellation is cooperative: the run only observes the flag between steps, so the control has
-  // to say the request landed rather than sit live while nothing visibly changes.
+  // Cancellation is cooperative, so acknowledge the request before the run settles.
   const stop = async () => {
     if (activeRunId === null) {
       return;
@@ -140,7 +134,6 @@ export function ChatPanel({
   const showActiveTurn =
     activeRunId !== null &&
     !state.messages.some((message) => message.role === "assistant" && message.run_id === activeRunId);
-  // Two empty rails. Covered-empty is the third canvas case, not a third rail: taught line, no autofocus. §7.3.
   const lessonOnCanvas = state.blocks.length > 0 || state.topic?.current_item_covered === true;
   const railEmpty =
     state.messages.length === 0 &&
@@ -148,15 +141,11 @@ export function ChatPanel({
     state.run_error === null &&
     state.action_chips.length === 0;
 
-  // min-w-0 on the section is load-bearing: as a flex item it defaults to min-width:auto and so
-  // refuses to shrink below its content's min-content width. A code block or table then blows it
-  // wider than the rail (measured 665px inside a 504px rail), every message's max-w-% resolves
-  // against that wrong width, and <main>'s overflow-hidden clips the result instead of scrolling.
+  // Flex min-content sizing must not let wide messages expand the rail.
   return (
     <section aria-label="Tutor conversation" className="flex min-h-0 min-w-0 flex-1 flex-col bg-bg-elev">
       <div className="relative flex min-h-0 flex-1 flex-col">
-        {/* Overflow is pointer-only unless this region can take focus. Common-case turns have no
-            focusable descendants (RunTrace is a button only when multi-step). WCAG 2.1.1. */}
+        {/* The transcript scroll region must remain keyboard reachable. */}
         <div
           className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-6"
           onScroll={follow.onScroll}
@@ -172,8 +161,6 @@ export function ChatPanel({
           )}
           {state.messages.map((message) =>
             message.role === "user" ? (
-              // w-fit, because max-width caps a bubble but cannot shrink one: a block-level article
-              // drew a 394px slab around the 35px of ink in "hello".
               <article
                 className="ml-auto w-fit max-w-[85%] rounded-xl bg-surface-2 px-4 py-2.5 text-fg"
                 key={message.id}
@@ -228,7 +215,6 @@ export function ChatPanel({
         <JumpToLatest onClick={follow.jumpToLatest} show={follow.hasNewBelow} />
       </div>
       <div className="p-3">
-        {/* A taught canvas is already a lesson; autofocus is the unstarted orientation. §7.3. */}
         <Composer
           autoFocus={!lessonOnCanvas && state.messages.length === 0}
           busy={isSending}
@@ -276,10 +262,7 @@ function TutorTurn({
 
 type RunClock = { started: number; ended: number | null };
 
-// The backend's run.started payload carries no timestamp, so the elapsed clock is a client
-// measurement of the wait the learner actually sat through. It lives above the trace because the
-// live header and the settled header of one run are different component instances: the active turn
-// unmounts the moment that run's chat.message lands.
+// The client clock measures only runs observed by this browser.
 function useRunClocks() {
   const clocks = useRef(new Map<string, RunClock>()).current;
   return {

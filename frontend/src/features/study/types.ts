@@ -77,8 +77,6 @@ export type RunView = {
   started_at: string | null;
 };
 
-// The run statuses the cancel endpoint can report back, which is wider than a live run's: the run
-// may already have finished by the time the learner reaches the control.
 export type CancelRunReceipt = {
   run_id: string;
   status: RunView["status"] | "completed" | "failed" | "cancelled";

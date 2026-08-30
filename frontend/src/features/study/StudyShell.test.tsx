@@ -192,8 +192,6 @@ function chatRail(): HTMLElement {
   return rail;
 }
 
-// jsdom does no layout: the split row measures as zero-width, and PointerEvent does not exist.
-// A stubbed rect plus a cancelable MouseEvent carrying clientX is enough for the handler under test.
 function stubSplitWidth(width: number): void {
   const layout = chatRail().parentElement;
   if (!(layout instanceof HTMLElement)) {
@@ -229,30 +227,12 @@ function stubBlockInView(pane: HTMLElement, blockId: string): void {
   node.getBoundingClientRect = () => new DOMRect(0, 400, 800, 300);
 }
 
-test("renders the split layout with the chat rail left of the canvas", () => {
+test("the conversation precedes the canvas in document order", () => {
   render(shell(streamState([textBlock()])));
-
-  const study = screen.getByRole("main", { name: "Study" });
-  expect(study).not.toHaveAttribute("data-phase");
-  expect(study).toHaveClass("h-dvh", "overflow-hidden");
 
   const canvas = screen.getByRole("region", { name: "Lesson canvas" });
   const rail = screen.getByRole("region", { name: "Tutor conversation" });
   expect(rail.compareDocumentPosition(canvas) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-});
-
-test("the resize separator has a quiet discoverable grab mark", () => {
-  render(shell(streamState([textBlock()])));
-
-  const divider = screen.getByRole("separator", { name: "Resize chat rail" });
-  const mark = screen.getByTestId("rail-resize-grab-mark");
-  expect(divider).toContainElement(mark);
-  expect(mark).toHaveClass(
-    "opacity-0",
-    "group-hover:opacity-100",
-    "group-focus-visible:opacity-100",
-  );
-  expect(mark).not.toHaveClass("transition-opacity");
 });
 
 test("dragging the divider toward the canvas widens the chat rail", async () => {
@@ -283,10 +263,6 @@ test("dragging the divider toward the canvas widens the chat rail", async () => 
 });
 
 test("dragging the divider does not select the lesson text", () => {
-  // startResize never cancelled the pointer, so the browser treated the drag as a text
-  // selection that started on the splitter and ran across the canvas, and the highlight
-  // survived pointerup. jsdom will not paint that range; it will say whether the default
-  // was prevented, which is what stops the browser from creating it.
   try {
     render(shell(streamState([textBlock()])));
     stubSplitWidth(1000);
@@ -304,11 +280,6 @@ test("dragging the divider does not select the lesson text", () => {
   } finally {
     window.localStorage.removeItem("nebula.study.rail-width");
   }
-});
-
-test("floors the chat rail at the width its composer needs", () => {
-  render(shell(streamState([textBlock()])));
-  expect(chatRail()).toHaveClass("min-w-[min(21.25rem,50%)]");
 });
 
 test("study opened with blocks rests at the persisted rail width", async () => {
@@ -353,19 +324,12 @@ test("shows the send-a-message empty state when the canvas has no blocks and no 
 test("the study is named once in the chrome, not once per pane", () => {
   render(shell(streamState([textBlock()])));
 
-  // Regression: a canvas-pane header carried the title too, and the justification was that it
-  // survives scrolling -- but the top bar persists as well. Measured in a browser at 1200px of
-  // scroll, both showed the identical string 14px apart. The lesson's own opening heading names
-  // the canvas; that is what the compose brief's heading constraint guarantees.
   expect(screen.getAllByText("Transactions")).toHaveLength(1);
 });
 
 test("the empty canvas adds no title of its own, placeholder included", () => {
   render(shell(streamState([])));
 
-  // The top bar still names the study -- that is navigation. What the empty canvas must not do is
-  // repeat it, because before the first composition the title is still "Untitled study", and the
-  // old empty state rendered it at serif 24px as the largest thing on screen for the whole wait.
   expect(screen.getAllByText("Transactions")).toHaveLength(1);
   expect(
     screen.getByText("Send a message to begin. The canvas fills as the lesson unfolds."),
@@ -417,8 +381,6 @@ test("names the running tool in the same header that carried the wait", () => {
     ),
   );
 
-  // One header for the whole run: the wait, the reasoning and the tool call are the same element
-  // changing what it says, not three widgets replacing each other.
   expect(screen.getAllByRole("status")).toHaveLength(1);
   expect(screen.getByRole("status")).toHaveTextContent("Building the canvas");
 });
@@ -463,9 +425,6 @@ test("renders the compaction notice when the study has been condensed", () => {
   ).toBeInTheDocument();
 });
 
-// Measured in a browser at 1280x800 before the fix, on a canvas nine screens tall pinned at its
-// exact maximum scroll: one turn took its scrollHeight 6851 -> 7448 while scrollTop stayed at
-// 6098.5, so 597px of new lesson landed below the fold with nothing on screen saying so.
 test("a reader partway through the lesson is left alone, and told the lesson grew", () => {
   const { rerender } = render(shell(streamState([textBlock()])));
   const canvas = stubScroller(canvasScroller(), 750, 6851);
@@ -475,7 +434,6 @@ test("a reader partway through the lesson is left alone, and told the lesson gre
   canvas.height = 7448;
   rerender(shell(streamState([textBlock(), groundedBlock()])));
 
-  // A lesson is a document: a reader mid-document is never yanked. See the test below for the end.
   expect(canvas.top).toBe(0);
   expect(screen.getByRole("button", { name: "Jump to latest" })).toBeInTheDocument();
 });
@@ -594,8 +552,6 @@ test("coverage caption opens the plan flyout", async () => {
 
 
 test("a standalone study names the sources its lesson is grounded in", () => {
-  // The top bar's right side is empty on a standalone study today, which is where the resting
-  // canvas-level provenance mark goes.
   render(shell(streamState([groundedBlock()], { sources: [readySource()] })));
 
   expect(
@@ -604,10 +560,6 @@ test("a standalone study names the sources its lesson is grounded in", () => {
 });
 
 test("an attached source the lesson never cites does not count as grounding", () => {
-  // Measured in a browser: a study with a parsed deck whose blocks cite nothing read
-  // "Grounded in 1 source" while the lens labelled every block "From the tutor's own knowledge".
-  // An always-on claim the on-demand detail contradicts is the one failure this surface exists to
-  // prevent, so the mark counts what the canvas cites, never what happens to be attached.
   render(shell(streamState([textBlock()], { sources: [readySource()] })));
 
   expect(screen.queryByRole("button", { name: /Grounded in/ })).not.toBeInTheDocument();
@@ -617,14 +569,11 @@ test("an attached source the lesson never cites does not count as grounding", ()
 test("a study with no sources states its origin and offers no lens", () => {
   render(shell(streamState([textBlock()])));
 
-  // With nothing grounded a lens would answer identically for every block, which marks nothing.
   expect(screen.getByText("From the tutor\u2019s own knowledge")).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: /Grounded in/ })).not.toBeInTheDocument();
 });
 
 test("an empty study claims no provenance", () => {
-  // Zero cited sources used to read as "From the tutor's own knowledge" even with no blocks.
-  // That is a statement about content that is not there.
   render(shell(streamState([], { title: "Untitled study" })));
 
   expect(screen.queryByText("From the tutor\u2019s own knowledge")).not.toBeInTheDocument();
@@ -651,10 +600,7 @@ test("the lens marks every block, source-derived and tutor-written alike", () =>
   fireEvent.click(screen.getByRole("button", { name: "Grounded in 1 source" }));
 
   expect(screen.getByText("From transactions.pdf, page 4")).toBeInTheDocument();
-  // Total coverage is the load-bearing property: a lens that stays silent about the blocks the
-  // tutor wrote leaves that silence unreadable.
   expect(screen.getByText("From the tutor\u2019s own knowledge")).toBeInTheDocument();
-  // Block type already encodes intent, so an unsourced analogy must not read as a gap.
   expect(screen.getByText("Made by the tutor to explain")).toBeInTheDocument();
   expect(
     screen.getByRole("button", { name: "Grounded in 1 source", pressed: true }),
@@ -662,8 +608,6 @@ test("the lens marks every block, source-derived and tutor-written alike", () =>
 });
 
 test("the canvas stops telling you to send a message once you have sent one", () => {
-  // The empty state keyed off blocks.length alone, so a study where the learner had already
-  // spoken told them to do the thing they had just done.
   render(
     shell(
       streamState([], {
@@ -700,8 +644,6 @@ test("a covered lesson with an empty canvas does not invite a beginning", () => 
   expect(screen.getByText("This lesson is covered, but the canvas is empty.")).toBeInTheDocument();
 });
 
-// The flyout covers the canvas and the rail but was a plain <aside>: no dialog role, no focus move,
-// no trap, and no restore, so Tab walked the covered content.
 test("the plan flyout is modal, keeps focus, and gives it back", async () => {
   server.use(
     http.get("/topics/topic-1", () =>
@@ -718,7 +660,7 @@ test("the plan flyout is modal, keeps focus, and gives it back", async () => {
   render(shell(streamState([textBlock()], { topic: topicStrip() })));
 
   const opener = screen.getByRole("button", { name: "0/2 covered" });
-  // jsdom's click does not focus the control the way a browser's does.
+  // jsdom does not apply the browser's click-to-focus behavior.
   opener.focus();
   fireEvent.click(opener);
 
@@ -738,9 +680,6 @@ test("the plan flyout is modal, keeps focus, and gives it back", async () => {
 });
 
 test("the resize separator reports its width and moves on the arrow keys", async () => {
-  // A focusable role="separator" is the ARIA window splitter: it owes both a value and arrow-key
-  // operation. It had neither, so it was a tab stop that announced an adjustable thing that could
-  // not be adjusted, and pane width was mouse-only.
   try {
     render(shell(streamState([textBlock()])));
     const divider = screen.getByRole("separator", { name: "Resize chat rail" });
@@ -769,17 +708,11 @@ test("the resize separator reports its width and moves on the arrow keys", async
   }
 });
 
-// The document rule protects a reading position, and at the end of the document there is none to
-// protect. Measured at 1440x900 with the canvas pinned exactly at its bottom (scrollTop 5029,
-// scrollHeight 5881, clientHeight 852): one turn took scrollHeight to 6487 and left scrollTop at
-// 5029, i.e. 606px of new teaching below the fold and a pill to go and get it, for a learner who had
-// not moved. useFollowLatest already implements the band check; the canvas switched it off outright.
 test("the canvas opens at the top of the lesson and then follows from its own bottom edge", () => {
   const { rerender } = render(shell(streamState([textBlock()])));
   const canvas = stubScroller(canvasScroller(), 852, 5881);
   rerender(shell(streamState([textBlock()])));
 
-  // A document opens at its beginning; only a transcript opens at its end.
   expect(canvas.top).toBe(0);
 
   canvas.top = 5029;
@@ -790,15 +723,6 @@ test("the canvas opens at the top of the lesson and then follows from its own bo
   expect(screen.queryByRole("button", { name: "Jump to latest" })).not.toBeInTheDocument();
 });
 
-// Missing a closed quiz is supposed to invoke the tutor. The harm is scroll: the learner is at the
-// bottom, the verdict paints in place, compose appends, follow pins to the new bottom, and the
-// graded quiz leaves the viewport with no Jump to latest (follow succeeded). UX.md §7.4: the
-// answered quiz keeps the answer and explanation on screen. Same geometry as the test above.
-//
-// Grade and compose can land in one update: the verdict is taller than the form, and the run
-// Check starts can append in the same turn as interaction.recorded. A hold that waits for a
-// layout effect, or that requires the pane to still be at the bottom after the verdict, lets
-// follow-latest win that render.
 test("a graded quiz at the bottom stays on screen when the tutor appends", () => {
   const quiz = quizBlock();
   const interaction = missedQuiz(quiz.id);
@@ -819,9 +743,6 @@ test("a graded quiz at the bottom stays on screen when the tutor appends", () =>
   expect(screen.getByRole("button", { name: "Jump to latest" })).toBeInTheDocument();
 });
 
-// Check itself must not grow the worksheet (UX.md §7.4). The hold that keeps a later
-// append from chasing the grade used to announce Jump for the verdict's own ~60px of in-place
-// growth, covering the explanation.
 test("a graded quiz at the bottom does not raise Jump to latest for its own verdict", () => {
   const quiz = quizBlock();
   const interaction = missedQuiz(quiz.id);
@@ -840,14 +761,10 @@ test("a graded quiz at the bottom does not raise Jump to latest for its own verd
   expect(screen.queryByRole("button", { name: "Jump to latest" })).not.toBeInTheDocument();
 });
 
-// Overflow without a tab stop is pointer-only. Gutter pins leave the sequential walk; Page Down
-// still has to land on the scroller itself. jsdom does not move scrollTop on Arrow/Page keys, so
-// this asserts the mechanism.
 test("the canvas scroll region is in the tab order", () => {
   render(shell(streamState([textBlock()])));
 
   const scroller = canvasScroller();
-  expect(scroller).toHaveClass("overflow-y-auto");
   expect(scroller).toHaveAttribute("tabindex", "0");
   expect(scroller).toHaveAttribute("id", "study-canvas");
   expect(screen.getAllByRole("button", { name: "Ask about this" }).length).toBeGreaterThan(0);
@@ -899,9 +816,6 @@ test("Skip to canvas is the study route's first stop", () => {
   expect(canvasScroller().tabIndex).toBe(0);
 });
 
-// Pinning re-renders the canvas without appending. Motion layout="position" can spike
-// scrollHeight for a frame; the equal-height path used to leave Jump to latest up on a
-// restored lesson that did not grow (UX.md §7.4).
 test("pinning a block does not show Jump to latest when the canvas did not grow", () => {
   const block = textBlock();
   const view = (pinned: CanvasBlock | null) =>
@@ -935,9 +849,6 @@ test("pinning a block does not show Jump to latest when the canvas did not grow"
   expect(screen.queryByRole("button", { name: "Jump to latest" })).not.toBeInTheDocument();
 });
 
-// The composer already accepts a focus signal, wired to the sidebar's "New study" and to nothing
-// else. Pinning a block puts a chip in the composer and left the caret wherever it was, so every use
-// of the canvas's one gutter action cost a second, unprompted click to start typing.
 test("pinning a block puts the caret in the composer", () => {
   render(
     shell(

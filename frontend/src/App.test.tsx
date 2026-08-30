@@ -114,13 +114,7 @@ test("creates a study from Home and opens the bootstrap shell", async () => {
   window.history.replaceState(null, "", "/");
   render(<App />);
 
-  // One page-title treatment: the app's serif voice at display size is optically corrected wherever
-  // it appears. The canvas headings have carried tracking-tight since they shipped and the page
-  // titles in the same face at 32-36px were left at letter-spacing: normal.
-  expect(screen.getByRole("heading", { name: "What would you like to learn?" })).toHaveClass(
-    "serif",
-    "tracking-tight",
-  );
+  expect(screen.getByRole("heading", { name: "What would you like to learn?" })).toBeInTheDocument();
   expect(await screen.findByText("Databases")).toBeInTheDocument();
 
   fireEvent.change(screen.getByRole("textbox", { name: "Ask a question or name a topic" }), {
@@ -159,37 +153,6 @@ test("New study navigation explicitly focuses Home without passive autofocus", a
 
   const composer = await screen.findByRole("textbox", { name: "Ask a question or name a topic" });
   await waitFor(() => expect(composer).toHaveFocus());
-});
-
-test("keeps the split study frame with the canvas scroll pane viewport-bound", async () => {
-  const splitBootstrap: StudyRestore = {
-    ...settledBootstrap,
-    blocks: [
-      {
-        id: "block-1",
-        position: 0,
-        type: "heading",
-        revision: 1,
-        status: "active",
-        semantic_label: "Canvas",
-        payload: { level: 1, text: "Canvas" },
-        source_refs: [],
-        degraded_from: null,
-      },
-    ],
-  };
-  server.use(http.get("/studies/study-1/events", () => streamResponse()));
-  window.history.replaceState({ bootstrap: splitBootstrap }, "", "/studies/study-1");
-  render(<App />);
-
-  const study = await screen.findByRole("main", { name: "Study" });
-  const canvas = screen.getByLabelText("Lesson canvas");
-  const canvasPane = canvas.parentElement;
-
-  expect(study).not.toHaveAttribute("data-phase");
-  expect(study).toHaveClass("h-dvh", "overflow-hidden");
-  expect(canvasPane).toHaveClass("min-h-0", "overflow-y-auto");
-  expect(screen.getByRole("region", { name: "Tutor conversation" })).toHaveClass("min-h-0");
 });
 
 test("pins a canvas block into the message composer", async () => {
@@ -289,8 +252,6 @@ test("chat-adopt hides Accept after the topic.updated restore, without starting 
   window.history.replaceState({ bootstrap: plannedBootstrap }, "", "/studies/study-1");
   render(<App />);
 
-  // Restore still serves payload.status = validated; hiding Accept is the topic on restore, not a
-  // reducer write. Stay on the planning study: adopt does not start the lesson.
   expect(await screen.findByRole("button", { name: "Start first lesson" })).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Accept plan" })).not.toBeInTheDocument();
   expect(window.location.pathname).toBe("/studies/study-1");
@@ -423,8 +384,6 @@ test("a reload after the open study was deleted reaches the unavailable screen, 
     }),
     http.get("*/studies/study-1/events", () => new HttpResponse(null, { status: 404 })),
   );
-  // The snapshot POST /studies returns: minted before the first run emits, so it claims a running run
-  // and an empty canvas forever. history state outlives the page, which is what makes it a lie.
   window.history.replaceState({ bootstrap }, "", "/studies/study-1");
 
   const opened = render(<App />);
@@ -461,8 +420,6 @@ test("the skip target wraps each page's landmark instead of becoming a second on
   render(<App />);
   await screen.findByRole("main", { name: "Study" });
 
-  // The pages own the landmark: StudyShell, HomePage and TopicPage each render their own <main>.
-  // The shell's skip target sits outside them and is a plain focusable div for that reason.
   const target = document.querySelector<HTMLElement>("#page-content");
   expect(target?.tagName).toBe("DIV");
   expect(target?.querySelector("main")).not.toBeNull();

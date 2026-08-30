@@ -14,7 +14,6 @@ const buttonVariants = cva(
         default: "h-8 px-3",
         icon: "size-7",
       },
-      // UX.md 1.3: chrome disabled swaps the fill; canvas disabled keeps it at opacity-60.
       surface: {
         chrome: "disabled:bg-surface-3 disabled:text-fg-faint disabled:hover:bg-surface-3",
         canvas: "disabled:opacity-60 disabled:hover:bg-fg",

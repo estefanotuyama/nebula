@@ -49,16 +49,13 @@ const SERIES_SWATCH_CLASSES = ["bg-brand", "bg-info", "bg-correct", "bg-warning"
 const AXIS_COLOR = "var(--fg-muted)";
 const GRID_COLOR = "var(--edge-faint)";
 const MAX_X_AXIS_TICKS = 8;
-// Recharts DefaultTooltipContent uses entry.color (Line stroke defaults to #3182bd) and
-// falls back to #000. itemStyle wins, so chrome has to be stated here -- CSS on the mark
-// never reaches the tooltip item.
+// Recharts tooltip items do not inherit series mark styles.
 const TOOLTIP_CONTENT_STYLE = {
   background: "var(--surface-2)",
   border: "1px solid var(--edge)",
   color: "var(--fg)",
 };
 const TOOLTIP_ITEM_STYLE = { color: "var(--fg)" };
-// Recharts draws an axis title inside the axis band, so a labelled axis needs a band to hold it.
 const LABELLED_X_AXIS_HEIGHT = 46;
 const LABELLED_Y_AXIS_WIDTH = 76;
 
@@ -92,8 +89,7 @@ export function ChartBlock({ block }: ChartBlockProps) {
   );
 }
 
-// Which line is which was answerable only by hovering it, so a two-line teaching chart could not be
-// read at all. One series needs no key: the title and the axes already name what is plotted.
+// Multi-series charts need a non-hover legend.
 function ChartLegend({ series }: { series: Series[] }) {
   return (
     <ul
@@ -110,9 +106,7 @@ function ChartLegend({ series }: { series: Series[] }) {
   );
 }
 
-// The payload carries every plotted point, so the chart has a reading that does not depend on
-// seeing it: role="img" gave a screen reader the title and nothing else. It stays out of the layout
-// and out of the tab order -- the numbers are already on screen for anyone who can see the plot.
+// Expose plotted data as a screen-reader-only table.
 function ChartDataTable({
   series,
   title,
@@ -231,8 +225,7 @@ function CartesianSeries({
         />
         <Tooltip contentStyle={TOOLTIP_CONTENT_STYLE} itemStyle={TOOLTIP_ITEM_STYLE} />
         {series.map((entry, index) => (
-          // Recharts Line.defaultProps: activeDot true and stroke #3182bd. Resting dots
-          // already take the series token; hover must too, or library-default blue leaks.
+          // Recharts active dots otherwise fall back to its default blue.
           <Line
             activeDot={{ className: seriesMarkerClass(index) }}
             className={lineSeriesClass(index)}
@@ -302,8 +295,6 @@ function ScatterSeries({
   );
 }
 
-// Without a position the x title lands in the tick row and reads as one more tick; the y title is
-// rotated, so it needs a middle anchor or it runs out of the axis band it is drawn in.
 function xAxisLabel(label: string | undefined) {
   return label === undefined
     ? undefined

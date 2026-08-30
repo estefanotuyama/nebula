@@ -137,10 +137,7 @@ export const BlockRenderer = memo(
     previous.onAcceptPlan === next.onAcceptPlan,
 );
 
-// A block that could not be produced and a misconception the lesson raises on purpose used to be the
-// same amber card. This one is chrome: it says the software broke, so it sits on the surface ramp
-// with warning left on the mark alone, and the mark is an icon as well as a hue so the difference
-// survives colour vision deficiency.
+// System failures use an icon as well as color to remain distinguishable from lesson content.
 function SystemFailure({ children }: { children: ReactNode }) {
   return (
     <div
@@ -153,9 +150,6 @@ function SystemFailure({ children }: { children: ReactNode }) {
   );
 }
 
-// A control set rather than a single button: `revise_canvas` ships unconnected today, and a second
-// gutter action has to drop in here without re-laying out the block. The gutter is the canvas's left
-// padding (Canvas.tsx keeps it at least this wide), so nothing here may exceed 36px of width.
 function BlockActions({
   blockId,
   onPinBlock,
@@ -169,8 +163,7 @@ function BlockActions({
         aria-label="Ask about this"
         className="contextual-block-action flex size-7 items-center justify-center rounded-md text-fg-muted hover:bg-surface-2 hover:text-fg"
         onClick={() => onPinBlock(blockId)}
-        // It stays out of the sequential highway: a taught canvas can put a dozen of these ahead
-        // of Check. Left/Right from the canvas pane reaches and reveals it.
+        // Canvas arrow navigation reaches this action outside sequential tab order.
         tabIndex={-1}
         title="Ask about this"
         type="button"

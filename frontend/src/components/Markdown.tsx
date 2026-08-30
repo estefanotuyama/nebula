@@ -3,26 +3,15 @@ import remarkGfm from "remark-gfm";
 
 import { cn } from "@/lib/utils";
 
-// Canvas text is inline-only: the block catalog already owns every block-level construct
-// (## → heading, - → key_points, ``` → code, | → table, > → callout), so rendering one inside
-// a text block would give that block type a competitor. unwrapDisallowed keeps the words.
+// Canvas blocks own block-level structure, so inline markdown preserves only phrasing content.
 const INLINE_ELEMENTS = ["p", "strong", "em", "del", "code", "a", "br"];
-// The same vocabulary without the paragraph, so the output is phrasing content only and drops in
-// wherever a renderer used to print a raw string -- a heading, a table cell, a list item, a labelled
-// run inside an existing <p> -- without disturbing that element's layout. The compose brief tells
-// the Composer inline emphasis is fine in every block's text, so every prose field needs one of
-// these two surfaces or the learner reads the asterisks.
 const PHRASE_ELEMENTS = INLINE_ELEMENTS.filter((element) => element !== "p");
 const REMARK_PLUGINS = [remarkGfm];
-// img is the only markdown element that fetches a remote resource, and chat text is model-authored
-// over user-uploaded sources -- the same injection channel the SVG sanitizer rejects href/xlink:href
-// for. ImageBlock owns real imagery; there is no CSP behind this to catch a beacon URL.
+// Model-authored markdown must not initiate remote image requests.
 const REMOTE_ELEMENTS = ["img"];
 const CELL = "border border-edge-faint px-2 py-1 align-top";
 const HEADING = "font-medium text-fg";
 
-// Components take only the props they forward: markdown here is model-authored, so nothing
-// else reaches the DOM.
 const INLINE_COMPONENTS: Components = {
   a: ({ children, href }) => (
     <a
@@ -61,8 +50,6 @@ const CHAT_COMPONENTS: Components = {
       {children}
     </pre>
   ),
-  // The chat rail is a percentage-width flex child under an overflow-hidden parent: content wider
-  // than the rail is clipped, never scrolled, unless it carries its own scroll box.
   table: ({ children }) => (
     <div className="overflow-x-auto">
       <table className="w-full border-collapse text-sm">{children}</table>

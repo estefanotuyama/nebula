@@ -12,29 +12,17 @@ import type {
   SubmitInteractionCommand,
 } from "../types";
 
-// 42rem reaches roughly half the app viewport at normal desktop geometry while leaving the 35%
-// chat rail intact. The pane padding and max width keep the same spine usable at tablet widths.
 const DOCUMENT_SPINE = "mx-auto w-full max-w-2xl";
 
-// The measure above is a rule about the horizontal axis; this is the vertical one, and until now
-// there was none. A flat 24px ran between every pair of blocks, so one value was the paragraph gap,
-// the section gap and the heading gap at once — while a paragraph's own leading is 29.25px, which
-// left the largest type in the product separated from the section it opens by *less* air than sits
-// between two lines of prose. Canvas markdown is inline-only, so every text block is exactly one
-// paragraph and there is nowhere else for the distinction to live.
-//
-// Three values on a 1:2:4 ratio, and one rule picks between them: the space above a block says what
-// that block belongs to.
-const SIBLING_GAP = "mt-6"; // 24px — two blocks in the same passage; the gap that already read right
-const SECTION_GAP = "mt-12"; // 48px — a heading opens a section: twice the sibling gap, clear of the leading
-const HEADING_GAP = "mt-3"; // 12px — the block a heading names, bound as tightly as a card's own parts
+const SIBLING_GAP = "mt-6";
+const SECTION_GAP = "mt-12";
+const HEADING_GAP = "mt-3";
 
 function gapAbove(block: CanvasBlock, previous: CanvasBlock | undefined): string | undefined {
   if (previous === undefined) {
     return undefined;
   }
-  // A heading binds down to whatever follows it, another heading included: an h2 under an h1 is that
-  // section's first part, not a second section opening 12px after the first.
+  // A heading binds to the block that follows it, including a nested heading.
   if (previous.type === "heading") {
     return HEADING_GAP;
   }
@@ -67,13 +55,6 @@ export function Canvas({
   );
 
   return (
-    // wrap-anywhere is inherited by every block below. A long unbroken token from a real model
-    // response overflows its box otherwise, and the fields that carry no markdown at all (a code
-    // payload, a filename, a symbol) are exactly the ones that produce those tokens. Setting it once
-    // here covers the whole catalog, including block types added later.
-    //
-    // The left padding is the block gutter: BlockRenderer hangs each block's actions 36px into it,
-    // and the canvas pane clips horizontal overflow, so it never drops below that.
     <section aria-label="Lesson canvas" className="lesson-canvas py-8 pl-10 pr-6 wrap-anywhere lg:pr-10">
       {blocks.map((block, index) => {
         const revisionKey = `${block.id}-${block.revision}`;
@@ -111,9 +92,7 @@ export function Canvas({
   );
 }
 
-// The entrance is CSS-driven, never a Motion tween: the resting opacity/transform is the default
-// inline style, so a block stays visible even when no animation frame ever runs (hidden tab, where
-// rAF is suspended). A timer — not requestAnimationFrame — clears the one-off entrance offset.
+// Resting styles keep blocks visible when animation frames are suspended.
 function BlockEntrance({ animateIn, children }: { animateIn: boolean; children: ReactNode }) {
   const [entering, setEntering] = useState(animateIn);
 

@@ -9,12 +9,7 @@ type CalloutBlockProps = {
   block: CanvasBlock;
 };
 
-// The schema has declared four variants since the block shipped and the renderer styled none of
-// them, so a callout the tutor marked `warning` came out pixel-identical to one it marked `example`.
-// The variant reads as a word first and a hue second -- the same eyebrow every other tinted block on
-// the canvas uses (UX.md 7.4), which is what keeps the distinction in greyscale and in a screen
-// reader. `warning` takes the rose content ramp rather than amber: a trap in the material is the
-// lesson teaching, and amber means the software broke (1.1, and the misconception block's ruling).
+// Variant labels preserve the distinction without relying on color alone.
 const VARIANTS: Record<string, { label: string; tone: string }> = {
   definition: { label: "Definition", tone: "text-info" },
   warning: { label: "Watch out", tone: "text-study-rose" },
