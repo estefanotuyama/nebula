@@ -3,8 +3,31 @@ from fastapi import FastAPI
 from sqlalchemy.ext.asyncio import AsyncEngine
 from starlette.requests import Request
 from starlette.websockets import WebSocket
+from typing_extensions import TypedDict
 
 from app.core.config import Settings
+
+_ERROR_FRAME_LIMIT = 8
+
+
+class SafeExceptionAttributes(TypedDict):
+    error_type: str
+    error_frames: tuple[str, ...]
+
+
+def safe_exception_attributes(exc: BaseException) -> SafeExceptionAttributes:
+    frames: list[str] = []
+    traceback = exc.__traceback__
+    while traceback is not None:
+        module = traceback.tb_frame.f_globals.get("__name__", "<unknown>")
+        function = traceback.tb_frame.f_code.co_name
+        frames.append(f"{module}:{function}:{traceback.tb_lineno}")
+        traceback = traceback.tb_next
+
+    return {
+        "error_type": type(exc).__name__,
+        "error_frames": tuple(frames[-_ERROR_FRAME_LIMIT:]),
+    }
 
 
 def drop_fastapi_request_attributes(

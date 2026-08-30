@@ -18,6 +18,7 @@ from app.canvas.service import (
     queue_illustration,
 )
 from app.core.exceptions import CancellationRequestedError, ConflictError
+from app.core.logfire import safe_exception_attributes
 from app.core.wake_channel import StudyWakeChannel
 from app.memory.schemas import MemoryUndoReceipt
 from app.memory.service import MemoryService
@@ -333,12 +334,12 @@ class RunLifecycle:
                 span.set_attribute("error_type", exc.code)
                 return RunFollowups(run_ids=_started_runs(promoted))
             except Exception as exc:
-                error_type = type(exc).__name__
+                error_attributes = safe_exception_attributes(exc)
                 logfire.error(
                     "Run execution failed",
                     run_id=str(run_id),
                     study_id=str(context.study_id),
-                    error_type=error_type,
+                    **error_attributes,
                 )
                 promoted = await self._finish_run(
                     run_id,
@@ -347,7 +348,7 @@ class RunLifecycle:
                     error_detail="The run could not be completed.",
                 )
                 span.set_attribute("outcome", "failed")
-                span.set_attribute("error_type", error_type)
+                span.set_attributes(dict(error_attributes))
                 return RunFollowups(run_ids=_started_runs(promoted))
             finally:
                 await self._live_chat.finish(run_id)

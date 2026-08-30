@@ -4,6 +4,7 @@ import logfire
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.config import Settings
+from app.core.logfire import safe_exception_attributes
 from app.core.wake_channel import InMemoryStudyEventBus
 from app.illustration.executor import IllustrationExecutor, PydanticIllustrationExecutor
 from app.illustration.service import IllustrationJobService
@@ -272,7 +273,7 @@ class RunRuntime:
                 span.set_attribute("failed_source_count", sweep.failed_source_count)
             except Exception as exc:
                 span.set_attribute("outcome", "failed")
-                span.set_attribute("error_type", type(exc).__name__)
+                span.set_attributes(dict(safe_exception_attributes(exc)))
                 pending_error = exc
         if pending_error is not None:
             raise pending_error

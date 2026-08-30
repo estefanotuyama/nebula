@@ -125,21 +125,23 @@ async def test_ingestion_lifecycle_excludes_source_identity_content(
     storage = AssetStorage(str(tmp_path))
     bus = InMemoryStudyEventBus()
     user_id = await _user(factory)
-    study_id, source_id, _run_id = await _create_source_first_study(
+    study_id, source_id, run_id = await _create_source_first_study(
         factory,
         storage,
         bus,
         user_id,
-        message=None,
         filename=f"{secret}.pptx",
     )
+    assert run_id is not None
 
-    await _ingestion(factory, storage, bus).run_ingestion(source_id, RunControl())
+    promoted = await _ingestion(factory, storage, bus).run_ingestion(source_id, RunControl())
 
     spans = capfire.exporter.exported_spans_as_dict(parse_json_attributes=True)
     lifecycle = next(span for span in spans if span["name"] == "source ingestion")
+    assert promoted == run_id
     assert lifecycle["attributes"]["study_id"] == str(study_id)
     assert lifecycle["attributes"]["source_id"] == str(source_id)
+    assert lifecycle["attributes"]["run_id"] == str(run_id)
     assert lifecycle["attributes"]["outcome"] == "succeeded"
     exported = json.dumps(
         {

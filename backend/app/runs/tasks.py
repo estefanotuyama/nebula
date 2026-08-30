@@ -5,6 +5,8 @@ from uuid import UUID
 
 import logfire
 
+from app.core.logfire import safe_exception_attributes
+
 
 @dataclass
 class RunControl:
@@ -88,5 +90,5 @@ class TaskRegistry:
                 "Detached task failed",
                 task_kind=self._task_kind,
                 task_id=str(run_id),
-                error_type=type(exception).__name__,
+                **safe_exception_attributes(exception),
             )

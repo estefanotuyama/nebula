@@ -353,6 +353,57 @@ def test_first_block_latency_includes_pre_start_queue_time(
     assert event["attributes"]["latency_seconds"] == 15.0
 
 
+async def test_swallowed_run_failure_keeps_safe_traceback_coordinates(
+    db_session: AsyncSession,
+    capfire: CaptureLogfire,
+    monkeypatch: MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    secret = "private-swallowed-run-sentinel-08a1"
+    bind = db_session.bind
+    assert bind is not None
+    factory = async_sessionmaker(bind, expire_on_commit=False)
+    user = User()
+    db_session.add(user)
+    await db_session.commit()
+    lifecycle = RunLifecycle(
+        session_factory=factory,
+        wake_channel=InMemoryStudyEventBus(),
+        live_chat=LiveChatHub(),
+        storage=AssetStorage(str(tmp_path)),
+    )
+    created = await lifecycle.create_study(user_id=user.id, message="Explain safe failures")
+    executor = FakeRunExecutor(delay_seconds=0)
+
+    def explode() -> None:
+        raise RuntimeError(secret)
+
+    async def fail(*_args: object, **_kwargs: object) -> None:
+        explode()
+
+    monkeypatch.setattr(executor, "execute", fail)
+
+    await lifecycle.execute_run(created.run_id, RunControl(), executor)
+
+    spans = capfire.exporter.exported_spans_as_dict(parse_json_attributes=True)
+    failure = next(span for span in spans if span["name"] == "Run execution failed")
+    assert failure["attributes"]["error_type"] == "RuntimeError"
+    frames = failure["attributes"]["error_frames"]
+    assert len(frames) <= 8
+    assert any(frame.startswith(f"{__name__}:explode:") for frame in frames)
+    exported = json.dumps(
+        {
+            "spans": spans,
+            "logs": [record.to_json() for record in capfire.log_exporter.get_finished_logs()],
+        }
+    )
+    assert secret not in exported
+    failed_run = await db_session.get(Run, created.run_id)
+    assert failed_run is not None
+    assert failed_run.status == "failed"
+    assert failed_run.error_detail == "The run could not be completed."
+
+
 async def test_planner_uses_study_conversation_correlation(
     db_session: AsyncSession,
     capfire: CaptureLogfire,

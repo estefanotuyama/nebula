@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import StreamingResponse
 
 from app.core.dependencies import current_user
+from app.core.logfire import safe_exception_attributes
 from app.core.models import User
 from app.runs.events import StreamErrorEvent, StreamErrorPayload, encode_sse
 from app.runs.runtime import RunRuntime
@@ -41,7 +42,7 @@ async def study_events(
             logfire.error(
                 "Study event stream failed",
                 study_id=str(study_id),
-                error_type=type(exc).__name__,
+                **safe_exception_attributes(exc),
             )
             yield encode_sse(
                 StreamErrorEvent(

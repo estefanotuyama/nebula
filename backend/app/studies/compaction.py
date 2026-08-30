@@ -15,6 +15,7 @@ from app.agents.compactor import (
 from app.agents.models import ModelBinding, build_compactor_binding
 from app.canvas.models import CanvasBlock
 from app.core.config import Settings
+from app.core.logfire import safe_exception_attributes
 from app.core.wake_channel import StudyWakeChannel
 from app.memory.service import audience_language, select_active_notes
 from app.runs.models import Run, RunEvent
@@ -147,7 +148,7 @@ class CompactionService:
                 return True
             except Exception as exc:
                 span.set_attribute("outcome", "failed")
-                span.set_attribute("error_type", type(exc).__name__)
+                span.set_attributes(dict(safe_exception_attributes(exc)))
                 pending_error = exc
         assert pending_error is not None
         raise pending_error

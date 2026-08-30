@@ -121,6 +121,9 @@ async def test_task_registry_failure_uses_task_kind_and_excludes_exception_detai
     assert failure["attributes"]["task_kind"] == "source"
     assert failure["attributes"]["task_id"] == str(task_id)
     assert failure["attributes"]["error_type"] == "RuntimeError"
+    frames = failure["attributes"]["error_frames"]
+    assert len(frames) <= 8
+    assert any(frame.startswith(f"{__name__}:execute:") for frame in frames)
     exported = json.dumps(
         {
             "spans": spans,

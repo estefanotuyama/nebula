@@ -5,6 +5,7 @@ import logfire
 from sqlalchemy import case, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.core.logfire import safe_exception_attributes
 from app.core.wake_channel import StudyWakeChannel
 from app.runs.models import Run, RunEvent
 from app.runs.support import next_event_seq, run_started_payload, run_terminal_payload
@@ -68,7 +69,8 @@ class SourceIngestionService:
                     return None
                 promoted = await self._succeed(source_id, study_id, parsed)
                 span.set_attribute("outcome", "succeeded")
-                span.set_attribute("promoted_run", promoted is not None)
+                if promoted is not None:
+                    span.set_attribute("run_id", str(promoted))
                 return promoted
             except ParseError as exc:
                 logfire.warn("source ingestion failed", source_id=str(source_id), error_code=exc.code)
@@ -78,7 +80,7 @@ class SourceIngestionService:
                 return None
             except Exception as exc:
                 span.set_attribute("outcome", "failed")
-                span.set_attribute("error_type", type(exc).__name__)
+                span.set_attributes(dict(safe_exception_attributes(exc)))
                 pending_error = exc
         assert pending_error is not None
         raise pending_error

@@ -18,6 +18,7 @@ from app.canvas.schemas import (
 )
 from app.canvas.service import apply_patch
 from app.core.exceptions import BadRequestError, ConflictError, NotFoundError
+from app.core.logfire import safe_exception_attributes
 from app.core.wake_channel import StudyWakeChannel
 from app.illustration.executor import IllustrationExecutor, IllustrationSuccess
 from app.runs.tasks import RunControl
@@ -108,7 +109,7 @@ class IllustrationJobService:
                     span.set_attribute("outcome", final_outcome)
             except Exception as exc:
                 span.set_attribute("outcome", "failed")
-                span.set_attribute("error_type", type(exc).__name__)
+                span.set_attributes(dict(safe_exception_attributes(exc)))
                 pending_error = exc
         if pending_error is not None:
             raise pending_error
