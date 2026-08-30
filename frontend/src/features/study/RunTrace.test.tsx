@@ -59,11 +59,11 @@ test("reports memory work inline as run activity", () => {
     trace({ steps: [{ event_seq: 1, tool_name: "remember_note" }], phase: "tool" }),
   );
 
-  expect(screen.getByText("Noting what helps you")).toBeInTheDocument();
+  expect(screen.getByText("Saving a memory")).toBeInTheDocument();
   expect(screen.queryByText(/Memory (?:created|updated):/)).not.toBeInTheDocument();
 
   view.rerender(trace({ steps: [{ event_seq: 1, tool_name: "remember_note" }], phase: null }));
-  expect(screen.getByText("Noted what helps you")).toBeInTheDocument();
+  expect(screen.getByText("Saved a memory")).toBeInTheDocument();
 });
 
 test("a completed multi-step run names what happened instead of counting steps", () => {

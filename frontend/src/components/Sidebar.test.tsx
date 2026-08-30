@@ -35,9 +35,10 @@ test("renders Recents and Topics sections from library data", async () => {
   expect(screen.getByText("Algorithms")).toBeInTheDocument();
   expect(screen.getByText("Recents")).toBeInTheDocument();
   expect(screen.getByText("Topics")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Sorting basics" })).toBeInTheDocument();
 });
 
-test("the trash icon asks before it deletes, and the answer can be no", async () => {
+test("the trash action asks inline before deletion and can be canceled", async () => {
   let deleted = false;
   server.use(
     http.get("/library", () => HttpResponse.json(library)),
@@ -51,47 +52,42 @@ test("the trash icon asks before it deletes, and the answer can be no", async ()
   await screen.findByText("Sorting basics");
   fireEvent.click(screen.getByRole("button", { name: "Delete study Sorting basics" }));
 
-  const dialog = await screen.findByRole("dialog", { name: "Delete this study?" });
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Confirm deletion of Sorting basics" })).toBeInTheDocument();
   expect(deleted).toBe(false);
 
-  fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
-  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  fireEvent.click(screen.getByRole("button", { name: "Cancel deletion of Sorting basics" }));
+  expect(screen.queryByRole("button", { name: "Confirm deletion of Sorting basics" })).not.toBeInTheDocument();
   expect(deleted).toBe(false);
-  expect(screen.getByText("Sorting basics")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Delete study Sorting basics" })).toBeInTheDocument();
 });
 
-test("confirming the dialog deletes and shows an undo toast that restores it", async () => {
+test("confirming inline deletes the study without an undo toast", async () => {
   let deleted = false;
-  let restored = false;
   server.use(
-    http.get("/library", () => HttpResponse.json(library)),
+    http.get("/library", () =>
+      HttpResponse.json(deleted ? { topics: library.topics, studies: [] } : library),
+    ),
     http.delete("/studies/study-1", () => {
       deleted = true;
       return HttpResponse.json({ id: "study-1", deleted: true });
-    }),
-    http.post("/studies/study-1/restore", () => {
-      restored = true;
-      return HttpResponse.json({ id: "study-1", deleted: false });
     }),
   );
   renderShell();
 
   await screen.findByText("Sorting basics");
   fireEvent.click(screen.getByRole("button", { name: "Delete study Sorting basics" }));
-  const dialog = await screen.findByRole("dialog", { name: "Delete this study?" });
-  fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
+  fireEvent.click(screen.getByRole("button", { name: "Confirm deletion of Sorting basics" }));
 
   await waitFor(() => expect(deleted).toBe(true));
-  expect(await screen.findByText("Deleted Sorting basics")).toBeInTheDocument();
-
-  fireEvent.click(screen.getByRole("button", { name: "Undo" }));
-  await waitFor(() => expect(restored).toBe(true));
+  await waitFor(() => expect(screen.queryByText("Sorting basics")).not.toBeInTheDocument());
+  expect(screen.queryByRole("button", { name: "Undo" })).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "New study" })).toHaveFocus();
 });
 
-test("deleting a study leaves focus on the undo that recovers it", async () => {
+test("inline delete confirmation keeps focus and Escape cancels", async () => {
   server.use(
     http.get("/library", () => HttpResponse.json(library)),
-    http.delete("/studies/study-1", () => HttpResponse.json({ id: "study-1", deleted: true })),
   );
   renderShell();
 
@@ -99,31 +95,12 @@ test("deleting a study leaves focus on the undo that recovers it", async () => {
   const trash = screen.getByRole("button", { name: "Delete study Sorting basics" });
   trash.focus();
   fireEvent.click(trash);
-  const dialog = await screen.findByRole("dialog", { name: "Delete this study?" });
-  fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
+  const confirm = screen.getByRole("button", { name: "Confirm deletion of Sorting basics" });
+  expect(confirm).toHaveFocus();
 
-  const undo = await screen.findByRole("button", { name: "Undo" });
-  await waitFor(() => expect(undo).toHaveFocus());
-});
-
-test("Escape dismisses the delete confirmation without deleting", async () => {
-  let deleted = false;
-  server.use(
-    http.get("/library", () => HttpResponse.json(library)),
-    http.delete("/studies/study-1", () => {
-      deleted = true;
-      return HttpResponse.json({ id: "study-1", deleted: true });
-    }),
-  );
-  renderShell();
-
-  await screen.findByText("Sorting basics");
-  fireEvent.click(screen.getByRole("button", { name: "Delete study Sorting basics" }));
-  await screen.findByRole("dialog", { name: "Delete this study?" });
-
-  fireEvent.keyDown(window, { key: "Escape" });
-  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-  expect(deleted).toBe(false);
+  fireEvent.keyDown(confirm, { key: "Escape" });
+  const restoredTrash = screen.getByRole("button", { name: "Delete study Sorting basics" });
+  expect(restoredTrash).toHaveFocus();
 });
 
 test("the wordmark navigates home", async () => {
@@ -185,6 +162,27 @@ test("the overlay sidebar takes focus, keeps it, and gives it back", async () =>
   expect(opener).toHaveFocus();
 });
 
+test("Escape cancels inline deletion before it closes the overlay sidebar", async () => {
+  renderStudyShell();
+  fireEvent.click(screen.getByRole("button", { name: "Open sidebar" }));
+
+  const drawer = await screen.findByRole("dialog", { name: "Library" });
+  await screen.findByText("Sorting basics");
+  const trash = screen.getByRole("button", { name: "Delete study Sorting basics" });
+  // jsdom does not apply the browser's click-to-focus behavior.
+  trash.focus();
+  fireEvent.click(trash);
+
+  const confirm = screen.getByRole("button", { name: "Confirm deletion of Sorting basics" });
+  fireEvent.keyDown(confirm, { key: "Escape" });
+
+  expect(drawer).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Delete study Sorting basics" })).toHaveFocus();
+
+  fireEvent.keyDown(window, { key: "Escape" });
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: "Library" })).not.toBeInTheDocument());
+});
+
 function manyStudies(count: number) {
   return Array.from({ length: count }, (_, index) => ({
     id: `study-${index + 1}`,
@@ -237,29 +235,6 @@ test("the search field narrows Recents and says when nothing matches", async () 
 
   fireEvent.change(search, { target: { value: "nothing like this" } });
   expect(screen.getByText("No studies match that search")).toBeInTheDocument();
-});
-
-test("Recents tells same-titled studies apart by when each was last active", async () => {
-  const minutesAgo = (minutes: number) =>
-    new Date(Date.now() - minutes * 60_000).toISOString();
-  server.use(
-    http.get("/library", () =>
-      HttpResponse.json({
-        topics: [],
-        studies: [
-          { id: "a", title: "Untitled study", language: "en", last_activity_at: minutesAgo(9) },
-          { id: "b", title: "Untitled study", language: "en", last_activity_at: minutesAgo(200) },
-          { id: "c", title: "Untitled study", language: "en", last_activity_at: minutesAgo(2 * 1_440) },
-        ],
-      }),
-    ),
-  );
-  renderShell();
-
-  expect(await screen.findAllByText("Untitled study")).toHaveLength(3);
-  expect(screen.getByRole("button", { name: "Untitled study 9m" })).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Untitled study 3h" })).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Untitled study 2d" })).toBeInTheDocument();
 });
 
 test("a study can be renamed from the row it lives on, and Escape abandons it", async () => {

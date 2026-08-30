@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { PanelLeft } from "lucide-react";
 
@@ -7,8 +7,6 @@ import {
   deleteTopic,
   getLibrary,
   renameStudy,
-  restoreStudy,
-  restoreTopic,
 } from "@/lib/api";
 import { useModalFocus } from "@/lib/useModalFocus";
 
@@ -26,9 +24,6 @@ export function AppShell({ route, children }: { route: AppRoute; children: React
   const isStudy = route.name === "study";
   const [collapsed, setCollapsed] = useState(readCollapsed);
   const [overlayOpen, setOverlayOpen] = useState(false);
-  const [pendingDelete, setPendingDelete] = useState<DeleteTarget | null>(null);
-  const [removed, setRemoved] = useState<DeleteTarget | null>(null);
-  const [undoHeld, setUndoHeld] = useState(false);
   const overlayRef = useRef<HTMLDivElement>(null);
   const queryClient = useQueryClient();
 
@@ -46,23 +41,18 @@ export function AppShell({ route, children }: { route: AppRoute; children: React
   }, [isStudy]);
 
   useEffect(() => {
-    if (!overlayOpen && pendingDelete === null) {
+    if (!overlayOpen) {
       return;
     }
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Escape") {
         return;
       }
-      // Escape closes only the topmost overlay.
-      if (pendingDelete !== null) {
-        setPendingDelete(null);
-        return;
-      }
       setOverlayOpen(false);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [overlayOpen, pendingDelete]);
+  }, [overlayOpen]);
 
   const refreshLibrary = useCallback(
     () => queryClient.invalidateQueries({ queryKey: ["library"] }),
@@ -73,8 +63,6 @@ export function AppShell({ route, children }: { route: AppRoute; children: React
     async (target: DeleteTarget) => {
       await (target.kind === "study" ? deleteStudy(target.id) : deleteTopic(target.id));
       await refreshLibrary();
-      setUndoHeld(false);
-      setRemoved(target);
     },
     [refreshLibrary],
   );
@@ -86,32 +74,6 @@ export function AppShell({ route, children }: { route: AppRoute; children: React
     },
     [refreshLibrary],
   );
-
-  const confirmDelete = useCallback(async () => {
-    if (pendingDelete === null) {
-      return;
-    }
-    setPendingDelete(null);
-    await removeItem(pendingDelete);
-  }, [pendingDelete, removeItem]);
-
-  const undoRemove = useCallback(async () => {
-    if (removed === null) {
-      return;
-    }
-    await (removed.kind === "study" ? restoreStudy(removed.id) : restoreTopic(removed.id));
-    await refreshLibrary();
-    setRemoved(null);
-  }, [removed, refreshLibrary]);
-
-  // Do not remove the focused undo action from the document.
-  useEffect(() => {
-    if (removed === null || undoHeld) {
-      return;
-    }
-    const timer = window.setTimeout(() => setRemoved(null), 8_000);
-    return () => window.clearTimeout(timer);
-  }, [removed, undoHeld]);
 
   const contextValue = useMemo<AppShellContextValue>(
     () => ({ openSidebar: () => setOverlayOpen(true) }),
@@ -129,7 +91,7 @@ export function AppShell({ route, children }: { route: AppRoute; children: React
       activeTopicId={activeTopicId}
       library={library.data}
       onCollapse={mode === "overlay" ? () => setOverlayOpen(false) : () => setCollapsed(true)}
-      onDelete={setPendingDelete}
+      onDelete={removeItem}
       onNavigate={mode === "overlay" ? () => setOverlayOpen(false) : undefined}
       onRenameStudy={renameItem}
     />
@@ -179,44 +141,9 @@ export function AppShell({ route, children }: { route: AppRoute; children: React
           <Content className="min-w-0 flex-1 overflow-y-auto">{children}</Content>
         </div>
       )}
-      {pendingDelete === null ? null : (
-        <DeleteConfirmation
-          onCancel={() => setPendingDelete(null)}
-          onConfirm={() => void confirmDelete()}
-          target={pendingDelete}
-        />
-      )}
-      {removed === null ? null : (
-        <aside
-          aria-live="polite"
-          className="fixed bottom-4 right-4 z-50 flex max-w-sm items-center gap-3 rounded-lg border border-edge bg-surface-2 px-4 py-3 text-sm text-fg shadow-lg"
-          onBlur={() => setUndoHeld(false)}
-          onFocus={() => setUndoHeld(true)}
-          onMouseEnter={() => setUndoHeld(true)}
-          onMouseLeave={() => setUndoHeld(false)}
-        >
-          <span className="line-clamp-2">Deleted {removed.label}</span>
-          <button
-            autoFocus
-            className="font-medium text-fg-muted underline-offset-2 hover:text-fg hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-            onClick={() => void undoRemove()}
-            type="button"
-          >
-            Undo
-          </button>
-        </aside>
-      )}
     </AppShellContext.Provider>
   );
 }
-
-type DeleteConfirmationProps = {
-  target: DeleteTarget;
-  onCancel: () => void;
-  onConfirm: () => void;
-};
-
-// Recovery exists only while the undo action is present, so deletion requires confirmation.
 const CONTENT_ID = "page-content";
 
 // Pages own their main landmark; the shared skip target must not nest another one.
@@ -236,47 +163,6 @@ function SkipToContent() {
     >
       Skip to content
     </a>
-  );
-}
-
-function DeleteConfirmation({ target, onCancel, onConfirm }: DeleteConfirmationProps) {
-  const titleId = useId();
-  const dialogRef = useRef<HTMLDivElement>(null);
-  useModalFocus(dialogRef, true);
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div aria-hidden="true" className="absolute inset-0 bg-bg-deep/70" onClick={onCancel} />
-      <div
-        aria-labelledby={titleId}
-        aria-modal="true"
-        className="relative w-full max-w-sm rounded-xl border border-edge bg-bg-elev p-5 shadow-lg"
-        ref={dialogRef}
-        role="dialog"
-      >
-        <h2 className="text-sm font-medium text-fg" id={titleId}>
-          Delete this {target.kind}?
-        </h2>
-        <p className="mt-2 text-[13px] text-fg-muted">
-          {target.label} leaves your library, and undo is only offered for a few seconds after.
-        </p>
-        <div className="mt-5 flex justify-end gap-2">
-          <button
-            className="rounded-md border border-edge px-3 py-1.5 text-sm text-fg-secondary transition-colors hover:bg-surface hover:text-fg focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-            onClick={onCancel}
-            type="button"
-          >
-            Cancel
-          </button>
-          <button
-            className="rounded-md px-3 py-1.5 text-sm text-fg-secondary transition-colors hover:bg-surface hover:text-warning focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-            onClick={onConfirm}
-            type="button"
-          >
-            Delete
-          </button>
-        </div>
-      </div>
-    </div>
   );
 }
 

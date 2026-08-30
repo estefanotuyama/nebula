@@ -457,7 +457,7 @@ The blunt fallback is always available and always correct by construction: `GET 
 | New study in topic | `POST /topics/{id}/studies` | **added per audit I15** — §1's "+ New study" button had no route; also serves the valid zero-Plan Topic |
 | Topic dashboard | `GET /topics/{id}` | accepted plan snapshot + coverage + studies |
 | Library | `GET /library` | topics + standalone studies |
-| Delete / restore | `DELETE /studies/{id}` (topics, sources likewise) + `POST …/restore` | soft delete + undo toast; no trash UI in MVP |
+| Delete / restore | `DELETE /studies/{id}` (topics, sources likewise) + `POST …/restore` | soft delete after inline confirmation; restore remains an API recovery path, with no undo toast or trash UI in MVP |
 | Undo memory event | `POST /memory/events/{event_id}/undo` | restores the pre-mutation row captured in the event payload |
 | Cancel run | `POST /runs/{id}/cancel` | durable `cancel_requested` (§4.3) |
 
@@ -620,7 +620,7 @@ Monthly at real scale — Estéfano as the user (~20 studies) ≈ **$12/mo**. *(
 
 ### 7.1 The MVP cut (tag reconciliation)
 
-**In ([MVP] — everything below ships in the build):** the free-form Study loop; Studies/Topics/Plans (§1's object model, all invariants); learner memory in both scopes including the global user scope; single-deck Sources on the whole-deck path; the full §2 block catalog including `illustration` (day one, §3) and the `plan` block; block-pinned chat; canvas-talks-back interactions with the §3 delivery semantics; visible auto-compaction; users-without-auth + ownership scoping; soft delete with undo; the §4 backend and §5 frontend in full; Logfire observability; local single-worker deployment.
+**In ([MVP] — everything below ships in the build):** the free-form Study loop; Studies/Topics/Plans (§1's object model, all invariants); learner memory in both scopes including the global user scope; single-deck Sources on the whole-deck path; the full §2 block catalog including `illustration` (day one, §3) and the `plan` block; block-pinned chat; canvas-talks-back interactions with the §3 delivery semantics; visible auto-compaction; users-without-auth + ownership scoping; soft delete with inline confirmation; the §4 backend and §5 frontend in full; Logfire observability; local single-worker deployment.
 
 **Out ([LATER] — real, but after v2 "done"):** multi-deck/semester Sources + FTS + SourceDigest; the Topic-level practice surface; inline text-selection → explain; user-triggered `/compact`; LLM memory consolidation; the eval harness (§6.3 — deferred, ship-gated); public deploy + auth + abuse controls (§6.5); hard purge/retention pruning; polished plan-diff highlighting; true mobile; a Playwright smoke.
 

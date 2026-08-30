@@ -1,5 +1,5 @@
 import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { PanelLeft, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { Check, PanelLeft, Pencil, Plus, Search, Trash2, X } from "lucide-react";
 
 import type { LibraryResponse } from "@/features/study/types";
 import { navigate } from "@/lib/navigation";
@@ -16,7 +16,7 @@ type SidebarProps = {
   activeStudyId: string | null;
   activeTopicId: string | null;
   onCollapse: () => void;
-  onDelete: (target: DeleteTarget) => void;
+  onDelete: (target: DeleteTarget) => Promise<void>;
   onRenameStudy: (studyId: string, title: string) => Promise<void>;
   onNavigate?: () => void;
 };
@@ -32,6 +32,7 @@ export function Sidebar({
 }: SidebarProps) {
   const [query, setQuery] = useState("");
   const [renameError, setRenameError] = useState<string | null>(null);
+  const newStudyRef = useRef<HTMLButtonElement>(null);
   const go = (to: string) => {
     navigate(to);
     onNavigate?.();
@@ -50,6 +51,11 @@ export function Sidebar({
     } catch {
       setRenameError("That study could not be renamed. Try again.");
     }
+  };
+
+  const remove = async (target: DeleteTarget) => {
+    await onDelete(target);
+    newStudyRef.current?.focus();
   };
 
   // Search covers the full library while resting navigation stays bounded.
@@ -90,6 +96,7 @@ export function Sidebar({
       <button
         className="mt-3 flex items-center gap-2 rounded-md px-2 py-1.5 text-sm font-medium text-fg transition-colors hover:bg-surface-2"
         onClick={startNewStudy}
+        ref={newStudyRef}
         type="button"
       >
         <Plus aria-hidden="true" size={16} />
@@ -128,7 +135,7 @@ export function Sidebar({
                     deleteLabel={`Delete topic ${topic.name}`}
                     key={topic.id}
                     label={topic.name}
-                    onDelete={() => onDelete({ kind: "topic", id: topic.id, label: topic.name })}
+                    onDelete={() => remove({ kind: "topic", id: topic.id, label: topic.name })}
                     onOpen={() => go(`/topics/${topic.id}`)}
                   />
                 ))}
@@ -153,8 +160,7 @@ export function Sidebar({
                   deleteLabel={`Delete study ${study.title}`}
                   key={study.id}
                   label={study.title}
-                  meta={lastActive(study.last_activity_at)}
-                  onDelete={() => onDelete({ kind: "study", id: study.id, label: study.title })}
+                  onDelete={() => remove({ kind: "study", id: study.id, label: study.title })}
                   onOpen={() => go(`/studies/${study.id}`)}
                   onRename={(title) => rename(study.id, title)}
                   renameLabel={`Rename study ${study.title}`}
@@ -171,24 +177,6 @@ export function Sidebar({
       </div>
     </nav>
   );
-}
-
-// Sub-day timestamps distinguish otherwise identical study titles.
-function lastActive(iso: string): string {
-  const minutes = Math.floor((Date.now() - new Date(iso).getTime()) / 60_000);
-  if (minutes < 1) {
-    return "now";
-  }
-  if (minutes < 60) {
-    return `${minutes}m`;
-  }
-  if (minutes < 1_440) {
-    return `${Math.floor(minutes / 60)}h`;
-  }
-  if (minutes < 10_080) {
-    return `${Math.floor(minutes / 1_440)}d`;
-  }
-  return new Date(iso).toLocaleDateString();
 }
 
 function LibraryLoading() {
@@ -213,9 +201,8 @@ type SidebarRowProps = {
   active: boolean;
   label: string;
   deleteLabel: string;
-  meta?: string;
   onOpen: () => void;
-  onDelete: () => void;
+  onDelete: () => Promise<void>;
   renameLabel?: string;
   onRename?: (title: string) => Promise<void>;
 };
@@ -224,13 +211,13 @@ function SidebarRow({
   active,
   label,
   deleteLabel,
-  meta,
   onOpen,
   onDelete,
   renameLabel,
   onRename,
 }: SidebarRowProps) {
   const [draft, setDraft] = useState<string | null>(null);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
   // A keyboard exit can be followed by blur, so cancellation must survive the re-render.
   const keep = useRef(true);
 
@@ -272,14 +259,28 @@ function SidebarRow({
     );
   }
 
-  const actions = (
+  const actions = confirmingDelete ? (
+    <>
+      <RowAction
+        destructive
+        key="delete"
+        label={`Confirm deletion of ${label}`}
+        onClick={() => void onDelete()}
+      >
+        <Check aria-hidden="true" size={14} />
+      </RowAction>
+      <RowAction key="cancel" label={`Cancel deletion of ${label}`} onClick={() => setConfirmingDelete(false)}>
+        <X aria-hidden="true" size={14} />
+      </RowAction>
+    </>
+  ) : (
     <>
       {onRename === undefined || renameLabel === undefined ? null : (
-        <RowAction label={renameLabel} onClick={() => setDraft(label)}>
+        <RowAction key="rename" label={renameLabel} onClick={() => setDraft(label)}>
           <Pencil aria-hidden="true" size={14} />
         </RowAction>
       )}
-      <RowAction label={deleteLabel} onClick={onDelete}>
+      <RowAction key="delete" label={deleteLabel} onClick={() => setConfirmingDelete(true)}>
         <Trash2 aria-hidden="true" size={14} />
       </RowAction>
     </>
@@ -287,30 +288,30 @@ function SidebarRow({
 
   return (
     <li
-      className={`contextual-row flex rounded-[7px] pr-1 ${
-        meta === undefined ? "items-center" : "flex-col"
-      } ${active ? "bg-surface-2" : "hover:bg-surface-2"}`}
-      onKeyDown={moveAlongRow}
+      className={`contextual-row flex items-center rounded-[7px] pr-1 ${
+        active ? "bg-surface-2" : "hover:bg-surface-2"
+      }`}
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && confirmingDelete) {
+          event.preventDefault();
+          event.stopPropagation();
+          setConfirmingDelete(false);
+          return;
+        }
+        moveAlongRow(event);
+      }}
     >
       <button
-        aria-label={meta === undefined ? undefined : `${label} ${meta}`}
-        className={`min-w-0 px-2 text-left text-[13px] transition-colors ${
-          meta === undefined ? "flex-1 py-1.5" : "w-full pt-1.5"
-        } ${active ? "text-fg" : "text-fg-muted hover:text-fg"}`}
+        className={`min-w-0 flex-1 px-2 py-1.5 text-left text-[13px] transition-colors ${
+          active ? "text-fg" : "text-fg-muted hover:text-fg"
+        }`}
         onClick={onOpen}
         title={label}
         type="button"
       >
         <span className="block truncate">{label}</span>
       </button>
-      {meta === undefined ? (
-        actions
-      ) : (
-        <div className="flex min-w-0 items-center pb-1.5 pl-2">
-          <span className="min-w-0 flex-1 truncate text-[11px] leading-4 text-fg-faint">{meta}</span>
-          {actions}
-        </div>
-      )}
+      {actions}
     </li>
   );
 }
@@ -337,13 +338,16 @@ type RowActionProps = {
   label: string;
   onClick: () => void;
   children: ReactNode;
+  destructive?: boolean;
 };
 
-function RowAction({ label, onClick, children }: RowActionProps) {
+function RowAction({ label, onClick, children, destructive = false }: RowActionProps) {
   return (
     <button
       aria-label={label}
-      className="contextual-row-action flex size-6 shrink-0 items-center justify-center rounded-md text-fg-muted hover:bg-surface-2 hover:text-fg"
+      className={`contextual-row-action flex size-6 shrink-0 items-center justify-center rounded-md hover:bg-surface-2 ${
+        destructive ? "text-warning" : "text-fg-muted hover:text-fg"
+      }`}
       onClick={onClick}
       // Row arrows expose these actions without adding them to sequential tab order.
       tabIndex={-1}
