@@ -328,8 +328,7 @@ async def _is_first_run_canvas_patch(session: AsyncSession, run_id: UUID) -> boo
 
 
 def _record_first_block_latency(run: Run, *, study_id: UUID, role: str) -> None:
-    started_at = run.started_at or run.created_at
-    latency_seconds = max(0.0, (datetime.now(UTC) - started_at).total_seconds())
+    latency_seconds = max(0.0, (datetime.now(UTC) - run.created_at).total_seconds())
     logfire.info(
         "First canvas block committed",
         latency_seconds=latency_seconds,

@@ -1,5 +1,6 @@
 import json
 from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, cast
 from uuid import uuid4
@@ -22,6 +23,7 @@ from pytest import MonkeyPatch
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 import app.main as main_module
+from app.canvas import service as canvas_service
 from app.core.config import Settings
 from app.core.logfire import configure_logfire, drop_fastapi_request_attributes
 from app.core.models import User
@@ -29,6 +31,7 @@ from app.core.wake_channel import InMemoryStudyEventBus
 from app.runs.executor import FakeRunExecutor
 from app.runs.lifecycle import RunLifecycle
 from app.runs.live_chat import LiveChatHub
+from app.runs.models import Run
 from app.runs.runtime import RunRuntime
 from app.runs.tasks import RunControl
 from app.sources.storage import AssetStorage
@@ -319,6 +322,35 @@ async def test_run_lifecycle_contains_native_tutor_composer_and_first_block_comm
         if span["attributes"].get("gen_ai.operation.name") == "execute_tool"
     }
     assert first_block[0]["parent"]["span_id"] in tool_span_ids
+
+
+def test_first_block_latency_includes_pre_start_queue_time(
+    capfire: CaptureLogfire,
+    monkeypatch: MonkeyPatch,
+) -> None:
+    created_at = datetime(2026, 8, 30, 12, tzinfo=UTC)
+    committed_at = created_at + timedelta(seconds=15)
+
+    class FrozenDateTime(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            assert tz is UTC
+            return committed_at
+
+    monkeypatch.setattr(canvas_service, "datetime", FrozenDateTime)
+    study_id = uuid4()
+    run = Run(
+        id=uuid4(),
+        trigger="message",
+        created_at=created_at,
+        started_at=created_at + timedelta(seconds=10),
+    )
+
+    canvas_service._record_first_block_latency(run, study_id=study_id, role="composer")
+
+    spans = capfire.exporter.exported_spans_as_dict(parse_json_attributes=True)
+    event = next(span for span in spans if span["name"] == "First canvas block committed")
+    assert event["attributes"]["latency_seconds"] == 15.0
 
 
 async def test_planner_uses_study_conversation_correlation(
