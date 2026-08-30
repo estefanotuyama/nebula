@@ -3,6 +3,7 @@ from datetime import UTC, datetime
 from typing import Any, cast
 from uuid import UUID, uuid4
 
+import logfire
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -96,6 +97,7 @@ async def apply_patch(
 ) -> PatchResult:
     _validate_static_origin_rules(command)
     should_poke = False
+    first_commit_run: Run | None = None
 
     async with session.begin():
         study = await session.scalar(select(Study).where(Study.id == command.study_id).with_for_update())
@@ -110,6 +112,8 @@ async def apply_patch(
         else:
             run = await _load_run(session, command)
             _reject_cancelled_run(run)
+            if run is not None and await _is_first_run_canvas_patch(session, run.id):
+                first_commit_run = run
             await _validate_quick_block_cap(session, command)
 
             # A job swap guards on its block revision, not the canvas version: unrelated blocks
@@ -190,6 +194,16 @@ async def apply_patch(
             should_poke = True
 
     if should_poke:
+        if first_commit_run is not None:
+            _record_first_block_latency(
+                first_commit_run,
+                study_id=command.study_id,
+                role={
+                    "composer": "composer",
+                    "tutor_quick": "tutor",
+                    "plan_projection": "planner",
+                }.get(command.origin, "application"),
+            )
         await wake_channel.poke(command.study_id)
     return result
 
@@ -209,6 +223,7 @@ async def queue_illustration(
     if placeholder.svg is not None:
         raise BadRequestError("an illustration placeholder must not carry svg markup")
     should_poke = False
+    first_commit_run: Run | None = None
     async with session.begin():
         study = await session.scalar(select(Study).where(Study.id == study_id).with_for_update())
         if study is None:
@@ -219,11 +234,14 @@ async def queue_illustration(
                 raise ConflictError("command_id is already used by another study")
             result = QueueIllustrationResult.model_validate(stored_row.receipt)
         else:
+            run = None
             if run_id is not None:
                 run = await session.scalar(select(Run).where(Run.id == run_id, Run.study_id == study_id))
                 if run is None:
                     raise NotFoundError("Run", str(run_id))
                 _reject_cancelled_run(run)
+                if await _is_first_run_canvas_patch(session, run.id):
+                    first_commit_run = run
             if study.canvas_version != expected_canvas_version:
                 raise StaleCanvasVersionError(
                     expected=expected_canvas_version,
@@ -296,8 +314,30 @@ async def queue_illustration(
             should_poke = True
 
     if should_poke:
+        if first_commit_run is not None:
+            _record_first_block_latency(first_commit_run, study_id=study_id, role="composer")
         await wake_channel.poke(study_id)
     return result
+
+
+async def _is_first_run_canvas_patch(session: AsyncSession, run_id: UUID) -> bool:
+    prior_patch = await session.scalar(
+        select(RunEvent.id).where(RunEvent.run_id == run_id, RunEvent.kind == "canvas.patch").limit(1)
+    )
+    return prior_patch is None
+
+
+def _record_first_block_latency(run: Run, *, study_id: UUID, role: str) -> None:
+    started_at = run.started_at or run.created_at
+    latency_seconds = max(0.0, (datetime.now(UTC) - started_at).total_seconds())
+    logfire.info(
+        "First canvas block committed",
+        latency_seconds=latency_seconds,
+        study_id=str(study_id),
+        run_id=str(run.id),
+        role=role,
+        trigger=run.trigger,
+    )
 
 
 # apply_patch rejects cancel_requested runs and _replace_row always writes status=active.

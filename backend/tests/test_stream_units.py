@@ -4,6 +4,7 @@ from decimal import Decimal
 from uuid import UUID, uuid4
 
 import pytest
+from logfire.testing import CaptureLogfire
 from pydantic_ai.usage import RunUsage
 
 from app.core.config import Settings
@@ -76,7 +77,7 @@ async def test_task_registry_keeps_strong_refs_and_interrupts_after_grace() -> N
     async def persist(run_ids: set[UUID]) -> None:
         interrupted.append(run_ids)
 
-    registry = TaskRegistry(execute, persist, shutdown_grace_seconds=0.0)
+    registry = TaskRegistry(execute, persist, task_kind="run", shutdown_grace_seconds=0.0)
     run_id = uuid4()
     registry.start(run_id)
     await entered.wait()
@@ -84,6 +85,49 @@ async def test_task_registry_keeps_strong_refs_and_interrupts_after_grace() -> N
     assert registry.run_ids == frozenset({run_id})
     await registry.shutdown()
     assert interrupted == [{run_id}]
+
+
+async def test_task_registry_failure_uses_task_kind_and_excludes_exception_detail(
+    capfire: CaptureLogfire,
+) -> None:
+    secret = "private-exception-sentinel-582d"
+    entered = asyncio.Event()
+    task_names: list[str] = []
+
+    async def execute(_task_id: UUID, _control: RunControl) -> None:
+        task = asyncio.current_task()
+        assert task is not None
+        task_names.append(task.get_name())
+        entered.set()
+        raise RuntimeError(secret)
+
+    async def interrupt(_task_ids: set[UUID]) -> None:
+        return None
+
+    registry = TaskRegistry(
+        execute,
+        interrupt,
+        task_kind="source",
+        shutdown_grace_seconds=0.0,
+    )
+    task_id = uuid4()
+    registry.start(task_id)
+    await entered.wait()
+    await asyncio.sleep(0)
+
+    assert task_names == [f"source:{task_id}"]
+    spans = capfire.exporter.exported_spans_as_dict(parse_json_attributes=True)
+    failure = next(span for span in spans if span["name"] == "Detached task failed")
+    assert failure["attributes"]["task_kind"] == "source"
+    assert failure["attributes"]["task_id"] == str(task_id)
+    assert failure["attributes"]["error_type"] == "RuntimeError"
+    exported = json.dumps(
+        {
+            "spans": spans,
+            "logs": [record.to_json() for record in capfire.log_exporter.get_finished_logs()],
+        }
+    )
+    assert secret not in exported
 
 
 def test_single_worker_enforcement() -> None:

@@ -1,6 +1,8 @@
+import json
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
+from logfire.testing import CaptureLogfire
 from sqlalchemy import event, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -60,13 +62,14 @@ async def _create_source_first_study(
     user_id: UUID,
     *,
     message: str | None = "teach me this deck",
+    filename: str = "deck.pptx",
 ) -> tuple[UUID, UUID, UUID | None]:
     study_id = uuid4()
     source = prepare_source(
         storage,
         user_id=user_id,
         study_id=study_id,
-        filename="deck.pptx",
+        filename=filename,
         content=synthetic_pptx(),
         max_bytes=MAX_BYTES,
     )
@@ -109,7 +112,42 @@ async def test_ingestion_records_pages_assets_and_ready_status(db_session: Async
         assert len(pages) == 3
         assert all(page.token_count > 0 for page in pages if page.text)
         assert len(assets) == 1 and assets[0].mime == "image/png"
-        assert [payload["status"] for payload in statuses] == ["parsing", "ready"]
+    assert [payload["status"] for payload in statuses] == ["parsing", "ready"]
+
+
+async def test_ingestion_lifecycle_excludes_source_identity_content(
+    db_session: AsyncSession,
+    tmp_path,
+    capfire: CaptureLogfire,
+) -> None:
+    secret = "private-source-sentinel-291f"
+    factory = _factory(db_session)
+    storage = AssetStorage(str(tmp_path))
+    bus = InMemoryStudyEventBus()
+    user_id = await _user(factory)
+    study_id, source_id, _run_id = await _create_source_first_study(
+        factory,
+        storage,
+        bus,
+        user_id,
+        message=None,
+        filename=f"{secret}.pptx",
+    )
+
+    await _ingestion(factory, storage, bus).run_ingestion(source_id, RunControl())
+
+    spans = capfire.exporter.exported_spans_as_dict(parse_json_attributes=True)
+    lifecycle = next(span for span in spans if span["name"] == "source ingestion")
+    assert lifecycle["attributes"]["study_id"] == str(study_id)
+    assert lifecycle["attributes"]["source_id"] == str(source_id)
+    assert lifecycle["attributes"]["outcome"] == "succeeded"
+    exported = json.dumps(
+        {
+            "spans": spans,
+            "logs": [record.to_json() for record in capfire.log_exporter.get_finished_logs()],
+        }
+    )
+    assert secret not in exported
 
 
 async def test_ingestion_start_locks_the_study_before_allocating_event_seq(

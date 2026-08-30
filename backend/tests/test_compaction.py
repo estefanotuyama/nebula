@@ -3,7 +3,10 @@ import json
 from datetime import UTC, datetime
 from uuid import UUID
 
+import logfire
+from logfire.testing import CaptureLogfire
 from pydantic_ai.messages import (
+    ModelMessage,
     ModelMessagesTypeAdapter,
     ModelRequest,
     ModelResponse,
@@ -18,6 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.agents.compactor import CompactionInput, StudyThreadSummary, compactor_agent
 from app.agents.deps import AgentServices, CancellationToken
+from app.agents.models import ModelBinding
 from app.agents.tutor.prompts import TUTOR_SYSTEM_PROMPT
 from app.core.config import settings
 from app.core.models import User
@@ -35,7 +39,12 @@ from app.runs.lifecycle import RunLifecycle
 from app.runs.live_chat import LiveChatHub
 from app.runs.models import Run, RunEvent
 from app.runs.tasks import RunControl
-from app.studies.compaction import CompactionService, FakeCompactorExecutor, _plan_fold
+from app.studies.compaction import (
+    CompactionService,
+    FakeCompactorExecutor,
+    PydanticCompactorExecutor,
+    _plan_fold,
+)
 from app.studies.models import Study, StudyMessage
 from app.studies.projection import RECENT_TURN_TOKEN_BUDGET, build_study_projection
 from app.studies.service import get_study_restore
@@ -170,6 +179,60 @@ async def test_above_threshold_folds_oldest_and_emits_event(db_session: AsyncSes
     assert len(events) == 1
     assert events[0].payload["through_run_seq"] == through
     assert wake.study_ids == [study_id]
+
+
+async def test_compaction_lifecycle_correlates_native_compactor(
+    db_session: AsyncSession,
+    capfire: CaptureLogfire,
+) -> None:
+    study_id = await _seed_study_with_runs(db_session, run_count=6)
+    triggering_run_id = UUID("c6dff4c9-640a-4ea8-86c4-2ad743c513bd")
+
+    def scripted(_messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        return ModelResponse(
+            parts=[
+                ToolCallPart(
+                    tool_name=info.output_tools[0].name,
+                    tool_call_id="summary",
+                    args={"schema_version": 1},
+                )
+            ]
+        )
+
+    logfire.instrument_pydantic_ai(
+        include_content=False,
+        include_binary_content=False,
+        include_model_request_parameters=False,
+        version=5,
+    )
+    service = CompactionService(
+        session_factory=session_factory(db_session),
+        wake_channel=RecordingWake(),
+        executor=PydanticCompactorExecutor(
+            binding=ModelBinding(
+                model=FunctionModel(scripted, model_name="fake-compactor"),
+                settings={"thinking": False},
+            )
+        ),
+        threshold=400,
+    )
+
+    assert (
+        await service.maybe_compact(
+            study_id,
+            triggering_run_id=triggering_run_id,
+        )
+        is True
+    )
+
+    spans = capfire.exporter.exported_spans_as_dict(parse_json_attributes=True)
+    lifecycle = next(span for span in spans if span["name"] == "study compaction")
+    assert lifecycle["attributes"]["study_id"] == str(study_id)
+    assert lifecycle["attributes"]["run_id"] == str(triggering_run_id)
+    assert lifecycle["attributes"]["outcome"] == "compacted"
+    compactor_spans = [span for span in spans if span["attributes"].get("gen_ai.agent.name") == "compactor"]
+    assert compactor_spans
+    assert all(span["attributes"].get("gen_ai.conversation.id") == str(study_id) for span in compactor_spans)
 
 
 async def test_projection_consumes_summary_and_drops_folded_turns(db_session: AsyncSession) -> None:
@@ -319,7 +382,7 @@ async def test_the_compactor_is_told_the_language_the_learner_writes_in(db_sessi
     briefs: list[CompactionInput] = []
 
     class _Capturing:
-        async def summarize(self, brief: CompactionInput) -> StudyThreadSummary:
+        async def summarize(self, brief: CompactionInput, *, study_id: UUID) -> StudyThreadSummary:
             briefs.append(brief)
             return StudyThreadSummary()
 

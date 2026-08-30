@@ -67,6 +67,7 @@ class RunFollowups:
     run_ids: tuple[UUID, ...] = ()
     job_ids: tuple[UUID, ...] = ()
     compact_study_id: UUID | None = None
+    compact_run_id: UUID | None = None
 
 
 class LifecycleCanvasPatchService:
@@ -270,62 +271,88 @@ class RunLifecycle:
         control: RunControl,
         executor: RunExecutor,
     ) -> RunFollowups:
-        context = await self._execution_context(run_id)
-        if context is None:
-            return RunFollowups()
+        cancelled: asyncio.CancelledError | None = None
+        with logfire.span("run execution", run_id=str(run_id), role="tutor") as span:
+            context = await self._execution_context(run_id)
+            if context is None:
+                span.set_attribute("outcome", "not_started")
+                return RunFollowups()
 
-        await self._live_chat.start(context.study_id, run_id)
-        try:
-            if control.shutdown_requested.is_set():
+            span.set_attribute("study_id", str(context.study_id))
+            await self._live_chat.start(context.study_id, run_id)
+            try:
+                if control.shutdown_requested.is_set():
+                    promoted = await self._finish_run(run_id, mode="interrupted", assistant_text="")
+                    span.set_attribute("outcome", "interrupted")
+                    return RunFollowups(run_ids=_started_runs(promoted))
+                if control.cancel_requested.is_set():
+                    promoted = await self._finish_run(run_id, mode="cancelled", assistant_text="")
+                    span.set_attribute("outcome", "cancelled")
+                    return RunFollowups(run_ids=_started_runs(promoted))
+                result = await executor.execute(
+                    context,
+                    services=self._agent_services,
+                    event_emitter=self._wake_channel,
+                    cancellation=CancellationToken(
+                        cancel_requested=control.cancel_requested,
+                        shutdown_requested=control.shutdown_requested,
+                    ),
+                    text_sink=lambda text: self._live_chat.append(run_id, text),
+                    tool_activity_sink=lambda tool_name: self._append_tool_activity(run_id, tool_name),
+                    phase_sink=lambda phase: self._live_chat.set_phase(run_id, phase),
+                )
+                promoted = await self._finish_run(
+                    run_id,
+                    mode="completed",
+                    assistant_text=result.assistant_text,
+                    execution_result=result,
+                )
+                span.set_attribute("outcome", "completed")
+                return RunFollowups(
+                    run_ids=(*result.start_run_ids, *_started_runs(promoted)),
+                    job_ids=result.launched_job_ids,
+                    compact_study_id=context.study_id,
+                    compact_run_id=run_id,
+                )
+            except asyncio.CancelledError as exc:
+                span.set_attribute("outcome", "cancelled_by_runtime")
+                cancelled = exc
+            except RunShutdownRequestedError:
                 promoted = await self._finish_run(run_id, mode="interrupted", assistant_text="")
+                span.set_attribute("outcome", "interrupted")
                 return RunFollowups(run_ids=_started_runs(promoted))
-            if control.cancel_requested.is_set():
+            except CancellationRequestedError:
                 promoted = await self._finish_run(run_id, mode="cancelled", assistant_text="")
+                span.set_attribute("outcome", "cancelled")
                 return RunFollowups(run_ids=_started_runs(promoted))
-            result = await executor.execute(
-                context,
-                services=self._agent_services,
-                event_emitter=self._wake_channel,
-                cancellation=CancellationToken(
-                    cancel_requested=control.cancel_requested,
-                    shutdown_requested=control.shutdown_requested,
-                ),
-                text_sink=lambda text: self._live_chat.append(run_id, text),
-                tool_activity_sink=lambda tool_name: self._append_tool_activity(run_id, tool_name),
-                phase_sink=lambda phase: self._live_chat.set_phase(run_id, phase),
-            )
-            promoted = await self._finish_run(
-                run_id,
-                mode="completed",
-                assistant_text=result.assistant_text,
-                execution_result=result,
-            )
-            return RunFollowups(
-                run_ids=(*result.start_run_ids, *_started_runs(promoted)),
-                job_ids=result.launched_job_ids,
-                compact_study_id=context.study_id,
-            )
-        except asyncio.CancelledError:
-            raise
-        except RunShutdownRequestedError:
-            promoted = await self._finish_run(run_id, mode="interrupted", assistant_text="")
-            return RunFollowups(run_ids=_started_runs(promoted))
-        except CancellationRequestedError:
-            promoted = await self._finish_run(run_id, mode="cancelled", assistant_text="")
-            return RunFollowups(run_ids=_started_runs(promoted))
-        except ConflictError as exc:
-            promoted = await self._finish_run(
-                run_id, mode="failed", assistant_text="", error_detail=exc.message
-            )
-            return RunFollowups(run_ids=_started_runs(promoted))
-        except Exception as exc:
-            logfire.error("Run execution failed", run_id=str(run_id), _exc_info=exc)
-            promoted = await self._finish_run(
-                run_id, mode="failed", assistant_text="", error_detail="The run could not be completed."
-            )
-            return RunFollowups(run_ids=_started_runs(promoted))
-        finally:
-            await self._live_chat.finish(run_id)
+            except ConflictError as exc:
+                promoted = await self._finish_run(
+                    run_id, mode="failed", assistant_text="", error_detail=exc.message
+                )
+                span.set_attribute("outcome", "failed")
+                span.set_attribute("error_type", exc.code)
+                return RunFollowups(run_ids=_started_runs(promoted))
+            except Exception as exc:
+                error_type = type(exc).__name__
+                logfire.error(
+                    "Run execution failed",
+                    run_id=str(run_id),
+                    study_id=str(context.study_id),
+                    error_type=error_type,
+                )
+                promoted = await self._finish_run(
+                    run_id,
+                    mode="failed",
+                    assistant_text="",
+                    error_detail="The run could not be completed.",
+                )
+                span.set_attribute("outcome", "failed")
+                span.set_attribute("error_type", error_type)
+                return RunFollowups(run_ids=_started_runs(promoted))
+            finally:
+                await self._live_chat.finish(run_id)
+        assert cancelled is not None
+        raise cancelled
 
     async def _append_tool_activity(self, run_id: UUID, tool_name: str) -> None:
         study_id: UUID | None = None

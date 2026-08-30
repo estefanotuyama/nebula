@@ -19,6 +19,9 @@ from app.studies.models import Study
 class SweepResult:
     runs: tuple[UUID, ...] = ()
     jobs: tuple[UUID, ...] = ()
+    terminal_run_count: int = 0
+    interrupted_job_count: int = 0
+    failed_source_count: int = 0
 
 
 async def startup_sweep(
@@ -69,7 +72,7 @@ async def startup_sweep(
             for source in sources:
                 source.status = "failed"
                 source.error_code = "interrupted"
-            return SweepResult()
+            return SweepResult(failed_source_count=len(sources))
 
         locked_studies = tuple(
             (
@@ -252,7 +255,13 @@ async def startup_sweep(
 
     for study_id in changed_studies:
         await wake_channel.poke(study_id)
-    return SweepResult(runs=tuple(promoted), jobs=tuple(promoted_jobs))
+    return SweepResult(
+        runs=tuple(promoted),
+        jobs=tuple(promoted_jobs),
+        terminal_run_count=len(interrupted_run_ids),
+        interrupted_job_count=len(jobs) - len(promoted_jobs),
+        failed_source_count=len(sources),
+    )
 
 
 def _run_payload(run: Run, *, status: str) -> dict[str, Any]:

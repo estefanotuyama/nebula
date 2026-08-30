@@ -5,7 +5,6 @@ from dataclasses import dataclass
 from typing import Protocol, cast
 from uuid import UUID, uuid4
 
-import logfire
 from pydantic_ai import (
     AgentRunResultEvent,
     FunctionToolCallEvent,
@@ -145,41 +144,31 @@ class PydanticRunExecutor:
             phase = next_phase
             await phase_sink(next_phase)
 
-        with logfire.span(
-            "execute tutor run",
-            study_id=str(context.study_id),
-            run_id=str(context.run_id),
-            role="tutor",
-        ):
-            # Pydantic AI skips a None prompt when history ends in ModelResponse.
-            # Interaction turns have no StudyMessage; "" is not a learner sentence.
-            async with tutor_agent.run_stream_events(
-                "" if context.projection.user_prompt is None else context.projection.user_prompt,
-                message_history=context.projection.message_history,
-                deps=deps,
-                model=bindings.tutor.model,
-                model_settings=bindings.tutor.settings,
-                usage_limits=usage_limits,
-                metadata={
-                    "study_id": str(context.study_id),
-                    "run_id": str(context.run_id),
-                    "role": "tutor",
-                },
-            ) as events:
-                async for event in events:
-                    self._raise_if_cancelled(cancellation)
-                    if _is_thinking_event(event):
-                        await set_phase("thinking")
-                    if isinstance(event, FunctionToolCallEvent) and event.part.tool_name != "inspect_canvas":
-                        await tool_activity_sink(event.part.tool_name)
-                        await set_phase("tool")
-                    fragment = _text_fragment(event)
-                    if fragment:
-                        await set_phase("responding")
-                        text_parts.append(fragment)
-                        await text_sink(fragment)
-                    if isinstance(event, AgentRunResultEvent):
-                        result_event = event
+        # Pydantic AI skips a None prompt when history ends in ModelResponse.
+        # Interaction turns have no StudyMessage; "" is not a learner sentence.
+        async with tutor_agent.run_stream_events(
+            "" if context.projection.user_prompt is None else context.projection.user_prompt,
+            message_history=context.projection.message_history,
+            conversation_id=str(context.study_id),
+            deps=deps,
+            model=bindings.tutor.model,
+            model_settings=bindings.tutor.settings,
+            usage_limits=usage_limits,
+        ) as events:
+            async for event in events:
+                self._raise_if_cancelled(cancellation)
+                if _is_thinking_event(event):
+                    await set_phase("thinking")
+                if isinstance(event, FunctionToolCallEvent) and event.part.tool_name != "inspect_canvas":
+                    await tool_activity_sink(event.part.tool_name)
+                    await set_phase("tool")
+                fragment = _text_fragment(event)
+                if fragment:
+                    await set_phase("responding")
+                    text_parts.append(fragment)
+                    await text_sink(fragment)
+                if isinstance(event, AgentRunResultEvent):
+                    result_event = event
         if result_event is None:
             raise RuntimeError("Tutor event stream ended without an AgentRunResultEvent")
         model_messages = cast(

@@ -24,7 +24,7 @@ from app.studies.projection import RECENT_TURN_TOKEN_BUDGET, StudyMessage, recen
 
 
 class CompactorExecutor(Protocol):
-    async def summarize(self, brief: CompactionInput) -> StudyThreadSummary: ...
+    async def summarize(self, brief: CompactionInput, *, study_id: UUID) -> StudyThreadSummary: ...
 
 
 class PydanticCompactorExecutor:
@@ -34,15 +34,15 @@ class PydanticCompactorExecutor:
         self._settings = settings
         self._binding = binding
 
-    async def summarize(self, brief: CompactionInput) -> StudyThreadSummary:
+    async def summarize(self, brief: CompactionInput, *, study_id: UUID) -> StudyThreadSummary:
         binding = self._model_binding()
-        with logfire.span("compact study thread", role="compactor"):
-            result = await compactor_agent.run(
-                brief.model_dump_json(),
-                deps=None,
-                model=binding.model,
-                model_settings=binding.settings,
-            )
+        result = await compactor_agent.run(
+            brief.model_dump_json(),
+            conversation_id=str(study_id),
+            deps=None,
+            model=binding.model,
+            model_settings=binding.settings,
+        )
         return result.output
 
     def _model_binding(self) -> ModelBinding:
@@ -72,7 +72,7 @@ class CompactionService:
         self._executor = executor
         self._threshold = threshold
 
-    async def maybe_compact(self, study_id: UUID) -> bool:
+    async def maybe_compact(self, study_id: UUID, *, triggering_run_id: UUID | None = None) -> bool:
         async with self._session_factory() as session:
             study = await session.get(Study, study_id)
             if study is None or study.deleted_at is not None:
@@ -91,43 +91,66 @@ class CompactionService:
         if plan is None:
             return False
 
-        async with self._session_factory() as session:
-            brief = await self._build_brief(
-                session,
-                study_id=study_id,
-                language=language,
-                prior_summary=prior_summary,
-                folded_run_seqs=plan.folded_run_seqs,
+        pending_error: Exception | None = None
+        lifecycle_span = (
+            logfire.span(
+                "study compaction",
+                study_id=str(study_id),
+                run_id=str(triggering_run_id),
+                role="compactor",
             )
-        summary = await self._executor.summarize(brief)
+            if triggering_run_id is not None
+            else logfire.span(
+                "study compaction",
+                study_id=str(study_id),
+                role="compactor",
+            )
+        )
+        with lifecycle_span as span:
+            try:
+                async with self._session_factory() as session:
+                    brief = await self._build_brief(
+                        session,
+                        study_id=study_id,
+                        language=language,
+                        prior_summary=prior_summary,
+                        folded_run_seqs=plan.folded_run_seqs,
+                    )
+                summary = await self._executor.summarize(brief, study_id=study_id)
 
-        changed = False
-        async with self._session_factory() as session, session.begin():
-            # A new run's projection build takes the same study lock and cannot read a torn state.
-            study = await session.scalar(select(Study).where(Study.id == study_id).with_for_update())
-            if study is None or study.deleted_at is not None:
-                return False
-            if plan.through_run_seq <= (study.summary_through_run_seq or 0):
-                # A concurrent compaction already folded these turns; this one is a no-op.
-                return False
-            study.thread_summary = summary.model_dump(mode="json")
-            study.summary_through_run_seq = plan.through_run_seq
-            session.add(
-                RunEvent(
-                    study_id=study_id,
-                    event_seq=await next_event_seq(session, study_id),
-                    run_id=None,
-                    kind="study.compacted",
-                    payload=study_compacted_payload(
-                        through_run_seq=plan.through_run_seq,
-                        compacted_runs=len(plan.folded_run_seqs),
-                    ),
-                )
-            )
-            changed = True
-        if changed:
-            await self._wake_channel.poke(study_id)
-        return changed
+                async with self._session_factory() as session, session.begin():
+                    # A new run's projection build takes the same study lock and cannot read a torn state.
+                    study = await session.scalar(select(Study).where(Study.id == study_id).with_for_update())
+                    if study is None or study.deleted_at is not None:
+                        span.set_attribute("outcome", "study_unavailable")
+                        return False
+                    if plan.through_run_seq <= (study.summary_through_run_seq or 0):
+                        # A concurrent compaction already folded these turns; this one is a no-op.
+                        span.set_attribute("outcome", "superseded")
+                        return False
+                    study.thread_summary = summary.model_dump(mode="json")
+                    study.summary_through_run_seq = plan.through_run_seq
+                    session.add(
+                        RunEvent(
+                            study_id=study_id,
+                            event_seq=await next_event_seq(session, study_id),
+                            run_id=None,
+                            kind="study.compacted",
+                            payload=study_compacted_payload(
+                                through_run_seq=plan.through_run_seq,
+                                compacted_runs=len(plan.folded_run_seqs),
+                            ),
+                        )
+                    )
+                await self._wake_channel.poke(study_id)
+                span.set_attribute("outcome", "compacted")
+                return True
+            except Exception as exc:
+                span.set_attribute("outcome", "failed")
+                span.set_attribute("error_type", type(exc).__name__)
+                pending_error = exc
+        assert pending_error is not None
+        raise pending_error
 
     async def _build_brief(
         self,
@@ -167,7 +190,7 @@ class CompactionService:
 
 
 class FakeCompactorExecutor:
-    async def summarize(self, brief: CompactionInput) -> StudyThreadSummary:
+    async def summarize(self, brief: CompactionInput, *, study_id: UUID) -> StudyThreadSummary:
         prior = brief.prior_summary or StudyThreadSummary()
         return StudyThreadSummary(
             answered_questions=(*prior.answered_questions, "Condensed the earlier conversation."),

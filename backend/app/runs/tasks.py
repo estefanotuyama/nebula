@@ -22,10 +22,12 @@ class TaskRegistry:
         execute: RunTask,
         interrupt_runs: InterruptRuns,
         *,
+        task_kind: str,
         shutdown_grace_seconds: float,
     ) -> None:
         self._execute = execute
         self._interrupt_runs = interrupt_runs
+        self._task_kind = task_kind
         self._shutdown_grace_seconds = shutdown_grace_seconds
         self._tasks: dict[UUID, asyncio.Task[None]] = {}
         self._controls: dict[UUID, RunControl] = {}
@@ -39,7 +41,10 @@ class TaskRegistry:
         if self._shutting_down or run_id in self._tasks:
             return
         control = RunControl()
-        task = asyncio.create_task(self._execute(run_id, control), name=f"run:{run_id}")
+        task = asyncio.create_task(
+            self._execute(run_id, control),
+            name=f"{self._task_kind}:{run_id}",
+        )
         self._controls[run_id] = control
         self._tasks[run_id] = task
         task.add_done_callback(
@@ -79,4 +84,9 @@ class TaskRegistry:
             return
         exception = task.exception()
         if exception is not None:
-            logfire.error("Detached run task failed", run_id=str(run_id), _exc_info=exception)
+            logfire.error(
+                "Detached task failed",
+                task_kind=self._task_kind,
+                task_id=str(run_id),
+                error_type=type(exception).__name__,
+            )

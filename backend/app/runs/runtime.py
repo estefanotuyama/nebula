@@ -1,5 +1,6 @@
 from uuid import UUID
 
+import logfire
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.config import Settings
@@ -81,16 +82,19 @@ class RunRuntime:
         self.tasks = TaskRegistry(
             self._execute,
             self.lifecycle.interrupt_runs,
+            task_kind="run",
             shutdown_grace_seconds=settings.run_shutdown_grace_seconds,
         )
         self.jobs = TaskRegistry(
             self._execute_job,
             self.illustrations.interrupt_jobs,
+            task_kind="illustration",
             shutdown_grace_seconds=settings.run_shutdown_grace_seconds,
         )
         self.source_tasks = TaskRegistry(
             self._execute_ingestion,
             self.source_ingestion.interrupt_sources,
+            task_kind="source",
             shutdown_grace_seconds=settings.run_shutdown_grace_seconds,
         )
         self.streamer = StudyEventStreamer(
@@ -249,14 +253,29 @@ class RunRuntime:
         )
 
     async def startup(self) -> None:
-        sweep = await startup_sweep(
-            session_factory=self.session_factory,
-            wake_channel=self.event_bus,
-        )
-        for run_id in sweep.runs:
-            self.tasks.start(run_id)
-        for job_id in sweep.jobs:
-            self.jobs.start(job_id)
+        pending_error: Exception | None = None
+        with logfire.span("startup recovery", role="recovery") as span:
+            try:
+                sweep = await startup_sweep(
+                    session_factory=self.session_factory,
+                    wake_channel=self.event_bus,
+                )
+                for run_id in sweep.runs:
+                    self.tasks.start(run_id)
+                for job_id in sweep.jobs:
+                    self.jobs.start(job_id)
+                span.set_attribute("outcome", "completed")
+                span.set_attribute("recovered_run_count", len(sweep.runs))
+                span.set_attribute("recovered_job_count", len(sweep.jobs))
+                span.set_attribute("terminal_run_count", sweep.terminal_run_count)
+                span.set_attribute("interrupted_job_count", sweep.interrupted_job_count)
+                span.set_attribute("failed_source_count", sweep.failed_source_count)
+            except Exception as exc:
+                span.set_attribute("outcome", "failed")
+                span.set_attribute("error_type", type(exc).__name__)
+                pending_error = exc
+        if pending_error is not None:
+            raise pending_error
 
     async def shutdown(self) -> None:
         await self.tasks.shutdown()
@@ -270,7 +289,10 @@ class RunRuntime:
         for job_id in followups.job_ids:
             self.jobs.start(job_id)
         if followups.compact_study_id is not None:
-            await self.compaction.maybe_compact(followups.compact_study_id)
+            await self.compaction.maybe_compact(
+                followups.compact_study_id,
+                triggering_run_id=followups.compact_run_id,
+            )
 
     async def _execute_job(self, job_id: UUID, control: RunControl) -> None:
         await self.illustrations.run_job(job_id, control)

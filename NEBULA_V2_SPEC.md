@@ -543,7 +543,7 @@ Vitest + RTL, co-located (v1 convention). The stream reducer's fixture suite is 
 **Swap mechanism:**
 
 - Per-role model config in `core/config.py`: `role → {model string, settings, fallback chain}`, env-overridable. Explicit model ids only (DeepSeek's `deepseek-chat`/`deepseek-reasoner` aliases are removed 2026-07-24 — never depend on aliases).
-- **Pydantic AI pinned to 2.32.x** (2026-08-19; supersedes the 2.13.x pin and §4.5's v1-era 1.94 note). v2 renames to absorb: `Usage` → `RunUsage`, `google-gla:` → `google:`, and bare `openai:` now resolves to the **Responses API** — which we want: it's the only provider path with per-chunk tool-call argument streaming. The 2.13 → 2.32 jump touched the streaming surface (`StreamedResponse` gained `model_request_parameters` and a `FinalResultEvent`; `request_stream` takes a `run_context`) but needed no code change here: nothing subclasses `Model` or `StreamedResponse`, and the seam suite passed unmodified.
+- **Pydantic AI pinned to 2.36.0** (2026-08-30). Bare `openai:` resolves to the **Responses API**, which is the provider path used for per-chunk tool-call argument streaming. Logfire instrumentation remains on format version 5.
 - `FallbackModel(primary, fallback)` per role, respecting its verified sharp edges: run settings pass to fallbacks **as-is**, so cross-provider chains use only the unified `ModelSettings.thinking` (never provider-specific keys); FallbackModel currently ignores `NativeOutput` (pydantic-ai #3104), so structured roles use tool-based output under fallback wrappers.
 
 **Default assignment — all GA models, zero previews** (Gemini 3 Flash Preview was rejected despite $0.50/$3.00: Google's precedent is pulling previews ~2.5 months after a stable successor ships, and 3.5 Flash already shipped):
@@ -587,7 +587,7 @@ Monthly at real scale — Estéfano as the user (~20 studies) ≈ **$12/mo**. *(
 
 **Decided 2026-07-18** (Estéfano: defer — "evals should be seeded from failures; we don't even know on *what* our agent is going to fail yet. Not now."). **Nothing eval-related is built during the MVP build.** This section only pins the shape so that building them later needs zero re-litigating. No contradiction with stop-condition criterion 4: "a harness exists and has been run" is a *ship gate* — it must be true by the time we call v2 done, not before we start building.
 
-**What exists from day one is not evals — it's observability (§6.4):** schema-valid / validator-rejection rate per role · tool-call retry rate · TTFT and time-to-first-block (the §4.8 warm-path p50/p95) · cost per study vs the §6.2 budget line. These measurements cost zero eval energy, and together with a week of real studying they are EXP-1's whole gate.
+**What exists from day one is not evals — it's observability (§6.4):** schema-valid / validator-rejection rate per role · tool-call retry rate · time-to-first-chunk from native Pydantic AI telemetry · time-to-first-block from the run lifecycle plus the first successful canvas-commit event (the §4.8 warm-path p50/p95) · cost per study vs the §6.2 budget line. These measurements cost zero eval energy, and together with a week of real studying they are EXP-1's whole gate.
 
 **The judged layer — built pre-ship, not now.** When it's built: **pydantic-evals** (the family tool — `Dataset`/`Case` with the built-in `LLMJudge` evaluator carrying per-dimension rubrics; Logfire-integrated; datasets serialize to YAML natively). Not a hand-rolled runner. The shape, fixed now:
 
@@ -600,10 +600,11 @@ Monthly at real scale — Estéfano as the user (~20 studies) ≈ **$12/mo**. *(
 
 **Decided 2026-07-18: Logfire all the way — traces, metrics, logs — mirroring jacques-api's pattern. Simple.**
 
-- `logfire` SDK with the standard auto-instrumentation: FastAPI, SQLAlchemy/asyncpg, httpx, and first-class Pydantic AI instrumentation (`logfire.instrument_pydantic_ai()`) — agent runs, tool calls, model requests, and token usage land as traces with no custom code.
-- `study_id`, `run_id`, and `role` (tutor/composer/…) as span attributes on everything the run loop owns — one study reads as one traceable thread of runs; per-role token/cost split comes free (each role is its own agent) and feeds the §6.2 budget line.
+- One bootstrap owns FastAPI, HTTPX, Pydantic AI, and SQLAlchemy instrumentation. FastAPI exports no headers, bodies, parsed endpoint values, send/receive events, or extra spans; HTTPX exports no headers or bodies; Pydantic AI format v5 exports no prompt/completion content, binary content, tool arguments/results, or model request parameters. User/source text, learner memory, SVG, SSE payloads, storage identifiers, and raw exception messages are never telemetry attributes.
+- Pydantic AI keeps its native agent-call identity. Every agent invocation uses the Study UUID as `conversation_id`; the application Run UUID is never substituted for Pydantic AI's `run_id` and no application identifiers are propagated as baggage. `study_id`, an available application `run_id`, and `role` belong on the five durable application lifecycle spans: run execution, source ingestion, illustration job, actual compaction, and startup recovery.
+- Native agent/model/tool spans provide token, cost, operation-duration, and time-to-first-chunk telemetry. Time-to-first-block is derived from the run lifecycle and one numeric event emitted only after the first canvas block for that run commits successfully; tool completion alone cannot distinguish a committed patch from a typed rejection when content capture is disabled.
 - Dev and prod as separate Logfire environments.
-- The slow-query review deferred from §4.2 lands here: Logfire's SQL spans over SQLAlchemy, checked when queries feel slow — not on a schedule.
+- The slow-query review deferred from §4.2 lands here: when `LOGFIRE_TOKEN` is configured, Logfire instruments the explicit async SQLAlchemy engine and exports SQL spans; without a token, SQL instrumentation and export stay off. Review queries when they feel slow — not on a schedule.
 - No custom observability infra, no self-hosted stack — single-user local product, hosted tracing backend.
 
 ### 6.5 Auth, deployment, abuse control — scope tags

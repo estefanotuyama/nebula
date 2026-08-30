@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from typing import Protocol
+from uuid import UUID
 
-import logfire
 from pydantic_ai.messages import ModelMessage
 
 from app.agents.illustrator.agent import illustrator_agent
@@ -31,6 +31,7 @@ class IllustrationExecutor(Protocol):
         self,
         request: IllustrationRequest,
         *,
+        study_id: UUID,
         namespace: str,
         max_retries: int,
     ) -> IllustrationOutcome: ...
@@ -57,6 +58,7 @@ class PydanticIllustrationExecutor:
         self,
         request: IllustrationRequest,
         *,
+        study_id: UUID,
         namespace: str,
         max_retries: int,
     ) -> IllustrationOutcome:
@@ -65,14 +67,13 @@ class PydanticIllustrationExecutor:
         history: list[ModelMessage] | None = None
         last_error = "no illustration was produced"
         for attempt in range(1, max_retries + 2):
-            with logfire.span("run illustrator", role="illustrator", attempt=attempt):
-                result = await illustrator_agent.run(
-                    prompt,
-                    message_history=history,
-                    model=binding.model,
-                    model_settings=binding.settings,
-                    metadata={"role": "illustrator"},
-                )
+            result = await illustrator_agent.run(
+                prompt,
+                message_history=history,
+                conversation_id=str(study_id),
+                model=binding.model,
+                model_settings=binding.settings,
+            )
             history = result.all_messages()
             try:
                 svg = sanitize_svg(result.output.svg, namespace=namespace)
