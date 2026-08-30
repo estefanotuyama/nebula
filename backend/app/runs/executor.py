@@ -58,8 +58,8 @@ class RunExecutionContext:
 
 
 def _usage_payload(usage: RunUsage) -> dict[str, object]:
-    # RunUsage is a third-party dataclass, so its field types are not ours to hold still: 2.32 added
-    # `cost` as a Decimal, which asdict() copies verbatim into a JSONB column that json.dumps cannot
+    # RunUsage is a third-party dataclass, so its field types are not ours to hold still. Its `cost`
+    # field is a Decimal, which asdict() copies verbatim into a JSONB column that json.dumps cannot
     # encode, failing the run at _finish_run *after* the model already answered. Serializing through
     # pydantic keeps the payload JSON-native across whatever fields the library adds next.
     return cast(dict[str, object], json.loads(to_json(usage)))
@@ -151,7 +151,7 @@ class PydanticRunExecutor:
             run_id=str(context.run_id),
             role="tutor",
         ):
-            # pydantic-ai 2.32 skips a None prompt when history ends in ModelResponse.
+            # Pydantic AI skips a None prompt when history ends in ModelResponse.
             # Interaction turns have no StudyMessage; "" is not a learner sentence.
             async with tutor_agent.run_stream_events(
                 "" if context.projection.user_prompt is None else context.projection.user_prompt,

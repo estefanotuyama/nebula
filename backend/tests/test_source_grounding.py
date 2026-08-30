@@ -1070,7 +1070,7 @@ async def test_first_lesson_compose_copies_the_assignment_onto_plan_item(
         tool_availability=ToolAvailability(topic_id=topic_id, has_source=True),
     )
 
-    # executor.py passes "" when the run has no StudyMessage; None is skipped by pydantic-ai 2.32.
+    # executor.py passes "" when the run has no StudyMessage; Pydantic AI skips None.
     await tutor_agent.run("", deps=deps, model=FunctionModel(tutor_fn))
 
     assert seen_briefs, "the Composer never received a brief"
