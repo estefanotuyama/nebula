@@ -104,8 +104,17 @@ def message_payload(message: StudyMessage) -> dict[str, object]:
     }
 
 
-def study_compacted_payload(*, through_run_seq: int, compacted_runs: int) -> dict[str, object]:
-    return {"through_run_seq": through_run_seq, "stats": {"compacted_runs": compacted_runs}}
+def study_compacted_payload(
+    *,
+    through_run_seq: int,
+    through_message_seq: int,
+    compacted_runs: int,
+) -> dict[str, object]:
+    return {
+        "through_run_seq": through_run_seq,
+        "through_message_seq": through_message_seq,
+        "stats": {"compacted_runs": compacted_runs},
+    }
 
 
 def run_started_payload(run: Run) -> dict[str, object]:

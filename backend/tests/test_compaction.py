@@ -273,6 +273,7 @@ async def test_at_threshold_folds_through_trigger_and_emits_event(db_session: As
         )
     assert len(events) == 1
     assert events[0].payload["through_run_seq"] == through
+    assert events[0].payload["through_message_seq"] == 12
     assert wake.study_ids == [study_id]
 
 
@@ -533,7 +534,9 @@ async def test_runtime_starts_promoted_run_only_after_compaction_finishes(
     tmp_path: Path,
 ) -> None:
     run_id = UUID("cc1171d7-4c3b-4b45-a73d-e6042952a632")
+    fresh_run_id = UUID("3c99a5d6-d38e-4b8b-a90b-cb49adb33fcc")
     next_run_id = UUID("4c542d69-148d-465c-8714-5fbc431ddf24")
+    job_id = UUID("b3f9d481-c285-45e2-820a-3a95d5485652")
     study_id = UUID("ef4b785d-6e52-4e80-a131-26113180bb84")
     runtime = RunRuntime(
         session_factory=session_factory(db_session),
@@ -545,7 +548,9 @@ async def test_runtime_starts_promoted_run_only_after_compaction_finishes(
 
     async def execute_run(*_: object) -> RunFollowups:
         return RunFollowups(
-            run_ids=(next_run_id,),
+            run_ids=(fresh_run_id,),
+            job_ids=(job_id,),
+            promoted_run_id=next_run_id,
             compact_study_id=study_id,
             compact_run_id=run_id,
         )
@@ -558,14 +563,19 @@ async def test_runtime_starts_promoted_run_only_after_compaction_finishes(
 
     monkeypatch.setattr(runtime.lifecycle, "execute_run", execute_run)
     monkeypatch.setattr(runtime.compaction, "maybe_compact", compact)
-    monkeypatch.setattr(runtime.tasks, "start", lambda _: sequence.append("start"))
+    monkeypatch.setattr(
+        runtime.tasks,
+        "start",
+        lambda started_id: sequence.append("promoted" if started_id == next_run_id else "fresh"),
+    )
+    monkeypatch.setattr(runtime.jobs, "start", lambda _: sequence.append("job"))
 
     execution = asyncio.create_task(runtime._execute(run_id, RunControl()))
     await compaction_started.wait()
-    assert sequence == ["compact"]
+    assert sequence == ["fresh", "job", "compact"]
     release_compaction.set()
     await execution
-    assert sequence == ["compact", "start"]
+    assert sequence == ["fresh", "job", "compact", "promoted"]
 
 
 async def test_runtime_starts_promoted_run_after_compaction_failure(
@@ -584,7 +594,7 @@ async def test_runtime_starts_promoted_run_after_compaction_failure(
 
     async def execute_run(*_: object) -> RunFollowups:
         return RunFollowups(
-            run_ids=(next_run_id,),
+            promoted_run_id=next_run_id,
             compact_study_id=study_id,
             compact_run_id=run_id,
         )

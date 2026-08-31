@@ -118,7 +118,7 @@ function applyPayload(state: StudyStreamState, event: StudyStreamEvent): StudySt
           ...state.compaction_markers,
           {
             event_seq: event.event_seq,
-            after_message_seq: Math.max(0, ...state.messages.map((message) => message.seq)),
+            after_message_seq: requiredNumber(event.payload, "through_message_seq"),
           },
         ],
       };

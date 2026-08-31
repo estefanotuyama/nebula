@@ -268,6 +268,15 @@ test("applies study.compacted as a live inline marker without changing the trans
       pinned_block_id: null,
       created_at: "2026-07-19T00:00:00Z",
     },
+    {
+      id: "m-2",
+      seq: 2,
+      run_id: "r-2",
+      role: "user",
+      content: "Arrived before delayed compaction feedback",
+      pinned_block_id: null,
+      created_at: "2026-07-19T00:00:01Z",
+    },
   ];
   const state = createStudyStreamState(initial);
 
@@ -275,7 +284,11 @@ test("applies study.compacted as a live inline marker without changing the trans
     protocol_version: 2,
     event_seq: 5,
     kind: "study.compacted",
-    payload: { through_run_seq: 2, stats: { compacted_runs: 2 } },
+    payload: {
+      through_run_seq: 1,
+      through_message_seq: 1,
+      stats: { compacted_runs: 1 },
+    },
   } as StudyStreamEvent);
 
   expect(application.status).toBe("applied");

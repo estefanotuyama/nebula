@@ -4,7 +4,7 @@ from uuid import UUID
 
 import logfire
 from pydantic_ai.messages import ModelMessagesTypeAdapter, ModelResponse
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.agents.compactor import (
@@ -155,6 +155,17 @@ class CompactionService:
                         # A concurrent compaction already folded these turns; this one is a no-op.
                         span.set_attribute("outcome", "superseded")
                         return False
+                    through_message_seq = await session.scalar(
+                        select(func.coalesce(func.max(StudyMessage.seq), 0)).where(
+                            StudyMessage.study_id == study_id,
+                            StudyMessage.run_id.in_(
+                                select(Run.id).where(
+                                    Run.study_id == study_id,
+                                    Run.run_seq.in_(plan.folded_run_seqs),
+                                )
+                            ),
+                        )
+                    )
                     study.thread_summary = summary.model_dump(mode="json")
                     study.summary_through_run_seq = plan.through_run_seq
                     session.add(
@@ -165,6 +176,7 @@ class CompactionService:
                             kind="study.compacted",
                             payload=study_compacted_payload(
                                 through_run_seq=plan.through_run_seq,
+                                through_message_seq=cast(int, through_message_seq),
                                 compacted_runs=len(plan.folded_run_seqs),
                             ),
                         )

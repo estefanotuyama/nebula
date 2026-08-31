@@ -285,6 +285,10 @@ class RunRuntime:
 
     async def _execute(self, run_id: UUID, control: RunControl) -> None:
         followups = await self.lifecycle.execute_run(run_id, control, self.executor)
+        for next_run_id in followups.run_ids:
+            self.tasks.start(next_run_id)
+        for job_id in followups.job_ids:
+            self.jobs.start(job_id)
         if followups.compact_study_id is not None and followups.compact_run_id is not None:
             try:
                 await self.compaction.maybe_compact(
@@ -299,10 +303,8 @@ class RunRuntime:
                     role="compactor",
                     **safe_exception_attributes(exc),
                 )
-        for next_run_id in followups.run_ids:
-            self.tasks.start(next_run_id)
-        for job_id in followups.job_ids:
-            self.jobs.start(job_id)
+        if followups.promoted_run_id is not None:
+            self.tasks.start(followups.promoted_run_id)
 
     async def _execute_job(self, job_id: UUID, control: RunControl) -> None:
         await self.illustrations.run_job(job_id, control)
