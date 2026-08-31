@@ -16,6 +16,12 @@ import type { StudyStreamEvent } from "./events.generated";
 export type StudyStreamState = Omit<StudyRestore, "stream_cursor"> & {
   cursor: number;
   run_error: RunError | null;
+  compaction_markers: CompactionMarker[];
+};
+
+export type CompactionMarker = {
+  event_seq: number;
+  after_message_seq: number;
 };
 
 export type EventApplication =
@@ -32,6 +38,7 @@ export function createStudyStreamState(restore: StudyRestore): StudyStreamState 
     })),
     cursor: restore.stream_cursor,
     run_error: null,
+    compaction_markers: [],
   };
 }
 
@@ -102,9 +109,19 @@ function applyPayload(state: StudyStreamState, event: StudyStreamEvent): StudySt
     case "plan.updated":
     case "coverage.updated":
     case "memory.updated":
-    case "study.compacted":
     case "topic.updated":
       return state;
+    case "study.compacted":
+      return {
+        ...state,
+        compaction_markers: [
+          ...state.compaction_markers,
+          {
+            event_seq: event.event_seq,
+            after_message_seq: requiredNumber(event.payload, "through_message_seq"),
+          },
+        ],
+      };
   }
 }
 

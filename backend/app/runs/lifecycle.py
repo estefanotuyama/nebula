@@ -67,6 +67,7 @@ TerminalMode = Literal["completed", "failed", "cancelled", "interrupted"]
 class RunFollowups:
     run_ids: tuple[UUID, ...] = ()
     job_ids: tuple[UUID, ...] = ()
+    promoted_run_id: UUID | None = None
     compact_study_id: UUID | None = None
     compact_run_id: UUID | None = None
 
@@ -310,8 +311,9 @@ class RunLifecycle:
                 )
                 span.set_attribute("outcome", "completed")
                 return RunFollowups(
-                    run_ids=(*result.start_run_ids, *_started_runs(promoted)),
+                    run_ids=result.start_run_ids,
                     job_ids=result.launched_job_ids,
+                    promoted_run_id=promoted,
                     compact_study_id=context.study_id,
                     compact_run_id=run_id,
                 )

@@ -13,8 +13,6 @@ export type StudyContextValue = {
   state: StudyStreamState;
   resyncError: string | null;
   pinnedBlock: CanvasBlock | null;
-  compactionNotice: string | null;
-  dismissCompactionNotice: () => void;
   pinBlock: (blockId: string) => void;
   clearPinnedBlock: () => void;
   sendMessage: (command: SendMessageCommand) => Promise<void>;

@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { Fragment, useRef, useState } from "react";
 import { FileText, Link2 } from "lucide-react";
 
 import { Composer, type ComposerChip } from "@/components/Composer";
@@ -159,23 +159,27 @@ export function ChatPanel({
                 : "Your conversation with the tutor appears here."}
             </p>
           )}
-          {state.messages.map((message) =>
-            message.role === "user" ? (
-              <article
-                className="ml-auto w-fit max-w-[85%] rounded-xl bg-surface-2 px-4 py-2.5 text-fg"
-                key={message.id}
-              >
-                <ChatMarkdown>{message.content}</ChatMarkdown>
-              </article>
-            ) : (
-              <TutorTurn
-                key={message.id}
-                clock={runClock.finish(message.run_id)}
-                content={message.content}
-                steps={activityForRun(state.tool_activity, message.run_id)}
-              />
-            ),
-          )}
+          {state.compaction_markers
+            .filter((marker) => marker.after_message_seq === 0)
+            .map((marker) => <CompactionMarker key={marker.event_seq} />)}
+          {state.messages.map((message) => (
+            <Fragment key={message.id}>
+              {message.role === "user" ? (
+                <article className="ml-auto w-fit max-w-[85%] rounded-xl bg-surface-2 px-4 py-2.5 text-fg">
+                  <ChatMarkdown>{message.content}</ChatMarkdown>
+                </article>
+              ) : (
+                <TutorTurn
+                  clock={runClock.finish(message.run_id)}
+                  content={message.content}
+                  steps={activityForRun(state.tool_activity, message.run_id)}
+                />
+              )}
+              {state.compaction_markers
+                .filter((marker) => marker.after_message_seq === message.seq)
+                .map((marker) => <CompactionMarker key={marker.event_seq} />)}
+            </Fragment>
+          ))}
           {!showActiveTurn ? null : (
             <div className="max-w-[92%] space-y-2 text-fg-secondary">
               <RunTrace
@@ -234,6 +238,16 @@ export function ChatPanel({
         />
       </div>
     </section>
+  );
+}
+
+function CompactionMarker() {
+  return (
+    <p className="flex items-center gap-3 py-1 text-xs text-fg-muted" role="status">
+      <span aria-hidden="true" className="h-px flex-1 bg-edge-faint" />
+      <span>Earlier conversation summarized.</span>
+      <span aria-hidden="true" className="h-px flex-1 bg-edge-faint" />
+    </p>
   );
 }
 

@@ -7,7 +7,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type RefObject,
 } from "react";
-import { FileQuestion, List, PanelLeft, X } from "lucide-react";
+import { FileQuestion, List, PanelLeft } from "lucide-react";
 
 import { useAppShell } from "@/components/appShellContext";
 import { startTopicLesson } from "@/lib/api";
@@ -110,8 +110,6 @@ export function StudyShell() {
     pinnedBlock,
     pinBlock,
     clearPinnedBlock,
-    compactionNotice,
-    dismissCompactionNotice,
     sendMessage,
     submitInteraction,
     acceptPlan,
@@ -154,14 +152,6 @@ export function StudyShell() {
   useEffect(() => {
     window.localStorage.setItem(RAIL_STORAGE_KEY, String(railWidth));
   }, [railWidth]);
-
-  useEffect(() => {
-    if (compactionNotice === null) {
-      return;
-    }
-    const timer = window.setTimeout(dismissCompactionNotice, 6_000);
-    return () => window.clearTimeout(timer);
-  }, [compactionNotice, dismissCompactionNotice]);
 
   useEffect(
     () => () => {
@@ -310,22 +300,6 @@ export function StudyShell() {
         <p className="absolute inset-x-0 top-12 z-10 px-6 py-2 text-sm text-fg-muted" role="status">
           {resyncError}
         </p>
-      )}
-      {compactionNotice === null ? null : (
-        <aside
-          aria-live="polite"
-          className="absolute inset-x-0 top-16 z-20 mx-auto flex max-w-md items-center justify-between gap-3 rounded-lg border border-edge bg-surface-2 px-4 py-3 text-sm text-fg-muted shadow-lg"
-        >
-          <span>{compactionNotice}</span>
-          <button
-            aria-label="Dismiss notice"
-            className="flex size-6 items-center justify-center rounded-md text-fg-muted hover:text-fg"
-            onClick={dismissCompactionNotice}
-            type="button"
-          >
-            <X aria-hidden="true" size={14} />
-          </button>
-        </aside>
       )}
     </main>
   );
