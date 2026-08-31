@@ -43,6 +43,7 @@ function streamState(blocks: CanvasBlock[], overrides: Partial<StudyStreamState>
     sources: [],
     cursor: 0,
     run_error: null,
+    compaction_markers: [],
     ...overrides,
   };
 }
@@ -166,8 +167,6 @@ function shell(state: StudyStreamState, overrides: Partial<StudyContextValue> = 
     state,
     resyncError: null,
     pinnedBlock: null,
-    compactionNotice: null,
-    dismissCompactionNotice: () => undefined,
     pinBlock: () => undefined,
     clearPinnedBlock: () => undefined,
     sendMessage: () => Promise.resolve(),
@@ -412,17 +411,6 @@ test("binds restored tool activity to its assistant turn", () => {
 
   expect(screen.getByText("Built the canvas")).toBeInTheDocument();
   expect(screen.getByText("Here is the lesson.")).toBeInTheDocument();
-});
-
-test("renders the compaction notice when the study has been condensed", () => {
-  render(
-    shell(streamState([textBlock()]), {
-      compactionNotice: "Condensed the earlier conversation. The full transcript is untouched.",
-    }),
-  );
-  expect(
-    screen.getByText("Condensed the earlier conversation. The full transcript is untouched."),
-  ).toBeInTheDocument();
 });
 
 test("a reader partway through the lesson is left alone, and told the lesson grew", () => {

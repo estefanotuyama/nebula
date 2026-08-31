@@ -48,8 +48,6 @@ from app.topics.models import Topic
 
 CANVAS_COLLAPSE_THRESHOLD = 60
 LATEST_CANVAS_BLOCK_COUNT = 12
-RECENT_RUN_LIMIT = 24
-RECENT_TURN_TOKEN_BUDGET = 6_000
 # Tool results are count-capped but not size-capped, so historical payloads are bounded separately.
 STALE_TOOL_RESULT_CHAR_LIMIT = 1_000
 _STALE_TOOL_RETURN_NAMES = frozenset({"inspect_canvas", "read_source_pages"})
@@ -61,7 +59,6 @@ _HISTORICAL_MEMORY_RESULT: dict[str, object] = {
 }
 # The provider-visible Tutor tool surface must fit inside this projection reserve.
 ACTIVE_TOOL_SCHEMA_TOKEN_RESERVE = 5_400
-PROJECTION_TOKEN_BUDGET = 20_000
 _TERMINAL_RUN_STATUSES = ("completed", "cancelled", "failed")
 
 CanvasDigestRow = tuple[UUID, int, str, int, str, str]
@@ -190,32 +187,11 @@ async def build_study_projection(
         run_seq=run.run_seq,
         summary_through_run_seq=study.summary_through_run_seq,
     )
-    projection = _projection_from_parts(
+    return _projection_from_parts(
         snapshot=snapshot,
         system_prompt=system_prompt,
         selected_turns=selected_turns,
         user_prompt=user_prompt,
-    )
-    while selected_turns and estimate_projection_tokens(projection) > PROJECTION_TOKEN_BUDGET:
-        selected_turns.pop()
-        projection = _projection_from_parts(
-            snapshot=snapshot,
-            system_prompt=system_prompt,
-            selected_turns=selected_turns,
-            user_prompt=user_prompt,
-        )
-    if estimate_projection_tokens(projection) > PROJECTION_TOKEN_BUDGET:
-        raise RuntimeError("study projection exceeds the token budget without recent turns")
-    return projection
-
-
-def estimate_projection_tokens(projection: StudyProjection) -> int:
-    serialized_history = ModelMessagesTypeAdapter.dump_json(list(projection.message_history))
-    user_prompt = projection.user_prompt or ""
-    return (
-        ACTIVE_TOOL_SCHEMA_TOKEN_RESERVE
-        + _estimate_tokens(serialized_history.decode())
-        + _estimate_tokens(user_prompt)
     )
 
 
@@ -387,55 +363,6 @@ async def _grounding_omission(
     )
 
 
-async def recent_tail_run_tokens(
-    session: AsyncSession,
-    *,
-    study_id: UUID,
-    summary_through_run_seq: int | None,
-) -> tuple[tuple[int, int], ...]:
-    """Return (run_seq, token estimate) per terminal post-summary run, oldest first.
-
-    The projection tail is what grows, so its character-based estimate, not whole-run provider
-    usage, is the compaction signal.
-    """
-    rows = (
-        await session.execute(
-            select(
-                Run.run_seq,
-                Run.status,
-                Run.model_messages,
-                Run.schema_version,
-                StudyMessage.content,
-            )
-            .outerjoin(
-                StudyMessage,
-                and_(StudyMessage.run_id == Run.id, StudyMessage.role == "user"),
-            )
-            .where(
-                Run.study_id == study_id,
-                Run.run_seq > (summary_through_run_seq or 0),
-                # Cancelled/failed user turns are spliced into the next projection; if the
-                # fold skipped them, summary_through_run_seq would jump past a turn the
-                # summary never saw.
-                Run.status.in_(_TERMINAL_RUN_STATUSES),
-            )
-            .order_by(Run.run_seq)
-        )
-    ).all()
-    estimates: list[tuple[int, int]] = []
-    for seq, status, payload, schema_version, user_content in rows:
-        turn = _turn_from_run(
-            status=status,
-            payload=payload,
-            schema_version=schema_version,
-            user_content=user_content,
-        )
-        if turn is None:
-            continue
-        estimates.append((cast(int, seq), _estimate_tokens(json.dumps(turn, separators=(",", ":")))))
-    return tuple(estimates)
-
-
 async def _recent_turns(
     session: AsyncSession,
     *,
@@ -456,12 +383,10 @@ async def _recent_turns(
                 Run.run_seq > (summary_through_run_seq or 0),
                 Run.status.in_(_TERMINAL_RUN_STATUSES),
             )
-            .order_by(Run.run_seq.desc())
-            .limit(RECENT_RUN_LIMIT)
+            .order_by(Run.run_seq)
         )
     ).all()
     selected: list[list[dict[str, object]]] = []
-    selected_tokens = 0
     for status, payload, schema_version, user_content in rows:
         turn = _turn_from_run(
             status=status,
@@ -471,11 +396,7 @@ async def _recent_turns(
         )
         if turn is None:
             continue
-        turn_tokens = _estimate_tokens(json.dumps(turn, separators=(",", ":")))
-        if selected and selected_tokens + turn_tokens > RECENT_TURN_TOKEN_BUDGET:
-            break
         selected.append(turn)
-        selected_tokens += turn_tokens
     return selected
 
 
@@ -582,7 +503,7 @@ def _projection_from_parts(
         injected_context = f"{injected_context}\n{memory}"
     injected_context = f"{injected_context}\n</study_context>"
     history: list[ModelMessage] = [ModelRequest(parts=[SystemPromptPart(system_prompt)])]
-    for turn in reversed(selected_turns):
+    for turn in selected_turns:
         history.extend(ModelMessagesTypeAdapter.validate_python(turn))
     history.append(ModelRequest(parts=[UserPromptPart(content=injected_context)]))
     return StudyProjection(
@@ -673,7 +594,3 @@ def _memory_projection(note: LearnerNote) -> MemoryProjection:
         basis=view.basis,
         status=view.status,
     )
-
-
-def _estimate_tokens(value: str) -> int:
-    return (len(value) + 3) // 4

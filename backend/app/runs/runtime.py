@@ -70,7 +70,7 @@ class RunRuntime:
             session_factory=session_factory,
             wake_channel=self.event_bus,
             executor=compactor_executor or _configured_compactor_executor(settings),
-            threshold=settings.compaction_token_threshold,
+            threshold=settings.tutor_context_input_token_threshold,
         )
         self.source_ingestion = SourceIngestionService(
             session_factory=session_factory,
@@ -285,15 +285,24 @@ class RunRuntime:
 
     async def _execute(self, run_id: UUID, control: RunControl) -> None:
         followups = await self.lifecycle.execute_run(run_id, control, self.executor)
+        if followups.compact_study_id is not None and followups.compact_run_id is not None:
+            try:
+                await self.compaction.maybe_compact(
+                    followups.compact_study_id,
+                    triggering_run_id=followups.compact_run_id,
+                )
+            except Exception as exc:
+                logfire.error(
+                    "Study compaction failed",
+                    study_id=str(followups.compact_study_id),
+                    run_id=str(followups.compact_run_id),
+                    role="compactor",
+                    **safe_exception_attributes(exc),
+                )
         for next_run_id in followups.run_ids:
             self.tasks.start(next_run_id)
         for job_id in followups.job_ids:
             self.jobs.start(job_id)
-        if followups.compact_study_id is not None:
-            await self.compaction.maybe_compact(
-                followups.compact_study_id,
-                triggering_run_id=followups.compact_run_id,
-            )
 
     async def _execute_job(self, job_id: UUID, control: RunControl) -> None:
         await self.illustrations.run_job(job_id, control)

@@ -76,6 +76,7 @@ function streamState(overrides: Partial<StudyStreamState> = {}): StudyStreamStat
     sources: [],
     cursor: 0,
     run_error: null,
+    compaction_markers: [],
     ...overrides,
   };
 }
@@ -103,6 +104,26 @@ test("renders fenced code as code", () => {
   render(panel(streamState({ messages: [message("assistant", "Try this:\n\n```sql\nSELECT 1;\n```")] })));
 
   expect(screen.getByText("SELECT 1;", { selector: "code" })).toBeInTheDocument();
+});
+
+test("renders a live compaction event inline after the conversation it summarized", () => {
+  const first = message("assistant", "Earlier answer");
+  const next = { ...message("user", "Next question"), id: "user-2", seq: 2 };
+  render(
+    panel(
+      streamState({
+        messages: [first, next],
+        compaction_markers: [{ event_seq: 8, after_message_seq: 1 }],
+      }),
+    ),
+  );
+
+  const transcript = screen.getByRole("region", { name: "Tutor conversation" });
+  const text = transcript.textContent ?? "";
+  expect(text.indexOf("Earlier answer")).toBeLessThan(text.indexOf("Earlier conversation summarized."));
+  expect(text.indexOf("Earlier conversation summarized.")).toBeLessThan(text.indexOf("Next question"));
+  expect(screen.getByRole("status")).toHaveTextContent("Earlier conversation summarized.");
+  expect(screen.queryByRole("button", { name: "Dismiss notice" })).not.toBeInTheDocument();
 });
 
 test("renders a GFM table with table semantics", () => {

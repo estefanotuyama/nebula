@@ -36,8 +36,7 @@ class Settings(BaseSettings):
     openai_api_key: str = ""
     google_api_key: str = ""
     deepseek_api_key: str = ""
-    # Keep this aligned with RECENT_TURN_TOKEN_BUDGET so every run is verbatim or summarized.
-    compaction_token_threshold: int = 6_000
+    tutor_context_input_token_threshold: int = 200_000
     assets_dir: str = "var/assets"
     source_max_bytes: int = 50 * 1024 * 1024
     source_max_pages: int = 300

@@ -256,7 +256,7 @@ test("upserts sources as source.status events arrive", () => {
   });
 });
 
-test("applies study.compacted as a replayable no-op that only advances the cursor", () => {
+test("applies study.compacted as a live inline marker without changing the transcript", () => {
   const initial = restore(4);
   initial.messages = [
     {
@@ -281,6 +281,8 @@ test("applies study.compacted as a replayable no-op that only advances the curso
   expect(application.status).toBe("applied");
   expect(application.state.cursor).toBe(5);
   expect(application.state.messages).toEqual(state.messages);
+  expect(application.state.compaction_markers).toEqual([{ event_seq: 5, after_message_seq: 1 }]);
+  expect(createStudyStreamState(initial).compaction_markers).toEqual([]);
 });
 
 test("applies memory.updated as a replayable no-op that advances the cursor", () => {

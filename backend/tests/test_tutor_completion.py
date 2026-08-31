@@ -62,13 +62,10 @@ from app.runs.models import Run, RunEvent
 from app.runs.tasks import RunControl
 from app.studies.models import UNDETERMINED_LANGUAGE, Study, StudyMessage
 from app.studies.projection import (
-    PROJECTION_TOKEN_BUDGET,
-    RECENT_TURN_TOKEN_BUDGET,
     STALE_TOOL_RESULT_CHAR_LIMIT,
     _canvas_digest,
     build_study_projection,
     canvas_digest_statement,
-    estimate_projection_tokens,
 )
 from app.topics.models import Topic
 
@@ -366,7 +363,7 @@ async def test_inspect_canvas_returns_a_current_block_the_digest_no_longer_lists
     assert inspected_block.payload == {"content": "Payload 0."}
 
 
-async def test_projection_injects_only_contract_data_and_stays_within_budget(
+async def test_projection_injects_only_contract_data(
     db_session: AsyncSession,
 ) -> None:
     user_id, standalone_id, standalone_run_id, _ = await seed_study_and_run(db_session)
@@ -418,7 +415,6 @@ async def test_projection_injects_only_contract_data_and_stays_within_budget(
     injected_snapshot = projection.snapshot.model_dump_json()
     assert "Other study" not in injected_snapshot
     assert "payload must not enter the digest" not in injected_snapshot
-    assert estimate_projection_tokens(projection) <= PROJECTION_TOKEN_BUDGET
 
 
 async def test_a_studys_audience_language_comes_from_user_memory_not_the_creation_literal(
@@ -628,8 +624,6 @@ async def test_stale_inspect_and_source_reads_do_not_eat_the_recent_turn_tail(
         inspect_text=inspect_marker * 3_000,
         source_text=source_marker * 3_000,
     )
-    huge_chars = json.dumps(huge, separators=(",", ":"))
-    assert (len(huge_chars) + 3) // 4 > RECENT_TURN_TOKEN_BUDGET
     assert len(inspect_marker * 3_000) > STALE_TOOL_RESULT_CHAR_LIMIT
     assert len(source_marker * 3_000) > STALE_TOOL_RESULT_CHAR_LIMIT
 

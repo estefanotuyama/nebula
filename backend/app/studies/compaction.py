@@ -3,6 +3,7 @@ from typing import Protocol, cast
 from uuid import UUID
 
 import logfire
+from pydantic_ai.messages import ModelMessagesTypeAdapter, ModelResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -22,7 +23,7 @@ from app.memory.service import audience_language, select_active_notes
 from app.runs.models import Run, RunEvent
 from app.runs.support import next_event_seq, study_compacted_payload
 from app.studies.models import Study
-from app.studies.projection import RECENT_TURN_TOKEN_BUDGET, StudyMessage, recent_tail_run_tokens
+from app.studies.projection import StudyMessage
 
 
 class CompactorExecutor(Protocol):
@@ -74,39 +75,63 @@ class CompactionService:
         self._executor = executor
         self._threshold = threshold
 
-    async def maybe_compact(self, study_id: UUID, *, triggering_run_id: UUID | None = None) -> bool:
+    async def maybe_compact(self, study_id: UUID, *, triggering_run_id: UUID) -> bool:
         async with self._session_factory() as session:
             study = await session.get(Study, study_id)
             if study is None or study.deleted_at is not None:
+                return False
+            triggering_run = await session.get(Run, triggering_run_id)
+            if (
+                triggering_run is None
+                or triggering_run.study_id != study_id
+                or triggering_run.status != "completed"
+                or triggering_run.run_seq <= (study.summary_through_run_seq or 0)
+            ):
+                return False
+            max_input_tokens = _max_tutor_request_input_tokens(triggering_run.model_messages)
+            if max_input_tokens is None:
+                logfire.error(
+                    "Tutor request usage unavailable for compaction",
+                    study_id=str(study_id),
+                    run_id=str(triggering_run_id),
+                    role="tutor",
+                    event="compaction_usage_missing",
+                )
+                return False
+            if max_input_tokens < self._threshold:
                 return False
             # No Tutor runs in this path, so language must come from durable user memory.
             language = audience_language(
                 await select_active_notes(session, user_id=study.user_id, scope="user", topic_id=None)
             )
             prior_summary = _prior_summary(study.thread_summary)
-            tail = await recent_tail_run_tokens(
-                session,
-                study_id=study_id,
-                summary_through_run_seq=study.summary_through_run_seq,
+            first_run_seq = (study.summary_through_run_seq or 0) + 1
+            folded_run_seqs = tuple(
+                await session.scalars(
+                    select(Run.run_seq)
+                    .where(
+                        Run.study_id == study_id,
+                        Run.run_seq >= first_run_seq,
+                        Run.run_seq <= triggering_run.run_seq,
+                        Run.status.in_(("completed", "cancelled", "failed")),
+                    )
+                    .order_by(Run.run_seq)
+                )
             )
-        plan = _plan_fold(tail, self._threshold)
-        if plan is None:
-            return False
+            expected_run_seqs = tuple(range(first_run_seq, triggering_run.run_seq + 1))
+            if folded_run_seqs != expected_run_seqs:
+                return False
+            plan = _FoldPlan(
+                through_run_seq=triggering_run.run_seq,
+                folded_run_seqs=folded_run_seqs,
+            )
 
         pending_error: Exception | None = None
-        lifecycle_span = (
-            logfire.span(
-                "study compaction",
-                study_id=str(study_id),
-                run_id=str(triggering_run_id),
-                role="compactor",
-            )
-            if triggering_run_id is not None
-            else logfire.span(
-                "study compaction",
-                study_id=str(study_id),
-                role="compactor",
-            )
+        lifecycle_span = logfire.span(
+            "study compaction",
+            study_id=str(study_id),
+            run_id=str(triggering_run_id),
+            role="compactor",
         )
         with lifecycle_span as span:
             try:
@@ -210,24 +235,11 @@ def _prior_summary(payload: object) -> StudyThreadSummary | None:
     return StudyThreadSummary.model_validate(cast(dict[str, object], payload))
 
 
-def _plan_fold(tail: tuple[tuple[int, int], ...], threshold: int) -> _FoldPlan | None:
-    total = sum(tokens for _, tokens in tail)
-    if len(tail) < 2 or total <= threshold:
-        return None
-    # Match the verbatim window so every run is represented exactly once. Whole-run folding also
-    # preserves tool-call/result pairs.
-    keep_budget = min(threshold, RECENT_TURN_TOKEN_BUDGET)
-    keep_from = len(tail) - 1
-    kept = tail[-1][1]
-    for index in range(len(tail) - 2, -1, -1):
-        if kept + tail[index][1] > keep_budget:
-            break
-        kept += tail[index][1]
-        keep_from = index
-    folded = tail[:keep_from]
-    if not folded:
-        return None
-    return _FoldPlan(
-        through_run_seq=folded[-1][0],
-        folded_run_seqs=tuple(seq for seq, _ in folded),
+def _max_tutor_request_input_tokens(payload: object) -> int | None:
+    messages = ModelMessagesTypeAdapter.validate_python(payload)
+    input_tokens = tuple(
+        message.usage.input_tokens
+        for message in messages
+        if isinstance(message, ModelResponse) and message.usage.input_tokens > 0
     )
+    return max(input_tokens, default=None)

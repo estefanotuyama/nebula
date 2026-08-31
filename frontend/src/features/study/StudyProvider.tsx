@@ -30,8 +30,6 @@ type StreamAction = {
   state: StudyStreamState;
 };
 
-const COMPACTION_NOTICE = "Condensed the earlier conversation. The full transcript is untouched.";
-
 function streamReducer(_: StudyStreamState, action: StreamAction): StudyStreamState {
   return action.state;
 }
@@ -40,7 +38,6 @@ export function StudyProvider({ initial, onStudyGone, children }: StudyProviderP
   const [state, dispatch] = useReducer(streamReducer, initial, createStudyStreamState);
   const [resyncError, setResyncError] = useState<string | null>(null);
   const [pinnedBlockId, setPinnedBlockId] = useState<string | null>(null);
-  const [compactionNotice, setCompactionNotice] = useState<string | null>(null);
   const stateRef = useRef(state);
   const resyncingRef = useRef(false);
   const resyncRef = useRef<(reason: StreamResetReason) => void>(() => undefined);
@@ -62,9 +59,6 @@ export function StudyProvider({ initial, onStudyGone, children }: StudyProviderP
       }
       if (application.status === "applied" && refreshesStudyRestore(event)) {
         resyncRef.current("stream_reset");
-      }
-      if (application.status === "applied" && event.kind === "study.compacted") {
-        setCompactionNotice(COMPACTION_NOTICE);
       }
       return application.state.cursor;
     },
@@ -145,15 +139,11 @@ export function StudyProvider({ initial, onStudyGone, children }: StudyProviderP
     [pinnedBlockId, state.blocks],
   );
 
-  const dismissCompactionNotice = useCallback(() => setCompactionNotice(null), []);
-
   const value = useMemo<StudyContextValue>(
     () => ({
       state,
       resyncError,
       pinnedBlock,
-      compactionNotice,
-      dismissCompactionNotice,
       pinBlock: setPinnedBlockId,
       clearPinnedBlock: () => setPinnedBlockId(null),
       sendMessage,
@@ -162,8 +152,6 @@ export function StudyProvider({ initial, onStudyGone, children }: StudyProviderP
     }),
     [
       acceptPlan,
-      compactionNotice,
-      dismissCompactionNotice,
       pinnedBlock,
       resyncError,
       sendMessage,
