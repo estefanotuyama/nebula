@@ -371,7 +371,7 @@ Plus plain FK indexes wherever a table's FK isn't already the leading column of 
 #### Query discipline
 
 - Query counts are **bounded and independent of row count** — explicit read-model queries, no lazy ORM loads, endpoint perf tests assert the bound. (Fixed numeric ceilings dropped per audit M1: the exact-restore read model made "restore = 3 queries" false anyway.) **No per-row queries anywhere — an N+1 is a review-blocking defect, not a style issue.**
-- Logfire instruments SQLAlchemy: every query is a span; slow-query review is an explicit §6 observability item.
+- When the §6.4 SQLAlchemy opt-in is enabled, Logfire records every query as a span; slow-query review remains an explicit observability item.
 
 ### 4.3 The patch engine (the riskiest seam, in code terms)
 
@@ -602,11 +602,11 @@ Monthly at real scale — Estéfano as the user (~20 studies) ≈ **$12/mo**. *(
 
 **Decided 2026-07-18: Logfire all the way — traces, metrics, logs — mirroring jacques-api's pattern. Simple.**
 
-- One bootstrap owns FastAPI, HTTPX, Pydantic AI, and SQLAlchemy instrumentation. FastAPI exports no headers, bodies, parsed endpoint values, send/receive events, or extra spans; HTTPX exports no headers or bodies; Pydantic AI format v5 exports no prompt/completion content, binary content, tool arguments/results, or model request parameters. Application-authored logs never add raw exception messages and retain safe type/frame coordinates instead. Native framework exception messages and stack traces remain available for debugging, so the private Logfire project is sensitive diagnostic data rather than a sanitized analytics sink.
+- One pre-serve bootstrap owns FastAPI, HTTPX, Pydantic AI, and SQLAlchemy instrumentation; the console exporter starts at warning level. FastAPI exports no headers, bodies, parsed endpoint values, send/receive events, or extra spans; HTTPX exports no headers or bodies. Pydantic AI format v5 exports no model request parameters or binary content. Prompt, completion, and tool content stays off by default and requires the explicit `LOGFIRE_PYDANTIC_AI_INCLUDE_CONTENT` opt-in. Application-authored logs never add raw exception messages and retain safe type/frame coordinates instead. Native framework exception messages and stack traces remain available for debugging, so the private Logfire project is sensitive diagnostic data rather than a sanitized analytics sink.
 - Pydantic AI keeps its native agent-call identity. Every agent invocation uses the Study UUID as `conversation_id`; the application Run UUID is never substituted for Pydantic AI's `run_id` and no application identifiers are propagated as baggage. `study_id`, an available application `run_id`, and `role` belong on the five durable application lifecycle spans: run execution, source ingestion, illustration job, actual compaction, and startup recovery.
 - Native agent/model/tool spans provide token, cost, operation-duration, and time-to-first-chunk telemetry. Time-to-first-block is derived from the run lifecycle and one numeric event emitted only after the first canvas block for that run commits successfully; tool completion alone cannot distinguish a committed patch from a typed rejection when content capture is disabled.
 - Dev and prod as separate Logfire environments.
-- The slow-query review deferred from §4.2 lands here: when `LOGFIRE_TOKEN` is configured, Logfire instruments the explicit async SQLAlchemy engine and exports SQL spans; without a token, SQL instrumentation and export stay off. Review queries when they feel slow — not on a schedule.
+- The slow-query review deferred from §4.2 lands here: `LOGFIRE_SQLALCHEMY_ENABLED` opts the explicit async SQLAlchemy engine into query spans and defaults off; remote export additionally requires `LOGFIRE_TOKEN`. Review queries when they feel slow — not on a schedule.
 - No custom observability infra, no self-hosted stack — single-user local product, hosted tracing backend.
 
 ### 6.5 Auth, deployment, abuse control — scope tags

@@ -28,7 +28,6 @@ from app.topics.router import router as topics_router
 @asynccontextmanager
 async def lifespan(application: FastAPI) -> AsyncIterator[None]:
     assert_single_worker(settings)
-    configure_logfire(application, engine, settings)
     await ensure_current_user()
     runtime: RunRuntime = application.state.runtime
     await runtime.startup()
@@ -59,3 +58,6 @@ class HealthResponse(BaseModel):
 @app.get("/health", response_model=HealthResponse)
 async def health() -> HealthResponse:
     return HealthResponse(status="ok")
+
+
+configure_logfire(app, engine, settings)
