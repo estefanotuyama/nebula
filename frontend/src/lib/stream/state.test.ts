@@ -232,7 +232,14 @@ test("upserts sources as source.status events arrive", () => {
     protocol_version: 2,
     event_seq: 1,
     kind: "source.status",
-    payload: { source_id: "src-1", filename: "deck.pptx", status: "parsing", error_code: null, page_count: null },
+    payload: {
+      source_id: "src-1",
+      filename: "deck.pptx",
+      status: "parsing",
+      error_code: null,
+      page_count: null,
+      scope: "study",
+    },
   } as StudyStreamEvent);
   expect(uploaded.status).toBe("applied");
   state = uploaded.state;
@@ -243,7 +250,14 @@ test("upserts sources as source.status events arrive", () => {
     protocol_version: 2,
     event_seq: 2,
     kind: "source.status",
-    payload: { source_id: "src-1", filename: "deck.pptx", status: "ready", error_code: null, page_count: 3 },
+    payload: {
+      source_id: "src-1",
+      filename: "deck.pptx",
+      status: "ready",
+      error_code: null,
+      page_count: 3,
+      scope: "topic",
+    },
   } as StudyStreamEvent);
   state = ready.state;
   expect(state.sources).toHaveLength(1);
@@ -253,7 +267,33 @@ test("upserts sources as source.status events arrive", () => {
     status: "ready",
     error_code: null,
     page_count: 3,
+    scope: "topic",
   });
+});
+
+test("removes a source when its durable removal event arrives", () => {
+  const initial = restore(0);
+  initial.sources = [
+    {
+      id: "src-1",
+      filename: "deck.pptx",
+      status: "ready",
+      error_code: null,
+      page_count: 3,
+      scope: "study",
+    },
+  ];
+  const state = createStudyStreamState(initial);
+
+  const removed = applyEvent(state, {
+    protocol_version: 2,
+    event_seq: 1,
+    kind: "source.removed",
+    payload: { source_id: "src-1", scope: "study" },
+  } as StudyStreamEvent);
+
+  expect(removed.status).toBe("applied");
+  expect(removed.state.sources).toEqual([]);
 });
 
 test("applies study.compacted as a live inline marker without changing the transcript", () => {

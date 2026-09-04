@@ -15,6 +15,7 @@ from app.runs.schemas import (
     SendMessageCommand,
     SubmitInteractionCommand,
 )
+from app.sources.schemas import SoftDeleteReceipt as SourceDeleteReceipt
 from app.sources.schemas import SourceUploadReceipt
 from app.studies.schemas import (
     RenameStudyCommand,
@@ -76,6 +77,20 @@ async def attach_source(
         study_id=study_id,
         filename=file.filename or "source",
         content=content,
+    )
+
+
+@router.delete("/{study_id}/sources/{source_id}", response_model=SourceDeleteReceipt)
+async def remove_source(
+    request: Request,
+    user: CurrentUser,
+    study_id: UUID,
+    source_id: UUID,
+) -> SourceDeleteReceipt:
+    return await _runtime(request).remove_source(
+        user_id=user.id,
+        study_id=study_id,
+        source_id=source_id,
     )
 
 

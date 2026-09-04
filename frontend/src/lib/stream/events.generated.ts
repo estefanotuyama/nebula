@@ -7,7 +7,7 @@ export type ChatSyncEvent = { "protocol_version": 2; "kind": "chat.sync"; "paylo
 
 export type ChatSyncPayload = { "run_id": string; "text": string; "through_offset": number; "phase": "awaiting" | "thinking" | "tool" | "responding" };
 
-export type DurableEvent = { "protocol_version": 2; "event_seq": number; "kind": "run.started" | "run.completed" | "run.failed" | "tool.activity" | "chat.message" | "canvas.patch" | "canvas.job" | "interaction.recorded" | "plan.updated" | "coverage.updated" | "memory.updated" | "study.updated" | "study.compacted" | "source.status" | "topic.updated"; "payload": Record<string, unknown> };
+export type DurableEvent = { "protocol_version": 2; "event_seq": number; "kind": "run.started" | "run.completed" | "run.failed" | "tool.activity" | "chat.message" | "canvas.patch" | "canvas.job" | "interaction.recorded" | "plan.updated" | "coverage.updated" | "memory.updated" | "study.updated" | "study.compacted" | "source.status" | "source.removed" | "topic.updated"; "payload": Record<string, unknown> };
 
 export type HeartbeatEvent = { "protocol_version": 2; "kind": "heartbeat"; "payload": Record<string, unknown> };
 
@@ -38,6 +38,7 @@ export type StudyStreamEvent =
   | (Omit<DurableEvent, "kind"> & { kind: "run.failed" })
   | (Omit<RunPhaseEvent, "kind"> & { kind: "run.phase" })
   | (Omit<DurableEvent, "kind"> & { kind: "run.started" })
+  | (Omit<DurableEvent, "kind"> & { kind: "source.removed" })
   | (Omit<DurableEvent, "kind"> & { kind: "source.status" })
   | (Omit<StreamResetEvent, "kind"> & { kind: "stream.reset" })
   | (Omit<DurableEvent, "kind"> & { kind: "study.compacted" })

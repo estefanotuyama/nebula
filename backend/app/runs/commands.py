@@ -38,7 +38,6 @@ from app.runs.support import (
     validate_pinned_block,
 )
 from app.sources.models import Source
-from app.sources.service import reject_existing_study_source
 from app.studies.models import UNDETERMINED_LANGUAGE, UNTITLED_STUDY_TITLE, Study, StudyMessage
 
 
@@ -226,7 +225,6 @@ class RunCommands:
     async def attach_source(self, *, user_id: UUID, study_id: UUID, source: Source) -> UUID:
         async with self._session_factory() as session, session.begin():
             await lock_owned_study(session, user_id=user_id, study_id=study_id)
-            await reject_existing_study_source(session, study_id)
             session.add(source)
         return source.id
 

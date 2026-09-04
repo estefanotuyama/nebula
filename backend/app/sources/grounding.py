@@ -47,7 +47,7 @@ async def build_grounding_pack(
             Source.deleted_at.is_(None),
             or_(*ownership),
         )
-        .order_by(SourcePage.source_id, SourcePage.number)
+        .order_by(Source.created_at, Source.id, SourcePage.number)
     )
     if source_ids is not None:
         scope = {*source_ids, *(source_id for source_id, _ in required_pages)}

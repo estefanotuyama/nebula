@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
-import { ArrowUp, Plus, Square, X, type LucideIcon } from "lucide-react";
+import { ArrowUp, Check, Plus, Square, X, type LucideIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 
@@ -7,18 +7,32 @@ const ATTACH_ACCEPT =
   ".pdf,.pptx,application/pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation";
 const MAX_TEXTAREA_HEIGHT = 176;
 
-export type ComposerChip = {
+type ComposerChipBase = {
   id: string;
   label: string;
   icon?: LucideIcon;
   tone?: "default" | "warning";
-  onRemove?: () => void;
 };
+
+export type ComposerChip = ComposerChipBase &
+  (
+    | { kind: "label" }
+    | { kind: "remove"; onRemove: () => void; visibility: "always" | "quiet" }
+    | {
+        kind: "confirm";
+        prompt: string;
+        onConfirm: () => void;
+        onCancel: () => void;
+        busy: boolean;
+        error: string | null;
+      }
+  );
 
 type ComposerProps = {
   placeholder: string;
   onSubmit: (content: string) => void | Promise<void>;
   onAttach?: (file: File) => void;
+  multipleAttachments?: boolean;
   chips?: ComposerChip[];
   error?: string | null;
   busy?: boolean;
@@ -34,6 +48,7 @@ export function Composer({
   placeholder,
   onSubmit,
   onAttach,
+  multipleAttachments = false,
   chips = [],
   error = null,
   busy = false,
@@ -94,12 +109,15 @@ export function Composer({
     }
   };
 
-  const pickFile = (file: File | undefined) => {
+  const pickFiles = (files: FileList | null) => {
+    const selected = files === null ? [] : Array.from(files);
     if (fileInput.current) {
       fileInput.current.value = "";
     }
-    if (file && onAttach) {
-      onAttach(file);
+    if (onAttach) {
+      for (const file of selected) {
+        onAttach(file);
+      }
     }
   };
 
@@ -116,22 +134,60 @@ export function Composer({
         <ul className="mb-2 flex flex-wrap gap-2">
           {chips.map((chip) => (
             <li
-              className={`flex max-w-full items-center gap-1.5 rounded-full bg-surface-2 px-2.5 py-1 text-xs ${
+              className={`group flex max-w-full items-center gap-1.5 bg-surface-2 px-2.5 py-1 text-xs ${
+                chip.kind === "confirm" ? "w-full rounded-xl" : "rounded-full"
+              } ${
                 chip.tone === "warning" ? "text-warning" : "text-fg-muted"
               }`}
               key={chip.id}
             >
               {chip.icon ? <chip.icon aria-hidden="true" className="shrink-0" size={12} /> : null}
-              <span className="truncate">{chip.label}</span>
-              {chip.onRemove ? (
+              {chip.kind === "confirm" ? (
+                <span className="min-w-0 flex-1 leading-relaxed">
+                  <span className="break-words">{chip.prompt}</span>
+                  {chip.error === null ? null : (
+                    <span className="mt-0.5 block text-warning" role="alert">
+                      {chip.error}
+                    </span>
+                  )}
+                </span>
+              ) : (
+                <span className="truncate">{chip.label}</span>
+              )}
+              {chip.kind === "remove" ? (
                 <button
                   aria-label={`Remove ${chip.label}`}
-                  className="text-fg-muted hover:text-fg"
+                  className={`shrink-0 text-fg-muted transition hover:text-fg focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fg-faint ${
+                    chip.visibility === "quiet"
+                      ? "opacity-0 group-hover:opacity-100 [@media(pointer:coarse)]:opacity-100"
+                      : ""
+                  }`}
                   onClick={chip.onRemove}
                   type="button"
                 >
                   <X aria-hidden="true" size={12} />
                 </button>
+              ) : chip.kind === "confirm" ? (
+                <span className="flex shrink-0 items-center gap-1">
+                  <button
+                    aria-label={`Confirm removal of ${chip.label}`}
+                    className="flex size-6 items-center justify-center rounded-md text-warning hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fg-faint disabled:opacity-50"
+                    disabled={chip.busy}
+                    onClick={chip.onConfirm}
+                    type="button"
+                  >
+                    <Check aria-hidden="true" size={13} />
+                  </button>
+                  <button
+                    aria-label={`Cancel removal of ${chip.label}`}
+                    className="flex size-6 items-center justify-center rounded-md text-fg-muted hover:bg-surface hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fg-faint disabled:opacity-50"
+                    disabled={chip.busy}
+                    onClick={chip.onCancel}
+                    type="button"
+                  >
+                    <X aria-hidden="true" size={13} />
+                  </button>
+                </span>
               ) : null}
             </li>
           ))}
@@ -159,7 +215,8 @@ export function Composer({
               accept={ATTACH_ACCEPT}
               aria-label="Attach a slide deck or PDF"
               className="hidden"
-              onChange={(event) => pickFile(event.target.files?.[0])}
+              multiple={multipleAttachments}
+              onChange={(event) => pickFiles(event.target.files)}
               ref={fileInput}
               type="file"
             />

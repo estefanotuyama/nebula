@@ -101,6 +101,8 @@ function applyPayload(state: StudyStreamState, event: StudyStreamEvent): StudySt
       return applyStudyUpdate(state, event.payload);
     case "source.status":
       return applySourceStatus(state, event.payload);
+    case "source.removed":
+      return applySourceRemoved(state, event.payload);
     case "stream.reset":
       throw new Error("stream reset requires a fresh restore");
     case "error":
@@ -347,12 +349,27 @@ function applySourceStatus(state: StudyStreamState, payload: JsonRecord): StudyS
     status: requiredSourceStatus(payload, "status"),
     error_code: optionalString(payload, "error_code") ?? null,
     page_count: optionalNumber(payload, "page_count") ?? null,
+    scope: requiredSourceScope(payload, "scope"),
   };
   const known = state.sources.some((current) => current.id === source.id);
   const sources = known
     ? state.sources.map((current) => (current.id === source.id ? source : current))
     : [...state.sources, source];
   return { ...state, sources };
+}
+
+function applySourceRemoved(state: StudyStreamState, payload: JsonRecord): StudyStreamState {
+  const sourceId = requiredString(payload, "source_id");
+  requiredSourceScope(payload, "scope");
+  return { ...state, sources: state.sources.filter((source) => source.id !== sourceId) };
+}
+
+function requiredSourceScope(payload: JsonRecord, key: string): SourceStatusView["scope"] {
+  const value = requiredString(payload, key);
+  if (value === "study" || value === "topic") {
+    return value;
+  }
+  throw new Error("invalid source scope");
 }
 
 function requiredSourceStatus(payload: JsonRecord, key: string): SourceStatusView["status"] {

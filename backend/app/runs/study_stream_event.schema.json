@@ -142,6 +142,7 @@
             "study.updated",
             "study.compacted",
             "source.status",
+            "source.removed",
             "topic.updated"
           ],
           "title": "Kind",
@@ -367,6 +368,7 @@
       "run.failed": "#/$defs/DurableEvent",
       "run.phase": "#/$defs/RunPhaseEvent",
       "run.started": "#/$defs/DurableEvent",
+      "source.removed": "#/$defs/DurableEvent",
       "source.status": "#/$defs/DurableEvent",
       "stream.reset": "#/$defs/StreamResetEvent",
       "study.compacted": "#/$defs/DurableEvent",

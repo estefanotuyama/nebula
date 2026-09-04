@@ -17,11 +17,11 @@ DatabaseSession = Annotated[AsyncSession, Depends(get_db)]
 
 @router.delete("/{source_id}", response_model=SoftDeleteReceipt)
 async def delete_source(user: CurrentUser, session: DatabaseSession, source_id: UUID) -> SoftDeleteReceipt:
-    await set_source_deleted(session=session, user_id=user.id, source_id=source_id, deleted=True)
-    return SoftDeleteReceipt(id=source_id, deleted=True)
+    scope = await set_source_deleted(session=session, user_id=user.id, source_id=source_id, deleted=True)
+    return SoftDeleteReceipt(id=source_id, deleted=True, scope=scope)
 
 
 @router.post("/{source_id}/restore", response_model=SoftDeleteReceipt)
 async def restore_source(user: CurrentUser, session: DatabaseSession, source_id: UUID) -> SoftDeleteReceipt:
-    await set_source_deleted(session=session, user_id=user.id, source_id=source_id, deleted=False)
-    return SoftDeleteReceipt(id=source_id, deleted=False)
+    scope = await set_source_deleted(session=session, user_id=user.id, source_id=source_id, deleted=False)
+    return SoftDeleteReceipt(id=source_id, deleted=False, scope=scope)

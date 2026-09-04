@@ -434,7 +434,12 @@ class PlanService:
                     coverage.evidence_summary = None
                     coverage.evidence_study_id = None
             sources = (
-                await session.scalars(select(Source).where(Source.study_id == study.id).with_for_update())
+                await session.scalars(
+                    select(Source)
+                    .where(Source.study_id == study.id, Source.deleted_at.is_(None))
+                    .order_by(Source.created_at, Source.id)
+                    .with_for_update()
+                )
             ).all()
             for source in sources:
                 source.study_id = None

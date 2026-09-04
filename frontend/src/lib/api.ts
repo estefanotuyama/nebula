@@ -8,6 +8,7 @@ import type {
   SendMessageCommand,
   SoftDeleteReceipt,
   SourceUploadReceipt,
+  SourceDeleteReceipt,
   StudyRestore,
   StudyTitleReceipt,
   SubmitInteractionCommand,
@@ -119,6 +120,12 @@ export function attachStudySource(studyId: string, file: File): Promise<SourceUp
   return requestJson<SourceUploadReceipt>(`/studies/${studyId}/sources`, {
     method: "POST",
     body: formData,
+  });
+}
+
+export function deleteStudySource(studyId: string, sourceId: string): Promise<SourceDeleteReceipt> {
+  return requestJson<SourceDeleteReceipt>(`/studies/${studyId}/sources/${sourceId}`, {
+    method: "DELETE",
   });
 }
 
