@@ -25,6 +25,7 @@ ReplayableEventKind = Literal[
     "study.updated",
     "study.compacted",
     "source.status",
+    "source.removed",
     "topic.updated",
 ]
 

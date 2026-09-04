@@ -1,6 +1,6 @@
 import asyncio
 import json
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -48,7 +48,7 @@ from app.runs.commands import RunCommands
 from app.runs.lifecycle import LifecycleCanvasPatchService, LifecycleIllustrationService
 from app.runs.tasks import RunControl
 from app.sources.ingestion import SourceIngestionService
-from app.sources.models import SourcePage
+from app.sources.models import Source, SourcePage
 from app.sources.schemas import SourceReadResult
 from app.sources.service import READ_PAGES_LIMIT, SourceService, prepare_source
 from app.sources.storage import AssetStorage
@@ -159,6 +159,87 @@ async def test_grounding_pack_contains_the_ready_deck_pages(db_session: AsyncSes
 
     tight = SourceService(session_factory=factory, storage=storage, grounding_token_budget=1)
     assert len((await tight.grounding_pack(study_id=study_id)).pages) == 1
+
+
+async def test_multiple_sources_share_the_budget_in_upload_order(
+    db_session: AsyncSession,
+    tmp_path,
+) -> None:
+    factory = _factory(db_session)
+    storage = AssetStorage(str(tmp_path))
+    now = datetime.now(UTC)
+    async with factory() as session, session.begin():
+        user = User()
+        session.add(user)
+        await session.flush()
+        user_id = user.id
+        study = Study(
+            user_id=user_id,
+            title="Ordered sources",
+            language="en",
+            canvas_version=0,
+            last_activity_at=now,
+        )
+        session.add(study)
+        await session.flush()
+        first = Source(
+            user_id=user_id,
+            study_id=study.id,
+            filename="first.pdf",
+            storage_key="first.pdf",
+            mime="application/pdf",
+            bytes=1,
+            content_hash="first",
+            status="ready",
+            page_count=1,
+            created_at=now,
+        )
+        second = Source(
+            user_id=user_id,
+            study_id=study.id,
+            filename="second.pdf",
+            storage_key="second.pdf",
+            mime="application/pdf",
+            bytes=1,
+            content_hash="second",
+            status="ready",
+            page_count=1,
+            created_at=now + timedelta(microseconds=1),
+        )
+        session.add_all([first, second])
+        await session.flush()
+        session.add_all(
+            [
+                SourcePage(
+                    source_id=first.id,
+                    number=1,
+                    title=None,
+                    text="first source",
+                    notes=None,
+                    token_count=5,
+                ),
+                SourcePage(
+                    source_id=second.id,
+                    number=1,
+                    title=None,
+                    text="second source",
+                    notes=None,
+                    token_count=5,
+                ),
+            ]
+        )
+        study_id = study.id
+        first_id = first.id
+        second_id = second.id
+
+    tight = SourceService(session_factory=factory, storage=storage, grounding_token_budget=5)
+    tight_pack = await tight.grounding_pack(study_id=study_id)
+    assert [page.source_id for page in tight_pack.pages] == [first_id]
+    assert tight_pack.omitted == ((second_id, 1),)
+
+    full = SourceService(session_factory=factory, storage=storage, grounding_token_budget=10)
+    full_pack = await full.grounding_pack(study_id=study_id)
+    assert [page.source_id for page in full_pack.pages] == [first_id, second_id]
 
 
 async def test_patch_with_a_nonexistent_source_page_is_rejected(db_session: AsyncSession, tmp_path) -> None:

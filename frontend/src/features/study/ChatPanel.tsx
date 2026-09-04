@@ -1,9 +1,9 @@
-import { Fragment, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { FileText, Link2 } from "lucide-react";
 
 import { Composer, type ComposerChip } from "@/components/Composer";
 import { ChatMarkdown } from "@/components/Markdown";
-import { attachStudySource, cancelRun, isRetriableFailure } from "@/lib/api";
+import { attachStudySource, cancelRun, deleteStudySource, isRetriableFailure } from "@/lib/api";
 import type { StudyStreamState } from "@/lib/stream/state";
 import { useFollowLatest } from "@/lib/useFollowLatest";
 
@@ -32,6 +32,19 @@ function sourceLabel(source: SourceStatusView): string {
   }
 }
 
+function removalPrompt(source: SourceStatusView): string {
+  if (source.scope === "topic") {
+    return `Remove ${source.filename} from this topic? Future lessons in this topic will stop using it. The accepted plan and existing canvas stay unchanged.`;
+  }
+  return `Remove ${source.filename} from this study? Existing canvas content stays.`;
+}
+
+type SourceRemoval = {
+  sourceId: string;
+  busy: boolean;
+  error: string | null;
+};
+
 type ChatPanelProps = {
   state: StudyStreamState;
   pinnedBlock: CanvasBlock | null;
@@ -52,8 +65,10 @@ export function ChatPanel({
   const [isSending, setIsSending] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
   const [attachError, setAttachError] = useState<string | null>(null);
+  const [sourceRemoval, setSourceRemoval] = useState<SourceRemoval | null>(null);
   const [stoppingRunId, setStoppingRunId] = useState<string | null>(null);
   const [stopError, setStopError] = useState<string | null>(null);
+  const attachmentQueue = useRef(Promise.resolve());
   const runClock = useRunClocks();
   const activeRunId = state.active_run?.id ?? null;
   const transcriptRef = useRef<HTMLDivElement>(null);
@@ -65,6 +80,32 @@ export function ChatPanel({
       await attachStudySource(state.id, file);
     } catch (error) {
       setAttachError(error instanceof Error ? error.message : "The source could not be attached.");
+    }
+  };
+
+  const enqueueAttachment = (file: File) => {
+    attachmentQueue.current = attachmentQueue.current.then(() => attach(file));
+  };
+
+  useEffect(() => {
+    if (
+      sourceRemoval !== null &&
+      !state.sources.some((source) => source.id === sourceRemoval.sourceId)
+    ) {
+      setSourceRemoval(null);
+    }
+  }, [sourceRemoval, state.sources]);
+
+  const removeSource = async (source: SourceStatusView) => {
+    setSourceRemoval({ sourceId: source.id, busy: true, error: null });
+    try {
+      await deleteStudySource(state.id, source.id);
+    } catch {
+      setSourceRemoval({
+        sourceId: source.id,
+        busy: false,
+        error: `Could not remove ${source.filename}. Try again.`,
+      });
     }
   };
 
@@ -108,20 +149,42 @@ export function ChatPanel({
   };
 
   const chips: ComposerChip[] = [
-    ...state.sources.map((source) => ({
-      id: source.id,
-      label: sourceLabel(source),
-      icon: FileText,
-      tone: source.status === "failed" ? ("warning" as const) : ("default" as const),
-    })),
+    ...state.sources.map((source): ComposerChip => {
+      const pending = sourceRemoval?.sourceId === source.id ? sourceRemoval : null;
+      if (pending !== null) {
+        return {
+          id: source.id,
+          kind: "confirm",
+          label: source.filename,
+          icon: FileText,
+          tone: pending.error === null ? "default" : "warning",
+          prompt: removalPrompt(source),
+          busy: pending.busy,
+          error: pending.error,
+          onConfirm: () => void removeSource(source),
+          onCancel: () => setSourceRemoval(null),
+        };
+      }
+      return {
+        id: source.id,
+        kind: "remove",
+        label: sourceLabel(source),
+        icon: FileText,
+        tone: source.status === "failed" ? "warning" : "default",
+        visibility: "quiet",
+        onRemove: () => setSourceRemoval({ sourceId: source.id, busy: false, error: null }),
+      };
+    }),
     ...(pinnedBlock === null
       ? []
       : [
           {
             id: "pinned",
+            kind: "remove" as const,
             label: `Referencing: ${pinnedBlock.semantic_label}`,
             icon: Link2,
             onRemove: onClearPinnedBlock,
+            visibility: "always" as const,
           },
         ]),
   ];
@@ -226,7 +289,8 @@ export function ChatPanel({
           disabled={activeRunId !== null}
           focusSignal={composerFocusSignal}
           error={sendError ?? attachError ?? stopError}
-          onAttach={(file) => void attach(file)}
+          onAttach={enqueueAttachment}
+          multipleAttachments
           onStop={activeRunId === null ? undefined : () => void stop()}
           onSubmit={send}
           placeholder={

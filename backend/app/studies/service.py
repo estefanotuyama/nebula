@@ -17,6 +17,7 @@ from app.runs.live_chat import LiveChatHub
 from app.runs.models import InteractionEvent, Run, RunEvent
 from app.runs.support import next_event_seq
 from app.sources.models import Source
+from app.sources.service import source_scope
 from app.studies.models import Study, StudyMessage
 from app.studies.schemas import (
     ActionChipView,
@@ -328,6 +329,7 @@ def _source_view(row: Source) -> SourceStatusView:
         status=cast(Literal["uploaded", "parsing", "ready", "failed"], row.status),
         error_code=row.error_code,
         page_count=row.page_count,
+        scope=source_scope(row),
     )
 
 

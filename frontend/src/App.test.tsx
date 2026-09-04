@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 
-import type { StudyRestore, TopicDashboard } from "@/features/study/types";
+import type { SourceStatusView, StudyRestore, TopicDashboard } from "@/features/study/types";
 
 import App from "./App";
 import { server } from "./test/server";
@@ -195,8 +195,17 @@ test("pins a canvas block into the message composer", async () => {
 });
 
 test("chat-adopt hides Accept after the topic.updated restore, without starting the lesson", async () => {
+  const planningSource: SourceStatusView = {
+    id: "source-1",
+    filename: "transactions.pdf",
+    status: "ready",
+    error_code: null,
+    page_count: 8,
+    scope: "study",
+  };
   const plannedBootstrap: StudyRestore = {
     ...bootstrap,
+    sources: [planningSource],
     blocks: [
       {
         id: "plan-block",
@@ -226,6 +235,7 @@ test("chat-adopt hides Accept after the topic.updated restore, without starting 
   };
   const adoptedRestore: StudyRestore = {
     ...plannedBootstrap,
+    sources: [{ ...planningSource, scope: "topic" }],
     stream_cursor: 3,
     action_chips: [{ kind: "start_first_lesson", label: "Start first lesson", target_id: "topic-1" }],
     topic: {
@@ -254,6 +264,8 @@ test("chat-adopt hides Accept after the topic.updated restore, without starting 
 
   expect(await screen.findByRole("button", { name: "Start first lesson" })).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Accept plan" })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Remove transactions.pdf · 8 pages ready" }));
+  expect(screen.getByText(/Future lessons in this topic will stop using it/)).toBeInTheDocument();
   expect(window.location.pathname).toBe("/studies/study-1");
 });
 

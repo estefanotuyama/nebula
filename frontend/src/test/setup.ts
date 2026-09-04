@@ -1,8 +1,18 @@
 import "@testing-library/jest-dom/vitest";
 
+import { transferableAbortController } from "node:util";
 import { afterAll, afterEach, beforeAll } from "vitest";
 
 import { server } from "./server";
+
+try {
+  new Request("http://localhost", { signal: new AbortController().signal });
+} catch {
+  Object.defineProperty(globalThis, "AbortController", {
+    configurable: true,
+    value: transferableAbortController().constructor,
+  });
+}
 
 if (globalThis.localStorage === undefined) {
   const values = new Map<string, string>();

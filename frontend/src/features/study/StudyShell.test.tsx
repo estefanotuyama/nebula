@@ -69,6 +69,7 @@ function readySource(): SourceStatusView {
     status: "ready",
     error_code: null,
     page_count: 12,
+    scope: "study",
   };
 }
 

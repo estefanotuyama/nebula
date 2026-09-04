@@ -10,8 +10,10 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.canvas.models import CanvasBlock, IllustrationJob
 from app.canvas.service import fail_stranded_drafting_plans
 from app.core.wake_channel import StudyWakeChannel
+from app.plans.models import Plan
 from app.runs.models import InteractionEvent, Run, RunEvent
 from app.sources.models import Source
+from app.sources.service import source_status_payload
 from app.studies.models import Study
 
 
@@ -51,7 +53,26 @@ async def startup_sweep(
                 )
             ).all()
         )
-        sources = tuple((await session.scalars(select(Source).where(Source.status == "parsing"))).all())
+        sources = tuple(
+            (
+                await session.scalars(
+                    select(Source).where(Source.status == "parsing", Source.deleted_at.is_(None))
+                )
+            ).all()
+        )
+        source_topic_ids = {source.topic_id for source in sources if source.topic_id is not None}
+        topic_origins = {
+            topic_id: origin_study_id
+            for topic_id, origin_study_id in (
+                await session.execute(
+                    select(Plan.topic_id, Plan.origin_study_id).where(
+                        Plan.topic_id.in_(source_topic_ids),
+                        Plan.status == "accepted",
+                    )
+                )
+            ).all()
+            if topic_id is not None
+        }
         urgent_study_ids = set(
             (
                 await session.scalars(
@@ -65,7 +86,11 @@ async def startup_sweep(
         study_ids = {
             *(run.study_id for run in runs),
             *(job.study_id for job in jobs),
-            *(source.study_id for source in sources if source.study_id is not None),
+            *(
+                source.study_id or topic_origins.get(source.topic_id)
+                for source in sources
+                if source.study_id is not None or source.topic_id in topic_origins
+            ),
             *urgent_study_ids,
         }
         if not study_ids:
@@ -241,16 +266,13 @@ async def startup_sweep(
         for source in sources:
             source.status = "failed"
             source.error_code = "interrupted"
-            if source.study_id is not None:
+            source_study_id = source.study_id or topic_origins.get(source.topic_id)
+            if source_study_id is not None:
                 add_event(
-                    source.study_id,
+                    source_study_id,
                     None,
                     "source.status",
-                    {
-                        "source_id": str(source.id),
-                        "status": "failed",
-                        "error_code": "interrupted",
-                    },
+                    source_status_payload(source),
                 )
 
     for study_id in changed_studies:

@@ -131,12 +131,15 @@ export type TopicStripView = {
   plan_item_count: number;
 };
 
+export type SourceScope = "study" | "topic";
+
 export type SourceStatusView = {
   id: string;
   filename: string;
   status: "uploaded" | "parsing" | "ready" | "failed";
   error_code: string | null;
   page_count: number | null;
+  scope: SourceScope;
 };
 
 export type SourceUploadReceipt = {
@@ -144,6 +147,13 @@ export type SourceUploadReceipt = {
   study_id: string;
   filename: string;
   status: "uploaded" | "parsing" | "ready" | "failed";
+  scope: SourceScope;
+};
+
+export type SourceDeleteReceipt = {
+  id: string;
+  deleted: true;
+  scope: SourceScope;
 };
 
 export type StudyRestore = {

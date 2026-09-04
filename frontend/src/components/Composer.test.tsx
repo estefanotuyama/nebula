@@ -49,7 +49,15 @@ test("renders chips and removes them", () => {
   const onRemove = vi.fn();
   render(
     <Composer
-      chips={[{ id: "a", label: "deck.pdf", onRemove }]}
+      chips={[
+        {
+          id: "a",
+          kind: "remove",
+          label: "deck.pdf",
+          onRemove,
+          visibility: "always",
+        },
+      ]}
       onSubmit={vi.fn()}
       placeholder="Ask a question"
     />,
@@ -65,6 +73,29 @@ test("wires the attach control to onAttach", () => {
   const file = new File(["x"], "deck.pdf", { type: "application/pdf" });
   fireEvent.change(screen.getByLabelText("Attach a slide deck or PDF"), { target: { files: [file] } });
   expect(onAttach).toHaveBeenCalledWith(file);
+});
+
+test("a Study composer forwards every selected attachment", () => {
+  const onAttach = vi.fn();
+  render(
+    <Composer
+      multipleAttachments
+      onAttach={onAttach}
+      onSubmit={vi.fn()}
+      placeholder="Ask a question"
+    />,
+  );
+  const first = new File(["first"], "first.pdf", { type: "application/pdf" });
+  const second = new File(["second"], "second.pptx", {
+    type: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  });
+  const input = screen.getByLabelText("Attach a slide deck or PDF");
+
+  fireEvent.change(input, { target: { files: [first, second] } });
+
+  expect(input).toHaveAttribute("multiple");
+  expect(onAttach).toHaveBeenNthCalledWith(1, first);
+  expect(onAttach).toHaveBeenNthCalledWith(2, second);
 });
 
 test("clears the textarea after a successful submit", async () => {

@@ -5,15 +5,20 @@ from uuid import UUID, uuid4
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.core.exceptions import BadRequestError, ConflictError, NotFoundError
+from app.core.exceptions import BadRequestError, NotFoundError
+from app.core.wake_channel import StudyWakeChannel
+from app.runs.models import Run, RunEvent
+from app.runs.support import next_event_seq, run_terminal_payload
 from app.sources.grounding import GroundingPack, build_grounding_pack
 from app.sources.models import Source, SourcePage
 from app.sources.parser import ParseError, sniff_mime
 from app.sources.schemas import (
+    SoftDeleteReceipt,
     SourceAttachReceipt,
     SourcePageView,
     SourceReadError,
     SourceReadResult,
+    SourceScope,
 )
 from app.sources.storage import AssetStorage
 from app.studies.models import Study
@@ -25,13 +30,21 @@ def estimate_tokens(text: str) -> int:
     return (len(text) + 3) // 4
 
 
+def source_scope(source: Source) -> SourceScope:
+    if source.study_id is not None and source.topic_id is None:
+        return "study"
+    if source.topic_id is not None and source.study_id is None:
+        return "topic"
+    raise RuntimeError("a source must have exactly one owner")
+
+
 async def set_source_deleted(
     *,
     session: AsyncSession,
     user_id: UUID,
     source_id: UUID,
     deleted: bool,
-) -> None:
+) -> SourceScope:
     # Soft deletion hides the original upload row without purging it.
     source = await session.scalar(
         select(Source).where(Source.id == source_id, Source.user_id == user_id).with_for_update()
@@ -39,6 +52,112 @@ async def set_source_deleted(
     if source is None:
         raise NotFoundError("Source", str(source_id))
     source.deleted_at = datetime.now(UTC) if deleted else None
+    return source_scope(source)
+
+
+async def source_first_waiting_run(
+    session: AsyncSession,
+    study_id: UUID,
+    source_id: UUID,
+) -> Run | None:
+    first_source_id = await session.scalar(
+        select(Source.id).where(Source.study_id == study_id).order_by(Source.created_at, Source.id).limit(1)
+    )
+    if first_source_id != source_id:
+        return None
+    active = await session.scalar(
+        select(Run.id)
+        .where(Run.study_id == study_id, Run.status.in_(("running", "cancel_requested")))
+        .limit(1)
+    )
+    if active is not None:
+        return None
+    return await session.scalar(
+        select(Run)
+        .where(
+            Run.study_id == study_id,
+            Run.run_seq == 1,
+            Run.trigger == "message",
+            Run.status == "queued",
+        )
+        .with_for_update()
+        .limit(1)
+    )
+
+
+async def fail_waiting_source_run(
+    session: AsyncSession,
+    study_id: UUID,
+    source_id: UUID,
+) -> None:
+    queued = await source_first_waiting_run(session, study_id, source_id)
+    if queued is None:
+        return
+    now = datetime.now(UTC)
+    queued.status = "failed"
+    queued.error_code = "source_ingestion_failed"
+    queued.error_detail = "The uploaded source could not be ingested; continue without the deck."
+    queued.completed_at = now
+    session.add(
+        RunEvent(
+            study_id=study_id,
+            event_seq=await next_event_seq(session, study_id),
+            run_id=queued.id,
+            kind="run.failed",
+            payload=run_terminal_payload(queued, status="failed"),
+            created_at=now,
+        )
+    )
+
+
+async def remove_source_from_study(
+    *,
+    session_factory: async_sessionmaker[AsyncSession],
+    wake_channel: StudyWakeChannel,
+    user_id: UUID,
+    study_id: UUID,
+    source_id: UUID,
+) -> SoftDeleteReceipt:
+    async with session_factory() as session, session.begin():
+        study = await session.scalar(
+            select(Study)
+            .where(Study.id == study_id, Study.user_id == user_id, Study.deleted_at.is_(None))
+            .with_for_update()
+        )
+        if study is None:
+            raise NotFoundError("Study", str(study_id))
+        ownership = [Source.study_id == study.id]
+        if study.topic_id is not None:
+            ownership.append(Source.topic_id == study.topic_id)
+        source = await session.scalar(
+            select(Source)
+            .where(
+                Source.id == source_id,
+                Source.user_id == user_id,
+                Source.deleted_at.is_(None),
+                or_(*ownership),
+            )
+            .with_for_update()
+        )
+        if source is None:
+            raise NotFoundError("Source", str(source_id))
+        scope = source_scope(source)
+        source.deleted_at = datetime.now(UTC)
+        if source.status in {"uploaded", "parsing"}:
+            source.status = "failed"
+            source.error_code = "removed"
+        session.add(
+            RunEvent(
+                study_id=study.id,
+                event_seq=await next_event_seq(session, study.id),
+                run_id=None,
+                kind="source.removed",
+                payload={"source_id": str(source.id), "scope": scope},
+            )
+        )
+        await fail_waiting_source_run(session, study.id, source.id)
+    await wake_channel.poke(study_id)
+    return SoftDeleteReceipt(id=source_id, deleted=True, scope=scope)
 
 
 def prepare_source(
@@ -76,14 +195,6 @@ def prepare_source(
     )
 
 
-async def reject_existing_study_source(session: AsyncSession, study_id: UUID) -> None:
-    existing = await session.scalar(
-        select(Source.id).where(Source.study_id == study_id, Source.deleted_at.is_(None))
-    )
-    if existing is not None:
-        raise ConflictError("a study may hold only one source in the MVP")
-
-
 def source_status_payload(source: Source) -> dict[str, object]:
     return {
         "source_id": str(source.id),
@@ -91,6 +202,7 @@ def source_status_payload(source: Source) -> dict[str, object]:
         "status": source.status,
         "error_code": source.error_code,
         "page_count": source.page_count,
+        "scope": source_scope(source),
     }
 
 
@@ -204,15 +316,11 @@ class SourceService:
             )
             if source is None:
                 return SourceReadError(code="not_found", message="the source is not attached to this study")
-            existing = await session.scalar(
-                select(Source.id).where(
-                    Source.topic_id == study.topic_id,
-                    Source.id != source.id,
-                    Source.deleted_at.is_(None),
+            if source.status != "ready":
+                return SourceReadError(
+                    code="source_not_ready",
+                    message="only a ready source can be attached to a Topic",
                 )
-            )
-            if existing is not None:
-                return SourceReadError(code="conflict", message="the Topic already holds a source in the MVP")
             source.study_id = None
             source.topic_id = study.topic_id
             return SourceAttachReceipt(source_id=source.id, topic_id=study.topic_id)

@@ -8,7 +8,14 @@ import { HttpError } from "@/lib/api";
 import type { StudyStreamState } from "@/lib/stream/state";
 
 import { ChatPanel } from "./ChatPanel";
-import type { CanvasBlock, RunView, StudyMessage, TopicStripView } from "./types";
+import type {
+  CanvasBlock,
+  RunView,
+  SourceScope,
+  SourceStatusView,
+  StudyMessage,
+  TopicStripView,
+} from "./types";
 
 function taughtBlock(): CanvasBlock {
   return {
@@ -55,6 +62,17 @@ function message(role: "user" | "assistant", content: string): StudyMessage {
 
 function activeRun(): RunView {
   return { id: "run-1", run_seq: 1, trigger: "message", status: "running", started_at: null };
+}
+
+function source(scope: SourceScope = "study"): SourceStatusView {
+  return {
+    id: "source-1",
+    filename: "transaction notes.pdf",
+    status: "ready",
+    error_code: null,
+    page_count: 12,
+    scope,
+  };
 }
 
 function streamState(overrides: Partial<StudyStreamState> = {}): StudyStreamState {
@@ -353,6 +371,99 @@ test("a running turn locks the composer instead of queuing another message", () 
   fireEvent.submit(textarea.closest("form")!);
 
   expect(onSendMessage).not.toHaveBeenCalled();
+});
+
+test("Study attachment accepts multiple files and can be used again", async () => {
+  let attachmentCount = 0;
+  let releaseFirst: (() => void) | undefined;
+  const firstFinished = new Promise<void>((resolve) => {
+    releaseFirst = resolve;
+  });
+  server.use(
+    http.post("/studies/:studyId/sources", async () => {
+      attachmentCount += 1;
+      if (attachmentCount === 1) {
+        await firstFinished;
+      }
+      return HttpResponse.json({
+        source_id: `source-${attachmentCount}`,
+        study_id: "study-1",
+        filename: "source.pdf",
+        status: "uploaded",
+        scope: "study",
+      });
+    }),
+  );
+  render(panel(streamState()));
+  const input = screen.getByLabelText("Attach a slide deck or PDF");
+  const first = new File(["one"], "one.pdf", { type: "application/pdf" });
+  const second = new File(["two"], "two.pptx", {
+    type: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  });
+
+  fireEvent.change(input, { target: { files: [first, second] } });
+  await waitFor(() => expect(attachmentCount).toBe(1));
+  releaseFirst?.();
+  await waitFor(() => expect(attachmentCount).toBe(2));
+
+  const third = new File(["three"], "three.pdf", { type: "application/pdf" });
+  fireEvent.change(input, { target: { files: [third] } });
+  await waitFor(() => expect(attachmentCount).toBe(3));
+});
+
+test("a source removal stays inline, can be cancelled, and is keyboard reachable", () => {
+  render(panel(streamState({ sources: [source()] })));
+
+  const remove = screen.getByRole("button", { name: "Remove transaction notes.pdf · 12 pages ready" });
+  expect(remove).toHaveClass("opacity-0");
+  remove.focus();
+  expect(remove).toHaveFocus();
+  fireEvent.click(remove);
+
+  expect(screen.getByText(/Remove transaction notes\.pdf from this study\?/)).toBeInTheDocument();
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Cancel removal of transaction notes.pdf" }));
+  expect(screen.queryByText(/Existing canvas content stays/)).not.toBeInTheDocument();
+});
+
+test("a Topic source explains the future-lesson consequence before deletion", async () => {
+  let removed: { studyId: string; sourceId: string } | null = null;
+  server.use(
+    http.delete("/studies/:studyId/sources/:sourceId", ({ params }) => {
+      removed = { studyId: String(params.studyId), sourceId: String(params.sourceId) };
+      return HttpResponse.json({ id: params.sourceId, deleted: true, scope: "topic" });
+    }),
+  );
+  render(panel(streamState({ sources: [source("topic")] })));
+
+  fireEvent.click(
+    screen.getByRole("button", { name: "Remove transaction notes.pdf · 12 pages ready" }),
+  );
+  expect(screen.getByText(/Future lessons in this topic will stop using it/)).toBeInTheDocument();
+  expect(screen.getByText(/accepted plan and existing canvas stay unchanged/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Confirm removal of transaction notes.pdf" }));
+
+  await waitFor(() =>
+    expect(removed).toEqual({ studyId: "study-1", sourceId: "source-1" }),
+  );
+});
+
+test("a failed source deletion reports the error inside the chip", async () => {
+  server.use(
+    http.delete("/studies/:studyId/sources/:sourceId", () =>
+      HttpResponse.json({ message: "unavailable" }, { status: 503 }),
+    ),
+  );
+  render(panel(streamState({ sources: [source()] })));
+
+  fireEvent.click(
+    screen.getByRole("button", { name: "Remove transaction notes.pdf · 12 pages ready" }),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Confirm removal of transaction notes.pdf" }));
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Could not remove transaction notes.pdf. Try again.",
+  );
 });
 
 test("a stop that fails says so instead of leaving the turn looking stopped", async () => {

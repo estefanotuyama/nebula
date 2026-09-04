@@ -49,7 +49,7 @@ Order matters: each step constrains the ones after it. Every capability we defin
 
 | Object | What it is | Owns |
 | --- | --- | --- |
-| **Study** | The atomic unit: one conversation + one canvas. Never formally ends; always resumable (reopen = exact restore). Standalone or inside a Topic. | chat transcript, canvas state, optional Source |
+| **Study** | The atomic unit: one conversation + one canvas. Never formally ends; always resumable (reopen = exact restore). Standalone or inside a Topic. | chat transcript, canvas state, Sources |
 | **Topic** *(named 2026-07-18 — alternatives rejected as ambiguous or too cute; clarity beats theme)* | The container for a learning goal bigger than one sitting. A *place*, not an interlocutor — it has no chat of its own. Valid with zero Plan. | goal, learner memory, Studies, optional Plan |
 | **Plan** | A living syllabus **artifact** — advice, not a container. Authored and revised by the agent through normal study conversation; born on a study's canvas; pinned at Topic level once accepted. Items link to Studies. | syllabus items ↔ coverage state |
 | **Source** | Uploaded material (slides/PDF). An input attachable to a Study or a Topic — never a mode. | files + extracted content |
@@ -87,9 +87,9 @@ Navigation: Home / Topic / Study breadcrumb. Three surfaces, nothing else.
 - **Deep goal (study-first):** mid-study ("explain attention") the scope grows → agent offers a Plan → same acceptance mechanic, plus the current Study is mapped to its matching plan item (coverage updates). The conversation continues as what it was; the *next* item opens fresh.
 - **The lesson rule (decided 2026-07-18):** plan acceptance never converts the current conversation into the next lesson. Every lesson starts as a new Study — fresh context window, uniform injection (goal + plan position + memory) — started via the action chip, the Topic view, or by just asking (the agent has a start-lesson tool; step 3). Action chips are affordances, not modes; typing must always achieve the same thing.
 - **Return visit:** open the Topic → progress + "next up" → click the next Plan item → a new Study opens preloaded with Topic context (goal, memory, plan position) → the tutor picks up already knowing you.
-- **Slides:** attach one deck + "teach me this" → a Study grounded in that Source. Attach a semester's worth → the agent offers a Topic whose Plan derives from the material instead of being invented.
+- **Slides:** attach one or more modest decks/PDFs + "teach me this" → a Study grounded across those Sources. Attach a semester-scale corpus → the agent offers a Topic whose Plan derives from the material instead of being invented.
 
-**Scope tags:** Studies, Topics, Plans, learner memory, free-form + single-deck Sources = [MVP] (per step 0 and user call 2026-07-18: plans are MVP). Multi-deck/semester Sources = [LATER]. Global learner profile = [LATER].
+**Scope tags:** Studies, Topics, Plans, learner memory, free-form + multiple modest Sources = [MVP] (per step 0 and user call 2026-07-18: plans are MVP). Semester-scale Source retrieval = [LATER]. Global learner profile = [LATER].
 
 ### Diagram
 
@@ -249,8 +249,8 @@ Draft: Tutor gathers only meaningful constraints → `draft_plan` → Planner re
 ### Slides in the conversational flow
 
 - Parsing is **code, not an agent** (v1 parser survives: python-pptx / PyMuPDF → `SourcePage` rows + assets; status events until `ready`/`failed`; the Tutor never claims deck knowledge before `ready`).
-- **MVP path = the simple model:** a normal deck (≲10–12k tokens of extracted text) goes **whole** into the Planner brief / Composer grounding pack — v1-style, no retrieval machinery.
-- Big sources only: one-time SourceDigest (model call) + Postgres full-text search over pages + `read_source_pages` — mostly [LATER] alongside multi-deck Topics. **No embeddings in MVP**; add semantic retrieval only when an eval demonstrates misses.
+- **MVP path = the simple model:** modest attached Sources share one bounded Planner/Composer grounding pack in upload order — v1-style, no retrieval machinery or per-file budget.
+- Semester-scale corpora only: one-time SourceDigest (model call) + Postgres full-text search over pages + `read_source_pages` are [LATER]. **No embeddings in MVP**; add semantic retrieval only when an eval demonstrates misses.
 - Grounding policy is conversationally inferred, never a mode (invariant 2): source-derived blocks carry `source_refs`; supplemental general knowledge is marked as such; strict slides-only honored on request.
 
 ### The riskiest seam (build-order input for step 7)
@@ -423,6 +423,7 @@ PatchCommand {
 | `study.updated` | title etc. | yes |
 | `study.compacted` | through_run_seq, stats | yes |
 | `source.status` | source_id, status | yes |
+| `source.removed` | source_id, scope | yes |
 | `topic.updated` | adoption results | yes |
 | `stream.reset` / `heartbeat` | — | no |
 
@@ -452,6 +453,7 @@ The blunt fallback is always available and always correct by construction: `GET 
 | Study events | `GET /studies/{id}/events?after={cursor}` | §4.4 |
 | Submit interaction | `POST /studies/{id}/interactions` | client `event_id` = idempotency; the server ack drives the UI reveal (§5.6); may trigger an immediate run (§3 table) |
 | Attach source in-study | `POST /studies/{id}/sources` (multipart) | status via SSE |
+| Remove source in-study | `DELETE /studies/{id}/sources/{source_id}` | soft delete + replayable removal event |
 | Accept plan (button) | `POST /plans/{id}/accept {version}` | the deterministic adoption transaction; re-POST of the same version returns the receipt |
 | Start lesson (button) | `POST /topics/{id}/lessons {plan_item_id?, client_request_id}` | creates the fresh Study, returns route; idempotent (double-click safe) |
 | New study in topic | `POST /topics/{id}/studies` | **added per audit I15** — §1's "+ New study" button had no route; also serves the valid zero-Plan Topic |
@@ -469,7 +471,7 @@ v1's parser survives as `sources/parser/` (python-pptx / PyMuPDF via `to_thread`
 
 **Source-first run lifecycle (audit I14 — was unspecified):** when a Study's first message depends on an uploaded Source, the run is created **`queued`**; ingestion runs as a persisted job emitting `source.status`; on `ready` the queued run promotes atomically and builds its projection with the Source; on failure it fails visibly and the learner can continue without the deck. The Tutor never claims deck knowledge before `ready` (§3). Slide-path latency is a separate budget from free-form.
 
-One Source per Study/Topic in MVP (explicit, per audit). Whole-deck grounding pack for ≲10–12k-token decks; FTS (column + GIN + query tools) and SourceDigest ship together [LATER] with big decks; LibreOffice page-render path [LATER].
+Studies and Topics may own multiple modest Sources. Active Sources share one bounded grounding pack in deterministic upload order; adoption promotes every active planning-Study Source to the Topic. Soft-deleted Sources remain stored but are excluded from restore, model projection, planning, composition, and future lessons. FTS (column + GIN + query tools) and SourceDigest ship together [LATER] for semester-scale corpora; LibreOffice page-render path [LATER].
 
 ### 4.8 Config & testing
 
@@ -621,9 +623,9 @@ Monthly at real scale — Estéfano as the user (~20 studies) ≈ **$12/mo**. *(
 
 ### 7.1 The MVP cut (tag reconciliation)
 
-**In ([MVP] — everything below ships in the build):** the free-form Study loop; Studies/Topics/Plans (§1's object model, all invariants); learner memory in both scopes including the global user scope; single-deck Sources on the whole-deck path; the full §2 block catalog including `illustration` (day one, §3) and the `plan` block; block-pinned chat; canvas-talks-back interactions with the §3 delivery semantics; visible auto-compaction; users-without-auth + ownership scoping; soft delete with inline confirmation; the §4 backend and §5 frontend in full; Logfire observability; local single-worker deployment.
+**In ([MVP] — everything below ships in the build):** the free-form Study loop; Studies/Topics/Plans (§1's object model, all invariants); learner memory in both scopes including the global user scope; multiple modest Sources on the bounded grounding path; the full §2 block catalog including `illustration` (day one, §3) and the `plan` block; block-pinned chat; canvas-talks-back interactions with the §3 delivery semantics; visible auto-compaction; users-without-auth + ownership scoping; soft delete with inline confirmation; the §4 backend and §5 frontend in full; Logfire observability; local single-worker deployment.
 
-**Out ([LATER] — real, but after v2 "done"):** multi-deck/semester Sources + FTS + SourceDigest; the Topic-level practice surface; inline text-selection → explain; user-triggered `/compact`; LLM memory consolidation; the eval harness (§6.3 — deferred, ship-gated); public deploy + auth + abuse controls (§6.5); hard purge/retention pruning; polished plan-diff highlighting; true mobile; a Playwright smoke.
+**Out ([LATER] — real, but after v2 "done"):** semester-scale Source retrieval + FTS + SourceDigest; the Topic-level practice surface; inline text-selection → explain; user-triggered `/compact`; LLM memory consolidation; the eval harness (§6.3 — deferred, ship-gated); public deploy + auth + abuse controls (§6.5); hard purge/retention pruning; polished plan-diff highlighting; true mobile; a Playwright smoke.
 
 **Out ([NEVER]):** revenue/billing/growth features; modes/branching UI; per-block composer workers; embeddings (until an eval demonstrates retrieval misses — which makes them [LATER]-gated in practice, [NEVER] by default).
 

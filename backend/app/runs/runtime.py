@@ -24,7 +24,8 @@ from app.runs.schemas import (
 from app.runs.stream import StudyEventStreamer
 from app.runs.tasks import RunControl, TaskRegistry
 from app.sources.ingestion import SourceIngestionService
-from app.sources.schemas import SourceUploadReceipt
+from app.sources.schemas import SoftDeleteReceipt, SourceUploadReceipt
+from app.sources.service import remove_source_from_study
 from app.sources.storage import AssetStorage
 from app.studies.compaction import (
     CompactionService,
@@ -149,6 +150,22 @@ class RunRuntime:
             study_id=study_id,
             filename=source.filename,
             status="uploaded",
+            scope="study",
+        )
+
+    async def remove_source(
+        self,
+        *,
+        user_id: UUID,
+        study_id: UUID,
+        source_id: UUID,
+    ) -> SoftDeleteReceipt:
+        return await remove_source_from_study(
+            session_factory=self.session_factory,
+            wake_channel=self.event_bus,
+            user_id=user_id,
+            study_id=study_id,
+            source_id=source_id,
         )
 
     async def accept_plan(self, *, user_id: UUID, plan_id: UUID, version: int) -> AdoptionReceipt:

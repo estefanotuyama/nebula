@@ -3,6 +3,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
+SourceScope = Literal["study", "topic"]
+
 
 class Schema(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -13,6 +15,7 @@ class SourceUploadReceipt(Schema):
     study_id: UUID
     filename: str
     status: Literal["uploaded", "parsing", "ready", "failed"]
+    scope: SourceScope
 
 
 class SourcePageView(Schema):
@@ -49,3 +52,4 @@ class SourceReadError(Schema):
 class SoftDeleteReceipt(Schema):
     id: UUID
     deleted: bool
+    scope: SourceScope

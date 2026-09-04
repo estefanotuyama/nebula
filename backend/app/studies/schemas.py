@@ -4,6 +4,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
+from app.sources.schemas import SourceScope
+
 StudyTitle = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
 
 
@@ -96,6 +98,7 @@ class SourceStatusView(Schema):
     status: Literal["uploaded", "parsing", "ready", "failed"]
     error_code: str | None
     page_count: int | None
+    scope: SourceScope
 
 
 class StudyRestore(Schema):

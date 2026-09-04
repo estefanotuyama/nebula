@@ -28,7 +28,18 @@ export function HomePage() {
   )[0];
 
   const chips: ComposerChip[] =
-    file === null ? [] : [{ id: "attachment", label: file.name, icon: FileText, onRemove: () => setFile(null) }];
+    file === null
+      ? []
+      : [
+          {
+            id: "attachment",
+            kind: "remove",
+            label: file.name,
+            icon: FileText,
+            onRemove: () => setFile(null),
+            visibility: "always",
+          },
+        ];
 
   const submit = async (content: string) => {
     if (content === "" && file === null) {

@@ -59,7 +59,7 @@ async def test_source_first_study_reaches_ready_and_grounds_the_lesson(client: A
     assert supplemental, "supplemental knowledge is marked by carrying no source_refs"
 
 
-async def test_a_study_holds_only_one_source(client: AsyncClient) -> None:
+async def test_a_study_accepts_multiple_sources(client: AsyncClient) -> None:
     created = await client.post("/studies", files={"message": (None, "explain gradients")})
     study_id = created.json()["id"]
 
@@ -74,8 +74,12 @@ async def test_a_study_holds_only_one_source(client: AsyncClient) -> None:
 
     assert first.status_code == 202
     assert first.json()["status"] == "uploaded"
-    assert second.status_code == 409
-    assert second.json()["code"] == "conflict"
+    assert first.json()["scope"] == "study"
+    assert second.status_code == 202
+    assert second.json()["scope"] == "study"
+    restore = await _wait_for(client, study_id, lambda state: len(state["sources"]) == 2)
+    assert [source["filename"] for source in restore["sources"]] == ["deck.pptx", "deck.pptx"]
+    assert {source["scope"] for source in restore["sources"]} == {"study"}
 
 
 async def test_empty_and_unsupported_uploads_are_rejected(client: AsyncClient) -> None:

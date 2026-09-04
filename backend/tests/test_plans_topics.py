@@ -1,6 +1,6 @@
 import asyncio
 import json
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
 import pytest
@@ -14,7 +14,7 @@ from app.canvas.models import CanvasBlock
 from app.core.exceptions import ConflictError
 from app.core.models import User
 from app.core.wake_channel import InMemoryStudyEventBus
-from app.plans.models import Plan, PlanItemCoverage
+from app.plans.models import Plan, PlanItemCoverage, PlanVersion
 from app.plans.schemas import TopicCreateRequest
 from app.plans.service import PlanService
 from app.runs.executor import FakeRunExecutor
@@ -23,7 +23,9 @@ from app.runs.live_chat import LiveChatHub
 from app.runs.models import Run, RunEvent
 from app.runs.schemas import SendMessageCommand
 from app.runs.tasks import RunControl
-from app.sources.models import Source
+from app.sources.models import Source, SourcePage
+from app.sources.service import SourceService, remove_source_from_study
+from app.sources.storage import AssetStorage
 from app.studies.models import Study, StudyMessage
 from app.studies.projection import build_study_projection
 from app.studies.service import get_study_restore
@@ -378,6 +380,139 @@ async def test_adoption_rolls_back_topic_study_coverage_and_source_on_fault(
     assert promoted_source.topic_id is None
     assert topic_count == 0
     assert coverage_count == 0
+
+
+async def test_adoption_promotes_all_active_sources_and_future_lessons_keep_the_scope(
+    db_session: AsyncSession,
+    tmp_path,
+) -> None:
+    user_id, study_id = await seed_study(db_session)
+    now = datetime.now(UTC)
+    sources = [
+        Source(
+            user_id=user_id,
+            study_id=study_id,
+            filename=f"deck-{index}.pdf",
+            storage_key=f"deck-{index}.pdf",
+            mime="application/pdf",
+            bytes=1,
+            content_hash=f"deck-{index}",
+            status="ready",
+            page_count=1,
+            deleted_at=now if index == 3 else None,
+            created_at=now + timedelta(microseconds=index),
+        )
+        for index in range(1, 4)
+    ]
+    db_session.add_all(sources)
+    await db_session.flush()
+    db_session.add_all(
+        SourcePage(
+            source_id=source.id,
+            number=1,
+            title=None,
+            text=f"Grounding from {source.filename}",
+            notes=None,
+            token_count=8,
+        )
+        for source in sources
+    )
+    first_id, second_id, deleted_id = (source.id for source in sources)
+    await db_session.commit()
+    factory = session_factory(db_session)
+    bus = InMemoryStudyEventBus()
+    service = PlanService(session_factory=factory, wake_channel=bus)
+    plan_id = await service.create_draft(study_id=study_id, user_id=user_id)
+    stored = await service.store_draft(
+        study_id=study_id,
+        user_id=user_id,
+        plan_id=plan_id,
+        expected_version=0,
+        goal="Understand transactions",
+        draft=draft(),
+        source_ids=(first_id, second_id),
+    )
+    async with factory() as session:
+        snapshot_before = await session.scalar(
+            select(PlanVersion.snapshot).where(
+                PlanVersion.plan_id == plan_id,
+                PlanVersion.version == stored.version,
+            )
+        )
+
+    adoption = await service.adopt(
+        study_id=study_id,
+        user_id=user_id,
+        plan_id=plan_id,
+        version=stored.version,
+        topic_id=None,
+        new_topic=TopicCreateRequest(name="Transactions", goal="Understand transactions"),
+        plan_item_id=None,
+    )
+    restore = await get_study_restore(
+        session_factory=factory,
+        live_chat=LiveChatHub(),
+        user_id=user_id,
+        study_id=study_id,
+    )
+    assert [source.id for source in restore.sources] == [first_id, second_id]
+    assert {source.scope for source in restore.sources} == {"topic"}
+
+    launch = await service.start_lesson(
+        user_id=user_id,
+        topic_id=adoption.topic_id,
+        plan_item_id=stored.snapshot.items[0].plan_item_id,
+        client_request_id=uuid4(),
+    )
+    source_service = SourceService(
+        session_factory=factory,
+        storage=AssetStorage(str(tmp_path)),
+        grounding_token_budget=12_000,
+    )
+    pack = await source_service.grounding_pack(study_id=launch.study_id)
+    assert [page.source_id for page in pack.pages] == [first_id, second_id]
+    async with factory() as session:
+        projection = await build_study_projection(
+            session,
+            run_id=launch.run_id,
+            system_prompt=TUTOR_SYSTEM_PROMPT,
+        )
+    assert projection is not None
+    assert [source.id for source in projection.snapshot.source_manifest] == [first_id, second_id]
+
+    removed = await remove_source_from_study(
+        session_factory=factory,
+        wake_channel=bus,
+        user_id=user_id,
+        study_id=launch.study_id,
+        source_id=first_id,
+    )
+    assert removed.scope == "topic"
+    remaining_pack = await source_service.grounding_pack(study_id=launch.study_id)
+    assert [page.source_id for page in remaining_pack.pages] == [second_id]
+    async with factory() as session:
+        remaining_projection = await build_study_projection(
+            session,
+            run_id=launch.run_id,
+            system_prompt=TUTOR_SYSTEM_PROMPT,
+        )
+    assert remaining_projection is not None
+    assert [source.id for source in remaining_projection.snapshot.source_manifest] == [second_id]
+
+    async with factory() as session:
+        first = await session.get(Source, first_id)
+        second = await session.get(Source, second_id)
+        deleted = await session.get(Source, deleted_id)
+        snapshot_after = await session.scalar(
+            select(PlanVersion.snapshot).where(
+                PlanVersion.plan_id == plan_id,
+                PlanVersion.version == stored.version,
+            )
+        )
+    assert first is not None and first.topic_id == adoption.topic_id and first.deleted_at is not None
+    assert second is not None and second.topic_id == adoption.topic_id and second.deleted_at is None
+    assert deleted is not None and deleted.study_id == study_id and deleted.topic_id is None
+    assert snapshot_after == snapshot_before
 
 
 async def test_start_lesson_creates_a_fresh_assigned_study_and_is_idempotent(
