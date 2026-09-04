@@ -33,6 +33,8 @@ class Settings(BaseSettings):
     test_database_url: str = "postgresql+asyncpg://postgres:postgres@localhost:5432/nebula_test"
     logfire_token: str = ""
     logfire_environment: str = "development"
+    logfire_sqlalchemy_enabled: bool = False
+    logfire_pydantic_ai_include_content: bool = False
     openai_api_key: str = ""
     google_api_key: str = ""
     deepseek_api_key: str = ""

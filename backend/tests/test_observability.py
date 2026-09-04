@@ -7,6 +7,7 @@ from uuid import uuid4
 
 import logfire
 from fastapi import FastAPI
+from httpx import ASGITransport, AsyncClient
 from logfire.testing import CaptureLogfire
 from pydantic_ai import Agent
 from pydantic_ai.messages import (
@@ -54,15 +55,26 @@ def test_logfire_bootstrap_closes_content_capture_and_gates_sqlalchemy(monkeypat
     app = FastAPI()
     engine = cast(AsyncEngine, object())
 
-    configure_logfire(app, engine, Settings(logfire_token=""))
+    assert Settings.model_fields["logfire_sqlalchemy_enabled"].default is False
+    assert Settings.model_fields["logfire_pydantic_ai_include_content"].default is False
+    default_settings = Settings(
+        logfire_token="",
+        logfire_sqlalchemy_enabled=False,
+        logfire_pydantic_ai_include_content=False,
+    )
+    configure_logfire(app, engine, default_settings)
 
-    assert calls["configure"][0][1] == {
+    configure_kwargs = calls["configure"][0][1]
+    assert {key: value for key, value in configure_kwargs.items() if key != "console"} == {
         "token": None,
         "environment": "development",
         "send_to_logfire": "if-token-present",
         "service_name": "nebula-api",
         "distributed_tracing": False,
     }
+    console = configure_kwargs["console"]
+    assert isinstance(console, logfire.ConsoleOptions)
+    assert console.min_log_level == "warning"
     assert calls["fastapi"][0] == (
         (app,),
         {
@@ -87,7 +99,23 @@ def test_logfire_bootstrap_closes_content_capture_and_gates_sqlalchemy(monkeypat
     assert "sqlalchemy" not in calls
 
     configure_logfire(app, engine, Settings(logfire_token="test-token"))
+    assert "sqlalchemy" not in calls
+
+    configure_logfire(
+        app,
+        engine,
+        Settings(
+            logfire_sqlalchemy_enabled=True,
+            logfire_pydantic_ai_include_content=True,
+        ),
+    )
     assert calls["sqlalchemy"] == [((), {"engine": engine})]
+    assert calls["pydantic_ai"][-1][1] == {
+        "include_content": True,
+        "include_binary_content": False,
+        "include_model_request_parameters": False,
+        "version": 5,
+    }
 
 
 def test_fastapi_mapper_drops_values_errors_and_unique_data() -> None:
@@ -105,7 +133,26 @@ def test_fastapi_mapper_drops_values_errors_and_unique_data() -> None:
     )
 
 
-async def test_application_lifespan_runs_logfire_bootstrap(monkeypatch: MonkeyPatch) -> None:
+async def test_application_bootstrap_instruments_an_actual_http_request(
+    capfire: CaptureLogfire,
+) -> None:
+    async with AsyncClient(
+        transport=ASGITransport(app=main_module.app),
+        base_url="http://test",
+    ) as client:
+        response = await client.get("/health")
+
+    assert response.status_code == 200
+    spans = capfire.exporter.exported_spans_as_dict(parse_json_attributes=True)
+    assert any(
+        span["attributes"].get("http.route") == "/health" and span["attributes"].get("http.method") == "GET"
+        for span in spans
+    ), spans
+
+
+async def test_application_lifespan_keeps_recovery_inside_the_configured_runtime(
+    monkeypatch: MonkeyPatch,
+) -> None:
     calls: list[str] = []
 
     class Runtime:
@@ -118,19 +165,15 @@ async def test_application_lifespan_runs_logfire_bootstrap(monkeypatch: MonkeyPa
     async def ensure_user() -> None:
         calls.append("user")
 
-    def configure(*_args: object) -> None:
-        calls.append("logfire")
-
     monkeypatch.setattr(main_module, "assert_single_worker", lambda _settings: None)
     monkeypatch.setattr(main_module, "ensure_current_user", ensure_user)
-    monkeypatch.setattr(main_module, "configure_logfire", configure)
     application = FastAPI()
     application.state.runtime = Runtime()
 
     async with main_module.lifespan(application):
-        assert calls == ["logfire", "user", "startup"]
+        assert calls == ["user", "startup"]
 
-    assert calls == ["logfire", "user", "startup", "shutdown"]
+    assert calls == ["user", "startup", "shutdown"]
 
 
 async def test_pydantic_ai_native_topology_metrics_and_privacy(

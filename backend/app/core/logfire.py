@@ -44,6 +44,7 @@ def configure_logfire(app: FastAPI, engine: AsyncEngine, settings: Settings) -> 
         send_to_logfire="if-token-present",
         service_name="nebula-api",
         distributed_tracing=False,
+        console=logfire.ConsoleOptions(min_log_level="warning"),
     )
     logfire.instrument_fastapi(
         app,
@@ -59,10 +60,10 @@ def configure_logfire(app: FastAPI, engine: AsyncEngine, settings: Settings) -> 
         capture_response_body=False,
     )
     logfire.instrument_pydantic_ai(
-        include_content=False,
+        include_content=settings.logfire_pydantic_ai_include_content,
         include_binary_content=False,
         include_model_request_parameters=False,
         version=5,
     )
-    if settings.logfire_token:
+    if settings.logfire_sqlalchemy_enabled:
         logfire.instrument_sqlalchemy(engine=engine)
