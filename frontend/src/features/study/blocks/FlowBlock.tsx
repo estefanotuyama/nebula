@@ -2,11 +2,13 @@ import { memo, useLayoutEffect, useMemo, useRef, useState } from "react";
 import "@xyflow/react/dist/style.css";
 
 import {
+  BaseEdge,
   Background,
   Handle,
   Position,
   ReactFlow,
   ReactFlowProvider,
+  type EdgeProps,
 } from "@xyflow/react";
 
 import type { CanvasBlock } from "../types";
@@ -14,10 +16,10 @@ import { VISUAL_BREAKOUT_WIDE } from "./containers";
 import { optionalString, records } from "./payload";
 import {
   FRAME_PADDING_EACH_SIDE,
-  LEGIBLE_SCALE,
-  NODE_RENDER_WIDTH,
   planFlow,
+  type FlowEdge,
   type FlowNodeData,
+  type TextWidth,
 } from "./flowLayout";
 import { BlockTitle } from "./typography";
 
@@ -31,6 +33,7 @@ export function FlowBlock({ block }: FlowBlockProps) {
   const edges = records(block.payload.edges);
   const frame = useRef<HTMLDivElement>(null);
   const [paneWidth, setPaneWidth] = useState<number | null>(null);
+  const textWidth = useMemo(createBrowserTextWidth, []);
 
   // Measure the resizable canvas before paint so the chosen flow layout does not jump.
   useLayoutEffect(() => {
@@ -53,8 +56,8 @@ export function FlowBlock({ block }: FlowBlockProps) {
     () =>
       paneWidth === null
         ? null
-        : planFlow(nodes, edges, optionalString(block.payload, "flow_type"), paneWidth),
-    [edges, nodes, block.payload, paneWidth],
+        : planFlow(nodes, edges, optionalString(block.payload, "flow_type"), paneWidth, textWidth),
+    [edges, nodes, block.payload, paneWidth, textWidth],
   );
 
   return (
@@ -75,12 +78,7 @@ export function FlowBlock({ block }: FlowBlockProps) {
                 edges={plan.edges}
                 // Non-interactive nodes and edges must not add keyboard stops.
                 edgesFocusable={false}
-                fitView
-                fitViewOptions={{
-                  maxZoom: 1,
-                  minZoom: LEGIBLE_SCALE,
-                  padding: `${FRAME_PADDING_EACH_SIDE}px`,
-                }}
+                edgeTypes={edgeTypes}
                 nodes={plan.nodes}
                 nodeTypes={nodeTypes}
                 nodesConnectable={false}
@@ -90,6 +88,11 @@ export function FlowBlock({ block }: FlowBlockProps) {
                 panOnDrag={false}
                 preventScrolling={false}
                 proOptions={{ hideAttribution: true }}
+                viewport={{
+                  x: FRAME_PADDING_EACH_SIDE,
+                  y: FRAME_PADDING_EACH_SIDE,
+                  zoom: plan.scale,
+                }}
                 zoomOnDoubleClick={false}
                 zoomOnPinch={false}
                 zoomOnScroll={false}
@@ -177,10 +180,15 @@ const FlowNode = memo(function FlowNode({ data }: { data: FlowNodeData }) {
         type="target"
       />
       <div
-        className={`rounded-md border border-edge px-3 py-2 text-center text-sm ${tone}`}
-        style={{ width: `${NODE_RENDER_WIDTH}px` }}
+        aria-label={data.label}
+        className={`flex h-full w-full flex-col items-center justify-center rounded-md border border-edge px-3 py-2 text-center text-sm leading-5 ${tone}`}
+        role="group"
       >
-        {data.label}
+        {data.lines.map((line, index) => (
+          <span aria-hidden="true" className="whitespace-nowrap" key={index}>
+            {line}
+          </span>
+        ))}
       </div>
       <Handle
         className="!opacity-0"
@@ -192,3 +200,41 @@ const FlowNode = memo(function FlowNode({ data }: { data: FlowNodeData }) {
 });
 
 const nodeTypes = { nebula: FlowNode };
+
+function RoutedFlowEdge({ data, label, markerEnd, style }: EdgeProps<FlowEdge>) {
+  if (data === undefined || data.points.length < 2) {
+    return null;
+  }
+
+  const path = data.points.map(({ x, y }, index) => `${index === 0 ? "M" : "L"} ${x} ${y}`).join(" ");
+  return (
+    <BaseEdge
+      label={label}
+      labelBgBorderRadius={4}
+      labelBgPadding={[4, 2]}
+      labelBgStyle={{ fill: "var(--bg-elev)" }}
+      labelShowBg
+      labelStyle={{ fill: "var(--fg-muted)", fontSize: 12 }}
+      labelX={data.labelX}
+      labelY={data.labelY}
+      markerEnd={markerEnd}
+      path={path}
+      style={style}
+    />
+  );
+}
+
+const edgeTypes = { nebula: RoutedFlowEdge };
+
+function createBrowserTextWidth(): TextWidth | undefined {
+  if (typeof document === "undefined" || typeof CanvasRenderingContext2D === "undefined") {
+    return undefined;
+  }
+  const context = document.createElement("canvas").getContext("2d");
+  if (context === null) return undefined;
+  const fontFamily = getComputedStyle(document.body).fontFamily;
+  return (text, fontSize) => {
+    context.font = `${fontSize}px ${fontFamily}`;
+    return context.measureText(text).width;
+  };
+}

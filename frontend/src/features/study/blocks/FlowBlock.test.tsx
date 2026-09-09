@@ -53,6 +53,21 @@ function fanOut() {
   };
 }
 
+function cyclicStateMachine() {
+  return {
+    nodes: [
+      { id: "bloqueada", label: "→ bloqueada (estado inicial)", style: "highlight" },
+      { id: "desbloqueada", label: "desbloqueada (estado final)", style: "highlight" },
+    ],
+    edges: [
+      { source: "bloqueada", target: "desbloqueada", label: "moeda" },
+      { source: "bloqueada", target: "bloqueada", label: "empurrão" },
+      { source: "desbloqueada", target: "bloqueada", label: "empurrão" },
+      { source: "desbloqueada", target: "desbloqueada", label: "moeda" },
+    ],
+  };
+}
+
 beforeEach(() => {
   Object.defineProperty(HTMLElement.prototype, "clientWidth", {
     configurable: true,
@@ -125,7 +140,6 @@ test("keeps a hierarchy top-down even where left-to-right fits better", () => {
 
   expect(planFlow(nodes, edges, "hierarchy", PANE_WIDTH)).toMatchObject({
     direction: "TB",
-    frameHeight: 178,
     kind: "graph",
   });
 });
@@ -141,17 +155,88 @@ test("lays a fan-out left-to-right, where top-down is the tighter fit", () => {
 
   expect(planFlow(nodes, edges, "process", PANE_WIDTH)).toMatchObject({
     direction: "LR",
-    frameHeight: 486,
     kind: "graph",
   });
+});
+
+test("routes labeled self-loops and reciprocal state transitions around wrapped nodes", () => {
+  const { edges, nodes } = cyclicStateMachine();
+  const plan = planFlow(nodes, edges, "state_machine", PANE_WIDTH);
+  if (plan.kind !== "graph") {
+    throw new Error("expected the two-state machine to remain a graph");
+  }
+
+  expect(plan.nodes.every((node) => Number(node.style?.height) > 52)).toBe(true);
+  expect(plan.edges.every((edge) => edge.markerEnd !== undefined)).toBe(true);
+
+  const loops = plan.edges.filter((edge) => edge.source === edge.target);
+  expect(loops).toHaveLength(2);
+  expect(
+    loops.every((edge) => Array.isArray(edge.data?.points) && edge.data.points.length >= 6),
+  ).toBe(true);
+
+  const forward = plan.edges.find(
+    (edge) => edge.source === "bloqueada" && edge.target === "desbloqueada",
+  );
+  const reverse = plan.edges.find(
+    (edge) => edge.source === "desbloqueada" && edge.target === "bloqueada",
+  );
+  expect(forward?.data?.points).not.toEqual(reverse?.data?.points);
+
+  const labelBoxes = plan.edges.map((edge) => ({
+    bottom: edge.data!.labelY + edge.data!.labelHeight / 2,
+    left: edge.data!.labelX - edge.data!.labelWidth / 2,
+    right: edge.data!.labelX + edge.data!.labelWidth / 2,
+    top: edge.data!.labelY - edge.data!.labelHeight / 2,
+  }));
+  const nodeBoxes = plan.nodes.map((node) => ({
+    bottom: node.position.y + Number(node.style?.height),
+    left: node.position.x,
+    right: node.position.x + Number(node.style?.width),
+    top: node.position.y,
+  }));
+  const overlaps = (a: (typeof labelBoxes)[number], b: (typeof labelBoxes)[number]) =>
+    a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+
+  expect(labelBoxes.every((label) => nodeBoxes.every((node) => !overlaps(label, node)))).toBe(
+    true,
+  );
+  expect(
+    labelBoxes.every((label, index) =>
+      labelBoxes.slice(index + 1).every((other) => !overlaps(label, other)),
+    ),
+  ).toBe(true);
+});
+
+test("reserves geometry for wide node and edge labels", () => {
+  const label = "WWWWWWWWWWWWWWWWWWWW";
+  const plan = planFlow(
+    [
+      { id: "wide", label },
+      { id: "target", label: "Target" },
+    ],
+    [{ source: "wide", target: "target", label }],
+    "process",
+    PANE_WIDTH,
+  );
+  if (plan.kind !== "graph") {
+    throw new Error("expected a drawable graph");
+  }
+
+  expect(plan.nodes.find((node) => node.id === "wide")?.data.lines).toHaveLength(2);
+  expect(plan.nodes.find((node) => node.id === "wide")?.style?.height).toBe(56);
+  expect(plan.edges[0].data?.labelWidth).toBeGreaterThan(240);
 });
 
 test("derives the frame size from the graph rather than a constant", () => {
   const short = planFlow(chain(3).nodes, chain(3).edges, "process", PANE_WIDTH);
   const broad = planFlow(fanOut().nodes, fanOut().edges, "process", PANE_WIDTH);
+  if (short.kind !== "graph" || broad.kind !== "graph") {
+    throw new Error("expected drawable graphs");
+  }
 
-  expect(short).toMatchObject({ frameHeight: 86, frameWidth: 690 });
-  expect(broad).toMatchObject({ frameHeight: 486, kind: "graph" });
+  expect(short.frameWidth).toBeLessThan(PANE_WIDTH);
+  expect(broad.frameHeight).toBeGreaterThan(short.frameHeight);
 });
 
 test("sizes the frame to the drawing rather than stretching it across the pane", () => {
@@ -175,12 +260,13 @@ test("hands each node the direction, so its handles face the way the graph flows
   expect(plan.nodes.every((node) => node.data.direction === "TB")).toBe(true);
 });
 
-test("renders the frame at the size the layout asked for", () => {
+test("renders the flow in a bounded frame", () => {
   const { container } = render(<FlowBlock block={flowBlock()} />);
 
   const frame = container.querySelector(".react-flow")?.parentElement;
-  expect(frame?.style.height).toBe("86px");
-  expect(frame?.style.width).toBe("690px");
+  expect(Number.parseInt(frame?.style.height ?? "0")).toBeGreaterThan(0);
+  expect(Number.parseInt(frame?.style.height ?? "0")).toBeLessThanOrEqual(640);
+  expect(Number.parseInt(frame?.style.width ?? "0")).toBeLessThanOrEqual(PANE_WIDTH);
 });
 
 test("keeps flow nodes and edges out of the keyboard tab order", () => {
@@ -191,6 +277,29 @@ test("keeps flow nodes and edges out of the keyboard tab order", () => {
   );
 
   expect(focusable).toHaveLength(0);
+  expect(container.querySelectorAll(".react-flow__node").length).toBeGreaterThan(0);
+});
+
+test("keeps wrapped node labels readable without adding a keyboard stop", () => {
+  const { container } = render(
+    <FlowBlock
+      block={{
+        ...flowBlock(),
+        payload: {
+          ...flowBlock().payload,
+          ...cyclicStateMachine(),
+          flow_type: "state_machine",
+        },
+      }}
+    />,
+  );
+
+  const label = container.querySelector(
+    '[role="group"][aria-label="→ bloqueada (estado inicial)"]',
+  );
+  expect(label).not.toBeNull();
+  expect(label).not.toHaveAttribute("tabindex");
+  expect(label?.textContent).toBe("→ bloqueada (estado inicial)");
   expect(container.querySelectorAll(".react-flow__node").length).toBeGreaterThan(0);
 });
 
