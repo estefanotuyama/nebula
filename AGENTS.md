@@ -62,7 +62,8 @@ The frontend lives in `frontend/src/`:
 
 Never violate the governing runtime rules:
 
-1. Only the Tutor speaks to the learner.
+1. Only the Tutor owns the learner conversation. Composer-authored canvas prose may address the learner,
+   but specialists never send chat responses.
 2. Models propose; application services validate and commit. Agents never receive database sessions.
 3. Every canvas change is validated, versioned, committed, then emitted over SSE.
 4. The model window is rebuilt from Postgres each turn, never accumulated history.

@@ -12,7 +12,8 @@ DOCTRINE_RULES = (
     DoctrineRule("PED-CLT-02", "Teach prerequisites and vocabulary before requiring them in an explanation."),
     DoctrineRule(
         "PED-DC-01",
-        "Pair verbal explanation with a representation that makes the same relationship visible.",
+        "When another representation makes a relationship clearer, connect it explicitly to the "
+        "verbal explanation.",
     ),
     DoctrineRule(
         "PED-ICAP-01",
@@ -38,9 +39,14 @@ DOCTRINE_RULES = (
     DoctrineRule("PED-CONCRETE-01", "Fade from concrete instance to representation to formal notation."),
     DoctrineRule(
         "PED-PROGRESS-01",
-        "Order simple before edge cases, why before how, and each idea after its prerequisites.",
+        "Build each idea on prerequisites established in this segment, earlier canvas content, or "
+        "explicit context; place simple cases before edge cases and why before how.",
     ),
-    DoctrineRule("PED-ACTIVE-01", "Place a meaningful active move through each substantial teaching arc."),
+    DoctrineRule(
+        "PED-ACTIVE-01",
+        "Use prediction, retrieval, construction, or explanation when the move advances understanding "
+        "and enough support exists.",
+    ),
     DoctrineRule(
         "PED-RETRIEVAL-01",
         "Use retrieval after teaching; use prediction before a counterintuitive explanation.",
@@ -70,7 +76,7 @@ DOCTRINE_RULES = (
     ),
     DoctrineRule(
         "VIS-VARIETY-01",
-        "Avoid long prose runs; alternate explanation with an appropriate representation or active move.",
+        "Choose prose, a representation, or an active move for what it clarifies, not for format variety.",
     ),
     DoctrineRule(
         "VIS-ROUTING-01",
