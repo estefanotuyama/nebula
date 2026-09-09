@@ -10,7 +10,13 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.agents.deps import AgentServices, CancellationToken
 from app.agents.tutor.prompts import TUTOR_SYSTEM_PROMPT
-from app.canvas.schemas import IllustrationBlock, PatchCommand, PatchResult, QueueIllustrationResult
+from app.canvas.schemas import (
+    IllustrationBlock,
+    PatchCommand,
+    PatchResult,
+    QueueIllustrationResult,
+    SourceRef,
+)
 from app.canvas.service import (
     CanvasInspectorService,
     apply_patch,
@@ -102,7 +108,9 @@ class LifecycleIllustrationService:
         run_id: UUID | None,
         expected_canvas_version: int,
         placeholder: IllustrationBlock,
+        fallback_source_refs: tuple[SourceRef, ...],
         request: dict[str, object],
+        citable_pages: tuple[SourceRef, ...] | None,
         event_emitter: StudyWakeChannel,
     ) -> QueueIllustrationResult:
         async with self._session_factory() as session:
@@ -112,7 +120,9 @@ class LifecycleIllustrationService:
                 run_id=run_id,
                 expected_canvas_version=expected_canvas_version,
                 placeholder=placeholder,
+                fallback_source_refs=fallback_source_refs,
                 request=request,
+                citable_pages=citable_pages,
                 session=session,
                 wake_channel=event_emitter,
             )

@@ -138,7 +138,7 @@ Each block carries a one-line decision rule; this table seeds the agent's block-
 | `code` | show | Syntax-highlighted, with explanation. |
 | `image` | show | Generalized from v1 `image_ref`; source-material images (slides path). |
 | `flow` | show | Structured node/edge diagrams: processes, pipelines, hierarchies, state machines. Richer than v1 (groups, edge styles), validated, interactive (click node → pinned question). |
-| `illustration` **[NEW — the bet]** | show | Agent-authored SVG under a strict style contract, for intuition diagrams (visual metaphors). Highest variance, highest ceiling; governed by the visual doctrine; demoted to [LATER] if it can't be made reliable. |
+| `illustration` **[NEW — the bet]** | show | Agent-authored SVG under a strict style contract, for faithful subject-specific diagrams or intuition-building metaphors that structured blocks cannot express. Highest variance, highest ceiling; governed by the visual doctrine; demoted to [LATER] if it can't be made reliable. |
 | `quiz` | practice | Retrieval: multiple_choice / true_false / fill_blank / **`open` [NEW]** (student answers in chat; agent evaluates conversationally — the generation effect). |
 | `predict_reveal` | practice | Pretesting: predict before the explanation. |
 | `worked_example` | practice | Subgoal-labeled procedure walkthroughs. |
@@ -148,7 +148,7 @@ Each block carries a one-line decision rule; this table seeds the agent's block-
 
 **Killed:** v1's `interactive` family (4 sub-widgets + expression sandbox) → [LATER]; contract B + conversation covers much of its job ("what if X?" → agent updates the chart).
 
-**The visual doctrine (written in step 3, sibling of the teaching doctrine):** (1) *when* each visual block lands — dual coding, and "route on the verb": *what's the structure* → `flow` (reference precision); *how does it actually work* → `illustration` (visual metaphor); quantities → `chart`; contrast → `comparison`. (2) *how* to draw — SVG style contract (theme tokens, viewBox rules, complexity budgets, layout math), living in the illustrator sub-agent's prompt. **The exact craft rules are preserved in Appendix A** — they are the seed of that prompt.
+**The visual doctrine (written in step 3, sibling of the teaching doctrine):** (1) *when* each visual block lands — dual coding, and route by the representation the explanation needs: generic relationships → `flow`; conventional subject notation or geometry that `flow` cannot preserve → `illustration`; intuition may use an `illustration` metaphor; quantities → `chart`; contrast → `comparison`. (2) *how* to draw — SVG style contract (theme tokens, viewBox rules, complexity budgets, layout math), living in the illustrator sub-agent's prompt. **The exact craft rules are preserved in Appendix A** — they are the seed of that prompt.
 
 **Interaction events:** `quiz`, `predict_reveal`, and `plan` report user interactions back to the agent (canvas-talks-back contract above) and feed learner memory.
 
@@ -170,13 +170,13 @@ Each block carries a one-line decision rule; this table seeds the agent's block-
 | **Tutor** (orchestrator; sole conversation owner) | Interpreting the learner, chat, deciding teach/plan/revise/practice moves, quick blocks, memory writes, delegation | ~1.5–2k tokens: persona + invariants + lesson rule + ~600–900-token operational teaching heuristics + block routing + tool policy | Stateless `Agent` instance; per-Study state arrives via injection. Toolsets dynamically restricted by study state (standalone study sees no Topic tools; no Source → no source tools). |
 | **Composer** (lesson author) | Coherent teaching segments: block selection, sequencing, the actual educational language, source grounding | ~6–8k static: 4.5–6k teaching-doctrine projection + 1–1.5k block-choice/sequencing guidance; + ~5–8k block schemas (cached static prefix — only the Composer pays it) | Authors **segments of 3–8 blocks** per assignment, ≤3 blocks per patch, streamed directly to canvas. Returns structured `CompositionReport`, not prose. **Rejected: per-block workers** (v1 pattern — kills narrative coherence, multiplies calls/failures) and one-giant-agent (doctrine + 19 schemas + SVG rules destroy instruction salience). |
 | **Planner** (curriculum specialist) | Goal decomposition, prerequisite ordering, scope, item objectives, source-to-item mapping, revision with stable item identity | ~3–4k: v1's proven planning heuristics/algorithm | No tools. Returns validated `PlanDraft`; app persists versions and projects the `plan` block. Optimistic `expected_version` prevents stale overwrites. |
-| **Illustrator** (SVG specialist) | One validated intuition drawing per brief | ~1.8–2.8k: Appendix A + theme tokens + allowed SVG subset + hard budgets + mandatory-fallback rule | No tools. Returns `SvgArtifact`; app-owned sanitizer/validator, ≤2 correction retries, then **visible** fallback swap. Runs async behind a placeholder block. |
+| **Illustrator** (SVG specialist) | One validated SVG drawing per brief | ~1.8–2.8k: Appendix A + theme tokens + allowed SVG subset + hard budgets + mandatory-fallback rule | No tools. Returns `SvgArtifact`; app-owned sanitizer/validator, ≤2 correction retries, then **visible** fallback swap. Runs async behind a placeholder block. |
 
 **Model-assisted infrastructure (deliberately not agents):** the **Compactor** (study-thread summarization; see context management) and the **SourceDigest builder** (one-page overview of large decks). Plain model calls, no tools, no autonomy, no product identity.
 
 ### Doctrine placement
 
-The 7.3k-word teaching doctrine is the **canonical policy source**, kept as versioned, tagged rules (e.g. `PED-CLT-03`); runtime prompts are **compiled role projections** of it (tiers above). The full doctrine also serves as the offline eval rubric — tests can prove the compression preserved the pedagogy. The visual doctrine (Appendix A) is the Illustrator's projection; the Composer carries only the routing rule (structure → `flow`, intuition → `illustration`, quantity → `chart`, contrast → `comparison`).
+The 7.3k-word teaching doctrine is the **canonical policy source**, kept as versioned, tagged rules (e.g. `PED-CLT-03`); runtime prompts are **compiled role projections** of it (tiers above). The full doctrine also serves as the offline eval rubric — tests can prove the compression preserved the pedagogy. The visual doctrine (Appendix A) is the Illustrator's projection; the Composer carries only the routing rule: prefer a structured block when it preserves the subject faithfully, and use `illustration` when conventional subject notation or geometry is essential or a metaphor best conveys intuition.
 
 ### Tool surface
 
@@ -659,28 +659,29 @@ Then **stop**: tag `v2.0`, write it up, move on. Anything further needs a new pl
 
 The diagram type follows what the learner is trying to do, not the subject:
 
-- *"What's the architecture / what are the parts / what's the flow"* → **reference diagram** (`flow`): boxes, labels, arrows, containment. Precision over feeling. The diagram you'd find in documentation.
-- *"How does it actually work / I don't get X / give me an intuition"* → **intuition diagram** (`illustration`): a visual metaphor, not a map. Abstract things get spatial metaphors — an LLM as a stack of layers with tokens lighting up, gradient descent as a ball rolling down a loss surface, a hash table as a row of buckets items fall into, TCP as two people passing numbered envelopes. The breakthrough is *seeing* it.
-- Same subject routes differently by question: "transformer architecture" → reference; "how do transformers work" → intuition.
+- **Structured reference** (`flow`): use the typed node-and-edge block for generic parts, hierarchy, process, or state when it preserves the needed meaning.
+- **Faithful subject representation** (`illustration`): use SVG when conventional notation, symbols, or geometry carry meaning the structured blocks cannot express without distortion.
+- **Intuition diagram** (`illustration`): use a visual metaphor when spatializing an abstract mechanism is the clearest route to understanding.
+- Prefer the simplest typed block that stays faithful. An illustration must earn its higher variance through necessary subject notation, geometry, or intuition.
 - **When NOT to draw:** if prose or a simpler block does the job, a diagram is extraneous cognitive load (Cognitive Load Theory). A diagram must earn its render.
 
 ### A2. Complexity budget (hard limits)
 
-- Box subtitles ≤5 words. Detail goes in prose/conversation, not the box.
+- When the drawing uses boxes, box subtitles are ≤5 words. Detail goes in prose/conversation, not the box.
 - ≤2 color ramps per diagram (+ neutral). If colors encode meaning, add a one-line legend.
-- Horizontal tier: ≤4 boxes at full width (~140px each). Five or more → shrink to ≤110px, wrap to two rows, or split into overview + detail diagrams.
+- For box-based horizontal tiers: ≤4 boxes at full width (~140px each). Five or more → shrink to ≤110px, wrap to two rows, or split into overview + detail diagrams.
 - If the diagram needs a paragraph to explain itself, it's overloaded — split it.
 
 ### A3. Layout math (compute before placing)
 
-- **Box width from longest label:** `width = max(title_chars × 8, subtitle_chars × 7) + 24`. A 100px box holds at most a 10-char subtitle.
-- **Tier packing:** compute total width BEFORE placing: `n×w + (n−1)×gap` must fit the safe width. Never eyeball it.
-- **Trees are sized bottom-up:** size the leaf tier first; parent width ≥ sum of children.
+- **Box width from longest label:** when boxes are used, `width = max(title_chars × 8, subtitle_chars × 7) + 24`. A 100px box holds at most a 10-char subtitle.
+- **Box-tier packing:** compute total width BEFORE placing: `n×w + (n−1)×gap` must fit the safe width. Never eyeball it.
+- **Trees are sized bottom-up:** when drawing a tree, size the leaf tier first; parent width ≥ sum of children.
 - **viewBox is sized after content**, never before. Nothing may extend past its edges.
 
 ### A4. Arrows and lines
 
-- Before drawing any line/path, trace its coordinates against every box already placed. If it crosses a rect's interior (not just source/target), it will visibly slash through — detour with an L-shaped path.
+- Before drawing any line/path, trace its coordinates against every shape already placed. Do not cross an unrelated shape; detour when needed.
 - Never place labels on top of arrow lines; offset them beside the segment they describe.
 - Arrowheads via `<marker>` defs, not hand-drawn triangles per arrow.
 

@@ -86,6 +86,7 @@ class IllustrationJobService:
                         alt_text=prepared.request.alt_text,
                         description=prepared.request.description,
                         svg=outcome.svg,
+                        source_refs=prepared.request.source_refs,
                     )
                     final_outcome = await self._swap(
                         job_id,
@@ -184,10 +185,9 @@ class IllustrationJobService:
         command: PatchCommand,
         error_code: str,
     ) -> bool:
-        # A fallback block carries source_refs the composer chose, and nothing validates them until
-        # this swap. Letting the error escape leaves the placeholder pending forever, and the startup
-        # sweep re-dispatches any still-pending placeholder, so the job would be retried -- and paid
-        # for -- on every restart. Resolving the block without the refs costs a citation, not a run.
+        # Legacy jobs and ungrounded queue calls can still reach this swap with unresolvable refs.
+        # Letting the error escape leaves the placeholder pending forever, and the startup sweep
+        # re-dispatches it on every restart. Resolving without the refs costs a citation, not a run.
         operation = command.operations[0]
         assert isinstance(operation, ReplaceOperation)
         retry = command.model_copy(

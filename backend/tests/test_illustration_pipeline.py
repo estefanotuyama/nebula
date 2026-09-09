@@ -14,17 +14,19 @@ from app.agents.illustrator.schemas import IllustrationAudience, IllustrationReq
 from app.agents.models import ModelBinding
 from app.canvas.models import CanvasBlock, IllustrationJob
 from app.canvas.models import PatchReceipt as PatchReceiptRow
-from app.canvas.schemas import AppendOperation, IllustrationBlock, PatchCommand
+from app.canvas.schemas import AppendOperation, IllustrationBlock, PatchCommand, SourceRef
 from app.canvas.service import apply_patch, queue_illustration
 from app.core.exceptions import BadRequestError
 from app.core.models import User
 from app.core.wake_channel import InMemoryStudyEventBus
-from app.illustration.executor import PydanticIllustrationExecutor
+from app.illustration.executor import IllustrationSuccess, PydanticIllustrationExecutor
 from app.illustration.service import IllustrationJobService
 from app.runs.models import Run, RunEvent
 from app.runs.recovery import startup_sweep
 from app.runs.tasks import RunControl
+from app.sources.models import Source, SourcePage
 from app.studies.models import Study
+from tests.fixtures.illustration_svgs import AUTOMATON_SVG
 
 VALID_SVG = (
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 60" role="img">'
@@ -73,6 +75,37 @@ async def _seed_study_and_run(session: AsyncSession) -> tuple[UUID, UUID]:
     return study_id, run_id
 
 
+async def _seed_ready_source(session: AsyncSession, study_id: UUID) -> SourceRef:
+    study = await session.get(Study, study_id)
+    assert study is not None
+    source = Source(
+        user_id=study.user_id,
+        study_id=study_id,
+        filename="automata.pdf",
+        storage_key="automata.pdf",
+        mime="application/pdf",
+        bytes=1,
+        content_hash="automata",
+        status="ready",
+        page_count=1,
+        token_count=10,
+    )
+    session.add(source)
+    await session.flush()
+    session.add(
+        SourcePage(
+            source_id=source.id,
+            number=1,
+            title="Finite automata",
+            text="A two-state automaton accepts binary strings ending in one.",
+            notes=None,
+            token_count=10,
+        )
+    )
+    await session.commit()
+    return SourceRef(source_id=source.id, page_number=1)
+
+
 def _job_request(*, marker: str = "a ball rolling downhill") -> dict[str, object]:
     return {
         "request": {
@@ -100,7 +133,12 @@ async def _enqueue(
     run_id: UUID | None,
     bus: InMemoryStudyEventBus,
     request: dict[str, object] | None = None,
+    citable_pages: tuple[SourceRef, ...] | None = None,
 ) -> tuple[UUID, UUID]:
+    job_request = _job_request() if request is None else request
+    illustration_request = IllustrationRequest.model_validate(job_request["request"])
+    fallback = job_request["fallback"]
+    assert isinstance(fallback, dict)
     async with factory() as session:
         result = await queue_illustration(
             command_id=uuid4(),
@@ -108,11 +146,16 @@ async def _enqueue(
             run_id=run_id,
             expected_canvas_version=0,
             placeholder=IllustrationBlock(
-                title="The core intuition",
-                alt_text="An intuition diagram.",
-                description="A visual metaphor.",
+                title=illustration_request.title,
+                alt_text=illustration_request.alt_text,
+                description=illustration_request.description,
+                source_refs=illustration_request.source_refs,
             ),
-            request=_job_request() if request is None else request,
+            fallback_source_refs=tuple(
+                SourceRef.model_validate(ref) for ref in fallback.get("source_refs", ())
+            ),
+            request=job_request,
+            citable_pages=citable_pages,
             session=session,
             wake_channel=bus,
         )
@@ -165,6 +208,31 @@ async def test_illustrator_executor_escapes_delimiters_in_its_initial_brief() ->
     assert outcome.attempts == 1
     assert forged not in seen[0]
     assert json.loads(seen[0])["title"] == forged
+
+
+async def test_a_technical_request_reaches_the_illustrator_and_sanitizer_without_schema_change() -> None:
+    seen: list[str] = []
+    outcome = await _executor([AUTOMATON_SVG], seen).execute(
+        IllustrationRequest(
+            title="Finite automaton ending in one",
+            alt_text="A two-state finite automaton.",
+            description="A conventional state diagram for binary strings ending in one.",
+            intuition=(
+                "Preserve q0 as the initial state, q1 as the accepting state, and the labeled "
+                "zero and one transitions."
+            ),
+            audience=IllustrationAudience(level="mixed", language="English"),
+        ),
+        study_id=uuid4(),
+        namespace="automaton-test",
+        max_retries=0,
+    )
+
+    request = json.loads(seen[0])
+    assert isinstance(outcome, IllustrationSuccess)
+    assert request["schema_version"] == 1 and "q1 as the accepting state" in request["intuition"]
+    assert "nautomatontest-arrow" in outcome.svg
+    assert "<circle" in outcome.svg and "q0" in outcome.svg and "q1" in outcome.svg
 
 
 def _service(
@@ -226,6 +294,87 @@ async def test_successful_job_swaps_a_sanitized_illustration(db_session: AsyncSe
         assert isinstance(svg, str) and svg.startswith("<svg") and "ill-fill-a" in svg
         assert job is not None and job.status == "succeeded" and job.attempts == 1
         assert len(job_events) == 1 and job_events[0].payload["status"] == "active"
+
+
+async def test_a_grounded_illustration_keeps_validated_source_provenance_through_the_swap(
+    db_session: AsyncSession,
+) -> None:
+    factory = _factory(db_session)
+    async with factory() as session:
+        study_id, run_id = await _seed_study_and_run(session)
+    async with factory() as session:
+        source_ref = await _seed_ready_source(session, study_id)
+    request = _job_request(marker="Preserve the source's automaton notation.")
+    assert isinstance(request["request"], dict)
+    request["request"]["source_refs"] = [source_ref.model_dump(mode="json")]
+    bus = InMemoryStudyEventBus()
+
+    job_id, block_id = await _enqueue(
+        factory,
+        study_id=study_id,
+        run_id=run_id,
+        bus=bus,
+        request=request,
+        citable_pages=(source_ref,),
+    )
+    async with factory() as session:
+        placeholder = await session.get(CanvasBlock, block_id)
+        assert placeholder is not None and placeholder.source_refs == [source_ref.model_dump(mode="json")]
+
+    await _service(factory, bus, [AUTOMATON_SVG], []).run_job(job_id, RunControl())
+
+    async with factory() as session:
+        block = await session.get(CanvasBlock, block_id)
+        assert block is not None and block.status == "active"
+        assert block.source_refs == [source_ref.model_dump(mode="json")]
+
+
+async def test_a_grounded_illustration_cannot_cite_a_page_outside_its_composer_brief(
+    db_session: AsyncSession,
+) -> None:
+    factory = _factory(db_session)
+    async with factory() as session:
+        study_id, run_id = await _seed_study_and_run(session)
+    async with factory() as session:
+        source_ref = await _seed_ready_source(session, study_id)
+    request = _job_request(marker="Preserve the source's automaton notation.")
+    illustration = request["request"]
+    assert isinstance(illustration, dict)
+    illustration["source_refs"] = [source_ref.model_dump(mode="json")]
+
+    with pytest.raises(BadRequestError, match="not among the pages"):
+        await _enqueue(
+            factory,
+            study_id=study_id,
+            run_id=run_id,
+            bus=InMemoryStudyEventBus(),
+            request=request,
+            citable_pages=(),
+        )
+
+
+async def test_an_illustration_fallback_cannot_cite_a_page_outside_its_composer_brief(
+    db_session: AsyncSession,
+) -> None:
+    factory = _factory(db_session)
+    async with factory() as session:
+        study_id, run_id = await _seed_study_and_run(session)
+    async with factory() as session:
+        source_ref = await _seed_ready_source(session, study_id)
+    request = _job_request(marker="Use an unsourced automaton drawing.")
+    fallback = request["fallback"]
+    assert isinstance(fallback, dict)
+    fallback["source_refs"] = [source_ref.model_dump(mode="json")]
+
+    with pytest.raises(BadRequestError, match="not among the pages"):
+        await _enqueue(
+            factory,
+            study_id=study_id,
+            run_id=run_id,
+            bus=InMemoryStudyEventBus(),
+            request=request,
+            citable_pages=(),
+        )
 
 
 async def test_illustration_lifecycle_correlates_native_agent_and_redacts_svg(
@@ -433,6 +582,7 @@ async def test_queue_illustration_is_idempotent_on_command_id(db_session: AsyncS
                 run_id=run_id,
                 expected_canvas_version=0,
                 placeholder=IllustrationBlock(title="T", alt_text="alt", description="desc"),
+                fallback_source_refs=(),
                 request=_job_request(),
                 session=session,
                 wake_channel=bus,

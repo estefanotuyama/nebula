@@ -2,6 +2,8 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
+from app.canvas.schemas import SourceRef
+
 NonEmptyText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 
 
@@ -27,15 +29,24 @@ class IllustrationAudience(Schema):
 
 
 class IllustrationRequest(Schema):
-    """Self-contained brief for one intuition drawing; the Illustrator sees only this."""
+    """Self-contained brief for one SVG drawing; the Illustrator sees only this."""
 
     schema_version: Literal[1] = 1
     title: NonEmptyText
     alt_text: NonEmptyText
     description: NonEmptyText
-    intuition: NonEmptyText
+    intuition: NonEmptyText = Field(
+        description=(
+            "The visual meaning to preserve: required relationships, conventional notation or "
+            "geometry, or the intuition a metaphor should convey."
+        )
+    )
     audience: IllustrationAudience
     constraints: tuple[NonEmptyText, ...] = ()
+    source_refs: tuple[SourceRef, ...] = Field(
+        default=(),
+        description="Source pages whose content the drawing represents; empty for tutor-authored visuals.",
+    )
 
 
 class SvgArtifact(Schema):

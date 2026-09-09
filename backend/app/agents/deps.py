@@ -182,7 +182,9 @@ class IllustrationQueueService(Protocol):
         run_id: UUID | None,
         expected_canvas_version: int,
         placeholder: IllustrationBlock,
+        fallback_source_refs: tuple[SourceRef, ...],
         request: dict[str, object],
+        citable_pages: tuple[SourceRef, ...] | None,
         event_emitter: StudyWakeChannel,
     ) -> QueueIllustrationResult: ...
 
@@ -333,6 +335,7 @@ class AppDeps:
     async def queue_illustration(
         self,
         placeholder: IllustrationBlock,
+        fallback_source_refs: tuple[SourceRef, ...],
         request: dict[str, object],
         *,
         tool_call_id: str | None,
@@ -348,7 +351,16 @@ class AppDeps:
                     run_id=self.run_id,
                     expected_canvas_version=self.canvas.expected_canvas_version,
                     placeholder=placeholder,
+                    fallback_source_refs=fallback_source_refs,
                     request=request,
+                    citable_pages=(
+                        tuple(
+                            SourceRef(source_id=source_id, page_number=page_number)
+                            for source_id, page_number in self.composition_citable_pages
+                        )
+                        if self.composition_citable_pages is not None
+                        else None
+                    ),
                     event_emitter=self.event_emitter,
                 )
             except StaleCanvasVersionError as exc:

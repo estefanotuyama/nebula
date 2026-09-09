@@ -20,7 +20,7 @@ export function IllustrationBlock({ block }: IllustrationBlockProps) {
       >
         <div className="h-44 animate-pulse bg-surface-2" />
         <p className="px-4 py-3 text-sm text-fg-muted">
-          Preparing an intuition illustration…
+          Preparing an illustration…
         </p>
       </section>
     );

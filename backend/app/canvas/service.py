@@ -215,7 +215,9 @@ async def queue_illustration(
     run_id: UUID | None,
     expected_canvas_version: int,
     placeholder: IllustrationBlock,
+    fallback_source_refs: tuple[SourceRef, ...],
     request: dict[str, Any],
+    citable_pages: tuple[SourceRef, ...] | None = None,
     session: AsyncSession,
     wake_channel: StudyWakeChannel,
 ) -> QueueIllustrationResult:
@@ -247,6 +249,26 @@ async def queue_illustration(
                     expected=expected_canvas_version,
                     actual=study.canvas_version,
                 )
+            citable_page_set = (
+                {(ref.source_id, ref.page_number) for ref in citable_pages}
+                if citable_pages is not None
+                else None
+            )
+            await _validate_source_refs(
+                session,
+                study,
+                {(ref.source_id, ref.page_number) for ref in placeholder.source_refs},
+                citable_page_set,
+            )
+            if citable_page_set is not None:
+                missing = {
+                    (ref.source_id, ref.page_number) for ref in fallback_source_refs
+                } - citable_page_set
+                if missing:
+                    raise BadRequestError(
+                        "source reference is not among the pages this composition was given",
+                        detail={"source_refs": _rejected_source_refs(missing)},
+                    )
             position = cast(
                 int,
                 await session.scalar(

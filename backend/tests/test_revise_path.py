@@ -1227,6 +1227,7 @@ async def _swap_an_illustration(
             run_id=run_id,
             expected_canvas_version=expected_canvas_version,
             placeholder=IllustrationBlock(title="Intuition", alt_text="alt", description="desc"),
+            fallback_source_refs=(),
             request={
                 "request": {
                     "schema_version": 1,
