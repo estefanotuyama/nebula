@@ -127,7 +127,7 @@ Each block carries a one-line decision rule; this table seeds the agent's block-
 | Block | Job | Decision rule / notes |
 | --- | --- | --- |
 | `heading` | organize | Section structure; flat list, headings delimit implicit sections. |
-| `text` | explain | The default prose motion. Never >2 consecutive (v1's Two-Block Rule survives). |
+| `text` | explain | The default prose motion. Choose another representation only when it explains the relationship better. |
 | `callout` | explain | Semantic emphasis: definition / warning / tip / example. |
 | `key_points` | organize | Section-ending summaries; retrieval-friendly endings. |
 | `table` **[NEW]** | show | Structured facts: properties, parameters, vocabulary. Not for contrast — that's `comparison`. |
@@ -158,7 +158,7 @@ Each block carries a one-line decision rule; this table seeds the agent's block-
 
 ### Governing rules
 
-1. **One voice.** The Tutor is the only agent that ever talks to the learner. Specialists accept bounded briefs and return typed artifacts; they keep no conversation history and cannot mutate unrelated state.
+1. **One voice.** The Tutor alone owns chat. Composer-authored educational canvas prose may address the learner; specialists accept bounded briefs and return typed artifacts, keep no conversation history, never send chat responses, and cannot mutate unrelated state.
 2. **Models propose; application services validate and commit.** Tools call domain services; agents never receive DB sessions or generic CRUD. Postgres is the single source of truth for Studies, Topics, Plans, Sources, memory, and canvas state.
 3. **Streaming is a persistence protocol, not a presentation trick.** Every canvas change is a validated, transactional, versioned patch, committed *before* its SSE event is emitted; the client applies patches idempotently; reconnects replay from an event log (Last-Event-ID).
 4. **The model window is a projection**, rebuilt each turn from Postgres — never an accumulation of raw history.

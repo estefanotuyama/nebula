@@ -96,7 +96,7 @@ Tools are prompt surface: the model sees names, docstrings, and schemas — writ
 
 ## 7. Inter-agent message contract
 
-One voice (§3): sub-agents never see the conversation, and never speak to the learner. Everything a sub-agent knows arrives in its input message.
+One voice (§3): sub-agents never see or own the conversation and never send chat responses. Composer-authored educational canvas prose may address the learner. Everything a sub-agent knows arrives in its input message.
 
 - **Every inter-agent task starts from a typed Pydantic model.** The application serializes that brief as delimiter-safe JSON and may append escaped, delimited dynamic context such as `<learner_memory>`; it never asks a caller to improvise a free-form brief. Briefs in, artifacts out: `ComposeBrief → composed blocks (patch commands)`, `PlanBrief → PlanDraft`, `IllustrationRequest → SVG payload`, `CompactionInput → ThreadSummary`, `DigestInput → SourceDigest`.
 - **Briefs are self-contained by construction.** A brief carries the task, audience scalars, escaped `<learner_memory>` prose grouped by scope, grounding (source pages/refs), and explicit constraints (length, block-count envelope, style contract). If the Composer would need the transcript to do its job, the brief is wrong, not the isolation.

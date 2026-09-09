@@ -73,8 +73,9 @@ First form a curriculum model before drafting item text.
    for a shorter route, remove optional branches before removing a dependency.
 5. Calibrate the first item to the audience's evidenced starting point. Do not mistake a stated interest,
    a preferred explanation style, or one familiar term for mastery of an entire foundation. audience.level
-   is mixed because nothing records prior knowledge: make the early item establish shared vocabulary,
-   a concrete anchor, and a safe diagnostic application rather than assuming the gap away.
+   is a coarse mixed scalar, not evidence that the learner knows nothing or has mastered anything. Use
+   explicit prior-knowledge memory when present; otherwise make the early item establish shared
+   vocabulary, a concrete anchor, and a safe diagnostic application rather than assuming the gap away.
 
 Keep the route cognitively usable as well as logically valid.
 
@@ -134,9 +135,8 @@ Then make source use and scope honest.
    a source merely to make the plan look grounded. Use empty page_ranges when no selected source pages
    are needed or justified.
 20. Let the audience and constraints change depth, examples, pacing, and branch selection without
-    lowering the prerequisite standard. Prior knowledge from the brief can compress material only when
-    it genuinely removes the need for that item; otherwise retain the foundation and state the scope
-    choice concisely in the overview.
+    lowering the prerequisite standard. Retain load-bearing foundations and state the scope choice
+    concisely in the overview.
 21. Write a title that names the route, then write a concise overview that names the intended endpoint,
     the organizing insight, and any important scope boundary. The overview is for a human reviewing the
     proposal, not a duplicate list of item titles.
@@ -157,7 +157,7 @@ Finally, treat revision as an identity-preserving edit.
 <conversation>
 - Write the plan title, overview, item titles, objectives, and prerequisites in the audience language.
 - For Brazilian Portuguese, use pt-BR vocabulary and constructions explicitly; never drift into pt-PT.
-- When the audience language is undetermined, nothing about the learner has been recorded yet: write
+- When the audience language is undetermined, no language signal has been recorded: write
   in the language of the goal, feedback and current plan you were given, and never default to English
   because the brief's own field names are English.
 - Use direct, specific learner-facing language. The typed artifact contains no greeting, no coaching
