@@ -1,4 +1,5 @@
 import time
+from xml.etree.ElementTree import fromstring
 
 import pytest
 
@@ -8,6 +9,7 @@ from app.canvas.sanitizer import (
     SanitizationError,
     sanitize_svg,
 )
+from tests.fixtures.illustration_svgs import AUTOMATON_SVG, RIGHT_TRIANGLE_SVG
 
 NS = "block-one"
 
@@ -154,3 +156,33 @@ def test_the_catalog_fixtures_illustration_is_a_real_drawing_the_sanitizer_accep
     assert "<text" in sanitized, "a drawing with no label cannot expose a text-scale defect"
     assert "ill-fill-a-soft" not in CATALOG_ILLUSTRATION_SVG
     assert "ill-fill-b-soft" not in CATALOG_ILLUSTRATION_SVG
+
+
+def test_a_conventional_finite_automaton_survives_the_real_sanitizer() -> None:
+    sanitized = sanitize_svg(AUTOMATON_SVG, namespace=NS)
+    root = fromstring(sanitized)
+    ns = {"svg": "http://www.w3.org/2000/svg"}
+
+    circles = root.findall(".//svg:circle", ns)
+    labels = {node.text for node in root.findall(".//svg:text", ns)}
+    initial = root.find(".//svg:line[@x1='18']", ns)
+
+    assert len(circles) == 3, "q1 needs a second ring to encode acceptance"
+    assert labels >= {"q0", "q1", "0", "1"}
+    assert initial is not None and initial.attrib["marker-end"] == "url(#nblockone-arrow)"
+    assert "<title>Finite automaton ending in one</title>" in sanitized
+    assert "accepting state q1" in sanitized
+
+
+def test_conventional_geometry_survives_the_real_sanitizer() -> None:
+    sanitized = sanitize_svg(RIGHT_TRIANGLE_SVG, namespace=NS)
+    root = fromstring(sanitized)
+    ns = {"svg": "http://www.w3.org/2000/svg"}
+
+    labels = {node.text for node in root.findall(".//svg:text", ns)}
+    right_angle = root.find(".//svg:polyline", ns)
+
+    assert labels == {"a", "b", "c", "θ"}
+    assert right_angle is not None and right_angle.attrib["points"] == "72 170 96 170 96 194"
+    assert "<title>Right triangle notation</title>" in sanitized
+    assert "right-angle mark" in sanitized

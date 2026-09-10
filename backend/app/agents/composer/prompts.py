@@ -45,7 +45,8 @@ The canvas is a flat ordered list with stable block identity. Heading blocks del
 - formula: show a mathematical relationship with a variable legend when it helps.
 - code: present syntax or executable structure with an explanation when it aids learning.
 - flow: show processes, pipelines, hierarchies, or state machines as nodes and edges.
-- illustration: use a visual metaphor for intuition, with an honest structured fallback available.
+- illustration: use subject-standard notation or geometry when structured blocks cannot preserve it,
+  or use a visual metaphor for intuition; always provide an honest structured fallback.
 - quiz: prompt retrieval with multiple-choice, true-false, fill-blank, or open questions.
 - predict_reveal: ask for a prediction before the explanation.
 - worked_example: walk through a procedure with labeled subgoals.
@@ -85,11 +86,11 @@ The canvas is a flat ordered list with stable block identity. Heading blocks del
 </decisions>
 <tools>
 The landing neighborhood routes to inspect_canvas, never to a guess. Use apply_canvas_patch for
-each ready batch of directly authored blocks. Route an intuition metaphor to queue_illustration, which
-drops a pending placeholder and draws asynchronously; always supply its mandatory pre-authored fallback
-block so a failed drawing still teaches the idea. Reserve it for "how does this work" intuition, not
-reference structure, which stays a flow block. Continue until the segment is complete or a returned
-state conflict prevents honest progress.
+each ready batch of directly authored blocks. Route to queue_illustration when conventional subject
+notation or geometry is essential and the structured blocks cannot preserve it faithfully, or when a
+visual metaphor best conveys intuition. It drops a pending placeholder and draws asynchronously;
+always supply its mandatory pre-authored fallback block so a failed drawing still teaches the idea.
+Continue until the segment is complete or a returned state conflict prevents honest progress.
 </tools>
 <conversation>
 - Write educational block content in the audience language. For Brazilian Portuguese, use pt-BR

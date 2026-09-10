@@ -142,15 +142,16 @@ async def queue_illustration(
     ctx: RunContext[AppDeps],
     request: QueueIllustrationArgs,
 ) -> IllustrationQueueReceipt | PatchConflict:
-    """Queue one intuition illustration and drop a pending placeholder onto the canvas.
+    """Queue one SVG illustration and drop a pending placeholder onto the canvas.
 
-    Use for a visual metaphor that prose cannot quickly establish, never for a reference diagram
-    (use a flow block for structure). Under a compose brief this appends; under a revise brief do not
-    call it -- rewrite an existing focus block with apply_canvas_patch instead. The drawing is produced
-    asynchronously behind the placeholder; supply a self-contained request and a mandatory pre-authored
-    fallback block that teaches the same idea if the drawing fails. The Illustrator never sees your
-    brief, so the request's audience is where the brief's own audience level and language reach it. The
-    placeholder appears immediately; the swap arrives later on the canvas.
+    Use for subject-standard notation or geometry that structured blocks cannot preserve faithfully,
+    or for a visual metaphor that prose cannot quickly establish. Under a compose brief this appends;
+    under a revise brief do not call it -- rewrite an existing focus block with apply_canvas_patch
+    instead. The drawing is produced asynchronously behind the placeholder; supply a self-contained
+    request and a mandatory pre-authored fallback block that teaches the same idea if the drawing fails.
+    The Illustrator never sees your brief, so the request's audience is where the brief's own audience
+    level and language reach it. The placeholder appears immediately; the swap arrives later on the
+    canvas.
     """
     if ctx.deps.composition_placement == "revise":
         raise ModelRetry(
@@ -161,6 +162,7 @@ async def queue_illustration(
         title=request.request.title,
         alt_text=request.request.alt_text,
         description=request.request.description,
+        source_refs=request.request.source_refs,
     )
     job_request: dict[str, object] = {
         "request": request.request.model_dump(mode="json"),
@@ -169,6 +171,7 @@ async def queue_illustration(
     try:
         result = await ctx.deps.queue_illustration(
             placeholder,
+            request.fallback.source_refs,
             job_request,
             tool_call_id=ctx.tool_call_id,
         )

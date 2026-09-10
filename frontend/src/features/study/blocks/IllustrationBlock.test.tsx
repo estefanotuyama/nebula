@@ -23,6 +23,34 @@ const activeSvg = (svg: string): CanvasBlock => ({
   degraded_from: null,
 });
 
+const technicalSvgs = [
+  {
+    name: "finite automaton",
+    title: "Finite automaton",
+    geometry: "circle",
+    svg:
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 240" role="img">' +
+      "<title>Finite automaton</title><desc>Initial q0 and accepting q1.</desc>" +
+      '<circle class="ill-panel ill-stroke" cx="115" cy="120" r="36"/>' +
+      '<circle class="ill-panel ill-stroke-a" cx="305" cy="120" r="36"/>' +
+      '<circle class="ill-panel ill-stroke-a" cx="305" cy="120" r="29"/>' +
+      '<text class="ill-text" x="115" y="126">q0</text>' +
+      '<text class="ill-text" x="305" y="126">q1</text></svg>',
+  },
+  {
+    name: "right triangle",
+    title: "Right triangle",
+    geometry: "polyline",
+    svg:
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 240" role="img">' +
+      "<title>Right triangle</title><desc>Legs a and b, hypotenuse c, and a right-angle mark.</desc>" +
+      '<line class="ill-stroke-a" x1="72" y1="194" x2="72" y2="46"/>' +
+      '<line class="ill-stroke-a" x1="72" y1="194" x2="354" y2="194"/>' +
+      '<line class="ill-stroke-b" x1="72" y1="46" x2="354" y2="194"/>' +
+      '<polyline class="ill-stroke" fill="none" points="72 170 96 170 96 194"/></svg>',
+  },
+] as const;
+
 test("routes the authored svg through the DOMPurify wrapper before injecting it", () => {
   const spy = vi.spyOn(svgLib, "sanitizeIllustrationSvg");
   const svg =
@@ -61,6 +89,19 @@ test("does not size a sanitized illustration above its authored width", () => {
   });
 });
 
+test.each(technicalSvgs)("renders a conventional $name through the production SVG path", (fixture) => {
+  const { container } = render(<IllustrationBlock block={activeSvg(fixture.svg)} />);
+  const svg = container.querySelector("svg");
+
+  expect(svg).not.toBeNull();
+  expect(svg?.querySelector("title")).toHaveTextContent(fixture.title);
+  expect(svg?.querySelector("desc")).not.toBeNull();
+  expect(svg?.querySelector(fixture.geometry)).not.toBeNull();
+  expect(screen.getByRole("img", { name: "Particles spreading out" })).toHaveStyle({
+    width: "440px",
+  });
+});
+
 test("shows a caption alongside the drawing", () => {
   const svg =
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10" role="img"><title>t</title></svg>';
@@ -69,4 +110,10 @@ test("shows a caption alongside the drawing", () => {
 
   expect(screen.getByRole("heading", { name: "Diffusion" })).toBeInTheDocument();
   expect(screen.getByText("A visual metaphor for spreading.")).toBeInTheDocument();
+});
+
+test("describes a pending technical or metaphorical drawing generically", () => {
+  render(<IllustrationBlock block={{ ...activeSvg(""), status: "pending" }} />);
+
+  expect(screen.getByRole("status")).toHaveTextContent("Preparing an illustration…");
 });

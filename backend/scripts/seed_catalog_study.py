@@ -390,6 +390,7 @@ async def _apply_illustration(study_id: UUID) -> None:
             run_id=None,
             expected_canvas_version=canvas_version,
             placeholder=placeholder,
+            fallback_source_refs=(),
             request={"brief": "catalog fixture", "style": "diagram"},
             session=session,
             wake_channel=wake_channel,

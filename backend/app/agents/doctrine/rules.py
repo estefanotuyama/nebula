@@ -80,8 +80,9 @@ DOCTRINE_RULES = (
     ),
     DoctrineRule(
         "VIS-ROUTING-01",
-        "Use flow for structure, illustration for intuition, chart for quantity, and comparison for "
-        "contrast.",
+        "Use structured blocks when they preserve the subject faithfully: flow for generic "
+        "relationships, chart for quantity, and comparison for contrast. Use illustration when "
+        "conventional subject notation or geometry is essential, or a metaphor best conveys intuition.",
     ),
     DoctrineRule("VIS-TABLE-01", "Use tables for structured facts, not discriminative contrast."),
     DoctrineRule("VIS-TIMELINE-01", "Use timelines only for strictly linear sequences."),

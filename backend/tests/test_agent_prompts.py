@@ -310,9 +310,12 @@ def _resolve(schema: dict[str, Any], node: dict[str, Any]) -> dict[str, Any]:
 def test_composer_illustration_audience_fields_are_described() -> None:
     tool = _composer_tool("queue_illustration")
     audience = tool.parameters_json_schema["$defs"]["IllustrationAudience"]["properties"]
+    request = tool.parameters_json_schema["$defs"]["IllustrationRequest"]
 
     assert audience["language"].get("description")
     assert audience["level"].get("description")
+    assert request["properties"]["intuition"].get("description")
+    assert request["properties"]["schema_version"]["const"] == 1
 
 
 def test_the_tool_schema_reserve_covers_the_tutors_real_tool_surface() -> None:
