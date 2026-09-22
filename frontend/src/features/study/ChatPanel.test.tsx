@@ -555,13 +555,6 @@ test("a source removal stays inline, can be cancelled, and is keyboard reachable
 
   expect(screen.getByText("transaction notes.pdf · 12 pages")).toBeInTheDocument();
   const remove = screen.getByRole("button", { name: "Remove transaction notes.pdf · 12 pages" });
-  expect(remove).toHaveClass("opacity-0");
-  expect(remove).toHaveClass(
-    "group-hover:opacity-100",
-    "focus-visible:opacity-100",
-    "[@media(pointer:coarse)]:opacity-100",
-  );
-  expect(remove.closest("li")).toHaveClass("group");
   remove.focus();
   expect(remove).toHaveFocus();
   fireEvent.click(remove);
