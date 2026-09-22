@@ -264,7 +264,7 @@ test("chat-adopt hides Accept after the topic.updated restore, without starting 
 
   expect(await screen.findByRole("button", { name: "Start first lesson" })).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Accept plan" })).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Remove transactions.pdf · 8 pages ready" }));
+  fireEvent.click(screen.getByRole("button", { name: "Remove transactions.pdf · 8 pages" }));
   expect(screen.getByText(/Future lessons in this topic will stop using it/)).toBeInTheDocument();
   expect(window.location.pathname).toBe("/studies/study-1");
 });

@@ -324,5 +324,11 @@ function useElapsed(
 
 function formatElapsed(ms: number, live: boolean): string {
   const seconds = Math.max(ms, 0) / 1000;
-  return !live || ms < PRECISE_ELAPSED_MS ? `${seconds.toFixed(1)}s` : `${Math.round(seconds)}s`;
+  if (seconds >= 60) {
+    const wholeSeconds = Math.floor(seconds);
+    return `${Math.floor(wholeSeconds / 60)}m ${wholeSeconds % 60}s`;
+  }
+  return !live || ms < PRECISE_ELAPSED_MS
+    ? `${seconds.toFixed(1)}s`
+    : `${Math.min(Math.round(seconds), 59)}s`;
 }
