@@ -16,7 +16,7 @@ from app.core.models import User
 from app.core.wake_channel import InMemoryStudyEventBus
 from app.plans.models import Plan, PlanItemCoverage, PlanVersion
 from app.plans.schemas import TopicCreateRequest
-from app.plans.service import PlanService
+from app.plans.service import CoverageService, PlanService
 from app.runs.executor import FakeRunExecutor
 from app.runs.lifecycle import RunLifecycle
 from app.runs.live_chat import LiveChatHub
@@ -235,6 +235,7 @@ async def test_revision_preserves_identity_while_dashboard_and_projection_pin_ac
         goal="Understand transactions",
         draft=draft(),
         source_ids=(),
+        constraints=("Keep examples within transactional databases.",),
     )
     adoption = await service.adopt(
         study_id=study_id,
@@ -299,6 +300,7 @@ async def test_revision_preserves_identity_while_dashboard_and_projection_pin_ac
     assert projection.snapshot.topic is not None
     assert projection.snapshot.topic.plan is not None
     assert projection.snapshot.topic.plan.version == first.version
+    assert projection.snapshot.topic.plan.constraints == first.snapshot.constraints
     assert projection.snapshot.topic.current_assignment is not None
     assert projection.snapshot.topic.current_assignment.plan_item_id == first.snapshot.items[0].plan_item_id
     assert coverage is not None
@@ -314,6 +316,63 @@ async def test_revision_preserves_identity_while_dashboard_and_projection_pin_ac
         plan_item_id=None,
     )
     assert retry == adoption
+
+
+async def test_coverage_rejects_an_item_other_than_the_studys_assignment(
+    db_session: AsyncSession,
+) -> None:
+    user_id, study_id = await seed_study(db_session)
+    factory = session_factory(db_session)
+    wake_channel = InMemoryStudyEventBus()
+    plans = PlanService(session_factory=factory, wake_channel=wake_channel)
+    plan_id = await plans.create_draft(study_id=study_id, user_id=user_id)
+    stored = await plans.store_draft(
+        study_id=study_id,
+        user_id=user_id,
+        plan_id=plan_id,
+        expected_version=0,
+        goal="Understand transactions",
+        draft=draft(),
+        source_ids=(),
+    )
+    assigned, other = stored.snapshot.items
+    await plans.adopt(
+        study_id=study_id,
+        user_id=user_id,
+        plan_id=plan_id,
+        version=stored.version,
+        topic_id=None,
+        new_topic=TopicCreateRequest(name="Transactions", goal="Understand transactions"),
+        plan_item_id=assigned.plan_item_id,
+    )
+    async with factory() as session, session.begin():
+        run = Run(
+            study_id=study_id,
+            run_seq=1,
+            trigger="message",
+            status="running",
+            model_messages=[],
+            schema_version=1,
+        )
+        session.add(run)
+        await session.flush()
+        run_id = run.id
+
+    coverage = CoverageService(session_factory=factory, wake_channel=wake_channel)
+    for disallowed_id in (other.plan_item_id, uuid4()):
+        with pytest.raises(ConflictError, match="assigned plan item"):
+            await coverage.mark_coverage(
+                study_id=study_id,
+                user_id=user_id,
+                run_id=run_id,
+                plan_item_id=disallowed_id,
+                state="covered",
+                evidence="A different item was taught.",
+            )
+
+    async with factory() as session:
+        unchanged = await session.get(PlanItemCoverage, other.plan_item_id)
+    assert unchanged is None
 
 
 async def test_adoption_rolls_back_topic_study_coverage_and_source_on_fault(

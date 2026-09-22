@@ -158,6 +158,10 @@ class ComposeBrief(Schema):
             "learner already settled. The Composer honors each exactly, so write only what must hold."
         )
     )
+    plan_constraints: tuple[NonEmptyText, ...] = Field(
+        default=(),
+        description="Application-supplied plan constraints; apply only when relevant.",
+    )
     style_contract: tuple[NonEmptyText, ...] = Field(
         description=(
             "Presentation commitments the segment must honor, such as a register, a notation, or a "
@@ -166,10 +170,7 @@ class ComposeBrief(Schema):
     )
     block_count: BlockCountEnvelope
     plan_item: PlanItemContext | None = Field(
-        description=(
-            "The adopted plan item this segment teaches, or null when the segment answers the "
-            "conversation rather than a plan item."
-        )
+        description="Application-supplied full lesson item; objective scopes this segment. Leave null."
     )
     focus_blocks: tuple[FocusBlock, ...] = Field(
         default=(),

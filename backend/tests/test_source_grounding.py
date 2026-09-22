@@ -29,6 +29,7 @@ from app.agents.deps import (
     StudySnapshot,
     ToolAvailability,
     TopicPlanItemProjection,
+    TopicPlanProjection,
     TopicProjection,
 )
 from app.agents.models import ModelBinding
@@ -986,7 +987,7 @@ async def test_compose_grounds_a_plan_item_in_the_pages_the_assignment_mapped(
                         args={
                             "brief": {
                                 "schema_version": 1,
-                                "objective": "Teach the Calvin cycle, the item this lesson is for.",
+                                "objective": "Explain why carbon fixation is the first step.",
                                 "depth": "standard",
                                 "audience": {"level": "beginner", "language": "en"},
                                 "constraints": [],
@@ -1034,12 +1035,26 @@ async def test_compose_grounds_a_plan_item_in_the_pages_the_assignment_mapped(
         page_ranges=(PlanPageRange(source_id=source_id, start_page=3, end_page=3),),
         coverage="in_progress",
     )
+    plan_constraints = ("Connect each step to the carbon molecule it changes.",)
+    plan = TopicPlanProjection(
+        id=uuid4(),
+        version=1,
+        title="Photosynthesis",
+        overview="Follow carbon through the cycle.",
+        constraints=plan_constraints,
+        items=(assignment,),
+    )
     deps = AppDeps(
         study=_snapshot(
             study_id,
             await _owner(factory, study_id),
             (SourceManifestItem(id=source_id, filename="deck.pptx", status="ready", page_count=3),),
-            topic=TopicProjection(id=topic_id, goal="Master the deck", current_assignment=assignment),
+            topic=TopicProjection(
+                id=topic_id,
+                goal="Master the deck",
+                plan=plan,
+                current_assignment=assignment,
+            ),
         ),
         # A budget the opening slide already overruns: without the assignment's page_ranges as the
         # selector, page 3 is exactly what prefix truncation throws away.
@@ -1059,10 +1074,9 @@ async def test_compose_grounds_a_plan_item_in_the_pages_the_assignment_mapped(
     grounding = seen_briefs[0]["grounding"]
     assert [page["source_ref"]["page_number"] for page in grounding] == [3]
     assert "Calvin" in grounding[0]["content"], "the mapped slide, not the opening of the deck"
-    assert seen_briefs[0]["plan_item"] is None, (
-        "a compose with a learner message is not the first-lesson launch; filling plan_item here "
-        "would label a follow-up as teaching the assignment"
-    )
+    assert seen_briefs[0]["objective"] == "Explain why carbon fixation is the first step."
+    assert seen_briefs[0]["plan_item"]["objective"] == assignment.objective
+    assert seen_briefs[0]["plan_constraints"] == list(plan_constraints)
 
 
 async def test_first_lesson_compose_copies_the_assignment_onto_plan_item(

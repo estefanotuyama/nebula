@@ -117,6 +117,7 @@ def test_the_brief_tells_the_model_what_its_evidence_and_shape_fields_mean() -> 
         "depth",
         "style_contract",
         "plan_item",
+        "plan_constraints",
         "constraints",
         "focus_blocks",
         "required_pages",

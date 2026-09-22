@@ -67,6 +67,11 @@ DOCTRINE_RULES = (
         "Cover the requested scope while grouping related ideas into a coherent through-line.",
     ),
     DoctrineRule(
+        "PED-CHECK-01",
+        "For a mechanically checkable example, verify its steps and conclusion against the stated "
+        "rules, using a boundary or counterexample when it tests the distinction.",
+    ),
+    DoctrineRule(
         "PED-VOICE-01",
         "Use direct, precise, respectful language without textbook distance, hype, or condescension.",
     ),
