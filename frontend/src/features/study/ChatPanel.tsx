@@ -374,7 +374,7 @@ export function ChatPanel({
             </summary>
             <ul className="mt-1 space-y-1 px-1">
               {state.sources.map((source) => (
-                <li className="flex items-center gap-2" key={source.id}>
+                <li className="group flex items-center gap-2" key={source.id}>
                   <FileText aria-hidden="true" className="shrink-0" size={12} />
                   {sourceRemoval?.sourceId === source.id ? (
                     <>
@@ -408,7 +408,7 @@ export function ChatPanel({
                       </span>
                       <button
                         aria-label={`Remove ${sourceLabel(source)}`}
-                        className="rounded-md px-1 opacity-0 hover:text-fg focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fg-faint [@media(pointer:coarse)]:opacity-100"
+                        className="rounded-md px-1 opacity-0 group-hover:opacity-100 hover:text-fg focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fg-faint [@media(pointer:coarse)]:opacity-100"
                         onClick={() =>
                           setSourceRemoval({
                             sourceId: source.id,
