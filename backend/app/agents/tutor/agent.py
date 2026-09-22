@@ -135,7 +135,7 @@ async def compose_canvas(
     application attaches the source pages the policy calls for — using the current assignment's
     mapped pages as the selector when it named any, and pages read_source_pages returned this turn
     — the audience from recorded learner memory, and
-    the current assignment as plan_item when the canvas is empty and there is no learner message,
+    the current assignment and accepted plan constraints when this Study is a plan lesson,
     or returns a grounding_unavailable failure when the policy needs pages and none are available.
     Returns a receipts-derived report after accepted batches are visible.
     """
@@ -144,14 +144,15 @@ async def compose_canvas(
     # The Composer never sees the snapshot, so the brief carries its audience frame. The frame is
     # taken from the live snapshot,
     # which remember_note updates this turn -- not from the Tutor's placeholder.
-    plan_item = _first_lesson_plan_item(ctx)
+    plan_item, plan_constraints = _current_lesson_context(ctx)
     return await _compose(
         ctx,
         brief.model_copy(
             update={
                 "focus_blocks": (),
                 "audience": _audience_frame(ctx),
-                "plan_item": plan_item if plan_item is not None else brief.plan_item,
+                "plan_item": plan_item,
+                "plan_constraints": plan_constraints,
             }
         ),
         placement="append",
@@ -962,20 +963,20 @@ def _assignment_page_refs(ctx: RunContext[AppDeps]) -> frozenset[tuple[UUID, int
     )
 
 
-def _first_lesson_plan_item(ctx: RunContext[AppDeps]) -> PlanItemContext | None:
-    # Composer decision 1 honors plan_item. Filling it on every compose would label a mid-lesson
-    # "what does X mean?" as teaching the assignment; follow-ups stay Tutor-authored. The first
-    # lesson is the one turn with no learner message and no choice, and pages already ground from
-    # the assignment even when this field is null.
+def _current_lesson_context(
+    ctx: RunContext[AppDeps],
+) -> tuple[PlanItemContext | None, tuple[str, ...]]:
     topic = ctx.deps.study.topic
     assignment = None if topic is None else topic.current_assignment
-    if assignment is None or ctx.deps.study.canvas_digest or ctx.prompt:
-        return None
-    return PlanItemContext(
+    if assignment is None:
+        return None, ()
+    plan_item = PlanItemContext(
         item_key=assignment.item_key,
         title=assignment.title,
         objective=assignment.objective,
     )
+    plan_constraints = () if topic is None or topic.plan is None else topic.plan.constraints
+    return plan_item, plan_constraints
 
 
 async def _ground_compose_brief(

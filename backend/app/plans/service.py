@@ -81,6 +81,11 @@ class CoverageService:
     ) -> CoverageReceipt:
         async with self.session_factory() as session, session.begin():
             study = await lock_owned_study(session, user_id=user_id, study_id=study_id)
+            if study.plan_item_id != plan_item_id:
+                raise ConflictError(
+                    "coverage may only update this Study's assigned plan item",
+                    detail={"plan_item_id": str(plan_item_id)},
+                )
             item = await session.get(PlanItem, plan_item_id, with_for_update=True)
             if item is None:
                 raise NotFoundError("Plan item", str(plan_item_id))

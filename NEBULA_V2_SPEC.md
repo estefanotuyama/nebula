@@ -182,7 +182,7 @@ The 7.3k-word teaching doctrine is the **canonical policy source**, kept as vers
 
 **Tutor:**
 - `quick_block(block) -> BlockReceipt` — direct authoring, whitelist: `text`, `callout`, `formula`, `code`, `table`, `quiz`, `key_points`. **Hard cap ≤2 quick blocks per turn, validator-enforced** — anti-laziness is structural, not prompted: a lesson cannot be faked two blocks at a time, so teaching intent is forced through the Composer. Pedagogy arcs (`worked_example`, `misconception`, `analogy`, `predict_reveal`) and visuals are never quick. Prompt rule: "quick blocks are punctuation, not lessons." [LATER] eval metric: delegation rate on teaching intents. *(user call 2026-07-18)*
-- `compose_canvas(brief: TeachingBrief, placement=Append) -> CompositionReport` — delegates to Composer; blocks stream to client before the report returns. Brief: objective, depth, constraints, optional plan item, focus blocks, source policy.
+- `compose_canvas(brief: TeachingBrief, placement=Append) -> CompositionReport` — delegates to Composer; blocks stream to client before the report returns. Brief: the current segment objective, depth, constraints, application-supplied full current assignment and accepted plan constraints, focus blocks, source policy. A completed report proves segment delivery, not whole-item coverage.
 - `revise_canvas(block_ids, instruction) -> CompositionReport` — id-preserving revision via Composer.
 - `inspect_canvas(block_ids≤10) -> [CanvasBlockView]` — full payloads on demand when the digest isn't enough.
 - `draft_plan(goal, constraints, source_ids) / revise_plan(plan_id, expected_version, feedback) -> PlanDraftReceipt` — Planner delegation; plan block appears as `drafting` then swaps to the validated version; revisions preserve item identity, UI can diff.
@@ -201,7 +201,7 @@ The 7.3k-word teaching doctrine is the **canonical policy source**, kept as vers
 
 ### Context management
 
-The Tutor projection carries the static prompt and active tool schemas, current state envelope (topic goal, plan snapshot + full current assignment, selected memory, source manifest), canvas digest, the current structured study summary, every post-summary Tutor turn, a pinned block payload when present, and this turn's bounded retrieved excerpts. **Never in the window:** full canvas JSON, other Studies' transcripts or summaries, specialist transcripts, stale raw tool results.
+The Tutor projection carries the static prompt and active tool schemas, current state envelope (topic goal, accepted plan constraints + full current assignment, selected memory, source manifest), canvas digest, the current structured study summary, every post-summary Tutor turn, a pinned block payload when present, and this turn's bounded retrieved excerpts. **Never in the window:** full canvas JSON, other Studies' transcripts or summaries, specialist transcripts, stale raw tool results.
 
 - **Canvas digest:** per-block descriptors (id, type, revision, status, section, deterministic semantic label). Beyond ~60 blocks, older stable regions collapse into section digests ("blocks 03–18: prerequisites + worked example"); the latest 10–12 stay individually described; `inspect_canvas` fetches full payloads.
 - **Auto-compaction *(user call 2026-07-18)*:** episodic, Claude-Code-style. After a successful Tutor run, the maximum positive `input_tokens` across that run's persisted Pydantic AI `ModelResponse.usage` values is compared with the configurable per-request Tutor context threshold (default 200,000). At or above the threshold, the Compactor (one specialized model call, no tools) rewrites every terminal run after the previous summary pointer through the triggering run into a structured `StudyThreadSummary` (answered questions, seen explanations/analogies, demonstrated understanding + misconceptions, open loops, still-relevant block ids), then advances the pointer through that run. The next Tutor projection contains the summary and no older raw run. Missing positive request usage emits a privacy-safe operational error and defers compaction without failing completed teaching; aggregate application `Run.usage` never triggers it. The DB transcript is untouched — invariant 6 exact-restore is UI-level; only the model's projection shrinks. A live `study.compacted` event inserts the restrained inline marker “Earlier conversation summarized.” after the conversation it folded; the marker is deliberately not restored after reload. The threshold is a *budget* decision and a post-request checkpoint, not a hard request ceiling or a capability limit, and is never coupled to any particular model's context size. [LATER]: user-triggered `/compact`.
@@ -224,7 +224,7 @@ The Tutor projection carries the static prompt and active tool schemas, current 
 | User memory (global) | ✓ | ✓ |
 | Source manifest (if attached) | ✓ | ✓ (Study + Topic sources) |
 | Canvas digest | ✓ | ✓ |
-| Topic goal + plan outline + **full current assignment** + neighbors + coverage | — | ✓ |
+| Topic goal + plan outline + accepted constraints + **full current assignment** + neighbors + coverage | — | ✓ |
 | Selected topic notes | — | ✓ |
 | Other Studies' transcripts/summaries | never | never |
 

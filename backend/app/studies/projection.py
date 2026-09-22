@@ -308,6 +308,7 @@ async def _topic_projection(session: AsyncSession, study: Study) -> TopicProject
             version=plan.accepted_version,
             title=snapshot.title,
             overview=snapshot.overview,
+            constraints=snapshot.constraints,
             items=items,
         ),
         current_assignment=current_assignment,
