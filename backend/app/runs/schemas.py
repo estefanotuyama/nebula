@@ -15,6 +15,7 @@ class Schema(BaseModel):
 class SendMessageCommand(Schema):
     content: MessageContent
     pinned_block_id: UUID | None = None
+    source_ids: tuple[UUID, ...] = ()
     client_message_id: UUID
 
 

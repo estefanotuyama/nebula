@@ -358,10 +358,24 @@ function applySourceStatus(state: StudyStreamState, payload: JsonRecord): StudyS
   return { ...state, sources };
 }
 
-function applySourceRemoved(state: StudyStreamState, payload: JsonRecord): StudyStreamState {
+function applySourceRemoved(
+  state: StudyStreamState,
+  payload: JsonRecord,
+): StudyStreamState {
   const sourceId = requiredString(payload, "source_id");
   requiredSourceScope(payload, "scope");
-  return { ...state, sources: state.sources.filter((source) => source.id !== sourceId) };
+  return {
+    ...state,
+    sources: state.sources.filter((source) => source.id !== sourceId),
+    messages: state.messages.map((message) => ({
+      ...message,
+      attachments: message.attachments?.map((attachment) =>
+        attachment.id === sourceId
+          ? { ...attachment, removed: true }
+          : attachment,
+      ),
+    })),
+  };
 }
 
 function requiredSourceScope(payload: JsonRecord, key: string): SourceStatusView["scope"] {
@@ -456,6 +470,10 @@ function messageFromPayload(payload: JsonRecord): StudyMessage {
   if (pinnedBlockId !== null && typeof pinnedBlockId !== "string") {
     throw new Error("invalid pinned block id");
   }
+  const attachments = payload.attachments ?? [];
+  if (!Array.isArray(attachments)) {
+    throw new Error("invalid message attachments");
+  }
   return {
     id: requiredString(payload, "id"),
     seq: requiredNumber(payload, "seq"),
@@ -463,6 +481,17 @@ function messageFromPayload(payload: JsonRecord): StudyMessage {
     role,
     content: requiredString(payload, "content"),
     pinned_block_id: pinnedBlockId,
+    attachments: attachments.map((value: unknown) => {
+      const attachment = requiredRecord(value, "message attachment");
+      if (typeof attachment.removed !== "boolean") {
+        throw new Error("invalid message attachment state");
+      }
+      return {
+        id: requiredString(attachment, "id"),
+        filename: requiredString(attachment, "filename"),
+        removed: attachment.removed,
+      };
+    }),
     created_at: requiredString(payload, "created_at"),
   };
 }

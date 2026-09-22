@@ -1,13 +1,15 @@
+from collections.abc import Sequence
 from typing import cast
 from uuid import UUID
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.canvas.models import CanvasBlock
 from app.core.exceptions import BadRequestError, NotFoundError
 from app.runs.models import Run, RunEvent
 from app.runs.schemas import MessageReceipt
+from app.sources.models import Source
 from app.studies.models import UNTITLED_STUDY_TITLE, Study, StudyMessage
 
 
@@ -38,6 +40,34 @@ async def validate_pinned_block(
     )
     if exists is None:
         raise BadRequestError("pinned_block_id does not belong to the study")
+
+
+async def validated_message_sources(
+    session: AsyncSession, *, user_id: UUID, study: Study, source_ids: tuple[UUID, ...]
+) -> tuple[Source, ...]:
+    if not source_ids:
+        return ()
+    if len(source_ids) != len(set(source_ids)):
+        raise BadRequestError("source_ids must not contain duplicates")
+    ownership = Source.study_id == study.id
+    if study.topic_id is not None:
+        ownership = or_(ownership, Source.topic_id == study.topic_id)
+    rows = (
+        await session.scalars(
+            select(Source)
+            .where(
+                Source.id.in_(source_ids),
+                Source.user_id == user_id,
+                Source.deleted_at.is_(None),
+                ownership,
+            )
+            .with_for_update(read=True)
+        )
+    ).all()
+    by_id = {row.id: row for row in rows}
+    if len(by_id) != len(source_ids):
+        raise BadRequestError("source_ids must belong to this study or its topic")
+    return tuple(by_id[source_id] for source_id in source_ids)
 
 
 async def receipt_for_run(session: AsyncSession, run: Run) -> MessageReceipt:
@@ -92,7 +122,7 @@ async def acquired_study_title(session: AsyncSession, study: Study) -> str | Non
     return text if isinstance(text, str) else None
 
 
-def message_payload(message: StudyMessage) -> dict[str, object]:
+def message_payload(message: StudyMessage, sources: Sequence[Source] = ()) -> dict[str, object]:
     return {
         "id": str(message.id),
         "seq": message.seq,
@@ -100,6 +130,10 @@ def message_payload(message: StudyMessage) -> dict[str, object]:
         "role": message.role,
         "content": message.content,
         "pinned_block_id": str(message.pinned_block_id) if message.pinned_block_id is not None else None,
+        "attachments": [
+            {"id": str(source.id), "filename": source.filename, "removed": source.deleted_at is not None}
+            for source in sources
+        ],
         "created_at": message.created_at.isoformat(),
     }
 

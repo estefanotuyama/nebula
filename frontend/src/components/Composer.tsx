@@ -224,6 +224,7 @@ export function Composer({
               aria-label="Attach a source"
               className="flex size-7 items-center justify-center rounded-md text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg"
               onClick={() => fileInput.current?.click()}
+              disabled={busy}
               type="button"
             >
               <Plus aria-hidden="true" size={16} />

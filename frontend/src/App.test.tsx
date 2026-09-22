@@ -135,6 +135,53 @@ test("creates a study from Home and opens the bootstrap shell", async () => {
   ).toBeInTheDocument();
 });
 
+test.each([
+  ["file-only", "", false],
+  ["text plus file", "Read this deck", true],
+] as const)("Home preserves %s creation without inventing a turn", async (_case, content, hasMessage) => {
+  void _case;
+  let submitted: { hasFile: boolean; message: string | null } | null = null;
+  server.use(
+    http.get("/library", () => HttpResponse.json({ topics: [], studies: [] })),
+    http.post("/studies", async ({ request }) => {
+      const form = await request.formData();
+      submitted = {
+        hasFile: form.has("file"),
+        message: form.get("message")?.toString() ?? null,
+      };
+      return HttpResponse.json({
+        ...settledBootstrap,
+        messages: hasMessage
+          ? [{ ...bootstrap.messages[0]!, content, attachments: [{ id: "source-1", filename: "deck.pdf", removed: false }] }]
+          : [],
+        sources: [{ id: "source-1", filename: "deck.pdf", status: "uploaded", error_code: null, page_count: null, scope: "study" }],
+      }, { status: 201 });
+    }),
+    http.get("/studies/study-1/events", () => streamResponse()),
+  );
+  window.history.replaceState(null, "", "/");
+  render(<App />);
+
+  fireEvent.change(screen.getByLabelText("Attach a slide deck or PDF"), {
+    target: { files: [new File(["deck"], "deck.pdf", { type: "application/pdf" })] },
+  });
+  if (hasMessage) {
+    fireEvent.change(screen.getByRole("textbox", { name: "Ask a question or name a topic" }), {
+      target: { value: content },
+    });
+  }
+  fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+
+  await waitFor(() => expect(submitted).not.toBeNull());
+  expect(submitted).toEqual({ hasFile: true, message: hasMessage ? content : null });
+  await screen.findByRole("main", { name: "Study" });
+  if (hasMessage) {
+    expect(screen.getByText("Read this deck", { selector: "article p" })).toBeInTheDocument();
+  } else {
+    expect(screen.queryByText("Read this deck", { selector: "article p" })).not.toBeInTheDocument();
+  }
+});
+
 test("New study navigation explicitly focuses Home without passive autofocus", async () => {
   server.use(
     http.get("/library", () =>

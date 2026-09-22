@@ -46,6 +46,7 @@ export function HomePage() {
       return;
     }
     await create.mutateAsync({ content, source: file });
+    setFile(null);
   };
 
   return (

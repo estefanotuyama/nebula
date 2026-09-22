@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 
 import { server } from "@/test/server";
@@ -11,6 +11,7 @@ import { ChatPanel } from "./ChatPanel";
 import type {
   CanvasBlock,
   RunView,
+  SendMessageCommand,
   SourceScope,
   SourceStatusView,
   StudyMessage,
@@ -99,7 +100,7 @@ function streamState(overrides: Partial<StudyStreamState> = {}): StudyStreamStat
   };
 }
 
-function panel(state: StudyStreamState, onSendMessage: () => Promise<void> = () => Promise.resolve()) {
+function panel(state: StudyStreamState, onSendMessage: (command: SendMessageCommand) => Promise<void> = () => Promise.resolve()) {
   return (
     <ChatPanel
       state={state}
@@ -117,6 +118,47 @@ function typeAndSend(text: string) {
   });
   fireEvent.click(screen.getByRole("button", { name: "Send message" }));
 }
+
+function openSources() {
+  fireEvent.click(screen.getByText(/Sources available \(/));
+}
+
+test("attributes attachments only to their historical learner message", () => {
+  render(
+    panel(
+      streamState({
+        messages: [
+          {
+            ...message("user", "Use these"),
+            attachments: [
+              { id: "source-1", filename: "first.pdf", removed: false },
+              { id: "source-2", filename: "second.pdf", removed: true },
+            ],
+          },
+          { ...message("user", "Next question"), id: "user-2", seq: 2 },
+        ],
+        sources: [source()],
+      }),
+    ),
+  );
+
+  const articles = screen.getAllByRole("article");
+  expect(
+    within(articles[0]!).getByLabelText("Message attachments"),
+  ).toHaveTextContent("first.pdf");
+  expect(
+    within(articles[0]!).getByText("second.pdf").closest("li"),
+  ).toHaveTextContent("Removed");
+  expect(
+    within(articles[1]!).queryByLabelText("Message attachments"),
+  ).not.toBeInTheDocument();
+  expect(within(composer().closest("form")!).queryByText("transaction notes.pdf · 12 pages")).not.toBeInTheDocument();
+  expect(screen.getByText(/Sources available \(/).closest("details")).not.toHaveAttribute("open");
+  openSources();
+  expect(
+    screen.getByText("transaction notes.pdf · 12 pages"),
+  ).toBeInTheDocument();
+});
 
 test("renders fenced code as code", () => {
   render(panel(streamState({ messages: [message("assistant", "Try this:\n\n```sql\nSELECT 1;\n```")] })));
@@ -411,12 +453,108 @@ test("Study attachment accepts multiple files and can be used again", async () =
   await waitFor(() => expect(attachmentCount).toBe(3));
 });
 
+test("sending waits for an in-flight upload and clears only accepted draft attachments", async () => {
+  let releaseUpload: (() => void) | undefined;
+  const uploaded = new Promise<void>((resolve) => {
+    releaseUpload = resolve;
+  });
+  const sent = vi.fn((command: SendMessageCommand) => {
+    void command;
+    return Promise.resolve();
+  });
+  server.use(
+    http.post("/studies/:studyId/sources", async () => {
+      await uploaded;
+      return HttpResponse.json({
+        source_id: "source-new",
+        study_id: "study-1",
+        filename: "new.pdf",
+        status: "uploaded",
+        scope: "study",
+      });
+    }),
+  );
+  render(panel(streamState(), sent));
+  fireEvent.change(screen.getByLabelText("Attach a slide deck or PDF"), {
+    target: {
+      files: [new File(["deck"], "new.pdf", { type: "application/pdf" })],
+    },
+  });
+  expect(screen.getByText("Uploading new.pdf…")).toBeInTheDocument();
+  typeAndSend("Read this");
+  expect(sent).not.toHaveBeenCalled();
+  releaseUpload?.();
+  await waitFor(() => expect(sent).toHaveBeenCalledTimes(1));
+  expect(sent.mock.calls[0]?.[0]).toMatchObject({
+    content: "Read this",
+    source_ids: ["source-new"],
+  });
+  await waitFor(() =>
+    expect(screen.queryByText("new.pdf")).not.toBeInTheDocument(),
+  );
+  expect(composer()).toHaveValue("");
+});
+
+test("a failed send retains its draft and attachment with a stable retry ID", async () => {
+  server.use(
+    http.post("/studies/:studyId/sources", () =>
+      HttpResponse.json({
+        source_id: "source-new",
+        study_id: "study-1",
+        filename: "new.pdf",
+        status: "uploaded",
+        scope: "study",
+      }),
+    ),
+  );
+  const sent = vi
+    .fn(async (command: SendMessageCommand) => {
+      void command;
+    })
+    .mockRejectedValueOnce(new HttpError("temporary", 503))
+    .mockResolvedValueOnce(undefined);
+  render(panel(streamState(), sent));
+  fireEvent.change(screen.getByLabelText("Attach a slide deck or PDF"), {
+    target: {
+      files: [new File(["deck"], "new.pdf", { type: "application/pdf" })],
+    },
+  });
+  await screen.findByText("new.pdf");
+  typeAndSend("Keep this");
+  await screen.findByText("Your message could not be sent. Try again.");
+  expect(composer()).toHaveValue("Keep this");
+  expect(screen.getByText("new.pdf")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+  await waitFor(() => expect(sent).toHaveBeenCalledTimes(2));
+  expect(sent.mock.calls[0]?.[0]).toEqual(sent.mock.calls[1]?.[0]);
+});
+
+test("a failed upload cannot silently turn an attached draft into a plain send", async () => {
+  server.use(
+    http.post("/studies/:studyId/sources", () =>
+      HttpResponse.json({ message: "upload failed" }, { status: 503 }),
+    ),
+  );
+  const sent = vi.fn(async (command: SendMessageCommand) => {
+    void command;
+  });
+  render(panel(streamState(), sent));
+  fireEvent.change(screen.getByLabelText("Attach a slide deck or PDF"), {
+    target: { files: [new File(["deck"], "broken.pdf", { type: "application/pdf" })] },
+  });
+  await screen.findByText("broken.pdf could not be uploaded");
+  typeAndSend("Please read this");
+  expect(await screen.findByText("An attachment could not be uploaded. Remove it and try again.")).toBeInTheDocument();
+  expect(composer()).toHaveValue("Please read this");
+  expect(sent).not.toHaveBeenCalled();
+});
+
 test("a source removal stays inline, can be cancelled, and is keyboard reachable", () => {
   render(panel(streamState({ sources: [source()] })));
+  openSources();
 
   expect(screen.getByText("transaction notes.pdf · 12 pages")).toBeInTheDocument();
   const remove = screen.getByRole("button", { name: "Remove transaction notes.pdf · 12 pages" });
-  expect(remove).toHaveClass("opacity-0");
   remove.focus();
   expect(remove).toHaveFocus();
   fireEvent.click(remove);
@@ -433,6 +571,7 @@ test.each([
   ["failed", "transaction notes.pdf could not be read"],
 ] as const)("keeps the %s source status understandable", (status, label) => {
   render(panel(streamState({ sources: [{ ...source(), status }] })));
+  openSources();
 
   expect(screen.getByText(label)).toBeInTheDocument();
   expect(screen.getByRole("button", { name: `Remove ${label}` })).toBeInTheDocument();
@@ -440,6 +579,7 @@ test.each([
 
 test("a ready source without a page count shows only its filename", () => {
   render(panel(streamState({ sources: [{ ...source(), page_count: null }] })));
+  openSources();
 
   expect(screen.getByText("transaction notes.pdf")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Remove transaction notes.pdf" })).toBeInTheDocument();
@@ -454,6 +594,7 @@ test("a Topic source explains the future-lesson consequence before deletion", as
     }),
   );
   render(panel(streamState({ sources: [source("topic")] })));
+  openSources();
 
   fireEvent.click(
     screen.getByRole("button", { name: "Remove transaction notes.pdf · 12 pages" }),
@@ -474,6 +615,7 @@ test("a failed source deletion reports the error inside the chip", async () => {
     ),
   );
   render(panel(streamState({ sources: [source()] })));
+  openSources();
 
   fireEvent.click(
     screen.getByRole("button", { name: "Remove transaction notes.pdf · 12 pages" }),

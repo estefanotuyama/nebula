@@ -475,6 +475,83 @@ async def test_attach_source_to_topic_moves_multiple_sources(db_session: AsyncSe
         moved = await session.get(Source, second_id)
         assert moved is not None and moved.study_id is None and moved.topic_id == topic_id
 
+    turn = await RunCommands(session_factory=factory, wake_channel=InMemoryStudyEventBus()).send_message(
+        user_id=user_id,
+        study_id=study_id,
+        command=SendMessageCommand(
+            content="Use both", source_ids=(first_id, second_id), client_message_id=uuid4()
+        ),
+    )
+    restored = await get_study_restore(
+        session_factory=factory, live_chat=LiveChatHub(), user_id=user_id, study_id=study_id
+    )
+    attributed = next(message for message in restored.messages if message.id == turn.receipt.message_id)
+    assert [attachment.id for attachment in attributed.attachments] == [first_id, second_id]
+
+
+async def test_topic_source_removal_updates_every_open_study_stream(
+    db_session: AsyncSession, tmp_path
+) -> None:
+    factory = _factory(db_session)
+    bus = InMemoryStudyEventBus()
+    async with factory() as session, session.begin():
+        user = User()
+        session.add(user)
+        await session.flush()
+        topic = Topic(user_id=user.id, name="Optics", goal="Understand lenses")
+        session.add(topic)
+        await session.flush()
+        first = Study(
+            user_id=user.id,
+            topic_id=topic.id,
+            title="First",
+            language="en",
+            canvas_version=0,
+            last_activity_at=datetime.now(UTC),
+        )
+        second = Study(
+            user_id=user.id,
+            topic_id=topic.id,
+            title="Second",
+            language="en",
+            canvas_version=0,
+            last_activity_at=datetime.now(UTC),
+        )
+        session.add_all((first, second))
+        await session.flush()
+        source = _ready_source(user.id, first.id)
+        session.add(source)
+        await session.flush()
+        user_id, first_id, second_id, source_id = user.id, first.id, second.id, source.id
+
+    service = SourceService(
+        session_factory=factory, storage=AssetStorage(str(tmp_path)), grounding_token_budget=12_000
+    )
+    await service.attach_to_topic(study_id=first_id, user_id=user_id, source_id=source_id)
+    submitted = await RunCommands(session_factory=factory, wake_channel=bus).send_message(
+        user_id=user_id,
+        study_id=second_id,
+        command=SendMessageCommand(content="Read this", source_ids=(source_id,), client_message_id=uuid4()),
+    )
+    await remove_source_from_study(
+        session_factory=factory,
+        wake_channel=bus,
+        user_id=user_id,
+        study_id=first_id,
+        source_id=source_id,
+    )
+    async with factory() as session:
+        events = (await session.scalars(select(RunEvent).where(RunEvent.kind == "source.removed"))).all()
+    assert {event.study_id for event in events} == {first_id, second_id}
+    assert all(event.payload == {"source_id": str(source_id), "scope": "topic"} for event in events)
+    restored = await get_study_restore(
+        session_factory=factory, live_chat=LiveChatHub(), user_id=user_id, study_id=second_id
+    )
+    attributed = next(message for message in restored.messages if message.id == submitted.receipt.message_id)
+    assert [(attachment.filename, attachment.removed) for attachment in attributed.attachments] == [
+        ("deck.pptx", True)
+    ]
+
 
 @pytest.mark.parametrize("status", ["uploaded", "parsing"])
 async def test_attach_source_to_topic_requires_a_ready_source(

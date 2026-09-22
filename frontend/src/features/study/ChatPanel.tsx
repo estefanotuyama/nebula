@@ -45,6 +45,13 @@ type SourceRemoval = {
   error: string | null;
 };
 
+type PendingAttachment = {
+  key: string;
+  filename: string;
+  sourceId: string | null;
+  failed: boolean;
+};
+
 type ChatPanelProps = {
   state: StudyStreamState;
   pinnedBlock: CanvasBlock | null;
@@ -65,26 +72,58 @@ export function ChatPanel({
   const [isSending, setIsSending] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
   const [attachError, setAttachError] = useState<string | null>(null);
-  const [sourceRemoval, setSourceRemoval] = useState<SourceRemoval | null>(null);
+  const [pendingAttachments, setPendingAttachments] = useState<
+    PendingAttachment[]
+  >([]);
+  const [sourceRemoval, setSourceRemoval] = useState<SourceRemoval | null>(
+    null,
+  );
   const [stoppingRunId, setStoppingRunId] = useState<string | null>(null);
   const [stopError, setStopError] = useState<string | null>(null);
   const attachmentQueue = useRef(Promise.resolve());
+  const pendingRef = useRef<PendingAttachment[]>([]);
+  const sendingRef = useRef(false);
+  const retryRef = useRef<{ signature: string; id: string } | null>(null);
   const runClock = useRunClocks();
   const activeRunId = state.active_run?.id ?? null;
   const transcriptRef = useRef<HTMLDivElement>(null);
   const follow = useFollowLatest(transcriptRef, true);
 
-  const attach = async (file: File) => {
-    setAttachError(null);
-    try {
-      await attachStudySource(state.id, file);
-    } catch (error) {
-      setAttachError(error instanceof Error ? error.message : "The source could not be attached.");
-    }
+  const updatePending = (
+    update: (items: PendingAttachment[]) => PendingAttachment[],
+  ) => {
+    pendingRef.current = update(pendingRef.current);
+    setPendingAttachments(pendingRef.current);
   };
 
   const enqueueAttachment = (file: File) => {
-    attachmentQueue.current = attachmentQueue.current.then(() => attach(file));
+    const key = crypto.randomUUID();
+    updatePending((items) => [
+      ...items,
+      { key, filename: file.name, sourceId: null, failed: false },
+    ]);
+    setAttachError(null);
+    attachmentQueue.current = attachmentQueue.current.then(async () => {
+      try {
+        const receipt = await attachStudySource(state.id, file);
+        updatePending((items) =>
+          items.map((item) =>
+            item.key === key ? { ...item, sourceId: receipt.source_id } : item,
+          ),
+        );
+      } catch (error) {
+        updatePending((items) =>
+          items.map((item) =>
+            item.key === key ? { ...item, failed: true } : item,
+          ),
+        );
+        setAttachError(
+          error instanceof Error
+            ? error.message
+            : "The source could not be attached.",
+        );
+      }
+    });
   };
 
   useEffect(() => {
@@ -113,22 +152,59 @@ export function ChatPanel({
     if (content === "" || activeRunId !== null) {
       return;
     }
+    if (sendingRef.current) {
+      throw new Error("send already pending");
+    }
+    sendingRef.current = true;
     setIsSending(true);
     setSendError(null);
+    const selectedKeys = new Set(pendingRef.current.map((item) => item.key));
+    const queuedUploads = attachmentQueue.current;
+    let uploadFailed = false;
     try {
+      await queuedUploads;
+      const selected = pendingRef.current.filter((item) =>
+        selectedKeys.has(item.key),
+      );
+      if (selected.some((item) => item.failed || item.sourceId === null)) {
+        setSendError(
+          "An attachment could not be uploaded. Remove it and try again.",
+        );
+        uploadFailed = true;
+        throw new Error("attachment upload failed");
+      }
+      const sourceIds = selected.flatMap((item) =>
+        item.sourceId === null ? [] : [item.sourceId],
+      );
+      const signature = JSON.stringify([
+        content,
+        pinnedBlock?.id ?? null,
+        sourceIds,
+      ]);
+      if (retryRef.current?.signature !== signature) {
+        retryRef.current = { signature, id: crypto.randomUUID() };
+      }
       await onSendMessage({
         content,
         pinned_block_id: pinnedBlock?.id ?? null,
-        client_message_id: crypto.randomUUID(),
+        source_ids: sourceIds,
+        client_message_id: retryRef.current.id,
       });
-    } catch (error) {
-      setSendError(
-        isRetriableFailure(error)
-          ? "Your message could not be sent. Try again."
-          : "Your message could not be sent. Try rewriting it.",
+      updatePending((items) =>
+        items.filter((item) => !selectedKeys.has(item.key)),
       );
+      retryRef.current = null;
+    } catch (error) {
+      if (!uploadFailed) {
+        setSendError(
+          isRetriableFailure(error)
+            ? "Your message could not be sent. Try again."
+            : "Your message could not be sent. Try rewriting it.",
+        );
+      }
       throw new Error("send failed"); // signals the Composer to keep the drafted text
     } finally {
+      sendingRef.current = false;
       setIsSending(false);
     }
   };
@@ -149,32 +225,22 @@ export function ChatPanel({
   };
 
   const chips: ComposerChip[] = [
-    ...state.sources.map((source): ComposerChip => {
-      const pending = sourceRemoval?.sourceId === source.id ? sourceRemoval : null;
-      if (pending !== null) {
-        return {
-          id: source.id,
-          kind: "confirm",
-          label: source.filename,
-          icon: FileText,
-          tone: pending.error === null ? "default" : "warning",
-          prompt: removalPrompt(source),
-          busy: pending.busy,
-          error: pending.error,
-          onConfirm: () => void removeSource(source),
-          onCancel: () => setSourceRemoval(null),
-        };
-      }
-      return {
-        id: source.id,
-        kind: "remove",
-        label: sourceLabel(source),
-        icon: FileText,
-        tone: source.status === "failed" ? "warning" : "default",
-        visibility: "quiet",
-        onRemove: () => setSourceRemoval({ sourceId: source.id, busy: false, error: null }),
-      };
-    }),
+    ...pendingAttachments.map((attachment): ComposerChip => ({
+      id: attachment.key,
+      kind: "remove",
+      label: attachment.failed
+        ? `${attachment.filename} could not be uploaded`
+        : attachment.sourceId === null
+          ? `Uploading ${attachment.filename}…`
+          : attachment.filename,
+      icon: FileText,
+      tone: attachment.failed ? "warning" : "default",
+      visibility: "always",
+      onRemove: () =>
+        updatePending((items) =>
+          items.filter((item) => item.key !== attachment.key),
+        ),
+    })),
     ...(pinnedBlock === null
       ? []
       : [
@@ -230,6 +296,25 @@ export function ChatPanel({
               {message.role === "user" ? (
                 <article className="ml-auto w-fit max-w-[85%] rounded-xl bg-surface-2 px-4 py-2.5 text-fg">
                   <ChatMarkdown>{message.content}</ChatMarkdown>
+                  {(message.attachments ?? []).length === 0 ? null : (
+                    <ul
+                      aria-label="Message attachments"
+                      className="mt-2 flex flex-wrap gap-1.5"
+                    >
+                      {message.attachments?.map((attachment) => (
+                        <li
+                          className="flex items-center gap-1 rounded-full border border-edge px-2 py-0.5 text-xs text-fg-muted"
+                          key={attachment.id}
+                        >
+                          <FileText aria-hidden="true" size={12} />
+                          <span className="max-w-44 truncate">
+                            {attachment.filename}
+                          </span>
+                          {attachment.removed ? <span>· Removed</span> : null}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                 </article>
               ) : (
                 <TutorTurn
@@ -282,6 +367,66 @@ export function ChatPanel({
         <JumpToLatest onClick={follow.jumpToLatest} show={follow.hasNewBelow} />
       </div>
       <div className="p-3">
+        {state.sources.length === 0 ? null : (
+          <details className="mb-2 text-xs text-fg-muted">
+            <summary className="w-fit cursor-pointer rounded-md px-1 py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fg-faint">
+              Sources available ({state.sources.length})
+            </summary>
+            <ul className="mt-1 space-y-1 px-1">
+              {state.sources.map((source) => (
+                <li className="group flex items-center gap-2" key={source.id}>
+                  <FileText aria-hidden="true" className="shrink-0" size={12} />
+                  {sourceRemoval?.sourceId === source.id ? (
+                    <>
+                      <span className="min-w-0 flex-1">
+                        {removalPrompt(source)}
+                      </span>
+                      {sourceRemoval.error === null ? null : (
+                        <span role="alert">{sourceRemoval.error}</span>
+                      )}
+                      <button
+                        aria-label={`Confirm removal of ${source.filename}`}
+                        disabled={sourceRemoval.busy}
+                        onClick={() => void removeSource(source)}
+                        type="button"
+                      >
+                        Confirm
+                      </button>
+                      <button
+                        aria-label={`Cancel removal of ${source.filename}`}
+                        disabled={sourceRemoval.busy}
+                        onClick={() => setSourceRemoval(null)}
+                        type="button"
+                      >
+                        Cancel
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <span className="min-w-0 flex-1 truncate">
+                        {sourceLabel(source)}
+                      </span>
+                      <button
+                        aria-label={`Remove ${sourceLabel(source)}`}
+                        className="rounded-md px-1 opacity-0 group-hover:opacity-100 hover:text-fg focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fg-faint [@media(pointer:coarse)]:opacity-100"
+                        onClick={() =>
+                          setSourceRemoval({
+                            sourceId: source.id,
+                            busy: false,
+                            error: null,
+                          })
+                        }
+                        type="button"
+                      >
+                        Remove
+                      </button>
+                    </>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
         <Composer
           autoFocus={!lessonOnCanvas && state.messages.length === 0}
           busy={isSending}
