@@ -25,8 +25,8 @@ function sourceLabel(source: SourceStatusView): string {
       return `Preparing ${source.filename}…`;
     case "ready":
       return source.page_count === null
-        ? `${source.filename} · ready`
-        : `${source.filename} · ${source.page_count} pages ready`;
+        ? source.filename
+        : `${source.filename} · ${source.page_count} pages`;
     case "failed":
       return `${source.filename} could not be read`;
   }

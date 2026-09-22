@@ -100,7 +100,7 @@ export const BlockRenderer = memo(
 
     return (
       <div
-        className="contextual-block relative space-y-3 rounded-lg outline-1 outline-offset-4 outline-transparent transition-[outline-color] hover:outline-edge"
+        className="contextual-block relative space-y-3 rounded-lg"
         data-block-id={block.id}
         data-pinned={pinned ? "true" : undefined}
       >

@@ -414,7 +414,8 @@ test("Study attachment accepts multiple files and can be used again", async () =
 test("a source removal stays inline, can be cancelled, and is keyboard reachable", () => {
   render(panel(streamState({ sources: [source()] })));
 
-  const remove = screen.getByRole("button", { name: "Remove transaction notes.pdf · 12 pages ready" });
+  expect(screen.getByText("transaction notes.pdf · 12 pages")).toBeInTheDocument();
+  const remove = screen.getByRole("button", { name: "Remove transaction notes.pdf · 12 pages" });
   expect(remove).toHaveClass("opacity-0");
   remove.focus();
   expect(remove).toHaveFocus();
@@ -424,6 +425,24 @@ test("a source removal stays inline, can be cancelled, and is keyboard reachable
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Cancel removal of transaction notes.pdf" }));
   expect(screen.queryByText(/Existing canvas content stays/)).not.toBeInTheDocument();
+});
+
+test.each([
+  ["uploaded", "Preparing transaction notes.pdf…"],
+  ["parsing", "Preparing transaction notes.pdf…"],
+  ["failed", "transaction notes.pdf could not be read"],
+] as const)("keeps the %s source status understandable", (status, label) => {
+  render(panel(streamState({ sources: [{ ...source(), status }] })));
+
+  expect(screen.getByText(label)).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: `Remove ${label}` })).toBeInTheDocument();
+});
+
+test("a ready source without a page count shows only its filename", () => {
+  render(panel(streamState({ sources: [{ ...source(), page_count: null }] })));
+
+  expect(screen.getByText("transaction notes.pdf")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Remove transaction notes.pdf" })).toBeInTheDocument();
 });
 
 test("a Topic source explains the future-lesson consequence before deletion", async () => {
@@ -437,7 +456,7 @@ test("a Topic source explains the future-lesson consequence before deletion", as
   render(panel(streamState({ sources: [source("topic")] })));
 
   fireEvent.click(
-    screen.getByRole("button", { name: "Remove transaction notes.pdf · 12 pages ready" }),
+    screen.getByRole("button", { name: "Remove transaction notes.pdf · 12 pages" }),
   );
   expect(screen.getByText(/Future lessons in this topic will stop using it/)).toBeInTheDocument();
   expect(screen.getByText(/accepted plan and existing canvas stay unchanged/)).toBeInTheDocument();
@@ -457,7 +476,7 @@ test("a failed source deletion reports the error inside the chip", async () => {
   render(panel(streamState({ sources: [source()] })));
 
   fireEvent.click(
-    screen.getByRole("button", { name: "Remove transaction notes.pdf · 12 pages ready" }),
+    screen.getByRole("button", { name: "Remove transaction notes.pdf · 12 pages" }),
   );
   fireEvent.click(screen.getByRole("button", { name: "Confirm removal of transaction notes.pdf" }));
 

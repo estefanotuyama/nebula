@@ -77,6 +77,38 @@ test("a completed multi-step run names what happened instead of counting steps",
   expect(screen.queryByRole("list")).not.toBeInTheDocument();
 });
 
+test.each([
+  [59_900, "59.9s"],
+  [60_000, "1m 0s"],
+  [61_000, "1m 1s"],
+  [125_400, "2m 5s"],
+])("formats a settled %ims run as %s", (duration, label) => {
+  render(trace({ steps: [compose], startedMs: 0, endedMs: duration }));
+
+  expect(screen.getByText(label)).toBeInTheDocument();
+});
+
+test("formats a live minute boundary without losing short-run precision", () => {
+  vi.useFakeTimers();
+  try {
+    vi.setSystemTime(4_200);
+    const short = render(trace({ steps: [compose], phase: "tool", startedMs: 0 }));
+    expect(screen.getByText("4.2s")).toBeInTheDocument();
+    short.unmount();
+
+    vi.setSystemTime(59_900);
+    const view = render(trace({ steps: [compose], phase: "tool", startedMs: 0 }));
+    expect(screen.getByText("59s")).toBeInTheDocument();
+
+    view.unmount();
+    vi.setSystemTime(60_000);
+    render(trace({ steps: [compose], phase: "tool", startedMs: 0 }));
+    expect(screen.getByText("1m 0s")).toBeInTheDocument();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 test("falls back to neutral copy for an unmapped tool", () => {
   render(trace({ steps: [{ event_seq: 1, tool_name: "future_tool" }], phase: null }));
 
@@ -141,6 +173,9 @@ test("a restored run's steps render settled, with nothing scheduled to animate t
     expect(rows.getByText("Read your source")).toBeVisible();
     expect(rows.getByText("Built the canvas")).toBeVisible();
     expect(rows.getByText("Tracking progress")).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "Tracking progress, in progress" }),
+    ).not.toHaveTextContent(/\d+(?:\.\d+)?[sm]/);
     expect(vi.getTimerCount()).toBe(0);
   } finally {
     vi.useRealTimers();

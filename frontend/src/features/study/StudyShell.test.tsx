@@ -540,40 +540,43 @@ test("coverage caption opens the plan flyout", async () => {
 });
 
 
-test("a standalone study names the sources its lesson is grounded in", () => {
+test("a sourced study offers quiet, keyboard-reachable citation inspection", () => {
   render(shell(streamState([groundedBlock()], { sources: [readySource()] })));
 
-  expect(
-    screen.getByRole("button", { name: "Grounded in 1 source", pressed: false }),
-  ).toBeInTheDocument();
+  const citations = screen.getByRole("button", { name: "Citations", pressed: false });
+  expect(citations).toBeInTheDocument();
+  citations.focus();
+  expect(citations).toHaveFocus();
+  expect(screen.queryByText(/Grounded in \d+ sources?/)).not.toBeInTheDocument();
+  expect(screen.queryByText("From transactions.pdf, page 4")).not.toBeInTheDocument();
 });
 
 test("an attached source the lesson never cites does not count as grounding", () => {
   render(shell(streamState([textBlock()], { sources: [readySource()] })));
 
-  expect(screen.queryByRole("button", { name: /Grounded in/ })).not.toBeInTheDocument();
-  expect(screen.getByText("From the tutor\u2019s own knowledge")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Citations" })).not.toBeInTheDocument();
+  expect(screen.queryByText("From the tutor\u2019s own knowledge")).not.toBeInTheDocument();
 });
 
-test("a study with no sources states its origin and offers no lens", () => {
+test("a study with no citations adds no provenance chrome", () => {
   render(shell(streamState([textBlock()])));
 
-  expect(screen.getByText("From the tutor\u2019s own knowledge")).toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: /Grounded in/ })).not.toBeInTheDocument();
+  expect(screen.queryByText("From the tutor\u2019s own knowledge")).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Citations" })).not.toBeInTheDocument();
 });
 
 test("an empty study claims no provenance", () => {
   render(shell(streamState([], { title: "Untitled study" })));
 
   expect(screen.queryByText("From the tutor\u2019s own knowledge")).not.toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: /Grounded in/ })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Citations" })).not.toBeInTheDocument();
 });
 
 test("the lens is off at rest, so no block carries provenance", () => {
   render(shell(streamState([groundedBlock(), textBlock()], { sources: [readySource()] })));
 
   expect(
-    screen.getByRole("button", { name: "Grounded in 1 source", pressed: false }),
+    screen.getByRole("button", { name: "Citations", pressed: false }),
   ).toBeInTheDocument();
   expect(screen.queryByText("From transactions.pdf, page 4")).not.toBeInTheDocument();
   expect(screen.queryByText("From the tutor\u2019s own knowledge")).not.toBeInTheDocument();
@@ -586,13 +589,13 @@ test("the lens marks every block, source-derived and tutor-written alike", () =>
     ),
   );
 
-  fireEvent.click(screen.getByRole("button", { name: "Grounded in 1 source" }));
+  fireEvent.click(screen.getByRole("button", { name: "Citations" }));
 
   expect(screen.getByText("From transactions.pdf, page 4")).toBeInTheDocument();
   expect(screen.getByText("From the tutor\u2019s own knowledge")).toBeInTheDocument();
   expect(screen.getByText("Made by the tutor to explain")).toBeInTheDocument();
   expect(
-    screen.getByRole("button", { name: "Grounded in 1 source", pressed: true }),
+    screen.getByRole("button", { name: "Citations", pressed: true }),
   ).toBeInTheDocument();
 });
 

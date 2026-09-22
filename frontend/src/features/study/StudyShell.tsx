@@ -395,7 +395,7 @@ type ProvenanceMarkProps = {
 // One canvas-level control exposes provenance without adding a focus stop per block.
 function ProvenanceMark({ groundedSourceCount, lensOn, onToggleLens }: ProvenanceMarkProps) {
   if (groundedSourceCount === 0) {
-    return <p className="text-[13px] text-fg-muted">From the tutor’s own knowledge</p>;
+    return null;
   }
   return (
     <button
@@ -406,7 +406,7 @@ function ProvenanceMark({ groundedSourceCount, lensOn, onToggleLens }: Provenanc
       onClick={onToggleLens}
       type="button"
     >
-      Grounded in {groundedSourceCount} {groundedSourceCount === 1 ? "source" : "sources"}
+      Citations
     </button>
   );
 }
