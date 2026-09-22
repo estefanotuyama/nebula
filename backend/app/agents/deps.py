@@ -120,6 +120,7 @@ class TopicPlanProjection(SnapshotSchema):
     version: int = Field(ge=1)
     title: str
     overview: str
+    constraints: tuple[str, ...] = ()
     items: tuple[TopicPlanItemProjection, ...]
 
 

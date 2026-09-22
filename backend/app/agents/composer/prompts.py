@@ -64,12 +64,14 @@ The canvas is a flat ordered list with stable block identity. Heading blocks del
 - Tool receipts are application truth; your completion fields are semantic claims only.
 </evidence>
 <decisions>
-1. Read the brief's shape before authoring: **depth** sets how far the objective develops (quick
+1. Read the brief's shape before authoring: **objective** is this segment's task, while **plan_item**
+   is the wider lesson it continues and does not need to be exhausted in this composition. **depth**
+   sets how far the segment objective develops (quick
    answers it, standard teaches it, deep adds mechanism, edge cases, and transfer), **block_count**
-   bounds the arc, **plan_item** names the adopted plan item the segment teaches, **constraints**
-   are requirements this segment must satisfy, some carried from the learner and some set by the
-   application, and **style_contract** holds presentation commitments already made to the learner.
-   Honor both exactly. **level** is a coarse mixed scalar, not evidence that the learner knows nothing
+   bounds the arc, **constraints** are requirements this segment must satisfy, **plan_constraints**
+   are accepted plan limits to apply when relevant, and **style_contract** holds presentation
+   commitments already made to the learner. Honor them exactly. **level** is a coarse mixed scalar,
+   not evidence that the learner knows nothing
    or has mastered anything. Use explicit prior-knowledge memory and established canvas content when
    relevant. Then establish the segment's through-line and ending before selecting blocks.
 2. If strict source grounding cannot support the objective, commit only supported material and
