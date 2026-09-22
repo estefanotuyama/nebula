@@ -545,19 +545,21 @@ Vitest + RTL, co-located (v1 convention). The stream reducer's fixture suite is 
 **Swap mechanism:**
 
 - Per-role model config in `core/config.py`: `role → {model string, settings, fallback chain}`, env-overridable. Explicit model ids only (DeepSeek's `deepseek-chat`/`deepseek-reasoner` aliases are removed 2026-07-24 — never depend on aliases).
-- **Pydantic AI pinned to 2.36.0** (2026-08-30). Bare `openai:` resolves to the **Responses API**, which is the provider path used for per-chunk tool-call argument streaming. Logfire instrumentation remains on format version 5.
+- **Pydantic AI pinned to 2.47.0**. Bare `openai:` resolves to the **Responses API**, which is the provider path used for per-chunk tool-call argument streaming. Luna 6 uses an explicit model profile until the bundled profile recognizes its reasoning support. Logfire instrumentation remains on format version 5.
 - `FallbackModel(primary, fallback)` per role, respecting its verified sharp edges: run settings pass to fallbacks **as-is**, so cross-provider chains use only the unified `ModelSettings.thinking` (never provider-specific keys); FallbackModel currently ignores `NativeOutput` (pydantic-ai #3104), so structured roles use tool-based output under fallback wrappers.
 
-**Default assignment — all GA models, zero previews** (Gemini 3 Flash Preview was rejected despite $0.50/$3.00: Google's precedent is pulling previews ~2.5 months after a stable successor ships, and 3.5 Flash already shipped):
+**Current default assignment — all GA models, zero previews** (revised 2026-09-22):
 
 | Role | Default | Settings | Fallback | Why |
 | --- | --- | --- | --- | --- |
-| Tutor | `openai:gpt-5.6-luna` ($0.20/$1.20) | thinking `medium` | `google:gemini-3.7-flash` | best measured cheap orchestrator (agentic composite 84.1); strict outputs for quick blocks; cross-provider fallback so an OpenAI incident does not take the product down |
-| Composer | `openai:gpt-5.6-luna` | thinking `medium` | `google:gemini-3.7-flash` | constrained decoding (<0.1% schema failure) exactly where the v1 scar lives; the Gemini fallback carries the only *verified* pt-BR signal in the scan |
-| Planner | `deepseek:deepseek-v4-flash` ($0.22/$0.66 off-peak, 2× peak) | thinking `high` | `google:gemini-3.7-flash` | reasoning-heavy, rare, latency-tolerant, human-reviewed artifact; keeps a third provider in the hot path so one outage cannot idle Tutor + Composer + Planner at once |
-| Illustrator | `deepseek:deepseek-v4-flash` | thinking `high` | `openai:gpt-5.6-luna` | async role contains the quality risk; both chain members are providers we already hold keys for |
-| Compactor | `openai:gpt-5.6-luna` | thinking off | `google:gemini-3.5-flash-lite` ($0.30/$2.50) | plain model call, no tools; Luna is now the cheapest strong summarizer per token |
-| SourceDigest | `google:gemini-3.5-flash-lite` | thinking off | `openai:gpt-5.6-luna` | cheap, fast, long-context; digest errors propagate silently into teaching, so the eval suite includes a digest-vs-deck golden check |
+| Tutor | `openai:gpt-6-luna` | thinking `medium` | `google:gemini-3.8-flash` | lower-cost primary; cross-provider availability fallback |
+| Composer | `openai:gpt-6-luna` | thinking `medium` | `google:gemini-3.8-flash` | lower-cost primary; cross-provider availability fallback |
+| Planner | `openai:gpt-6-luna` | thinking `high` | `google:gemini-3.8-flash` | reasoning-heavy, latency-tolerant, human-reviewed artifact |
+| Illustrator | `openai:gpt-6-luna` | thinking `high` | `google:gemini-3.8-flash` | async role contains the quality risk |
+| Compactor | `openai:gpt-6-luna` | thinking off | `google:gemini-3.5-flash-lite` | plain model call, no tools |
+| SourceDigest (unused) | `google:gemini-3.5-flash-lite` | thinking off | `openai:gpt-6-luna` | config retained; no runtime consumer |
+
+This assignment is protocol-tested but behavior-unverified for Nebula teaching and illustration. The bundled pricing snapshot does not yet recognize `gpt-6-luna`; per-run cost remains unknown until pricing data catches up. The 2026-08-19 rationale and named experiments below record earlier decisions, not the current default roster.
 
 **Revision 2026-08-19 — roster refresh (Estéfano).** Reasons the July table moved: OpenAI cut Luna ~80% to **$0.20/$1.20**, which makes it the cheapest strong model in the roster and inverts the July cost logic (it now undercuts every Gemini tier, Flash-Lite included). DeepSeek shipped V4-Flash-0731 / V4-Pro-0813, both stronger and both dearer — Flash is judged good enough, so **Pro leaves the roster**. **Z.ai is dropped entirely**: the Illustrator moves to v4-flash with a Luna fallback, trading measured best-in-class SVG for one less provider key and one less account to hold. Reasoning becomes a deliberate standard rather than a per-role guess: **`medium` by default, `high` for the hard roles** (Planner, Illustrator), off only for the two mechanical roles. Fallbacks are for *availability*, not thrift — `gemini-3.7-flash` costs ~3× its primary ($0.75/$3.75 introductory, doubling 2027-01-01) and is chosen because it is a different provider. Verified while writing this: **`gemini-3.6-flash-lite` does not exist** — Google shipped 3.6 Flash alongside 3.5 Flash-Lite, and the Lite tier never got a 3.6 generation, so `gemini-3.5-flash-lite` is the current Lite id. Consequence for the named experiments below: **EXP-2 is void** (no Z.ai key), and EXP-1 now means v4-**flash** on Tutor/Composer, not v4-pro.
 
