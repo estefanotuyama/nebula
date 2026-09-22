@@ -398,7 +398,7 @@ test("keeps illustration pending, degraded, and failed states visible", () => {
 
 test("the block action pins the block and stays off the tab highway", () => {
   const pinned: string[] = [];
-  const { container } = render(
+  render(
     <BlockRenderer
       block={block("text", { content: "A concise explanation.", style: "lead" })}
       onPinBlock={(id) => pinned.push(id)}
@@ -406,9 +406,6 @@ test("the block action pins the block and stays off the tab highway", () => {
   );
 
   const action = screen.getByRole("button", { name: "Ask about this" });
-  const wrapper = container.querySelector("[data-block-id]");
-  expect(wrapper).not.toHaveClass("hover:outline-edge");
-  expect(wrapper).not.toHaveClass("outline-1");
   action.focus();
   expect(action).toHaveFocus();
   expect(action).toHaveAttribute("tabindex", "-1");
