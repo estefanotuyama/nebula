@@ -23,6 +23,7 @@ from app.studies.schemas import (
     ActionChipView,
     CanvasBlockView,
     InteractionProjection,
+    MessageAttachmentView,
     PartialChatView,
     PendingJobView,
     RunToolActivityView,
@@ -127,14 +128,25 @@ async def get_study_restore(
         if study is None:
             raise NotFoundError("Study", str(study_id))
 
-        messages = tuple(
-            _message_view(row)
-            for row in (
-                await session.scalars(
-                    select(StudyMessage).where(StudyMessage.study_id == study_id).order_by(StudyMessage.seq)
-                )
-            ).all()
+        message_rows = (
+            await session.scalars(
+                select(StudyMessage).where(StudyMessage.study_id == study_id).order_by(StudyMessage.seq)
+            )
+        ).all()
+        attached_ids = {source_id for row in message_rows for source_id in row.source_ids}
+        attached_sources = (
+            {
+                source.id: source
+                for source in (
+                    await session.scalars(
+                        select(Source).where(Source.id.in_(attached_ids), Source.user_id == user_id)
+                    )
+                ).all()
+            }
+            if attached_ids
+            else {}
         )
+        messages = tuple(_message_view(row, attached_sources) for row in message_rows)
         blocks = tuple(
             _block_view(row)
             for row in (
@@ -251,7 +263,7 @@ async def get_study_restore(
         )
 
 
-def _message_view(row: StudyMessage) -> StudyMessageView:
+def _message_view(row: StudyMessage, sources: dict[UUID, Source]) -> StudyMessageView:
     return StudyMessageView(
         id=row.id,
         seq=row.seq,
@@ -259,6 +271,14 @@ def _message_view(row: StudyMessage) -> StudyMessageView:
         role=cast(Literal["user", "assistant"], row.role),
         content=row.content,
         pinned_block_id=row.pinned_block_id,
+        attachments=tuple(
+            MessageAttachmentView(
+                id=source_id,
+                filename=sources[source_id].filename if source_id in sources else "Source unavailable",
+                removed=source_id not in sources or sources[source_id].deleted_at is not None,
+            )
+            for source_id in row.source_ids
+        ),
         created_at=row.created_at,
     )
 

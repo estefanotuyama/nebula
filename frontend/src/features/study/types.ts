@@ -7,7 +7,14 @@ export type StudyMessage = {
   role: "user" | "assistant";
   content: string;
   pinned_block_id: string | null;
+  attachments?: MessageAttachment[];
   created_at: string;
+};
+
+export type MessageAttachment = {
+  id: string;
+  filename: string;
+  removed: boolean;
 };
 
 export type CanvasBlockStatus = "active" | "pending" | "degraded" | "failed";
@@ -66,6 +73,7 @@ export type InteractionReceipt = {
 export type SendMessageCommand = {
   content: string;
   pinned_block_id: string | null;
+  source_ids: string[];
   client_message_id: string;
 };
 

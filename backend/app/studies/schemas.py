@@ -13,6 +13,12 @@ class Schema(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+class MessageAttachmentView(Schema):
+    id: UUID
+    filename: str
+    removed: bool
+
+
 class StudyMessageView(Schema):
     id: UUID
     seq: int = Field(ge=1)
@@ -20,6 +26,7 @@ class StudyMessageView(Schema):
     role: Literal["user", "assistant"]
     content: str
     pinned_block_id: UUID | None
+    attachments: tuple[MessageAttachmentView, ...] = ()
     created_at: datetime
 
 

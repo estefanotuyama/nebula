@@ -16,7 +16,10 @@ type GoldenFixture = {
 // Reducer tests read the backend's canonical fixtures directly, so the two seam suites cannot drift by copy.
 function fixture(name: string): GoldenFixture {
   return JSON.parse(
-    readFileSync(resolve(process.cwd(), `../backend/tests/seam/fixtures/${name}`), "utf8"),
+    readFileSync(
+      resolve(process.cwd(), `../backend/tests/seam/fixtures/${name}`),
+      "utf8",
+    ),
   ) as GoldenFixture;
 }
 
@@ -116,7 +119,13 @@ test("tracks private thinking separately from awaiting and visible text", () => 
 
 test("surfaces a failed run and clears the error when the next run starts", () => {
   const initial = restore(1);
-  initial.active_run = { id: "run-1", run_seq: 1, trigger: "message", status: "running", started_at: null };
+  initial.active_run = {
+    id: "run-1",
+    run_seq: 1,
+    trigger: "message",
+    status: "running",
+    started_at: null,
+  };
   let state = createStudyStreamState(initial);
 
   const failed = applyEvent(state, {
@@ -128,7 +137,11 @@ test("surfaces a failed run and clears the error when the next run starts", () =
       run_seq: 1,
       trigger: "message",
       status: "failed",
-      error: { code: "run_execution_failed", message: "The run could not be completed.", retryable: true },
+      error: {
+        code: "run_execution_failed",
+        message: "The run could not be completed.",
+        retryable: true,
+      },
     },
   } as StudyStreamEvent);
 
@@ -145,7 +158,12 @@ test("surfaces a failed run and clears the error when the next run starts", () =
     protocol_version: 2,
     event_seq: 3,
     kind: "run.started",
-    payload: { run_id: "run-2", run_seq: 2, trigger: "message", status: "running" },
+    payload: {
+      run_id: "run-2",
+      run_seq: 2,
+      trigger: "message",
+      status: "running",
+    },
   } as StudyStreamEvent);
 
   expect(restarted.status).toBe("applied");
@@ -194,7 +212,9 @@ test("requests snapshot resync when a durable payload fails to reduce", () => {
     kind: "canvas.patch",
     payload: {
       canvas_version: 1,
-      operations: [{ op: "insert_after", block_id: "missing-anchor", blocks: [] }],
+      operations: [
+        { op: "insert_after", block_id: "missing-anchor", blocks: [] },
+      ],
     },
   } as StudyStreamEvent);
 
@@ -273,6 +293,18 @@ test("upserts sources as source.status events arrive", () => {
 
 test("removes a source when its durable removal event arrives", () => {
   const initial = restore(0);
+  initial.messages = [
+    {
+      id: "message-1",
+      seq: 1,
+      run_id: "run-1",
+      role: "user",
+      content: "Read this",
+      pinned_block_id: null,
+      created_at: "2026-09-22T00:00:00Z",
+      attachments: [{ id: "src-1", filename: "deck.pptx", removed: false }],
+    },
+  ];
   initial.sources = [
     {
       id: "src-1",
@@ -294,6 +326,37 @@ test("removes a source when its durable removal event arrives", () => {
 
   expect(removed.status).toBe("applied");
   expect(removed.state.sources).toEqual([]);
+  expect(removed.state.messages[0]?.attachments).toEqual([
+    { id: "src-1", filename: "deck.pptx", removed: true },
+  ]);
+});
+
+test("live attributed message agrees with restore shape and a plain message is empty", () => {
+  let state = createStudyStreamState(restore(0));
+  for (const [eventSeq, attachments] of [
+    [1, [{ id: "src-1", filename: "deck.pptx", removed: false }]],
+    [2, []],
+  ] as const) {
+    state = applyEvent(state, {
+      protocol_version: 2,
+      event_seq: eventSeq,
+      kind: "chat.message",
+      payload: {
+        id: `message-${eventSeq}`,
+        seq: eventSeq,
+        run_id: `run-${eventSeq}`,
+        role: "user",
+        content: "Question",
+        pinned_block_id: null,
+        attachments,
+        created_at: "2026-09-22T00:00:00Z",
+      },
+    } as StudyStreamEvent).state;
+  }
+  expect(state.messages.map((message) => message.attachments)).toEqual([
+    [{ id: "src-1", filename: "deck.pptx", removed: false }],
+    [],
+  ]);
 });
 
 test("applies study.compacted as a live inline marker without changing the transcript", () => {
@@ -334,7 +397,9 @@ test("applies study.compacted as a live inline marker without changing the trans
   expect(application.status).toBe("applied");
   expect(application.state.cursor).toBe(5);
   expect(application.state.messages).toEqual(state.messages);
-  expect(application.state.compaction_markers).toEqual([{ event_seq: 5, after_message_seq: 1 }]);
+  expect(application.state.compaction_markers).toEqual([
+    { event_seq: 5, after_message_seq: 1 },
+  ]);
   expect(createStudyStreamState(initial).compaction_markers).toEqual([]);
 });
 

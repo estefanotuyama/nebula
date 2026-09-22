@@ -120,10 +120,28 @@ async def remove_source_from_study(
 ) -> SoftDeleteReceipt:
     async with session_factory() as session, session.begin():
         study = await session.scalar(
-            select(Study)
-            .where(Study.id == study_id, Study.user_id == user_id, Study.deleted_at.is_(None))
-            .with_for_update()
+            select(Study).where(Study.id == study_id, Study.user_id == user_id, Study.deleted_at.is_(None))
         )
+        if study is None:
+            raise NotFoundError("Study", str(study_id))
+        # A Topic source may appear in every sibling Study. Lock their event streams in one
+        # stable order so all open transcripts see removal without waiting for a reload.
+        studies = (
+            await session.scalars(
+                select(Study)
+                .where(
+                    Study.user_id == user_id,
+                    Study.deleted_at.is_(None),
+                    or_(Study.id == study_id, Study.topic_id == study.topic_id)
+                    if study.topic_id is not None
+                    else Study.id == study_id,
+                )
+                .order_by(Study.id)
+                .with_for_update()
+                .execution_options(populate_existing=True)
+            )
+        ).all()
+        study = next((row for row in studies if row.id == study_id), None)
         if study is None:
             raise NotFoundError("Study", str(study_id))
         ownership = [Source.study_id == study.id]
@@ -146,17 +164,21 @@ async def remove_source_from_study(
         if source.status in {"uploaded", "parsing"}:
             source.status = "failed"
             source.error_code = "removed"
-        session.add(
-            RunEvent(
-                study_id=study.id,
-                event_seq=await next_event_seq(session, study.id),
-                run_id=None,
-                kind="source.removed",
-                payload={"source_id": str(source.id), "scope": scope},
+        affected_studies = studies if scope == "topic" else [study]
+        affected_ids = tuple(row.id for row in affected_studies)
+        for affected in affected_studies:
+            session.add(
+                RunEvent(
+                    study_id=affected.id,
+                    event_seq=await next_event_seq(session, affected.id),
+                    run_id=None,
+                    kind="source.removed",
+                    payload={"source_id": str(source.id), "scope": scope},
+                )
             )
-        )
         await fail_waiting_source_run(session, study.id, source.id)
-    await wake_channel.poke(study_id)
+    for affected_id in affected_ids:
+        await wake_channel.poke(affected_id)
     return SoftDeleteReceipt(id=source_id, deleted=True, scope=scope)
 
 

@@ -36,6 +36,7 @@ from app.runs.support import (
     run_started_payload,
     run_terminal_payload,
     validate_pinned_block,
+    validated_message_sources,
 )
 from app.sources.models import Source
 from app.studies.models import UNDETERMINED_LANGUAGE, UNTITLED_STUDY_TITLE, Study, StudyMessage
@@ -205,6 +206,7 @@ class RunCommands:
                     run_id=run_id,
                     role="user",
                     content=content,
+                    source_ids=[source.id],
                     created_at=now,
                 )
                 session.add_all(
@@ -215,7 +217,7 @@ class RunCommands:
                             event_seq=1,
                             run_id=run_id,
                             kind="chat.message",
-                            payload=message_payload(user_message),
+                            payload=message_payload(user_message, (source,)),
                             created_at=now,
                         ),
                     ]
@@ -250,6 +252,9 @@ class RunCommands:
                 receipt = await receipt_for_run(session, existing)
             else:
                 await validate_pinned_block(session, study_id, command.pinned_block_id)
+                sources = await validated_message_sources(
+                    session, user_id=user_id, study=study, source_ids=command.source_ids
+                )
                 active = await session.scalar(
                     select(Run)
                     .where(
@@ -287,6 +292,7 @@ class RunCommands:
                     role="user",
                     content=command.content,
                     pinned_block_id=command.pinned_block_id,
+                    source_ids=list(command.source_ids),
                     created_at=now,
                 )
                 events = [
@@ -295,7 +301,7 @@ class RunCommands:
                         event_seq=event_seq,
                         run_id=run_id,
                         kind="chat.message",
-                        payload=message_payload(user_message),
+                        payload=message_payload(user_message, sources),
                         created_at=now,
                     )
                 ]
