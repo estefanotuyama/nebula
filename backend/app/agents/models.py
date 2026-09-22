@@ -3,6 +3,8 @@ from typing import cast
 
 from pydantic_ai.models import Model, infer_model
 from pydantic_ai.models.fallback import FallbackModel
+from pydantic_ai.models.openai import OpenAIResponsesModel
+from pydantic_ai.profiles.openai import OpenAIModelProfile
 from pydantic_ai.providers import Provider, infer_provider
 from pydantic_ai.providers.deepseek import DeepSeekProvider
 from pydantic_ai.providers.google import GoogleProvider
@@ -50,6 +52,22 @@ def _build_binding(config: RoleModelConfig, settings: Settings) -> ModelBinding:
 
 
 def _configured_model(model_id: str, settings: Settings) -> Model:
+    if model_id == "openai:gpt-6-luna":
+        # Pydantic AI's bundled profile does not yet recognize Luna 6 reasoning.
+        return OpenAIResponsesModel(
+            "gpt-6-luna",
+            provider=OpenAIProvider(api_key=settings.openai_api_key or None),
+            profile=OpenAIModelProfile(
+                supports_thinking=True,
+                openai_supports_reasoning=True,
+                openai_reasoning_enabled_by_default=True,
+                openai_supports_reasoning_effort_none=True,
+                openai_supports_encrypted_reasoning_content=True,
+                openai_supports_phase=True,
+                openai_supports_minimal_reasoning_effort=False,
+            ),
+        )
+
     def provider_factory(provider_name: str) -> Provider[object]:
         if provider_name in {"openai", "openai-responses", "openai-chat"}:
             return cast(

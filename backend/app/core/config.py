@@ -50,27 +50,27 @@ class Settings(BaseSettings):
     run_shutdown_grace_seconds: float = 5.0
     web_concurrency: int = 1
     tutor: RoleModelConfig = RoleModelConfig(
-        model="openai:gpt-5.6-luna",
+        model="openai:gpt-6-luna",
         settings={"thinking": "medium"},
-        fallback=("google:gemini-3.7-flash",),
+        fallback=("google:gemini-3.8-flash",),
     )
     composer: RoleModelConfig = RoleModelConfig(
-        model="openai:gpt-5.6-luna",
+        model="openai:gpt-6-luna",
         settings={"thinking": "medium"},
-        fallback=("google:gemini-3.7-flash",),
+        fallback=("google:gemini-3.8-flash",),
     )
     planner: RoleModelConfig = RoleModelConfig(
-        model="deepseek:deepseek-v4-flash",
+        model="openai:gpt-6-luna",
         settings={"thinking": "high"},
-        fallback=("google:gemini-3.7-flash",),
+        fallback=("google:gemini-3.8-flash",),
     )
     illustrator: RoleModelConfig = RoleModelConfig(
-        model="deepseek:deepseek-v4-flash",
+        model="openai:gpt-6-luna",
         settings={"thinking": "high"},
-        fallback=("openai:gpt-5.6-luna",),
+        fallback=("google:gemini-3.8-flash",),
     )
     compactor: RoleModelConfig = RoleModelConfig(
-        model="openai:gpt-5.6-luna",
+        model="openai:gpt-6-luna",
         # Use one provider-neutral value so the fallback chain can pass the setting through.
         settings={"thinking": False},
         fallback=("google:gemini-3.5-flash-lite",),
@@ -78,7 +78,7 @@ class Settings(BaseSettings):
     source_digest: RoleModelConfig = RoleModelConfig(
         model="google:gemini-3.5-flash-lite",
         settings={"thinking": False},
-        fallback=("openai:gpt-5.6-luna",),
+        fallback=("openai:gpt-6-luna",),
     )
 
     @property
