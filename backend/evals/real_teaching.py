@@ -556,6 +556,10 @@ async def _journey_step(
             timings, followup_ids = await _drain_run(run_id, lifecycle, executor, illustrations, compaction)
             async with factory() as session:
                 children = [await session.get(Run, child_id) for child_id in followup_ids]
+            action["followup_run_statuses"] = {
+                str(child_id): child.status if child is not None else "missing"
+                for child_id, child in zip(followup_ids, children, strict=True)
+            }
             child_study_ids = {
                 child.study_id for child in children if child is not None and child.study_id != active_id
             }
@@ -599,6 +603,8 @@ async def _journey_step(
             )
             if run["status"] != "completed":
                 raise RuntimeError(f"journey run ended {run['status']}")
+            if any(status != "completed" for status in action["followup_run_statuses"].values()):
+                raise RuntimeError("journey follow-up run did not complete")
         action["status"] = "completed"
         result["status"] = "awaiting_action"
         _save(path, result)
@@ -649,11 +655,14 @@ async def _run_journey(
         "kind": "interactive_journey",
         "name": journey["name"],
         "family": journey["family"],
-        "split": "development",
+        "split": journey["split"],
         "provenance": "synthetic_operator_authored",
         "attempt_id": ledger.attempt_id,
         "commit": commit,
         "dataset_sha256": dataset_hash,
+        "journey_config_sha256": hashlib.sha256(
+            json.dumps(journey, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode()
+        ).hexdigest(),
         "model": "openai:gpt-6-luna",
         "max_output_tokens_per_request": MAX_OUTPUT_TOKENS,
         "service_tier": "default",
@@ -1060,7 +1069,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Opt-in, budgeted real Luna teaching evaluation")
     parser.add_argument("--split", choices=("development", "held_out"), required=True)
     parser.add_argument("--case", action="append", default=[], help="Optional case name; repeat to select")
-    parser.add_argument("--journey-name", help="New synthetic development journey name")
+    parser.add_argument("--journey-name", help="New synthetic interactive journey name")
     parser.add_argument(
         "--family",
         choices=(
@@ -1085,11 +1094,16 @@ def main() -> None:
     commit, dataset_hash = _prepare_process(args.database_url, output_dir, ledger_path)
     journey = None
     if args.journey_name is not None:
-        if args.split != "development" or args.case or not args.family or not args.initial_message:
-            parser.error("a journey requires development, family, and initial-message without --case")
+        if args.case or not args.family or not args.initial_message:
+            parser.error("a journey requires family and initial-message without --case")
         if not re.fullmatch(r"[a-z0-9-]+", args.journey_name):
             parser.error("journey-name must contain only lowercase letters, numbers, and hyphens")
-        journey = {"name": args.journey_name, "family": args.family, "initial_message": args.initial_message}
+        journey = {
+            "name": args.journey_name,
+            "family": args.family,
+            "split": args.split,
+            "initial_message": args.initial_message,
+        }
         if args.source_text is not None:
             journey["source_text"] = args.source_text
         cases: list[Case[TeachingInput, SmokeOutput, TeachingCriteria]] = []

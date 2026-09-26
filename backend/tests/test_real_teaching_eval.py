@@ -1,4 +1,5 @@
 import asyncio
+import hashlib
 import io
 import json
 import sys
@@ -27,9 +28,10 @@ from app.core.wake_channel import InMemoryStudyEventBus
 from app.runs.executor import FakeRunExecutor
 from app.runs.lifecycle import RunLifecycle
 from app.runs.live_chat import LiveChatHub
-from app.runs.models import InteractionEvent
+from app.runs.models import InteractionEvent, Run
 from app.studies.compaction import CompactionService, FakeCompactorExecutor
 from app.studies.models import Study, StudyMessage
+from evals import real_teaching
 from evals.real_budget import MAX_OUTPUT_TOKENS, RESERVATION, BudgetedModel, BudgetExceeded, BudgetLedger
 from evals.real_teaching import _journey_step, _run_journey, _selected_cases, _text_pdf
 
@@ -372,7 +374,12 @@ async def test_journey_uses_visible_quiz_plan_lesson_and_consumes_wrong_answer(
         monkeypatch.setattr(sys, "stdin", io.StringIO("".join(json.dumps(item) + "\n" for item in scripted)))
         scripted_path = tmp_path / "scripted-journey.json"
         await _run_journey(
-            {"name": "scripted-journey", "family": "computing", "initial_message": "Explain clocks."},
+            {
+                "name": "scripted-journey",
+                "family": "computing",
+                "split": "held_out",
+                "initial_message": "Explain clocks.",
+            },
             factory=factory,
             lifecycle=lifecycle,
             executor=FakeRunExecutor(delay_seconds=0),
@@ -388,8 +395,52 @@ async def test_journey_uses_visible_quiz_plan_lesson_and_consumes_wrong_answer(
         )
         scripted_result = json.loads(scripted_path.read_text())
         assert scripted_result["status"] == "completed"
+        assert scripted_result["split"] == "held_out"
+        assert scripted_result["dataset_sha256"] == "offline"
+        expected_config = {
+            "name": "scripted-journey",
+            "family": "computing",
+            "split": "held_out",
+            "initial_message": "Explain clocks.",
+        }
+        assert (
+            scripted_result["journey_config_sha256"]
+            == hashlib.sha256(
+                json.dumps(
+                    expected_config, sort_keys=True, ensure_ascii=False, separators=(",", ":")
+                ).encode()
+            ).hexdigest()
+        )
         assert scripted_result["learner_move_count"] == 5
         assert len(scripted_result["actions"]) == 5
+
+        original_drain = real_teaching._drain_run
+
+        async def failed_followup(*args: Any) -> tuple[dict[str, float], list[UUID]]:
+            timings, _ = await original_drain(*args)
+            async with factory() as session:
+                child = Run(
+                    study_id=UUID(lesson_id),
+                    run_seq=1000,
+                    trigger="message",
+                    status="failed",
+                    model_messages=[],
+                    schema_version=1,
+                    error_code="offline_failure",
+                )
+                session.add(child)
+                await session.commit()
+                child_id = child.id
+            return timings, [child_id]
+
+        monkeypatch.setattr(real_teaching, "_drain_run", failed_followup)
+        with pytest.raises(RuntimeError, match="follow-up run did not complete"):
+            await step({"kind": "message", "content": "Continue."})
+        failed_action = result["actions"][-1]
+        assert failed_action["status"] == "failed"
+        assert failed_action["run_status"] == "completed"
+        assert list(failed_action["followup_run_statuses"].values()) == ["failed"]
+        assert json.loads(path.read_text())["status"] == "failed"
 
 
 async def test_existing_journey_artifact_refuses_automatic_resume(tmp_path: Path) -> None:
@@ -400,7 +451,12 @@ async def test_existing_journey_artifact_refuses_automatic_resume(tmp_path: Path
         pytest.raises(RuntimeError, match="already exists"),
     ):
         await _run_journey(
-            {"name": "journey-test", "family": "computing", "initial_message": "Start"},
+            {
+                "name": "journey-test",
+                "family": "computing",
+                "split": "development",
+                "initial_message": "Start",
+            },
             factory=None,  # type: ignore[arg-type] -- existing artifact exits before DB access
             lifecycle=None,  # type: ignore[arg-type] -- existing artifact exits before runtime access
             executor=None,
