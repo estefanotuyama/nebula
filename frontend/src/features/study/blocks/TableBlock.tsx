@@ -22,7 +22,7 @@ export function TableBlock({ block }: TableBlockProps) {
     <section>
       <BlockTitle className="mb-3">{title}</BlockTitle>
       <div className={`${VISUAL_BREAKOUT_INTRINSIC} ${BLOCK_CARD_BLEED} overflow-x-auto`}>
-        <table className="w-max min-w-full border-collapse text-left text-sm">
+        <table className="w-full wrap-normal border-collapse text-left text-sm">
           <thead className="border-b border-edge bg-surface-2 text-fg">
             <tr>
               {columns.map((column) => (
