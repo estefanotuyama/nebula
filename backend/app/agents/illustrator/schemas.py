@@ -47,6 +47,10 @@ class IllustrationRequest(Schema):
         default=(),
         description="Source pages whose content the drawing represents; empty for tutor-authored visuals.",
     )
+    existing_svg: str | None = Field(
+        default=None,
+        description="Application-supplied sanitized drawing to revise; leave null in a new request.",
+    )
 
 
 class SvgArtifact(Schema):

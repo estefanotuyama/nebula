@@ -14,12 +14,23 @@ from app.agents.illustrator.schemas import IllustrationAudience, IllustrationReq
 from app.agents.models import ModelBinding
 from app.canvas.models import CanvasBlock, IllustrationJob
 from app.canvas.models import PatchReceipt as PatchReceiptRow
-from app.canvas.schemas import AppendOperation, IllustrationBlock, PatchCommand, SourceRef
+from app.canvas.schemas import (
+    AppendOperation,
+    IllustrationBlock,
+    PatchCommand,
+    ReplaceOperation,
+    SourceRef,
+    TextBlock,
+)
 from app.canvas.service import apply_patch, queue_illustration
-from app.core.exceptions import BadRequestError
+from app.core.exceptions import BadRequestError, CancellationRequestedError, ConflictError
 from app.core.models import User
 from app.core.wake_channel import InMemoryStudyEventBus
-from app.illustration.executor import IllustrationSuccess, PydanticIllustrationExecutor
+from app.illustration.executor import (
+    IllustrationOutcome,
+    IllustrationSuccess,
+    PydanticIllustrationExecutor,
+)
 from app.illustration.service import IllustrationJobService
 from app.runs.models import Run, RunEvent
 from app.runs.recovery import startup_sweep
@@ -162,6 +173,41 @@ async def _enqueue(
     return result.job_id, result.block_id
 
 
+async def _revise(
+    factory: async_sessionmaker[AsyncSession],
+    *,
+    study_id: UUID,
+    run_id: UUID,
+    block_id: UUID,
+    bus: InMemoryStudyEventBus,
+    request: dict[str, object] | None = None,
+    command_id: UUID | None = None,
+    citable_pages: tuple[SourceRef, ...] | None = None,
+) -> tuple[UUID, int]:
+    async with factory() as session:
+        study = await session.get(Study, study_id)
+        block = await session.get(CanvasBlock, block_id)
+        assert study is not None and block is not None
+        canvas_version = study.canvas_version
+        block_revision = block.revision
+    async with factory() as session:
+        result = await queue_illustration(
+            command_id=command_id or uuid4(),
+            study_id=study_id,
+            run_id=run_id,
+            expected_canvas_version=canvas_version,
+            placeholder=IllustrationBlock(title="Revised", alt_text="Revised drawing", description="Revised"),
+            fallback_source_refs=(),
+            request=request or _job_request(marker="Update the current drawing."),
+            target_block_id=block_id,
+            expected_block_revision=block_revision,
+            citable_pages=citable_pages,
+            session=session,
+            wake_channel=bus,
+        )
+    return result.job_id, result.block_revision
+
+
 def _executor(svgs: list[str], seen: list[str]) -> PydanticIllustrationExecutor:
     calls = {"n": 0}
 
@@ -294,6 +340,295 @@ async def test_successful_job_swaps_a_sanitized_illustration(db_session: AsyncSe
         assert isinstance(svg, str) and svg.startswith("<svg") and "ill-fill-a" in svg
         assert job is not None and job.status == "succeeded" and job.attempts == 1
         assert len(job_events) == 1 and job_events[0].payload["status"] == "active"
+
+
+async def test_revision_preserves_the_drawing_until_a_same_id_sanitized_swap(
+    db_session: AsyncSession,
+) -> None:
+    factory = _factory(db_session)
+    async with factory() as session:
+        study_id, run_id = await _seed_study_and_run(session)
+    async with factory() as session:
+        source_ref = await _seed_ready_source(session, study_id)
+    request = _job_request()
+    assert isinstance(request["request"], dict)
+    request["request"]["source_refs"] = [source_ref.model_dump(mode="json")]
+    bus = InMemoryStudyEventBus()
+    job_id, block_id = await _enqueue(
+        factory,
+        study_id=study_id,
+        run_id=run_id,
+        bus=bus,
+        request=request,
+        citable_pages=(source_ref,),
+    )
+    await _service(factory, bus, [VALID_SVG], []).run_job(job_id, RunControl())
+    async with factory() as session:
+        original = await session.get(CanvasBlock, block_id)
+        assert original is not None
+        old_svg = original.payload["svg"]
+        old_refs = original.source_refs
+
+    revision = _job_request(marker="Add the missing label without changing the geometry.")
+    assert isinstance(revision["request"], dict)
+    revision["request"]["source_refs"] = [source_ref.model_dump(mode="json")]
+    revision_job, pending_revision = await _revise(
+        factory,
+        study_id=study_id,
+        run_id=run_id,
+        block_id=block_id,
+        bus=bus,
+        request=revision,
+        citable_pages=(source_ref,),
+    )
+    async with factory() as session:
+        pending = await session.get(CanvasBlock, block_id)
+        job = await session.get(IllustrationJob, revision_job)
+        assert pending is not None and pending.status == "pending"
+        assert pending.revision == pending_revision == 3
+        assert pending.payload["svg"] == old_svg and pending.source_refs == old_refs
+        assert job is not None and job.expected_block_revision == pending_revision
+        assert job.request["request"]["existing_svg"] == old_svg
+        assert job.request["fallback"]["svg"] == old_svg
+
+    seen: list[str] = []
+    await _service(factory, bus, [AUTOMATON_SVG], seen).run_job(revision_job, RunControl())
+    async with factory() as session:
+        updated = await session.get(CanvasBlock, block_id)
+        job = await session.get(IllustrationJob, revision_job)
+        assert updated is not None and updated.status == "active" and updated.revision == 4
+        assert updated.payload["svg"] != old_svg
+        assert updated.source_refs == old_refs
+        assert job is not None and job.status == "succeeded"
+        assert json.loads(seen[0])["existing_svg"] == old_svg
+
+
+async def test_failed_revision_keeps_the_prior_drawing_and_citations(
+    db_session: AsyncSession,
+) -> None:
+    factory = _factory(db_session)
+    async with factory() as session:
+        study_id, run_id = await _seed_study_and_run(session)
+    async with factory() as session:
+        source_ref = await _seed_ready_source(session, study_id)
+    request = _job_request()
+    assert isinstance(request["request"], dict)
+    request["request"]["source_refs"] = [source_ref.model_dump(mode="json")]
+    bus = InMemoryStudyEventBus()
+    job_id, block_id = await _enqueue(
+        factory,
+        study_id=study_id,
+        run_id=run_id,
+        bus=bus,
+        request=request,
+        citable_pages=(source_ref,),
+    )
+    await _service(factory, bus, [VALID_SVG], []).run_job(job_id, RunControl())
+    async with factory() as session:
+        original = await session.get(CanvasBlock, block_id)
+        assert original is not None
+        old_payload = original.payload
+        old_refs = original.source_refs
+
+    revision_job, _ = await _revise(
+        factory,
+        study_id=study_id,
+        run_id=run_id,
+        block_id=block_id,
+        bus=bus,
+    )
+    await _service(factory, bus, [INVALID_SVG], []).run_job(revision_job, RunControl())
+    async with factory() as session:
+        block = await session.get(CanvasBlock, block_id)
+        job = await session.get(IllustrationJob, revision_job)
+        event = (
+            await session.scalars(
+                select(RunEvent)
+                .where(RunEvent.study_id == study_id, RunEvent.kind == "canvas.job")
+                .order_by(RunEvent.event_seq.desc())
+            )
+        ).first()
+        assert block is not None and block.type == "illustration" and block.status == "degraded"
+        assert block.degraded_from == "illustration"
+        assert block.payload == old_payload and block.source_refs == old_refs
+        assert job is not None and job.status == "failed"
+        assert event is not None and event.payload["status"] == "degraded"
+
+
+async def test_provider_failure_finishes_revision_with_the_previous_drawing(
+    db_session: AsyncSession,
+) -> None:
+    factory = _factory(db_session)
+    async with factory() as session:
+        study_id, run_id = await _seed_study_and_run(session)
+    bus = InMemoryStudyEventBus()
+    first_job, block_id = await _enqueue(factory, study_id=study_id, run_id=run_id, bus=bus)
+    await _service(factory, bus, [VALID_SVG], []).run_job(first_job, RunControl())
+    async with factory() as session:
+        original = await session.get(CanvasBlock, block_id)
+        assert original is not None
+        old_svg = original.payload["svg"]
+    revision_job, _ = await _revise(factory, study_id=study_id, run_id=run_id, block_id=block_id, bus=bus)
+
+    class FailingExecutor:
+        async def execute(
+            self,
+            request: IllustrationRequest,
+            *,
+            study_id: UUID,
+            namespace: str,
+            max_retries: int,
+        ) -> IllustrationOutcome:
+            raise RuntimeError("provider unavailable")
+
+    service = IllustrationJobService(session_factory=factory, wake_channel=bus, executor=FailingExecutor())
+    await service.run_job(revision_job, RunControl())
+    async with factory() as session:
+        block = await session.get(CanvasBlock, block_id)
+        job = await session.get(IllustrationJob, revision_job)
+        assert block is not None and block.status == "degraded"
+        assert block.payload["svg"] == old_svg
+        assert job is not None and job.status == "failed"
+
+
+async def test_revision_queue_is_idempotent_and_recovers_after_restart(
+    db_session: AsyncSession,
+) -> None:
+    factory = _factory(db_session)
+    async with factory() as session:
+        study_id, run_id = await _seed_study_and_run(session)
+    bus = InMemoryStudyEventBus()
+    first_job, block_id = await _enqueue(factory, study_id=study_id, run_id=run_id, bus=bus)
+    await _service(factory, bus, [VALID_SVG], []).run_job(first_job, RunControl())
+
+    command_id = uuid4()
+    job_id, revision = await _revise(
+        factory,
+        study_id=study_id,
+        run_id=run_id,
+        block_id=block_id,
+        bus=bus,
+        command_id=command_id,
+    )
+    retry_job, retry_revision = await _revise(
+        factory,
+        study_id=study_id,
+        run_id=run_id,
+        block_id=block_id,
+        bus=bus,
+        command_id=command_id,
+    )
+    assert (retry_job, retry_revision) == (job_id, revision)
+    async with factory() as session:
+        study = await session.get(Study, study_id)
+        jobs = (
+            await session.scalars(select(IllustrationJob).where(IllustrationJob.block_id == block_id))
+        ).all()
+        assert study is not None and study.canvas_version == 3
+        assert len(jobs) == 2
+
+    sweep = await startup_sweep(session_factory=factory, wake_channel=bus)
+    assert job_id in sweep.jobs
+    await _service(factory, bus, [AUTOMATON_SVG], []).run_job(job_id, RunControl())
+    async with factory() as session:
+        block = await session.get(CanvasBlock, block_id)
+        assert block is not None and block.status == "active" and block.revision == revision + 1
+
+
+async def test_revision_rejects_foreign_nonillustration_and_cancelled_targets(
+    db_session: AsyncSession,
+) -> None:
+    factory = _factory(db_session)
+    async with factory() as session:
+        study_id, run_id = await _seed_study_and_run(session)
+    async with factory() as session:
+        foreign_study_id, foreign_run_id = await _seed_study_and_run(session)
+    bus = InMemoryStudyEventBus()
+    foreign_job, foreign_block_id = await _enqueue(
+        factory, study_id=foreign_study_id, run_id=foreign_run_id, bus=bus
+    )
+    await _service(factory, bus, [VALID_SVG], []).run_job(foreign_job, RunControl())
+
+    async def queue_target(target_id: UUID, version: int, revision: int) -> None:
+        async with factory() as session:
+            await queue_illustration(
+                command_id=uuid4(),
+                study_id=study_id,
+                run_id=run_id,
+                expected_canvas_version=version,
+                placeholder=IllustrationBlock(title="Revise", alt_text="Revise", description="Revise"),
+                fallback_source_refs=(),
+                request=_job_request(),
+                target_block_id=target_id,
+                expected_block_revision=revision,
+                session=session,
+                wake_channel=bus,
+            )
+
+    with pytest.raises(ConflictError, match="does not belong"):
+        await queue_target(foreign_block_id, 0, 2)
+
+    async with factory() as session:
+        result = await apply_patch(
+            PatchCommand(
+                command_id=uuid4(),
+                study_id=study_id,
+                run_id=run_id,
+                origin="composer",
+                expected_canvas_version=0,
+                operations=(AppendOperation(blocks=(TextBlock(content="Prose"),)),),
+            ),
+            session=session,
+            wake_channel=bus,
+        )
+    text_id = result.blocks[0].id
+    with pytest.raises(ConflictError, match="not a completed drawing"):
+        await queue_target(text_id, 1, 1)
+
+    async with factory() as session, session.begin():
+        run = await session.get(Run, run_id)
+        assert run is not None
+        run.status = "cancel_requested"
+    with pytest.raises(CancellationRequestedError):
+        await queue_target(text_id, 1, 1)
+
+
+async def test_stale_revision_job_cannot_replace_a_newer_block(db_session: AsyncSession) -> None:
+    factory = _factory(db_session)
+    async with factory() as session:
+        study_id, run_id = await _seed_study_and_run(session)
+    bus = InMemoryStudyEventBus()
+    first_job, block_id = await _enqueue(factory, study_id=study_id, run_id=run_id, bus=bus)
+    await _service(factory, bus, [VALID_SVG], []).run_job(first_job, RunControl())
+    job_id, pending_revision = await _revise(
+        factory, study_id=study_id, run_id=run_id, block_id=block_id, bus=bus
+    )
+    async with factory() as session:
+        result = await apply_patch(
+            PatchCommand(
+                command_id=uuid4(),
+                study_id=study_id,
+                run_id=run_id,
+                origin="composer",
+                expected_canvas_version=3,
+                operations=(
+                    ReplaceOperation(
+                        block_id=block_id,
+                        expected_revision=pending_revision,
+                        block=TextBlock(content="Newer correction"),
+                    ),
+                ),
+            ),
+            session=session,
+            wake_channel=bus,
+        )
+    await _service(factory, bus, [AUTOMATON_SVG], []).run_job(job_id, RunControl())
+    async with factory() as session:
+        block = await session.get(CanvasBlock, block_id)
+        job = await session.get(IllustrationJob, job_id)
+        assert block is not None and block.revision == result.blocks[0].revision
+        assert block.type == "text" and block.payload["content"] == "Newer correction"
+        assert job is not None and job.status == "failed"
 
 
 async def test_a_grounded_illustration_keeps_validated_source_provenance_through_the_swap(

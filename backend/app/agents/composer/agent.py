@@ -146,22 +146,22 @@ async def queue_illustration(
     ctx: RunContext[AppDeps],
     request: QueueIllustrationArgs,
 ) -> IllustrationQueueReceipt | PatchConflict:
-    """Queue one SVG illustration and drop a pending placeholder onto the canvas.
+    """Queue one SVG illustration and return its pending canvas block.
 
     Use for subject-standard notation or geometry that structured blocks cannot preserve faithfully,
-    or for a visual metaphor that prose cannot quickly establish. Under a compose brief this appends;
-    under a revise brief do not call it -- rewrite an existing focus block with apply_canvas_patch
-    instead. The drawing is produced asynchronously behind the placeholder; supply a self-contained
-    request and a mandatory pre-authored fallback block that teaches the same idea if the drawing fails.
+    or for a visual metaphor that prose cannot quickly establish. Under compose, omit block_id and
+    expected_revision. Under revise, target an existing illustration in the brief's focus with its id
+    and revision; the current drawing stays visible while its update runs and remains if it fails.
+    Supply a fallback for new drawings; under revise it is ignored in favor of the existing drawing.
+    Describe the desired final drawing in the request. The drawing is
+    produced asynchronously; a queue receipt does not mean it has finished.
     The Illustrator never sees your brief, so the request's audience is where the brief's own audience
-    level and language reach it. The placeholder appears immediately; the swap arrives later on the
-    canvas.
+    level and language reach it. The canvas swap arrives later.
     """
-    if ctx.deps.composition_placement == "revise":
-        raise ModelRetry(
-            "This revision cannot append an illustration; rewrite an existing focus block with "
-            "apply_canvas_patch."
-        )
+    if ctx.deps.composition_placement == "revise" and request.block_id not in ctx.deps.composition_scope:
+        raise ModelRetry("This revision may update only an illustration in the requested focus.")
+    if ctx.deps.composition_placement == "append" and request.block_id is not None:
+        raise ModelRetry("This composition is append-only; omit the illustration target.")
     placeholder = IllustrationBlock(
         title=request.request.title,
         alt_text=request.request.alt_text,
@@ -178,6 +178,8 @@ async def queue_illustration(
             request.fallback.source_refs,
             job_request,
             tool_call_id=ctx.tool_call_id,
+            target_block_id=request.block_id,
+            expected_block_revision=request.expected_revision,
         )
     except CancellationRequestedError:
         raise
