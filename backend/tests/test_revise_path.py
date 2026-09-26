@@ -800,9 +800,102 @@ async def test_a_revision_cannot_queue_an_illustration(db_session: AsyncSession,
     assert "illustration" not in types, f"a revise queued a placeholder the canvas cannot delete: {types}"
     assert types == ["text"] * len(seed.block_ids), f"the canvas must still be the original blocks: {types}"
     assert retries, "the placement gate must refuse the queue, not silently skip it"
-    assert "apply_canvas_patch" in retries[0], (
-        f"the refusal must name the tool that can rewrite a focus block: {retries}"
+    assert "requested focus" in retries[0], f"the revision must reject an untargeted queue: {retries}"
+
+
+async def test_a_drawing_revision_returns_a_pending_receipt_without_appending(
+    db_session: AsyncSession, tmp_path
+) -> None:
+    factory = _factory(db_session)
+    seed = await _seed(factory)
+    async with factory() as session, session.begin():
+        block = await session.get(CanvasBlock, seed.block_ids[0])
+        assert block is not None
+        block.type = "illustration"
+        block.semantic_label = "Original drawing"
+        block.payload = {
+            "title": "Original drawing",
+            "alt_text": "Original drawing",
+            "description": "Original drawing",
+            "svg": (
+                '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10" role="img">'
+                "<title>Old</title><desc>Old</desc>"
+                '<circle class="ill-fill-a" cx="5" cy="5" r="2"/></svg>'
+            ),
+        }
+    services = _services(factory, tmp_path)
+    reports: list[dict[str, Any]] = []
+
+    def composer_fn(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        if _tool_return_count(messages, "queue_illustration") == 0:
+            return ModelResponse(
+                parts=[
+                    ToolCallPart(
+                        tool_name="queue_illustration",
+                        tool_call_id="drawing-revision",
+                        args={
+                            "request": {
+                                "schema_version": 1,
+                                "title": "Revised drawing",
+                                "alt_text": "Revised drawing",
+                                "description": "Revise the drawing",
+                                "intuition": "Add a label to the circle.",
+                                "audience": {"level": "mixed", "language": "English"},
+                                "constraints": [],
+                            },
+                            "block_id": str(seed.block_ids[0]),
+                            "expected_revision": 1,
+                            "fallback": {
+                                "type": "text",
+                                "content": "The circle represents the original idea.",
+                            },
+                        },
+                    )
+                ]
+            )
+        return ModelResponse(
+            parts=[ToolCallPart(tool_name=info.output_tools[0].name, tool_call_id="done", args=COMPLETION)]
+        )
+
+    def tutor_fn(messages: list[ModelMessage], _: AgentInfo) -> ModelResponse:
+        if _tool_return_count(messages, "revise_canvas") == 0:
+            return ModelResponse(
+                parts=[
+                    ToolCallPart(
+                        tool_name="revise_canvas",
+                        tool_call_id="revise",
+                        args={
+                            "revision": {
+                                "block_ids": [str(seed.block_ids[0])],
+                                "instruction": "Add a label to this drawing.",
+                                "source_policy": "general_knowledge",
+                            }
+                        },
+                    )
+                ]
+            )
+        reports.append(_latest_report(messages))
+        return ModelResponse(parts=[TextPart("The drawing is updating.")])
+
+    await tutor_agent.run(
+        "Add a label to the drawing.",
+        deps=_deps(seed, services, FunctionModel(composer_fn)),
+        model=FunctionModel(tutor_fn),
     )
+
+    assert reports and reports[0]["status"] == "completed"
+    assert reports[0]["pending_illustration_ids"] == [str(seed.block_ids[0])]
+    async with factory() as session:
+        blocks = (
+            await session.scalars(
+                select(CanvasBlock)
+                .where(CanvasBlock.study_id == seed.study_id)
+                .order_by(CanvasBlock.position)
+            )
+        ).all()
+        assert len(blocks) == len(seed.block_ids)
+        assert blocks[0].id == seed.block_ids[0]
+        assert blocks[0].status == "pending" and blocks[0].payload["svg"]
 
 
 async def test_a_new_composition_carries_the_audience_frame_the_composer_is_told_to_honor(

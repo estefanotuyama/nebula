@@ -164,13 +164,11 @@ async def revise_canvas(
     ctx: RunContext[AppDeps],
     revision: ReviseCanvasArgs,
 ) -> CompositionReport | CanvasInspectionError:
-    """Delegate an id-preserving revision of selected canvas blocks.
+    """Revise one to eight selected canvas blocks in place.
 
-    Pass one to eight block ids, a precise revision instruction, and the source_policy this rewrite
-    must honor. Every id passed is rewritten, so pass only the blocks the instruction is about;
-    nothing is appended and no other block is touched. The service reads their full payloads before
-    composition and returns a receipts-derived report, or a non-retryable state error. A report that
-    comes back partial names the blocks it left unchanged.
+    Supply their ids, a precise instruction, and source_policy. Only those ids may change; nothing
+    appends. The service reads their payloads and returns a receipts-derived report or a non-retryable
+    state error. A partial report names blocks left unchanged.
     """
     try:
         blocks = await ctx.deps.services.canvas_inspector.inspect(
@@ -284,8 +282,8 @@ async def _compose(
         for failure in ctx.deps.canvas.failures[failure_cursor:]
         if failure.origin == "composer"
     )
-    # queue_illustration writes a placeholder without apply_patch, so those ids are not in
-    # `committed`. They still occupy the canvas and count toward the envelope.
+    # queue_illustration writes without apply_patch, so those ids are not in `committed`.
+    # They count toward the envelope even while the drawings are still pending.
     illustration_ids = tuple(ctx.deps.canvas.queued_illustration_ids[illustration_cursor:])
     block_ids = tuple(block.id for patch in committed for block in patch.result.blocks) + illustration_ids
     canvas_version = ctx.deps.canvas.expected_canvas_version
@@ -345,6 +343,7 @@ async def _compose(
     return CompositionReport(
         status=status,
         block_ids=block_ids,
+        pending_illustration_ids=illustration_ids,
         canvas_version=canvas_version,
         failures=failures,
         claimed_objectives=result.output.addressed_objectives,

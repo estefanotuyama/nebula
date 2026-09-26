@@ -185,6 +185,8 @@ class IllustrationQueueService(Protocol):
         placeholder: IllustrationBlock,
         fallback_source_refs: tuple[SourceRef, ...],
         request: dict[str, object],
+        target_block_id: UUID | None,
+        expected_block_revision: int | None,
         citable_pages: tuple[SourceRef, ...] | None,
         event_emitter: StudyWakeChannel,
     ) -> QueueIllustrationResult: ...
@@ -344,6 +346,8 @@ class AppDeps:
         request: dict[str, object],
         *,
         tool_call_id: str | None,
+        target_block_id: UUID | None = None,
+        expected_block_revision: int | None = None,
     ) -> QueueIllustrationResult:
         async with self.canvas._lock:
             self.canvas._call_sequence += 1
@@ -358,6 +362,8 @@ class AppDeps:
                     placeholder=placeholder,
                     fallback_source_refs=fallback_source_refs,
                     request=request,
+                    target_block_id=target_block_id,
+                    expected_block_revision=expected_block_revision,
                     citable_pages=(
                         tuple(
                             SourceRef(source_id=source_id, page_number=page_number)

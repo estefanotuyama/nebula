@@ -124,12 +124,6 @@ async def apply_patch(
                     actual=study.canvas_version,
                 )
 
-            await _validate_source_refs(
-                session,
-                study,
-                _source_refs(command),
-                _citable_pages(command),
-            )
             blocks = list(
                 (
                     await session.scalars(
@@ -140,6 +134,29 @@ async def apply_patch(
                 ).all()
             )
             job = await _load_and_validate_job(session, command, blocks)
+            job_operation = command.operations[0] if job is not None else None
+            current = (
+                next((block for block in blocks if block.id == job.block_id), None)
+                if job is not None
+                else None
+            )
+            retaining_prior_drawing = (
+                job is not None
+                and command.job_completion is not None
+                and command.job_completion.outcome == "degraded"
+                and isinstance(job_operation, ReplaceOperation)
+                and isinstance(job_operation.block, IllustrationBlock)
+                and current is not None
+                and _block_payload(job_operation.block) == current.payload
+                and _source_ref_payload(job_operation.block.source_refs) == current.source_refs
+            )
+            if not retaining_prior_drawing:
+                await _validate_source_refs(
+                    session,
+                    study,
+                    _source_refs(command),
+                    _citable_pages(command),
+                )
             committed, event_operations = _apply_operations(command, blocks)
             job_event = None
             if job is not None:
@@ -217,11 +234,13 @@ async def queue_illustration(
     placeholder: IllustrationBlock,
     fallback_source_refs: tuple[SourceRef, ...],
     request: dict[str, Any],
+    target_block_id: UUID | None = None,
+    expected_block_revision: int | None = None,
     citable_pages: tuple[SourceRef, ...] | None = None,
     session: AsyncSession,
     wake_channel: StudyWakeChannel,
 ) -> QueueIllustrationResult:
-    """Append a pending illustration placeholder and enqueue its job atomically."""
+    """Queue a new drawing or a same-id revision in one canvas transaction."""
     if placeholder.svg is not None:
         raise BadRequestError("an illustration placeholder must not carry svg markup")
     should_poke = False
@@ -260,7 +279,7 @@ async def queue_illustration(
                 {(ref.source_id, ref.page_number) for ref in placeholder.source_refs},
                 citable_page_set,
             )
-            if citable_page_set is not None:
+            if citable_page_set is not None and target_block_id is None:
                 missing = {
                     (ref.source_id, ref.page_number) for ref in fallback_source_refs
                 } - citable_page_set
@@ -269,31 +288,59 @@ async def queue_illustration(
                         "source reference is not among the pages this composition was given",
                         detail={"source_refs": _rejected_source_refs(missing)},
                     )
-            position = cast(
-                int,
-                await session.scalar(
-                    select(func.count()).select_from(CanvasBlock).where(CanvasBlock.study_id == study_id)
-                ),
-            )
-            block = CanvasBlock(
-                id=uuid4(),
-                study_id=study_id,
-                position=position,
-                type="illustration",
-                revision=1,
-                status="pending",
-                semantic_label=_semantic_label(placeholder),
-                payload=_block_payload(placeholder),
-                source_refs=_source_ref_payload(placeholder.source_refs),
-                created_by_run_id=run_id,
-            )
+            if target_block_id is None:
+                position = cast(
+                    int,
+                    await session.scalar(
+                        select(func.count()).select_from(CanvasBlock).where(CanvasBlock.study_id == study_id)
+                    ),
+                )
+                block = CanvasBlock(
+                    id=uuid4(),
+                    study_id=study_id,
+                    position=position,
+                    type="illustration",
+                    revision=1,
+                    status="pending",
+                    semantic_label=_semantic_label(placeholder),
+                    payload=_block_payload(placeholder),
+                    source_refs=_source_ref_payload(placeholder.source_refs),
+                    created_by_run_id=run_id,
+                )
+                fallback = request["fallback"]
+                event_operation = {"op": "append", "blocks": [_event_block(block)]}
+            else:
+                block = await session.get(CanvasBlock, target_block_id)
+                if block is None or block.study_id != study_id:
+                    raise ConflictError("illustration target does not belong to the study")
+                if expected_block_revision is None:
+                    raise BadRequestError("illustration revision requires expected_block_revision")
+                _require_revision(block, expected_block_revision)
+                if (
+                    block.type != "illustration"
+                    or block.status not in {"active", "degraded"}
+                    or not isinstance(block.payload.get("svg"), str)
+                ):
+                    raise ConflictError("illustration target is not a completed drawing")
+                fallback = {
+                    "type": "illustration",
+                    **block.payload,
+                    "source_refs": block.source_refs or [],
+                }
+                block.revision += 1
+                block.status = "pending"
+                block.degraded_from = None
+                event_operation = {"op": "replace", "block": _event_block(block)}
+            illustration_request = dict(request["request"])
+            illustration_request["existing_svg"] = block.payload.get("svg") if target_block_id else None
+            job_request = {"request": illustration_request, "fallback": fallback}
             job = IllustrationJob(
                 id=uuid4(),
                 study_id=study_id,
                 block_id=block.id,
-                expected_block_revision=1,
+                expected_block_revision=block.revision,
                 status="queued",
-                request=request,
+                request=job_request,
                 attempts=0,
             )
             canvas_version = study.canvas_version + 1
@@ -304,7 +351,7 @@ async def queue_illustration(
                 study_id=study_id,
                 job_id=job.id,
                 block_id=block.id,
-                block_revision=1,
+                block_revision=block.revision,
                 canvas_version=canvas_version,
                 event_seq=event_seq,
             )
@@ -312,7 +359,7 @@ async def queue_illustration(
                 "command_id": str(command_id),
                 "canvas_version": canvas_version,
                 "origin": "composer",
-                "operations": [{"op": "append", "blocks": [_event_block(block)]}],
+                "operations": [event_operation],
             }
             session.add(block)
             await session.flush()

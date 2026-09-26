@@ -259,10 +259,15 @@ class PatchConflict(Schema):
 
 class QueueIllustrationArgs(Schema):
     request: IllustrationRequest
-    # The swap commits this block itself, so a type apply_patch rejects fails the swap, fails its
-    # source-ref retry, and ends as a failed job over a placeholder still marked pending -- which the
-    # startup sweep never re-dispatches, because it re-dispatches queued and running jobs only.
     fallback: AuthoredBlock
+    block_id: UUID | None = None
+    expected_revision: int | None = Field(default=None, ge=1)
+
+    @model_validator(mode="after")
+    def validate_target(self) -> "QueueIllustrationArgs":
+        if (self.block_id is None) != (self.expected_revision is None):
+            raise ValueError("block_id and expected_revision must be supplied together")
+        return self
 
 
 class IllustrationQueueReceipt(Schema):
@@ -284,6 +289,7 @@ class CompositionReport(Schema):
     schema_version: Literal[1] = 1
     status: Literal["completed", "partial", "failed"]
     block_ids: tuple[UUID, ...]
+    pending_illustration_ids: tuple[UUID, ...] = ()
     canvas_version: int = Field(ge=0)
     failures: tuple[CompositionFailure, ...]
     # The one ComposerCompletion field the application does not discard, sharing a receipt the Tutor
