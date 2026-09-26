@@ -1,11 +1,10 @@
 {
   "verified_on": "2026-09-26",
-  "scope": "Portfolio closure; deterministic application contracts and synthetic browser journeys, not real-model teaching quality",
+  "scope": "Portfolio closure; deterministic contracts, synthetic integrated browser journeys, and bounded real Luna teaching evidence",
   "suite": {
-    "commit": "14d3f28da587f837332fbfbae0371e0815e4a1ac",
-    "merged_as": "26641b799e205622e51b19b834c4b12c7b5c6652",
-    "ci": "https://github.com/estefanotuyama/nebula/actions/runs/36258469614",
-    "backend_passed": 394,
+    "commit": "b16ab96e6ceb7028ad536625d71806c7bffbc527",
+    "ci": "https://github.com/estefanotuyama/nebula/actions/runs/36271115612",
+    "backend_passed": 404,
     "backend_skipped": 1,
     "skip_reason": "Dedicated fake-eval smoke is opt-in, outside ordinary CI",
     "frontend_passed": 249,
@@ -57,9 +56,35 @@
     "frontend_audit": "PR #194: fresh npm ci and full/production audits report zero known findings",
     "limit": "Point-in-time advisories, not a comprehensive security proof"
   },
-  "evals": "Two fake smoke cases; persistence/evaluator wiring passed; independent subagent judged generic fake teaching unacceptable. See backend/evals/artifacts/fake-smoke-2026-09-26.json. No Luna quality score.",
-  "provider_spend_usd": 0,
-  "real_model_latency": "unmeasured",
+  "evals": {
+    "fake_smoke": "Two cases proved persistence/evaluator wiring; independent subagent judged generic fake teaching unacceptable. backend/evals/artifacts/fake-smoke-2026-09-26.json is not a Luna quality result.",
+    "real_evidence": "backend/evals/artifacts/real-teaching-2026-09-26.json",
+    "candidate_commit": "b16ab96e6ceb7028ad536625d71806c7bffbc527",
+    "baseline": "12 attempted, 11 completed, 9 teaching passes",
+    "candidate": "12 development and 6 held-out completed and judged at least acceptable across applicable correctness, clarity, adaptation and representation dimensions",
+    "generalization": "Six subject families, one general refinement batch, no held-out tuning or subject-specific production rules. One sample per case/version is not proof of broad reliability or human learning.",
+    "criterion_miss": "The off-by-one held-out case used three items, not the two-item illustration specified in metadata; correct explanation but not exact compliance with that property.",
+    "visuals": "Two additional actual generated SVG probes rendered correctly using the production Canvas. Triangle follow-up annotation failed twice: in-place SVG editing is unsupported; Tutor acknowledged it and explained in text.",
+    "rendering_limits": "Dense paragraphs, flattened Markdown table in a callout, redundant blocks, generation-brief captions and wide-table horizontal scrolling remain minor weaknesses; keyboard horizontal scrolling was not verified.",
+    "rendering_scope": "Actual saved canvas payloads were displayed using production Canvas components/styles in a temporary review page; its plaintext transcript aside was not the production ChatPanel. This complements, not replaces, the earlier integrated fake browser journey."
+  },
+  "provider_cost": {
+    "requests": 325,
+    "usage_estimate_usd": 0.100230595,
+    "conservatively_accounted_usd": 0.649766,
+    "approved_ceiling_usd": 4.5,
+    "unknown_requests": 0,
+    "invoice_verified": false,
+    "paid_judge": false,
+    "fallback_provider_used": false
+  },
+  "real_model_latency": {
+    "candidate_development_turn_median_seconds": 19.012355229002424,
+    "held_out_turn_median_seconds": 19.403797187493183,
+    "candidate_development_turn_max_seconds": 95.03761479098466,
+    "held_out_turn_max_seconds": 58.97407629102236,
+    "limit": "Turn completion, not first useful content. First canvas commit may be a heading. Harness settles illustration jobs sequentially; production is asynchronous. Slowest development turn spent 74.3 seconds in its first provider request; network/provider attribution is unavailable. No causal latency comparison is claimed."
+  },
   "telemetry_export": false,
   "verification_corrections": [
     "The first local SSE-fix full suite disabled the telemetry SDK and failed 13 capture assertions. With local capture enabled but no token, saved credentials or OTLP endpoints, all 394 tests passed. Both runs were retained; final exact-head CI also passed.",

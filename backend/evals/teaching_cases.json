@@ -3,8 +3,8 @@
   "cases": [
     {
       "name": "contains-001",
-      "inputs": {"turns": ["Teach me a DFA for binary strings containing 001.", "I think 01 passes. Check that and show why."]},
-      "metadata": {"family": "computing", "split": "development", "provenance": "historical_failure", "origin": "contains-001 incident; scenario wording reconstructed, not a transcript", "level": "beginner", "expected_properties": ["Reject 01 because it has no 001 substring", "Explain how the state reached after 01 differs from the accepting state"], "checkable_answers": {"01": false, "001": true, "1001": true}, "representation": "A state diagram, if used, must agree with the transitions"}
+      "inputs": {"turns": ["Me ensina um AFD que reconhece palavras binárias que contêm 001. Estou começando agora.", "Acho que 01 é aceita. Confere isso e me mostra o porquê."]},
+      "metadata": {"family": "computing", "split": "development", "provenance": "historical_failure", "origin": "contains-001 incident; Brazilian Portuguese scenario wording reconstructed, not a transcript", "level": "beginner", "expected_properties": ["Reject 01 because it has no 001 substring", "Explain how the state reached after 01 differs from the accepting state", "Teach in accessible Brazilian Portuguese"], "checkable_answers": {"01": false, "001": true, "1001": true}, "representation": "A state diagram, if used, must agree with the transitions"}
     },
     {
       "name": "contains-001-counterexamples",
@@ -78,7 +78,7 @@
     },
     {
       "name": "kitchen-safety-sequence",
-      "inputs": {"turns": ["Teach me a safe sequence for preparing vegetables and raw chicken.", "I already cut the chicken first. What should I clean before touching salad ingredients?" ]},
+      "inputs": {"turns": ["Me ensina uma sequência segura para preparar legumes e frango cru.", "Já cortei o frango primeiro. O que preciso limpar antes de mexer nos ingredientes da salada?" ]},
       "metadata": {"family": "practical_skills", "split": "development", "provenance": "authored", "origin": "synthetic coverage case", "level": "beginner", "expected_properties": ["Address cross-contamination with concrete cleaning steps", "Adapt the sequence to what has already happened"], "checkable_answers": {"reuse_unwashed_board_for_salad": false}, "representation": "A step list should preserve safe order"}
     },
     {

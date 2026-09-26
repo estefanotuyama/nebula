@@ -90,7 +90,15 @@ FAKE_MODEL=1 make verify
 
 The [closure verification record](docs/assets/verification.json) names the tested commits, CI, disposable migration checks, browser journeys and remaining proof limits.
 
-The [Pydantic Evals dataset](backend/evals/teaching_cases.json) defines 12 development and 6 held-out conversations across six subject families. Rubrics cover correctness, clarity, adaptation and appropriate representation. Only **two fake smoke cases** were executed; provider calls and telemetry export were disabled. Their [saved report and independent review](backend/evals/artifacts/fake-smoke-2026-09-26.json) show passing persistence/evaluator contracts and **unacceptable teaching from the generic fake**. That is not a Luna score. Real-model teaching quality, generated-visual correctness and learning effectiveness remain unverified by this release work.
+The [Pydantic Evals dataset](backend/evals/teaching_cases.json) contains 12 development and 6 held-out conversations across six subject families. Real Luna runs exercise the application services and disposable PostgreSQL; a Codex subagent judges saved chat, canvas and rendered visuals for correctness, clarity, adaptation and appropriate representation. [Outputs, judgments and request receipts](backend/evals/artifacts/real-teaching-2026-09-26.json) retain the failed baseline as well as the final candidate.
+
+The baseline passed 9/12 development cases: it produced a contradictory worked trace, interrupted a practice turn, and misattributed supplemental plan content. One general refinement clarified existing instructions and allowed two bounded Composer correction retries. The candidate passed 12/12 development and 6/6 held-out conversations under the unchanged four-dimension rubric, without tuning on held-out results. One literal case property was missed: the off-by-one explanation used three items rather than the metadata's two-item example, while demonstrating the correct fix. These are scripted case judgments, not exact compliance with every case property, a population accuracy estimate or proof that people learned. No subject-specific recipes or expected answers were added to production prompts.
+
+Two additional visual probes produced correct, rendered automaton and triangle SVGs. The triangle's follow-up annotation failed: **in-place illustration editing is not supported**, and the tutor disclosed that rather than claiming an edit. Dense paragraphs, occasional redundant blocks, horizontal table scrolling and generation-brief captions remain presentation weaknesses.
+
+All runs, including failures, specialists and retries, used 325 requests: **US$0.10023 usage-based estimate**, with **US$0.64977 conservatively accounted** against the US$4.50 ceiling. Every request returned usage; the invoice was not queried. No paid judge, fallback provider or telemetry export was used.
+
+Median completed Tutor-turn time was 19.0 seconds in the candidate development run and 19.4 seconds held out. The slowest development turn took 95.0 seconds, including 74.3 seconds inside its initial provider request; network versus provider time is not separated. First-canvas-commit medians were 12.5 and 13.2 seconds respectively, but a heading can commit first, so these are **not time-to-useful-explanation measurements**. Illustration jobs were settled sequentially by the harness, unlike the live asynchronous UI. No latency improvement is claimed from this small sample.
 
 The optional smoke is guarded to use only a dedicated `nebula_eval_smoke` database on localhost:55443. With a disposable Postgres instance at that address:
 
@@ -102,7 +110,17 @@ NEBULA_SMOKE_ARTIFACT=/tmp/nebula-fake-smoke.json \
 uv run pytest tests/test_teaching_evals.py::test_two_fake_cases_use_the_study_lifecycle_and_save_report -q
 ```
 
-That report contains simulated usage/timing, not provider billing or real latency. Paid evaluation is outside this verification, requires separate approval and is not part of deterministic CI.
+That [fake report](backend/evals/artifacts/fake-smoke-2026-09-26.json) contains simulated usage/timing and unacceptable generic fake teaching, not a Luna quality score. Real calls are opt-in and never part of deterministic CI. To reproduce them, migrate a dedicated `nebula_teaching_eval` PostgreSQL database at localhost:55448, provide `OPENAI_API_KEY` explicitly in the environment, and run from a clean committed checkout:
+
+```bash
+cd backend
+uv run python -m evals.real_teaching --split development \
+  --database-url postgresql+asyncpg://postgres:postgres@127.0.0.1:55448/nebula_teaching_eval \
+  --ledger /tmp/nebula-real-eval/requests.jsonl \
+  --output-dir /tmp/nebula-real-eval/development-attempt
+```
+
+Use the **same ledger** for every attempt and the later `--split held_out` run, with separate output directories. Never reset it to replenish the allowance. The runner reserves a conservative per-request cost before sending, retains unknown charges, disables fallback/SDK retries and refuses to use the learner database. Judge actual outputs separately; a completed run is not a quality pass.
 
 ## Tracing and costs
 
@@ -110,7 +128,7 @@ Set `LOGFIRE_TOKEN` to export traces to a private Logfire project. Lifecycle and
 
 Model content and SQL spans are off by default. `LOGFIRE_PYDANTIC_AI_INCLUDE_CONTENT=1` enables conversation/tool content; `LOGFIRE_SQLALCHEMY_ENABLED=1` enables query spans for investigations. Both may expose sensitive material. Native exception messages and stack traces are retained, so even default telemetry belongs in a private diagnostic project.
 
-`cd backend && uv run python scripts/cost_report.py` reports recorded model-priced completed-run **lower-bound subtotals**, not a bill. Missing usage, failed/cancelled attempts and detached work can make the totals incomplete. No real-provider spend was used for the portfolio-closure verification.
+`cd backend && uv run python scripts/cost_report.py` reports recorded model-priced completed-run **lower-bound subtotals**, not a bill. Missing usage, failed/cancelled attempts and detached work can make the totals incomplete. The separate real-teaching ledger above accounts for every target request, including failed attempts and specialists.
 
 ## Current boundaries
 

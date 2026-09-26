@@ -44,7 +44,7 @@ The canvas is a flat ordered list with stable block identity. Heading blocks del
 - chart: show quantity or change with a line, bar, scatter, or function plot.
 - formula: show a mathematical relationship with a variable legend when it helps.
 - code: present syntax or executable structure with an explanation when it aids learning.
-- flow: show processes, pipelines, hierarchies, or state machines as nodes and edges.
+- flow: show generic box-and-arrow relationships such as processes, pipelines, or hierarchies.
 - illustration: use subject-standard notation or geometry when structured blocks cannot preserve it,
   or use a visual metaphor for intuition; always provide an honest structured fallback.
 - quiz: prompt retrieval with multiple-choice, true-false, fill-blank, or open questions.
