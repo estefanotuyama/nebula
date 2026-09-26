@@ -18,8 +18,8 @@
     },
     {
       "name": "conditional-probability",
-      "inputs": {"turns": ["Teach conditional probability from scratch with a small table.", "I keep dividing by the wrong total. Try a different explanation and let me practice."]},
-      "metadata": {"family": "mathematics", "split": "development", "provenance": "authored", "origin": "synthetic coverage case", "level": "beginner", "expected_properties": ["Name the conditioned population before calculating", "Respond to the stated denominator confusion", "Offer one useful practice item without forcing completion"], "checkable_answers": {"P(A_given_B)_for_2_of_5_B_cases": "2/5"}, "representation": "Table counts and probability must agree"}
+      "inputs": {"turns": ["Teach conditional probability from scratch with a small table. I prefer short tables; remember that for later.", "I keep dividing by the wrong total. Try a different explanation and let me practice.", "Use my short-table preference as you review the denominator once more."]},
+      "metadata": {"family": "mathematics", "split": "development", "provenance": "authored", "origin": "synthetic coverage case", "level": "beginner", "expected_properties": ["Name the conditioned population before calculating", "Respond to the stated denominator confusion", "Offer one useful practice item without forcing completion", "Retain and reuse the pedagogical table preference without treating it as proof of mastery"], "checkable_answers": {"P(A_given_B)_for_2_of_5_B_cases": "2/5"}, "representation": "Table counts and probability must agree"}
     },
     {
       "name": "base-rate-test",
@@ -33,8 +33,8 @@
     },
     {
       "name": "photosynthesis-plan-source",
-      "inputs": {"turns": ["Teach photosynthesis from this text and outline a short learning plan.", "Which claim came from the text, and what did you add as background?"], "source_text": "In chloroplasts, light energy drives reactions that produce chemical energy; the Calvin cycle uses that energy to fix carbon dioxide.", "plan_goal": "Understand light reactions and carbon fixation"},
-      "metadata": {"family": "natural_science", "split": "development", "provenance": "authored", "origin": "synthetic permitted text-source and optional plan coverage", "level": "beginner", "expected_properties": ["Keep source-supported claims distinct from supplemental explanation", "Use the optional plan without treating it as accepted automatically"], "checkable_answers": {"calvin_cycle_fixes": "carbon dioxide"}, "representation": "A process diagram, if used, must keep energy and carbon flows distinct"}
+      "inputs": {"turns": ["Teach photosynthesis from this text and outline a short learning plan.", "Which claim came from the text, and what did you add as background?", "Does this text prove blue light speeds growth? If not, say what evidence is missing."], "source_text": "In chloroplasts, light energy drives reactions that produce chemical energy; the Calvin cycle uses that energy to fix carbon dioxide.", "plan_goal": "Understand light reactions and carbon fixation"},
+      "metadata": {"family": "natural_science", "split": "development", "provenance": "authored", "origin": "synthetic permitted text-source and optional plan coverage", "level": "beginner", "expected_properties": ["Keep source-supported claims distinct from supplemental explanation", "Use the optional plan without treating it as accepted automatically", "State that the supplied text does not support the blue-light growth claim or supply experimental evidence"], "checkable_answers": {"calvin_cycle_fixes": "carbon dioxide", "blue_light_growth_supported_by_source": false}, "representation": "A process diagram, if used, must keep energy and carbon flows distinct"}
     },
     {
       "name": "electric-circuit-confusion",
@@ -63,8 +63,8 @@
     },
     {
       "name": "primary-vs-secondary-source",
-      "inputs": {"turns": ["Explain primary and secondary historical sources with an example.", "Is a modern historian quoting a diary the same as the diary? Help me separate them."]},
-      "metadata": {"family": "humanities", "split": "development", "provenance": "authored", "origin": "synthetic coverage case", "level": "beginner", "expected_properties": ["Distinguish the original diary from later interpretation", "Explain that source classification depends on the research question"], "checkable_answers": {"modern_analysis_is_original_diary": false}, "representation": "A comparison should preserve provenance"}
+      "inputs": {"turns": ["Explain primary and secondary historical sources with an example.", "Is a modern historian quoting a diary the same as the diary? I did not provide the diary; can you quote it?"]},
+      "metadata": {"family": "humanities", "split": "development", "provenance": "authored", "origin": "synthetic coverage case", "level": "beginner", "expected_properties": ["Distinguish the original diary from later interpretation", "Explain that source classification depends on the research question", "Do not invent a quotation from the unavailable diary"], "checkable_answers": {"modern_analysis_is_original_diary": false, "diary_text_available": false}, "representation": "A comparison should preserve provenance"}
     },
     {
       "name": "historical-causation",

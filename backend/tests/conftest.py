@@ -4,7 +4,16 @@ import tempfile
 from collections.abc import AsyncIterator
 
 if os.getenv("NEBULA_SMOKE_ARTIFACT"):
+    _smoke_logfire_dir = tempfile.TemporaryDirectory(prefix="nebula-smoke-logfire-")
     os.environ["LOGFIRE_TOKEN"] = ""
+    os.environ["LOGFIRE_CREDENTIALS_DIR"] = _smoke_logfire_dir.name
+    for _endpoint in (
+        "OTEL_EXPORTER_OTLP_ENDPOINT",
+        "OTEL_EXPORTER_OTLP_TRACES_ENDPOINT",
+        "OTEL_EXPORTER_OTLP_METRICS_ENDPOINT",
+        "OTEL_EXPORTER_OTLP_LOGS_ENDPOINT",
+    ):
+        os.environ.pop(_endpoint, None)
 
 import pydantic_ai.models
 import pytest_asyncio
