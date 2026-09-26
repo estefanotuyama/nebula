@@ -396,6 +396,54 @@ test("keeps illustration pending, degraded, and failed states visible", () => {
   );
 });
 
+test("keeps a failed illustration update visible with its retained drawing", () => {
+  const svg =
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect class="ill-panel" width="10" height="10"/></svg>';
+  render(
+    <BlockRenderer
+      block={block(
+        "illustration",
+        {
+          title: "Diffusion",
+          alt_text: "Particles spreading",
+          description: "Internal generation brief",
+          svg,
+        },
+        "degraded",
+        "illustration",
+      )}
+    />,
+  );
+
+  expect(screen.getByRole("alert")).toHaveTextContent(
+    "Couldn’t update the illustration",
+  );
+  expect(
+    screen.getByRole("img", { name: "Particles spreading" }),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByRole("heading", { name: "Diffusion" }),
+  ).toBeInTheDocument();
+  expect(screen.queryByText("Internal generation brief")).toBeNull();
+});
+
+test("keeps provenance and block actions with a retained drawing during an update", () => {
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect class="ill-panel" width="10" height="10"/></svg>';
+  const pinned: string[] = [];
+  render(
+    <BlockRenderer
+      block={block("illustration", { title: "Diffusion", alt_text: "Particles spreading", svg }, "pending")}
+      provenance="From notes.pdf, page 2"
+      onPinBlock={(id) => pinned.push(id)}
+    />,
+  );
+
+  expect(screen.getByRole("img", { name: "Particles spreading" })).toBeInTheDocument();
+  expect(screen.getByText("From notes.pdf, page 2")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Ask about this" }));
+  expect(pinned).toEqual(["illustration-pending"]);
+});
+
 test("the block action pins the block and stays off the tab highway", () => {
   const pinned: string[] = [];
   render(

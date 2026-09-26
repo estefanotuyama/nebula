@@ -69,15 +69,17 @@ export const BlockRenderer = memo(
     pinned = false,
   }: BlockRendererProps) {
     if (block.status === "pending") {
-      if (block.type === "illustration") {
+      if (block.type === "illustration" && !block.payload.svg) {
         return <IllustrationBlock block={block} />;
       }
-      return (
-        <div
-          aria-busy="true"
-          className="h-28 animate-pulse rounded-lg bg-surface"
-        />
-      );
+      if (block.type !== "illustration") {
+        return (
+          <div
+            aria-busy="true"
+            className="h-28 animate-pulse rounded-lg bg-surface"
+          />
+        );
+      }
     }
     if (block.status === "failed") {
       return (
@@ -109,7 +111,9 @@ export const BlockRenderer = memo(
         )}
         {block.status === "degraded" ? (
           <SystemFailure>
-            Couldn’t produce the illustration — showing a structured fallback.
+            {block.type === "illustration"
+              ? "Couldn’t update the illustration — showing the previous drawing."
+              : "Couldn’t produce the illustration — showing a structured fallback."}
           </SystemFailure>
         ) : null}
         {provenance === null ? null : (
