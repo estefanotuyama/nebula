@@ -465,6 +465,13 @@ code, kbd, pre, samp, .mono { font-variant-ligatures: none; }
 .ill-fill-a-soft { fill: var(--nebula-accent-soft); }
 .ill-fill-b      { fill: var(--study-accent-apricot); }
 .ill-fill-b-soft { fill: var(--study-accent-apricot-soft); }
-.ill-stroke      { stroke: var(--fg-faint); }
+.ill-stroke {
+  stroke: var(--fg-faint);
+  filter:
+    drop-shadow(1px 0 0 var(--bg-deep))
+    drop-shadow(-1px 0 0 var(--bg-deep))
+    drop-shadow(0 1px 0 var(--bg-deep))
+    drop-shadow(0 -1px 0 var(--bg-deep));
+}
 .ill-stroke-a    { stroke: var(--nebula-accent-strong); }
 .ill-stroke-b    { stroke: var(--study-accent-apricot); }
