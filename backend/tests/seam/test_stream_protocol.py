@@ -1,13 +1,22 @@
 import asyncio
+import gc
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from uuid import UUID
 
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+import anyio
+import pytest
+from httpx import AsyncClient
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
+from sqlalchemy.pool import QueuePool
+from starlette.responses import StreamingResponse
+from starlette.types import Message, Scope
 
 from app.core.models import User
 from app.core.wake_channel import InMemoryStudyEventBus, StudyWakeSubscription
+from app.main import app
 from app.plans.models import Plan
 from app.runs.events import ChatDeltaEvent, ChatSyncEvent, DurableEvent, RunPhaseEvent, StreamResetEvent
 from app.runs.live_chat import LiveChatHub
@@ -44,13 +53,15 @@ def session_factory(db_session: AsyncSession) -> async_sessionmaker[AsyncSession
 async def seed_study(
     session: AsyncSession,
     *,
+    user: User | None = None,
     active: bool = False,
     first_event_seq: int = 1,
 ) -> tuple[UUID, UUID, UUID]:
     now = datetime.now(UTC)
-    user = User()
-    session.add(user)
-    await session.flush()
+    if user is None:
+        user = User()
+        session.add(user)
+        await session.flush()
     study = Study(
         user_id=user.id,
         title="Streaming",
@@ -108,6 +119,105 @@ def streamer(
         live_chat=hub,
         heartbeat_seconds=60,
     )
+
+
+async def test_stream_body_disconnect_returns_checked_out_connection(
+    db_session: AsyncSession,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    _, study_id, _ = await seed_study(db_session)
+    bind = db_session.bind
+    assert isinstance(bind, AsyncEngine)
+    pool = bind.pool
+    assert isinstance(pool, QueuePool)
+    factory = session_factory(db_session)
+    body_sent = asyncio.Event()
+
+    async def body() -> AsyncIterator[str]:
+        async for _ in streamer(factory, InMemoryStudyEventBus(), LiveChatHub()).events(study_id, 0):
+            yield "data: event\n\n"
+
+    async def receive() -> Message:
+        await body_sent.wait()
+        return {"type": "http.disconnect"}
+
+    async def send(message: Message) -> None:
+        if message["type"] == "http.response.body" and message.get("body"):
+            body_sent.set()
+
+    with anyio.fail_after(5):
+        scope: Scope = {"type": "http", "asgi": {"version": "3.0", "spec_version": "2.3"}}
+        await StreamingResponse(body(), media_type="text/event-stream")(scope, receive, send)
+
+    gc.collect()
+    await asyncio.sleep(0)
+
+    assert body_sent.is_set()
+    assert pool.checkedout() == 0
+    assert "non-checked-in connection" not in caplog.text
+    assert "Exception terminating connection" not in caplog.text
+
+
+async def test_sse_route_disconnect_returns_checked_out_connection(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    user = (await db_session.scalars(select(User))).one()
+    _, study_id, _ = await seed_study(db_session, user=user)
+    bind = db_session.bind
+    assert isinstance(bind, AsyncEngine)
+    pool = bind.pool
+    assert isinstance(pool, QueuePool)
+    body_sent = asyncio.Event()
+    response_status: int | None = None
+    checked_out_at_body: int | None = None
+    scope: Scope = {
+        "type": "http",
+        "asgi": {"version": "3.0", "spec_version": "2.3"},
+        "http_version": "1.1",
+        "method": "GET",
+        "scheme": "http",
+        "path": f"/studies/{study_id}/events",
+        "raw_path": f"/studies/{study_id}/events".encode(),
+        "query_string": b"after=0",
+        "root_path": "",
+        "headers": [],
+        "client": ("127.0.0.1", 1234),
+        "server": ("127.0.0.1", 80),
+    }
+
+    async def receive() -> Message:
+        await body_sent.wait()
+        return {"type": "http.disconnect"}
+
+    async def send(message: Message) -> None:
+        nonlocal response_status, checked_out_at_body
+        if message["type"] == "http.response.start":
+            response_status = message["status"]
+        if message["type"] == "http.response.body" and message.get("body"):
+            checked_out_at_body = pool.checkedout()
+            body_sent.set()
+
+    with anyio.fail_after(5):
+        await app(scope, receive, send)
+    gc.collect()
+    await asyncio.sleep(0)
+
+    assert response_status == 200
+    assert checked_out_at_body == 0
+    assert pool.checkedout() == 0
+    assert "non-checked-in connection" not in caplog.text
+    assert "Exception terminating connection" not in caplog.text
+
+
+async def test_event_stream_rejects_another_users_study(
+    client: AsyncClient,
+    db_session: AsyncSession,
+) -> None:
+    _, study_id, _ = await seed_study(db_session)
+    response = await client.get(f"/studies/{study_id}/events?after=0")
+    assert response.status_code == 404
 
 
 async def test_reconnect_replays_exactly_after_cursor_across_runs(db_session: AsyncSession) -> None:
