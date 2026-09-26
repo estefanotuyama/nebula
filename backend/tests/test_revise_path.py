@@ -29,6 +29,9 @@ from app.agents.deps import (
     SourceManifestItem,
     StudySnapshot,
     ToolAvailability,
+    TopicPlanItemProjection,
+    TopicPlanProjection,
+    TopicProjection,
 )
 from app.agents.models import ModelBinding
 from app.agents.tutor.agent import OPENING_HEADING_CONSTRAINT, tutor_agent
@@ -112,6 +115,7 @@ def _deps(
     *,
     language: str = "en",
     user_memory: tuple[MemoryProjection, ...] = (),
+    topic: TopicProjection | None = None,
     source_manifest: tuple[SourceManifestItem, ...] | None = None,
     has_source: bool = True,
 ) -> AppDeps:
@@ -134,7 +138,7 @@ def _deps(
             ),
             user_memory=user_memory,
             topic_memory=(),
-            topic=None,
+            topic=topic,
             canvas_digest=(),
             interaction_signals=(),
             pinned_block=None,
@@ -287,6 +291,68 @@ async def test_a_revision_of_a_cited_block_can_send_strict_sources(
     assert {page["source_ref"]["page_number"] for page in captured[0]["grounding"]} == {1, 2}, (
         "strict_sources still needs the pages behind the citation, or the Composer has nothing to author"
     )
+
+
+async def test_revision_keeps_the_current_assignment_and_accepted_constraints(
+    db_session: AsyncSession, tmp_path
+) -> None:
+    factory = _factory(db_session)
+    seed = await _seed(factory)
+    services = _services(factory, tmp_path)
+    assignment = TopicPlanItemProjection(
+        plan_item_id=uuid4(),
+        item_key="photosynthesis",
+        title="Photosynthesis",
+        objective="Explain how light becomes chemical energy.",
+        prerequisites=(),
+        page_ranges=(),
+        coverage="in_progress",
+    )
+    topic = TopicProjection(
+        id=uuid4(),
+        goal="Understand biology",
+        plan=TopicPlanProjection(
+            id=uuid4(),
+            version=1,
+            title="Biology",
+            overview="Learn the essentials.",
+            constraints=("Use concrete examples.",),
+            items=(assignment,),
+        ),
+        current_assignment=assignment,
+    )
+    captured: list[dict[str, Any]] = []
+    await tutor_agent.run(
+        "Make this explanation easier.",
+        deps=_deps(seed, services, _composer_capture(captured), topic=topic),
+        model=_tutor_revising(seed.block_ids[0]),
+    )
+
+    assert captured[0]["mode"] == "revise"
+    assert captured[0]["objective"] == "Say this more simply."
+    assert captured[0]["plan_item"] == {
+        "item_key": "photosynthesis",
+        "title": "Photosynthesis",
+        "objective": "Explain how light becomes chemical energy.",
+    }
+    assert captured[0]["plan_constraints"] == ["Use concrete examples."]
+    assert captured[0]["focus_blocks"][0]["block_id"] == str(seed.block_ids[0])
+
+
+async def test_standalone_revision_has_no_assignment_or_plan_constraints(
+    db_session: AsyncSession, tmp_path
+) -> None:
+    factory = _factory(db_session)
+    seed = await _seed(factory)
+    captured: list[dict[str, Any]] = []
+    await tutor_agent.run(
+        "Make this explanation easier.",
+        deps=_deps(seed, _services(factory, tmp_path), _composer_capture(captured)),
+        model=_tutor_revising(seed.block_ids[0]),
+    )
+
+    assert captured[0]["plan_item"] is None
+    assert captured[0]["plan_constraints"] == []
 
 
 async def test_the_composer_can_inspect_the_canvas_it_authors_into(

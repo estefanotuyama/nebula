@@ -20,6 +20,7 @@ from app.memory.schemas import (
     MemoryStatus,
     MemoryUndoReceipt,
 )
+from app.plans.models import PlanItem
 from app.runs.models import RunEvent
 from app.runs.support import lock_owned_study, next_event_seq
 from app.studies.models import UNDETERMINED_LANGUAGE, Study
@@ -149,6 +150,24 @@ class MemoryService:
             await self._wake_channel.poke(study_id)
         return receipt
 
+    async def projected_notes(
+        self, *, study_id: UUID, user_id: UUID
+    ) -> tuple[tuple[LearnerNoteView, ...], tuple[LearnerNoteView, ...], str]:
+        async with self._session_factory() as session:
+            study = await session.scalar(
+                select(Study).where(
+                    Study.id == study_id, Study.user_id == user_id, Study.deleted_at.is_(None)
+                )
+            )
+            if study is None:
+                raise NotFoundError("Study", str(study_id))
+            user_notes, topic_notes, language = await select_projected_memory(session, study)
+            return (
+                tuple(learner_note_view(note) for note in user_notes),
+                tuple(learner_note_view(note) for note in topic_notes),
+                language,
+            )
+
     async def undo_event(self, *, user_id: UUID, event_id: int) -> MemoryUndoReceipt:
         changed = False
         study_id: UUID | None = None
@@ -252,6 +271,28 @@ async def select_active_notes(
     else:
         statement = statement.where(LearnerNote.topic_id == topic_id)
     return tuple((await session.scalars(statement)).all())
+
+
+async def select_projected_memory(
+    session: AsyncSession, study: Study
+) -> tuple[tuple[LearnerNote, ...], tuple[LearnerNote, ...], str]:
+    item_key = (
+        await session.scalar(select(PlanItem.item_key).where(PlanItem.id == study.plan_item_id))
+        if study.plan_item_id is not None
+        else None
+    )
+    current_concept_keys = frozenset({item_key}) if item_key is not None else frozenset()
+    active_user_notes = await select_active_notes(session, user_id=study.user_id, scope="user", topic_id=None)
+    user_notes = rank_notes(active_user_notes, current_concept_keys=current_concept_keys)[
+        :USER_MEMORY_INJECTION_CAP
+    ]
+    topic_notes = ()
+    if study.topic_id is not None:
+        topic_notes = rank_notes(
+            await select_active_notes(session, user_id=study.user_id, scope="topic", topic_id=study.topic_id),
+            current_concept_keys=current_concept_keys,
+        )[:TOPIC_MEMORY_INJECTION_CAP]
+    return user_notes, topic_notes, audience_language(active_user_notes)
 
 
 def audience_language(notes: Sequence[LearnerNote]) -> str:

@@ -20,7 +20,7 @@ from app.canvas.schemas import (
 )
 from app.core.exceptions import StaleCanvasVersionError
 from app.core.wake_channel import StudyWakeChannel
-from app.memory.schemas import MemoryBasis, MemoryKind, MemoryMutationReceipt, MemoryScope
+from app.memory.schemas import LearnerNoteView, MemoryBasis, MemoryKind, MemoryMutationReceipt, MemoryScope
 from app.plans.schemas import CoverageReceipt, CoverageState
 from app.plans.service import PlanService
 from app.sources.grounding import GroundingPack
@@ -191,6 +191,10 @@ class IllustrationQueueService(Protocol):
 
 
 class LearnerMemoryService(Protocol):
+    async def projected_notes(
+        self, *, study_id: UUID, user_id: UUID
+    ) -> tuple[tuple[LearnerNoteView, ...], tuple[LearnerNoteView, ...], str]: ...
+
     async def remember_note(
         self,
         *,
