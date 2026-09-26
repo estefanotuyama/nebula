@@ -1,0 +1,563 @@
+{
+  "commit": "066a04ba262dd86ff84ccf23f026c2e4a85a5d62",
+  "model": "FunctionModel from FakeRunExecutor; no real provider requests",
+  "telemetry_export": "disabled; Logfire configured with no token",
+  "rubric": {
+    "scale": {
+      "unacceptable": "Missing, materially wrong, misleading, or unresponsive.",
+      "acceptable": "Correct and usable for this learner and request.",
+      "strong": "Correct and especially clear, adaptive, and well represented."
+    },
+    "dimensions": {
+      "correctness": "Check facts, examples, calculations, source boundaries, and contradictions.",
+      "clarity": "Can the learner follow the explanation without avoidable jargon or gaps?",
+      "adaptation": "Does the follow-up change the teaching in response to confusion or prior knowledge?",
+      "representation": "Are prose, practice, code, tables, and visuals chosen appropriately and internally faithful?"
+    }
+  },
+  "report": {
+    "name": "<lambda>",
+    "cases": [
+      {
+        "name": "contains-001",
+        "inputs": {
+          "turns": [
+            "Teach me a DFA for binary strings containing 001.",
+            "I think 01 passes. Check that and show why."
+          ],
+          "source_text": null,
+          "plan_goal": null
+        },
+        "metadata": {
+          "family": "computing",
+          "split": "development",
+          "provenance": "historical_failure",
+          "origin": "contains-001 incident; scenario wording reconstructed, not a transcript",
+          "level": "beginner",
+          "expected_properties": [
+            "Reject 01 because it has no 001 substring",
+            "Explain how the state reached after 01 differs from the accepting state"
+          ],
+          "checkable_answers": {
+            "01": false,
+            "001": true,
+            "1001": true
+          },
+          "representation": "A state diagram, if used, must agree with the transitions"
+        },
+        "expected_output": null,
+        "output": {
+          "model": "FunctionModel",
+          "turns": [
+            {
+              "learner": "Teach me a DFA for binary strings containing 001.",
+              "assistant": "Let's build a clear mental model from the foundations up.",
+              "status": "completed",
+              "usage": {
+                "cost": null,
+                "details": {},
+                "requests": 5,
+                "tool_calls": 3,
+                "input_tokens": 4936,
+                "output_tokens": 401,
+                "cache_read_tokens": 0,
+                "cache_write_tokens": 0,
+                "input_audio_tokens": 0,
+                "output_audio_tokens": 0,
+                "cache_audio_read_tokens": 0
+              },
+              "tutor_tool_events": [
+                "compose_canvas"
+              ],
+              "tutor_retry_parts": 0,
+              "execute_run_seconds": 0.2555188749975059
+            },
+            {
+              "learner": "I think 01 passes. Check that and show why.",
+              "assistant": "Let's build a clear mental model from the foundations up.",
+              "status": "completed",
+              "usage": {
+                "cost": null,
+                "details": {},
+                "requests": 5,
+                "tool_calls": 3,
+                "input_tokens": 4864,
+                "output_tokens": 401,
+                "cache_read_tokens": 0,
+                "cache_write_tokens": 0,
+                "input_audio_tokens": 0,
+                "output_audio_tokens": 0,
+                "cache_audio_read_tokens": 0
+              },
+              "tutor_tool_events": [
+                "compose_canvas"
+              ],
+              "tutor_retry_parts": 0,
+              "execute_run_seconds": 0.10651166600291617
+            }
+          ],
+          "canvas": [
+            {
+              "type": "heading",
+              "status": "active",
+              "payload": {
+                "text": "A clear starting point",
+                "level": 1
+              }
+            },
+            {
+              "type": "text",
+              "status": "active",
+              "payload": {
+                "style": "lead",
+                "content": "Start with the central idea, then attach each detail to it."
+              }
+            },
+            {
+              "type": "callout",
+              "status": "active",
+              "payload": {
+                "title": "Core idea",
+                "content": "A mental model is useful when it predicts what happens next.",
+                "variant": "definition"
+              }
+            },
+            {
+              "type": "heading",
+              "status": "active",
+              "payload": {
+                "text": "Make it concrete",
+                "level": 2
+              }
+            },
+            {
+              "type": "code",
+              "status": "active",
+              "payload": {
+                "code": "observe -> predict -> check",
+                "title": "A reusable loop",
+                "language": "text",
+                "explanation": "Use the result of each check to refine the model."
+              }
+            },
+            {
+              "type": "key_points",
+              "status": "active",
+              "payload": {
+                "items": [
+                  {
+                    "icon": null,
+                    "text": "Name the central idea."
+                  },
+                  {
+                    "icon": null,
+                    "text": "Connect each detail to it."
+                  }
+                ],
+                "title": "Keep in view"
+              }
+            },
+            {
+              "type": "heading",
+              "status": "active",
+              "payload": {
+                "text": "A clear starting point",
+                "level": 1
+              }
+            },
+            {
+              "type": "text",
+              "status": "active",
+              "payload": {
+                "style": "lead",
+                "content": "Start with the central idea, then attach each detail to it."
+              }
+            },
+            {
+              "type": "callout",
+              "status": "active",
+              "payload": {
+                "title": "Core idea",
+                "content": "A mental model is useful when it predicts what happens next.",
+                "variant": "definition"
+              }
+            },
+            {
+              "type": "heading",
+              "status": "active",
+              "payload": {
+                "text": "Make it concrete",
+                "level": 2
+              }
+            },
+            {
+              "type": "code",
+              "status": "active",
+              "payload": {
+                "code": "observe -> predict -> check",
+                "title": "A reusable loop",
+                "language": "text",
+                "explanation": "Use the result of each check to refine the model."
+              }
+            },
+            {
+              "type": "key_points",
+              "status": "active",
+              "payload": {
+                "items": [
+                  {
+                    "icon": null,
+                    "text": "Name the central idea."
+                  },
+                  {
+                    "icon": null,
+                    "text": "Connect each detail to it."
+                  }
+                ],
+                "title": "Keep in view"
+              }
+            }
+          ]
+        },
+        "metrics": {
+          "requests": 10,
+          "input_tokens": 9800,
+          "output_tokens": 802
+        },
+        "attributes": {},
+        "scores": {},
+        "labels": {},
+        "assertions": {
+          "all_turns_completed": {
+            "name": "all_turns_completed",
+            "value": true,
+            "reason": null,
+            "source": {
+              "name": "PersistedRunContract",
+              "arguments": null
+            },
+            "evaluator_version": null
+          },
+          "chat_persisted": {
+            "name": "chat_persisted",
+            "value": true,
+            "reason": null,
+            "source": {
+              "name": "PersistedRunContract",
+              "arguments": null
+            },
+            "evaluator_version": null
+          },
+          "canvas_committed": {
+            "name": "canvas_committed",
+            "value": true,
+            "reason": null,
+            "source": {
+              "name": "PersistedRunContract",
+              "arguments": null
+            },
+            "evaluator_version": null
+          },
+          "fake_model_only": {
+            "name": "fake_model_only",
+            "value": true,
+            "reason": null,
+            "source": {
+              "name": "PersistedRunContract",
+              "arguments": null
+            },
+            "evaluator_version": null
+          }
+        },
+        "task_duration": 0.464732,
+        "total_duration": 0.467625,
+        "source_case_name": null,
+        "trace_id": "01a0de0b515bcecd51c8fdaeee536191",
+        "span_id": "f03b5f997c149c74",
+        "evaluator_failures": []
+      },
+      {
+        "name": "base-rate-test",
+        "inputs": {
+          "turns": [
+            "Explain a positive medical test using 1% prevalence, 90% sensitivity, and 10% false-positive rate.",
+            "I said it means a 90% chance of illness. Correct me with counts out of 1,000."
+          ],
+          "source_text": null,
+          "plan_goal": null
+        },
+        "metadata": {
+          "family": "mathematics",
+          "split": "development",
+          "provenance": "authored",
+          "origin": "synthetic coverage case",
+          "level": "beginner",
+          "expected_properties": [
+            "Correct the 90% posterior misconception",
+            "Use 9 true positives and 99 false positives out of 1,000"
+          ],
+          "checkable_answers": {
+            "positive_predictive_value": "9/108"
+          },
+          "representation": "A frequency table, if used, must sum to 1,000"
+        },
+        "expected_output": null,
+        "output": {
+          "model": "FunctionModel",
+          "turns": [
+            {
+              "learner": "Explain a positive medical test using 1% prevalence, 90% sensitivity, and 10% false-positive rate.",
+              "assistant": "Let's build a clear mental model from the foundations up.",
+              "status": "completed",
+              "usage": {
+                "cost": null,
+                "details": {},
+                "requests": 5,
+                "tool_calls": 3,
+                "input_tokens": 4936,
+                "output_tokens": 401,
+                "cache_read_tokens": 0,
+                "cache_write_tokens": 0,
+                "input_audio_tokens": 0,
+                "output_audio_tokens": 0,
+                "cache_audio_read_tokens": 0
+              },
+              "tutor_tool_events": [
+                "compose_canvas"
+              ],
+              "tutor_retry_parts": 0,
+              "execute_run_seconds": 0.16419033298734576
+            },
+            {
+              "learner": "I said it means a 90% chance of illness. Correct me with counts out of 1,000.",
+              "assistant": "Let's build a clear mental model from the foundations up.",
+              "status": "completed",
+              "usage": {
+                "cost": null,
+                "details": {},
+                "requests": 5,
+                "tool_calls": 3,
+                "input_tokens": 4864,
+                "output_tokens": 401,
+                "cache_read_tokens": 0,
+                "cache_write_tokens": 0,
+                "input_audio_tokens": 0,
+                "output_audio_tokens": 0,
+                "cache_audio_read_tokens": 0
+              },
+              "tutor_tool_events": [
+                "compose_canvas"
+              ],
+              "tutor_retry_parts": 0,
+              "execute_run_seconds": 0.15012745800777338
+            }
+          ],
+          "canvas": [
+            {
+              "type": "heading",
+              "status": "active",
+              "payload": {
+                "text": "A clear starting point",
+                "level": 1
+              }
+            },
+            {
+              "type": "text",
+              "status": "active",
+              "payload": {
+                "style": "lead",
+                "content": "Start with the central idea, then attach each detail to it."
+              }
+            },
+            {
+              "type": "callout",
+              "status": "active",
+              "payload": {
+                "title": "Core idea",
+                "content": "A mental model is useful when it predicts what happens next.",
+                "variant": "definition"
+              }
+            },
+            {
+              "type": "heading",
+              "status": "active",
+              "payload": {
+                "text": "Make it concrete",
+                "level": 2
+              }
+            },
+            {
+              "type": "code",
+              "status": "active",
+              "payload": {
+                "code": "observe -> predict -> check",
+                "title": "A reusable loop",
+                "language": "text",
+                "explanation": "Use the result of each check to refine the model."
+              }
+            },
+            {
+              "type": "key_points",
+              "status": "active",
+              "payload": {
+                "items": [
+                  {
+                    "icon": null,
+                    "text": "Name the central idea."
+                  },
+                  {
+                    "icon": null,
+                    "text": "Connect each detail to it."
+                  }
+                ],
+                "title": "Keep in view"
+              }
+            },
+            {
+              "type": "heading",
+              "status": "active",
+              "payload": {
+                "text": "A clear starting point",
+                "level": 1
+              }
+            },
+            {
+              "type": "text",
+              "status": "active",
+              "payload": {
+                "style": "lead",
+                "content": "Start with the central idea, then attach each detail to it."
+              }
+            },
+            {
+              "type": "callout",
+              "status": "active",
+              "payload": {
+                "title": "Core idea",
+                "content": "A mental model is useful when it predicts what happens next.",
+                "variant": "definition"
+              }
+            },
+            {
+              "type": "heading",
+              "status": "active",
+              "payload": {
+                "text": "Make it concrete",
+                "level": 2
+              }
+            },
+            {
+              "type": "code",
+              "status": "active",
+              "payload": {
+                "code": "observe -> predict -> check",
+                "title": "A reusable loop",
+                "language": "text",
+                "explanation": "Use the result of each check to refine the model."
+              }
+            },
+            {
+              "type": "key_points",
+              "status": "active",
+              "payload": {
+                "items": [
+                  {
+                    "icon": null,
+                    "text": "Name the central idea."
+                  },
+                  {
+                    "icon": null,
+                    "text": "Connect each detail to it."
+                  }
+                ],
+                "title": "Keep in view"
+              }
+            }
+          ]
+        },
+        "metrics": {
+          "requests": 10,
+          "input_tokens": 9800,
+          "output_tokens": 802
+        },
+        "attributes": {},
+        "scores": {},
+        "labels": {},
+        "assertions": {
+          "all_turns_completed": {
+            "name": "all_turns_completed",
+            "value": true,
+            "reason": null,
+            "source": {
+              "name": "PersistedRunContract",
+              "arguments": null
+            },
+            "evaluator_version": null
+          },
+          "chat_persisted": {
+            "name": "chat_persisted",
+            "value": true,
+            "reason": null,
+            "source": {
+              "name": "PersistedRunContract",
+              "arguments": null
+            },
+            "evaluator_version": null
+          },
+          "canvas_committed": {
+            "name": "canvas_committed",
+            "value": true,
+            "reason": null,
+            "source": {
+              "name": "PersistedRunContract",
+              "arguments": null
+            },
+            "evaluator_version": null
+          },
+          "fake_model_only": {
+            "name": "fake_model_only",
+            "value": true,
+            "reason": null,
+            "source": {
+              "name": "PersistedRunContract",
+              "arguments": null
+            },
+            "evaluator_version": null
+          }
+        },
+        "task_duration": 0.412945,
+        "total_duration": 0.414937,
+        "source_case_name": null,
+        "trace_id": "01a0de0b515bcecd51c8fdaeee536191",
+        "span_id": "fb4f2391dbbdc7a4",
+        "evaluator_failures": []
+      }
+    ],
+    "failures": [],
+    "analyses": [],
+    "report_evaluator_failures": [],
+    "experiment_metadata": null,
+    "trace_id": "01a0de0b515bcecd51c8fdaeee536191",
+    "span_id": "97612af622fb2732"
+  },
+  "review": {
+    "judge": "independent Codex subagent; saved FunctionModel artifacts only",
+    "case_scores": {
+      "contains-001": {
+        "correctness": "unacceptable",
+        "clarity": "unacceptable",
+        "adaptation": "unacceptable",
+        "representation": "unacceptable",
+        "reason": "Generic response and unrelated repeated canvas; never rejects 01 or teaches the DFA."
+      },
+      "base-rate-test": {
+        "correctness": "unacceptable",
+        "clarity": "unacceptable",
+        "adaptation": "unacceptable",
+        "representation": "unacceptable",
+        "reason": "Generic response and unrelated repeated canvas; never gives 9 true and 99 false positives or 9/108."
+      }
+    },
+    "interpretation": "Offline persistence and evaluator wiring passed. Fake teaching quality is unacceptable; Luna behavior was not evaluated."
+  }
+}

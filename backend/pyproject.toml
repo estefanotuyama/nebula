@@ -8,6 +8,7 @@ dependencies = [
     "defusedxml>=0.7.1",
     "fastapi>=0.115",
     "filetype>=1.2",
+    "genai-prices==0.1.9",
     "logfire[fastapi,httpx,sqlalchemy]>=4.34",
     "pydantic>=2.11",
     "pydantic-ai==2.47.0",
@@ -22,6 +23,7 @@ dependencies = [
 [dependency-groups]
 dev = [
     "httpx>=0.28",
+    "pydantic-evals==2.47.0",
     "pyright>=1.1.398",
     "pytest>=8.3",
     "pytest-asyncio>=0.25",
