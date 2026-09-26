@@ -1,9 +1,10 @@
 import asyncio
 import json
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, Literal
 from uuid import UUID, uuid4
 
+import pytest
 from httpx import AsyncClient
 from pydantic_ai.messages import ModelMessage, ModelResponse, TextPart, ToolCallPart
 from pydantic_ai.models.function import AgentInfo, DeltaToolCall, FunctionModel
@@ -22,14 +23,21 @@ from app.agents.deps import (
 from app.agents.models import AgentModelBindings, ModelBinding
 from app.agents.tutor.agent import tutor_agent
 from app.canvas.models import CanvasBlock
+from app.canvas.schemas import HeadingBlock, PlanBlock, PlanBlockItem
 from app.canvas.service import CanvasInspectorService
 from app.core.models import User
-from app.core.wake_channel import InMemoryStudyEventBus
+from app.core.wake_channel import InMemoryStudyEventBus, StudyWakeChannel
+from app.library.service import get_library
 from app.memory.service import MemoryService
 from app.plans.service import CoverageService, PlanService
 from app.runs.executor import (
     FakeRunExecutor,
     PydanticRunExecutor,
+    RunExecutionContext,
+    RunExecutionResult,
+    RunPhaseSink,
+    TextSink,
+    ToolActivitySink,
     _current_user_prompt,
     _tool_return_count,
 )
@@ -45,7 +53,7 @@ from app.runs.tasks import RunControl
 from app.sources.service import SourceService
 from app.sources.storage import AssetStorage
 from app.studies.models import Study
-from app.studies.service import rename_study
+from app.studies.service import get_study_restore, rename_study
 
 UNTITLED = "Untitled study"
 FIRST_FAKE_HEADING = "A clear starting point"
@@ -134,6 +142,112 @@ async def test_the_first_committed_heading_names_the_study(db_session: AsyncSess
     assert await _title(factory, created.study_id) == FIRST_FAKE_HEADING
     # The study acquires its name in-band, so an open stream renames it without a refetch.
     assert await _title_events(factory, created.study_id) == [{"title": FIRST_FAKE_HEADING}]
+
+
+class _TextOnlyExecutor:
+    async def execute(
+        self,
+        context: RunExecutionContext,
+        *,
+        services: AgentServices,
+        event_emitter: StudyWakeChannel,
+        cancellation: CancellationToken,
+        text_sink: TextSink,
+        tool_activity_sink: ToolActivitySink,
+        phase_sink: RunPhaseSink,
+    ) -> RunExecutionResult:
+        del context, services, event_emitter, cancellation, text_sink, tool_activity_sink, phase_sink
+        return RunExecutionResult(assistant_text="Here is your plan.", model_messages=[], usage={})
+
+
+@pytest.mark.parametrize(
+    ("initial_title", "heading", "plan_status", "expected_title"),
+    [
+        (UNTITLED, None, "validated", "Transaction foundations"),
+        ("My study", None, "validated", "My study"),
+        (UNTITLED, "Start with transactions", "validated", "Start with transactions"),
+        (UNTITLED, None, "drafting", UNTITLED),
+    ],
+)
+async def test_completed_plan_only_run_names_study_without_overriding_custom_or_heading_title(
+    db_session: AsyncSession,
+    initial_title: str,
+    heading: str | None,
+    plan_status: Literal["drafting", "validated"],
+    expected_title: str,
+) -> None:
+    factory = _factory(db_session)
+    lifecycle = _lifecycle(factory)
+    user_id = await _seed_user(db_session)
+    created = await lifecycle.create_study(user_id=user_id, message="Plan transaction foundations")
+    if initial_title != UNTITLED:
+        await rename_study(
+            session_factory=factory,
+            wake_channel=InMemoryStudyEventBus(),
+            user_id=user_id,
+            study_id=created.study_id,
+            title=initial_title,
+        )
+    plan = PlanBlock(
+        status=plan_status,
+        title="Drafting plan" if plan_status == "drafting" else "Transaction foundations",
+        items=(
+            PlanBlockItem(
+                item_key="isolation",
+                title="Isolation",
+                objective="Explain transaction isolation.",
+            ),
+        ),
+    )
+    async with factory() as session, session.begin():
+        study = await session.get(Study, created.study_id)
+        assert study is not None
+        study.canvas_version = 1 + int(heading is not None)
+        session.add(
+            CanvasBlock(
+                study_id=created.study_id,
+                position=0,
+                type="plan",
+                revision=1,
+                status="active",
+                semantic_label=plan.title,
+                payload=plan.model_dump(mode="json"),
+                created_by_run_id=created.run_id,
+            )
+        )
+        if heading is not None:
+            session.add(
+                CanvasBlock(
+                    study_id=created.study_id,
+                    position=1,
+                    type="heading",
+                    revision=1,
+                    status="active",
+                    semantic_label=heading,
+                    payload=HeadingBlock(level=1, text=heading).model_dump(mode="json"),
+                    created_by_run_id=created.run_id,
+                )
+            )
+
+    await lifecycle.execute_run(created.run_id, RunControl(), _TextOnlyExecutor())
+
+    restore = await get_study_restore(
+        session_factory=factory,
+        live_chat=LiveChatHub(),
+        user_id=user_id,
+        study_id=created.study_id,
+    )
+    async with factory() as session:
+        run = await session.get(Run, created.run_id)
+        library = await get_library(session=session, user_id=user_id)
+    assert run is not None and run.status == "completed"
+    assert await _title(factory, created.study_id) == expected_title
+    assert restore.title == expected_title
+    assert next(study for study in library.studies if study.id == created.study_id).title == expected_title
+    expected_events = (
+        [{"title": expected_title}] if initial_title != UNTITLED or expected_title != UNTITLED else []
+    )
+    assert await _title_events(factory, created.study_id) == expected_events
 
 
 async def test_a_second_heading_does_not_retitle_the_study(db_session: AsyncSession) -> None:
