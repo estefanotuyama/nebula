@@ -1,5 +1,5 @@
 {
-  "commit": "0cde1f7996d89728949ef3b3102d4b3064962aa4",
+  "commit": "38ffbe8f56eea75b67fc75fcebcb46748559a2ba",
   "model": "FunctionModel from FakeRunExecutor; no real provider requests",
   "telemetry_export": "disabled; Logfire configured with no token",
   "rubric": {
@@ -70,7 +70,7 @@
                 "compose_canvas"
               ],
               "tutor_retry_parts": 0,
-              "execute_run_seconds": 0.22242000000551343
+              "execute_run_seconds": 0.6069904590258375
             },
             {
               "learner": "I think 01 passes. Check that and show why.",
@@ -93,7 +93,7 @@
                 "compose_canvas"
               ],
               "tutor_retry_parts": 0,
-              "execute_run_seconds": 0.07566624999162741
+              "execute_run_seconds": 0.5214712919841986
             }
           ],
           "canvas": [
@@ -269,11 +269,11 @@
             "evaluator_version": null
           }
         },
-        "task_duration": 0.354468,
-        "total_duration": 0.356224,
+        "task_duration": 1.50575,
+        "total_duration": 1.511587,
         "source_case_name": null,
-        "trace_id": "01a0ddf537c7fa2e00778f5029b5d89f",
-        "span_id": "7fb45da721a1421d",
+        "trace_id": "01a0ddfb61b52723e9b46fb189551848",
+        "span_id": "64dae32ee5286c40",
         "evaluator_failures": []
       },
       {
@@ -326,7 +326,7 @@
                 "compose_canvas"
               ],
               "tutor_retry_parts": 0,
-              "execute_run_seconds": 0.06802266699378379
+              "execute_run_seconds": 0.5596742499910761
             },
             {
               "learner": "I said it means a 90% chance of illness. Correct me with counts out of 1,000.",
@@ -349,7 +349,7 @@
                 "compose_canvas"
               ],
               "tutor_retry_parts": 0,
-              "execute_run_seconds": 0.07634154200786725
+              "execute_run_seconds": 0.3856970829947386
             }
           ],
           "canvas": [
@@ -525,11 +525,11 @@
             "evaluator_version": null
           }
         },
-        "task_duration": 0.176384,
-        "total_duration": 0.178051,
+        "task_duration": 1.214223,
+        "total_duration": 1.21896,
         "source_case_name": null,
-        "trace_id": "01a0ddf537c7fa2e00778f5029b5d89f",
-        "span_id": "d0471ebf4ef70ecc",
+        "trace_id": "01a0ddfb61b52723e9b46fb189551848",
+        "span_id": "50f5118c2a309f7a",
         "evaluator_failures": []
       }
     ],
@@ -537,8 +537,8 @@
     "analyses": [],
     "report_evaluator_failures": [],
     "experiment_metadata": null,
-    "trace_id": "01a0ddf537c7fa2e00778f5029b5d89f",
-    "span_id": "46253884d47dc93d"
+    "trace_id": "01a0ddfb61b52723e9b46fb189551848",
+    "span_id": "d9139f3ab5f3edc9"
   },
   "review": {
     "judge": "independent Codex subagent; saved FunctionModel artifacts only",
