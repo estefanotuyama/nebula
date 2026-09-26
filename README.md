@@ -32,6 +32,18 @@ For real teaching, configure provider keys in `backend/.env` and run without `FA
 
 Data lives in the Compose Postgres volume and `backend/var/assets`. Migrate existing databases before starting a newer checkout. Tests use `TEST_DATABASE_URL`, whose tables are created and dropped by fixtures: never point it at your learner database. `make reset-db` destroys local database and asset data; it is not a setup step.
 
+## Recorded walkthrough
+
+These are captures of the running frontend, backend and a disposable Postgres database, using **`FAKE_MODEL=1`** and synthetic data. They demonstrate the interaction, not probability instruction, real-model quality or provider latency. No learner conversations or course materials are included. [Capture provenance](docs/assets/walkthrough.json).
+
+1. Send `I want to master probability.` in a new Study. The fake fixture returns a two-lesson plan. Click **Accept plan**.
+
+   ![Synthetic accepted plan with the Start first lesson action](docs/assets/fake-plan.png)
+
+2. Click **Start first lesson**. The lesson opens with its Topic breadcrumb and a persistent canvas. Reload, then use the Topic breadcrumb to return to the plan.
+
+   ![Synthetic Foundations lesson with chat and persistent canvas](docs/assets/fake-lesson.png)
+
 ## Engineering decisions
 
 ```mermaid
