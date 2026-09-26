@@ -533,7 +533,7 @@ Keep model configuration separate from agent logic. Provider compatibility tests
 | Compactor | `openai:gpt-6-luna` | thinking off | `google:gemini-3.5-flash-lite` | plain model call, no tools |
 | SourceDigest (unused) | `google:gemini-3.5-flash-lite` | thinking off | `openai:gpt-6-luna` | config retained; no runtime consumer |
 
-This assignment is protocol-tested but behavior-unverified for Nebula teaching and illustration. Availability fallbacks remain configured; the Luna-only evaluation allowance does not authorize calling them. DeepSeek/GLM challenger and budget-mode experiments are retired, not release gates. Git history preserves their rationale.
+This assignment is protocol-tested and has bounded real teaching/illustration evidence in [the recorded evaluation](../backend/evals/artifacts/real-teaching-2026-09-26.json), not a guarantee of general reliability. Compactor quality and availability fallbacks remain behavior-unverified; the Luna-only evaluation allowance does not authorize fallback calls. DeepSeek/GLM challenger and budget-mode experiments are retired, not release gates. Git history preserves their rationale.
 
 ### 6.2 Cost and experiment budget
 
@@ -556,6 +556,8 @@ A passing fake smoke proves task/evaluator/report wiring and defined fake contra
 Teaching refinement is limited to two evidence-backed batches using real development outputs, followed by held-out validation on a frozen candidate. Do not tune against held-out failures, edit prompts just to satisfy wording tests, or imply fake outputs demonstrate improvement. Preserve failed baselines and reruns. Finite scripted conversations provide limited behavioral evidence, not proof of human learning; ten new Estéfano sessions, a DeepSeek experiment and a paid different-family judge are not release requirements.
 
 Fix general teaching causes, not dataset-specific symptoms: no subject recipes, answer literals or case-name routing in production prompts/tools. Check refinements across subject families, preserve the original cases and ground truth, and report regressions outside the motivating example.
+
+Current capability boundary: Composer revision replaces directly authored blocks, not generated SVGs. The real triangle probe produced a correct drawing but could not annotate it in place; the Tutor gave an honest textual explanation. Do not advertise illustration editing as validated. Two successful SVG probes establish only those drawings' correctness, not arbitrary diagram reliability.
 
 ### 6.4 Observability
 
