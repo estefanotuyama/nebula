@@ -8,12 +8,12 @@
     {
       "action": "New Study: I want to master probability. Accept plan.",
       "observed": "Plan is accepted and Start first lesson is available.",
-      "image": "fake-plan.png"
+      "image": "fake-plan.jpg"
     },
     {
       "action": "Start first lesson.",
       "observed": "Foundations opens with its Topic breadcrumb and six committed canvas blocks.",
-      "image": "fake-lesson.png"
+      "image": "fake-lesson.jpg"
     },
     {
       "action": "Reload, then select the Topic breadcrumb.",

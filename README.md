@@ -38,11 +38,11 @@ These are captures of the running frontend, backend and a disposable Postgres da
 
 1. Send `I want to master probability.` in a new Study. The fake fixture returns a two-lesson plan. Click **Accept plan**.
 
-   ![Synthetic accepted plan with the Start first lesson action](docs/assets/fake-plan.png)
+   ![Synthetic accepted plan with the Start first lesson action](docs/assets/fake-plan.jpg)
 
 2. Click **Start first lesson**. The lesson opens with its Topic breadcrumb and a persistent canvas. Reload, then use the Topic breadcrumb to return to the plan.
 
-   ![Synthetic Foundations lesson with chat and persistent canvas](docs/assets/fake-lesson.png)
+   ![Synthetic Foundations lesson with chat and persistent canvas](docs/assets/fake-lesson.jpg)
 
 ## Engineering decisions
 
