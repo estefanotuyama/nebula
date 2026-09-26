@@ -49,7 +49,7 @@ from app.agents.tutor.schemas import (
     TutorMemoryMutationReceipt,
 )
 from app.canvas.schemas import AppendOperation, PlanBlock, PlanBlockItem, ReplaceOperation, SourceRef
-from app.canvas.service import QUICK_BLOCK_LIMIT
+from app.canvas.service import QUICK_BLOCK_LIMIT, UnknownCanvasBlockError
 from app.core.exceptions import (
     BadRequestError,
     CancellationRequestedError,
@@ -167,8 +167,9 @@ async def revise_canvas(
     """Revise one to eight selected canvas blocks in place.
 
     Supply their ids, a precise instruction, and source_policy. Only those ids may change; nothing
-    appends. The service reads their payloads and returns a receipts-derived report or a non-retryable
-    state error. A partial report names blocks left unchanged.
+    appends. The service reads their payloads and returns a receipts-derived report or a state error.
+    An unknown block id requires a new call with an exact current id. A partial report names blocks
+    left unchanged.
     """
     try:
         blocks = await ctx.deps.services.canvas_inspector.inspect(
@@ -408,7 +409,8 @@ async def inspect_canvas(
     """Read full payloads for up to ten current canvas blocks.
 
     Pass current study block ids when payload detail is required. Returns ordered block payloads
-    or a non-retryable error naming ids that no longer belong to the study.
+    or an error naming ids that do not belong to the study. An unknown id requires a new call with
+    an exact current id.
     """
     try:
         blocks = await ctx.deps.services.canvas_inspector.inspect(
@@ -541,6 +543,15 @@ async def mark_coverage(
 
 
 def _inspection_error(exc: ConflictError | NotFoundError) -> CanvasInspectionError:
+    if isinstance(exc, UnknownCanvasBlockError):
+        return CanvasInspectionError(
+            code=exc.code,
+            message=(
+                "Do not reuse the rejected id. Make a new call only with an exact current block id "
+                "already available to you, or ask the learner to pin the block."
+            ),
+            detail=exc.detail,
+        )
     return CanvasInspectionError(code=exc.code, message=exc.message, detail=exc.detail)
 
 
