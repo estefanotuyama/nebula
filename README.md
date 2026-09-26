@@ -88,6 +88,8 @@ FAKE_MODEL=1 make verify
 
 `make verify` does not include the production build, so run both commands. Browser QA separately checks desktop layout, keyboard interaction and integrated recovery. A green component test is not visual evidence.
 
+The [closure verification record](docs/assets/verification.json) names the tested commits, CI, disposable migration checks, browser journeys and remaining proof limits.
+
 The [Pydantic Evals dataset](backend/evals/teaching_cases.json) defines 12 development and 6 held-out conversations across six subject families. Rubrics cover correctness, clarity, adaptation and appropriate representation. Only **two fake smoke cases** were executed; provider calls and telemetry export were disabled. Their [saved report and independent review](backend/evals/artifacts/fake-smoke-2026-09-26.json) show passing persistence/evaluator contracts and **unacceptable teaching from the generic fake**. That is not a Luna score. Real-model teaching quality, generated-visual correctness and learning effectiveness remain unverified by this release work.
 
 The optional smoke is guarded to use only a dedicated `nebula_eval_smoke` database on localhost:55443. With a disposable Postgres instance at that address:
