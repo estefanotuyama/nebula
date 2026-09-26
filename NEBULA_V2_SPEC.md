@@ -1,8 +1,8 @@
 # Nebula v2 — Spec
 
-**Status: DEFINITION ROUND COMPLETE** (2026-07-18, sections 0–7 closed). This file is the single source of truth for the v2 pivot: decisions, interaction model, architecture, and stack. Implementation guidance lives in `AGENTS.md`; this specification remains normative.
+**Status: portfolio closure approved, 2026-09-25.** This file owns product behavior, architecture and release criteria. Finish the existing free-form tutor; do not reopen the product direction. Implementation and verification conventions live in `AGENTS.md`.
 
-Nebula v2 is the rebirth of Nebula as a fully agentic conversational learning product — the Jacques pattern applied to learning. It is the public, playable portfolio proof (see workstation `CAREER.md`), which means the spec optimizes for: a core loop that feels magical, production rigor visible in the code, and a hard stop condition.
+Nebula is an AI-engineering portfolio project: a conversational tutor driving a persistent learning canvas. The release must demonstrate useful teaching, reliable engineering and clear product judgment. It is local-first; publication and deployment require separate approval.
 
 ## Locked decisions
 
@@ -10,7 +10,7 @@ Nebula v2 is the rebirth of Nebula as a fully agentic conversational learning pr
 - **Stack:** Python backend — FastAPI + Pydantic AI (Pydantic v2). Frontend — React + Vite. All code and identifiers in English.
 - **Architecture mental model stolen from `jacques-api`:** orchestrator agent + tools + sub-agents, SSE streaming to the frontend.
 - **Layout:** chat rail + content canvas side by side; chat resizable, up to 50/50 split; canvas gets the larger share by default.
-- **Pedagogy is a differentiator:** v1's research-based teaching guidance carries into v2 (placement in the agent architecture TBD in step 3).
+- **Pedagogy:** teach clearly, adapt to the learner's demonstrated difficulty, and use faithful examples and visuals. Existing doctrine guides the agents; real-output evaluation checks its effect.
 - **v1 is evidence, not doctrine.** Its patterns (tiered prompts, block catalog, slides parser) are inputs to re-evaluate on merit, never constraints. Everything can be improved.
 - **No modes.** The agent never asks the user to pick a path; source (slides vs. knowledge) and depth (quick answer vs. mastery) are disambiguated in conversation, the way a good tutor would ask. Branching UI is a design smell in this product.
 
@@ -24,7 +24,7 @@ Order matters: each step constrains the ones after it. Every capability we defin
 - [x] **3. Agent architecture** — orchestrator, tools, sub-agents, where the teaching guidance lives, context-window strategy
 - [x] **4. Backend spec** — jacques-api pattern mapping, streaming protocol, data model & persistence, slides pipeline *(closed 2026-07-18: drafted → schema review → Sol audit → hardened → ratified)*
 - [x] **5. Frontend spec** — layout, canvas rendering, state management, stream consumption *(closed 2026-07-18, same path)*
-- [x] **6. Cross-cutting** — model choice & cost budget, quality/eval story, auth, deployment, abuse control, observability *(closed 2026-07-18: market-scan-backed model assignments + EXP-1/2/3; evals DEFERRED, shape pinned; Logfire; scope tags)*
+- [x] **6. Cross-cutting** — current model roster, bounded quality evaluation and costs, observability, and local-first deployment scope.
 - [x] **7. MVP cut & stop condition** — scope tags reconciled, repo mechanics decided, stop condition finalized
 
 ---
@@ -33,17 +33,17 @@ Order matters: each step constrains the ones after it. Every capability we defin
 
 **Closed 2026-07-18.**
 
-- **What this is:** a portfolio project first — the public proof that the Jacques pattern (conversational agent driving a live canvas) is repeatable, applied to learning. Not a business. No revenue, billing, or growth features in scope.
+- **What this is:** a portfolio project demonstrating a conversational agent driving a live learning canvas. Not a business. No revenue, billing, or growth features in scope.
 - **The quality bar (the whole product in one sentence):** the user talks to the agent and feels it is *sharp, precise, and can teach them anything*. The feeling of a genuinely great tutor — not a content generator. Every later decision serves this.
 - **User #1:** Estéfano himself (real UFSC studying — which is why the slides path matters), then UFSC classmates. "Anyone who wants to learn" is the aspiration; the free-form "teach me X" loop is the priority experience because it's universal and it's the demo.
 - **Priority order:** free-form Study loop first; slides as an input source close behind (an *input source*, not a separate mode — see step 1). Neither is [NEVER]; exact build order settled in step 7.
 - **Deployment stance:** local-first. No public deploy, auth, or usage gating in the MVP — a public playable version (auth + token-metered free sessions) is a real but [LATER] milestone, unlocked when the product deserves it. Portfolio visibility in the meantime: demo video + case study + clean repo. A "real student touched it" (CAREER.md indicator) is satisfiable via a classmate on a local/private instance.
 - **The MVP razor:** to earn [MVP], a capability must either serve the core loop's magic (the great-tutor feeling) or be structurally necessary for it. Portfolio-story value alone earns at most [LATER]. Everything else is [NEVER].
-- **Stop condition (first draft — finalized in step 7):** v2 is done when (1) the free-form Study loop works end to end locally and feels great, (2) slides work as an input source, (3) at least one real student other than Estéfano has learned something with it, (4) a small eval/quality harness exists and has been run, (5) the case study + demo video exist. Then stop — write it up, tag it, move on.
+- **Stop condition:** §7.4 owns the release gates. No required user count, ten-session assignment, model bake-off or automatic publication/tagging.
 
 ## 1. Core interaction & object model
 
-**Closed 2026-07-18.** Container named **Topic**; the centered-chat → split-canvas transition ratified.
+Container named **Topic**. Studies retain the always-split chat/canvas layout; there is no chat-only phase or layout morph.
 
 ### The object model (four objects, no more)
 
@@ -69,14 +69,14 @@ Order matters: each step constrains the ones after it. Every capability we defin
 ### Conversation & context
 
 - One conversation per Study, forever. Adoption (plan acceptance) only changes ownership — the conversation continues as what it was, never morphing into lesson delivery. Intake/planning chatter stays quarantined in the planning Study; every lesson opens with a clean, uniformly-injected context.
-- A new Study = a fresh context window. The **injection contract** (refined in step 3): teaching doctrine tier + — if inside a Topic — the goal, a plan snapshot with this Study's assignment, and the learner memory. Standalone Studies get the doctrine only. (Same pattern as coding-agent sessions in a project: sessions are fresh, durable state is injected at start.)
+- A new Study = a fresh context window. The **injection contract** (refined in step 3): teaching doctrine tier + — if inside a Topic — the goal, a plan snapshot with this Study's assignment, and the learner memory. Standalone Studies also receive global learner memory, their canvas state and any attached-source context; §3 defines the full injection contract. (Same pattern as coding-agent sessions in a project: sessions are fresh, durable state is injected at start.)
 - **Named problem forwarded to step 3: the agent's view of its own canvas.** Long studies accumulate widget payloads in history; the agent needs a cheap representation of current canvas state (summaries/references, not full JSON) or long sessions drown. First-class design problem, not an optimization.
 
 ### The three surfaces
 
 1. **Home** — one centered composer ("What do you want to learn?"). The full library lives in the AppShell sidebar; a returning learner also gets one quiet continuation link to the most recently active Study. Typing starts a Study. Attaching a file to that same composer is how slides enter.
-2. **Study view** — chat + canvas. The conversation starts centered, chat-first; when the agent first renders canvas content, the layout animates — chat compresses to a side rail, the canvas takes the stage (default ~35/65, draggable up to 50/50). Reopening a study that has canvas content opens pre-split. The intake-to-teaching transition is the product's signature moment. *(ratified 2026-07-18)* Studies inside a Topic get a **topic strip** at the top: topic name · current plan item · progress; expanding it (slide-over or modal, build-time choice) shows the full plan outline with a "you are here" marker, items navigating to their Studies. Standalone Studies have no strip.
-3. **Topic view** — a pure dashboard, **no chat** (ratified 2026-07-18). Centerpiece: the Plan as an interactive outline — per-item status (done / in progress / next / not started), each item linking to its Study. Primary action: "Continue: *next item*". Secondary: all Studies, chronological (planning session included). A "+ New study" button opens a fresh Study in the Topic with the input focused (chat-first at one click). Conversation only ever happens inside Studies.
+2. **Study view** — chat rail left, canvas right, split from first paint, including loading and empty states. Rail width is persisted and keyboard-resizable within 25–50%; `docs/design/UX.md` defines geometry. Topic context lives in the top bar and its plan flyout. No new progression controls or layout transition are part of closure.
+3. **Topic view** — a pure dashboard, **no chat** (ratified 2026-07-18). Centerpiece: the Plan as an interactive outline — per-item status (done / in progress / next / not started), each item linking to its Study. Primary action: "Continue: *next item*". Secondary: all Studies, chronological (planning session included). A "+ New study" button opens a fresh Study in the Topic with the input focused. Conversation only ever happens inside Studies.
 
 Navigation: Home / Topic / Study breadcrumb. Three surfaces, nothing else.
 
@@ -89,7 +89,7 @@ Navigation: Home / Topic / Study breadcrumb. Three surfaces, nothing else.
 - **Return visit:** open the Topic → progress + "next up" → click the next Plan item → a new Study opens preloaded with Topic context (goal, memory, plan position) → the tutor picks up already knowing you.
 - **Slides:** attach one or more modest decks/PDFs + "teach me this" → a Study grounded across those Sources. Attach a semester-scale corpus → the agent offers a Topic whose Plan derives from the material instead of being invented.
 
-**Scope tags:** Studies, Topics, Plans, learner memory, free-form + multiple modest Sources = [MVP] (per step 0 and user call 2026-07-18: plans are MVP). Semester-scale Source retrieval = [LATER]. Global learner profile = [LATER].
+**Scope tags:** Studies, Topics, Plans, learner memory, free-form + multiple modest Sources = [MVP] (per step 0 and user call 2026-07-18: plans are MVP). Semester-scale Source retrieval = [LATER]. Global learner memory = [MVP].
 
 ### Diagram
 
@@ -112,7 +112,7 @@ graph LR
 The canvas is a **living document**: a flat, ordered list of **blocks with stable identity**.
 
 - **Flat list, no nesting.** Structure comes from heading blocks; sections exist as a convention the agent reasons about, not as a data-model hierarchy.
-- **Agent operations:** append (the default teaching motion), insert, and update/replace by block id — "let me redraw that diagram" edits the block you're looking at. Exact tool surface defined in step 3.
+- **Agent operations:** append (the default teaching motion) and replace requested blocks by id. The patch service also supports insert, but Composer does not expose it. Exact tool surface is defined in §3.
 - **Blocks stream in as they're generated** (fixes v1's progress-bar-only delivery). The user watches the lesson being written.
 - **The canvas talks back.** User interactions with blocks — quiz answers, predict-reveal flips — flow to the agent as events it can react to in conversation (delivery mechanism in steps 3–4). This feeds teaching ("you missed the quiz on X, let's revisit") and learner memory.
 - **Block-pinned chat [MVP]:** the dedicated contextual **Ask about this** action references the block in the conversation; the block itself is not a click target. Inline text-selection → "explain this" is [LATER].
@@ -120,7 +120,7 @@ The canvas is a **living document**: a flat, ordered list of **blocks with stabl
 
 ### Widget catalog
 
-*Proposed 2026-07-18 from first principles (six jobs a teaching canvas does: explain, show, connect, practice, repair, organize) — pending ratification.*
+The catalog serves six jobs: explain, show, connect, practice, repair, organize. A renderer or schema alone does not make a block available for model authoring.
 
 Each block carries a one-line decision rule; this table seeds the agent's block-choice guidance (step 3).
 
@@ -136,7 +136,7 @@ Each block carries a one-line decision rule; this table seeds the agent's block-
 | `chart` **[NEW]** | show | Quantity and change: line / bar / scatter / function plot. Agent supplies data or expression. Static (hover ok). |
 | `formula` | show | KaTeX + variable legend. |
 | `code` | show | Syntax-highlighted, with explanation. |
-| `image` | show | Generalized from v1 `image_ref`; source-material images (slides path). |
+| `image` **[LATER for authoring]** | show | Schema/renderer retained; no current brief supplies an authorized source-image asset, so model-authored image blocks are rejected. Uploaded figures are not visual model input. |
 | `flow` | show | Structured node/edge diagrams: processes, pipelines, hierarchies, state machines. Richer than v1 (groups, edge styles), validated, interactive (click node → pinned question). |
 | `illustration` **[NEW — the bet]** | show | Agent-authored SVG under a strict style contract, for faithful subject-specific diagrams or intuition-building metaphors that structured blocks cannot express. Highest variance, highest ceiling; governed by the visual doctrine; demoted to [LATER] if it can't be made reliable. |
 | `quiz` | practice | Retrieval: multiple_choice / true_false / fill_blank / **`open` [NEW]** (student answers in chat; agent evaluates conversationally — the generation effect). |
@@ -172,7 +172,7 @@ Each block carries a one-line decision rule; this table seeds the agent's block-
 | **Planner** (curriculum specialist) | Goal decomposition, prerequisite ordering, scope, item objectives, source-to-item mapping, revision with stable item identity | ~3–4k: v1's proven planning heuristics/algorithm | No tools. Returns validated `PlanDraft`; app persists versions and projects the `plan` block. Optimistic `expected_version` prevents stale overwrites. |
 | **Illustrator** (SVG specialist) | One validated SVG drawing per brief | ~1.8–2.8k: Appendix A + theme tokens + allowed SVG subset + hard budgets + mandatory-fallback rule | No tools. Returns `SvgArtifact`; app-owned sanitizer/validator, ≤2 correction retries, then **visible** fallback swap. Runs async behind a placeholder block. |
 
-**Model-assisted infrastructure (deliberately not agents):** the **Compactor** (study-thread summarization; see context management) and the **SourceDigest builder** (one-page overview of large decks). Plain model calls, no tools, no autonomy, no product identity.
+**Model-assisted infrastructure:** the **Compactor** summarizes Study history without tools or a separate product voice. The configured **SourceDigest** role has no runtime consumer and remains [LATER].
 
 ### Doctrine placement
 
@@ -191,9 +191,9 @@ The 7.3k-word teaching doctrine is the **canonical policy source**, kept as vers
 - `start_lesson(plan_item_id?) -> LessonLaunch` — resolves next/requested item, **always creates a fresh Study**, returns its route. Never repurposes the current conversation.
 - `mark_coverage(plan_item_id, state, evidence)` — `covered` means the objective was taught, not mastery proven; quiz failures become notes, never silent coverage resets.
 - `remember_note(scope: user|topic, kind, concept_key, observation, basis)` / `resolve_note(note_ref, reason)` — the Tutor sees deterministic per-run references (`U1`, `T1`), while the application resolves durable note ids internally; see memory. Memory work is visible in the run's inline tool activity; `memory.updated` remains the durable state event and does not create a toast.
-- `search_source(query, ...) / read_source_pages(source_id, pages≤8)` — only when Sources are attached; `attach_source_to_topic(source_id)` requires explicit intent.
+- `read_source_pages(source_id, pages≤8)` — only when Sources are attached; `attach_source_to_topic(source_id)` requires explicit intent. Search/retrieval tooling is [LATER].
 
-**Composer:** `inspect_canvas` (scoped), `apply_canvas_patch(operations≤3 blocks) -> PatchReceipt` (`Append | InsertAfter(block_id) | Replace(block_id)`; service validates payloads + source refs, assigns/preserves ids, commits transactionally, bumps canvas version, emits after commit), `queue_illustration(request incl. mandatory pre-authored fallback) -> placeholder immediately`, source tools when grounded.
+**Composer:** `inspect_canvas` (scoped), `apply_canvas_patch(operations≤3 blocks) -> PatchReceipt` (`Append` for composition or scoped `Replace` for revision; service validates payloads + source refs, assigns/preserves ids, commits transactionally, bumps canvas version, emits after commit), and `queue_illustration(request incl. mandatory pre-authored fallback) -> placeholder immediately`. Grounding arrives in the application-supplied text-page brief; Composer has no source-reading tools. `InsertAfter` is a service capability, not a Composer tool operation.
 
 **Planner / Illustrator:** no tools; typed artifacts in, typed artifacts out.
 
@@ -250,7 +250,7 @@ Draft: Tutor gathers only meaningful constraints → `draft_plan` → Planner re
 
 - Parsing is **code, not an agent** (v1 parser survives: python-pptx / PyMuPDF → `SourcePage` rows + assets; status events until `ready`/`failed`; the Tutor never claims deck knowledge before `ready`).
 - **MVP path = the simple model:** modest attached Sources share one bounded Planner/Composer grounding pack in upload order — v1-style, no retrieval machinery or per-file budget.
-- Semester-scale corpora only: one-time SourceDigest (model call) + Postgres full-text search over pages + `read_source_pages` are [LATER]. **No embeddings in MVP**; add semantic retrieval only when an eval demonstrates misses.
+- Semester-scale corpora: one-time SourceDigest and Postgres full-text search over pages are [LATER]. Bounded `read_source_pages` is a current Tutor tool for attached Sources. **No embeddings in MVP**; add semantic retrieval only when an eval demonstrates misses.
 - Grounding policy is conversationally inferred, never a mode (invariant 2): source-derived blocks carry `source_refs`; supplemental general knowledge is marked as such; strict slides-only honored on request.
 
 ### The riskiest seam (build-order input for step 7)
@@ -440,7 +440,7 @@ The blunt fallback is always available and always correct by construction: `GET 
 - Toolset filtering by study state (standalone → no Topic tools; no Source → no source tools) via **per-step filtered toolsets** — Pydantic AI evaluates filters ahead of each step, so availability can change mid-run (right after adoption, or on `source.ready`). *(audit I2)*
 - `compose_canvas` = a nested `composer.run(..., usage=ctx.usage, usage_limits=...)` inside the tool — explicitly supported Pydantic AI delegation (audit I2 confirmed we're not fighting the framework), with the mechanics the pattern requires: the Tutor runs via `run_stream_events`/`event_stream_handler` so text parts preceding or accompanying the tool call still stream (chat is otherwise paused while the tool runs); the Composer receives the **application event emitter through deps** (its patches are app events, never forwarded framework events); and `CompositionReport` status/block_ids/failures are **computed from committed patch receipts, never from the model's own claims** (the model may add semantic notes like addressed objectives).
 - Runs and jobs execute as detached asyncio tasks (no Celery/Redis — local MVP), with an **owned lifecycle (audit I7):** tasks live in a lifespan-scoped registry (strong refs + exception callbacks — a dropped task must never vanish silently); the app **explicitly enforces a single worker process** (bus and registry are in-process); shutdown requests cancellation, waits a short grace, then persists interrupted states. The startup sweep covers everything: `running` runs → failed-interrupted, `queued`/`running` illustration jobs → re-dispatched idempotently or `interrupted`, stuck `processing` sources → `failed`. All **visible** (v1's silent-orphan lesson). Mid-composition agent state is never resumed — committed patches survive, the rest is marked interrupted.
-- **Compaction trigger (revised per audit I3):** the trigger measures what actually grows — the projection builder's own estimate of the recent-turn tail (cheap character-based budget; the first Tutor request's provider-reported input tokens serve as calibration). Whole-run usage was the wrong signal: it's polluted by Composer/Planner delegation and fires only after the oversized request already happened. Compaction runs post-run with headroom to spare, is serialized against new-run creation (a projection can't race the summary write), and always preserves whole tool-call/result pairs (broken pairs are provider-invalid history).
+- **Compaction trigger:** use §3's persisted per-request Tutor input usage, default 200,000 tokens, after a successful run. There is no character-estimate fallback or 120k history target. The summary replaces history through the triggering run; summary writes are serialized against new-run creation and never split tool-call/result pairs.
 - **Pydantic AI is pinned** to one tested release for the prototype (v1 locks 1.94.0) — the architecture-sensitive dependency doesn't ride an unbounded `>=`. *(audit I2)* *(2026-07-18 correction: v2 is a major ahead of v1's pin and is what we pin, absorbing the renames noted there. §6.1 holds the current pinned version — do not restate it here.)*
 
 ### 4.6 HTTP command surface
@@ -514,9 +514,9 @@ React 19 + Vite + TS + Tailwind v4 + shadcn/ui. v1's conventions carry unchanged
 - Libraries: KaTeX, Shiki, @xyflow/react + dagre survive from v1. `chart` → **Recharts ⚑**, fed **only bounded numeric series — expressions are validated (strict AST allowlist) and sampled into points server-side before persistence** (audit I12: Recharts doesn't evaluate expressions, and v1's client-side expression sandbox stays dead). `illustration` → sanitized SVG injected via `dangerouslySetInnerHTML` with **defense in depth (audit I11):** the hardened §A6 server pipeline + a strict SVG-profile DOMPurify pass in the browser + CSP as depth, not as the sanitizer.
 - Block-pinned chat: the dedicated contextual **Ask about this** gutter action → reference chip in the composer → `pinned_block_id` on the message. The block itself is not a click target.
 
-### 5.5 The signature transition & layout
+### 5.5 Study layout
 
-- Study view has **three explicit phases — `loading`, `chat_only`, `split` (audit I9):** a loading shell until restore lands; a snapshot that already has blocks mounts directly in `split` with `initial={false}` (a reopened study must never replay the signature animation); only the first patch after an empty snapshot triggers `chat_only → split` — chat compresses to the rail, canvas takes the stage (~35/65). Stream subscriptions carry a connection-generation token so React Strict Mode double-mounts can't double-connect.
+- Study view always renders the split frame: a loading skeleton before restore, then the same chat/canvas geometry with content or a meaningful empty state. No `chat_only` phase or entrance-width animation. Stream subscriptions carry a connection-generation token so React Strict Mode double-mounts cannot double-connect.
 - Rail resizable by drag up to 50/50; width persisted in `localStorage`.
 - Topic strip: collapsed bar (topic · current item · progress). Expands as a **slide-over ⚑** (decision proposed here: a modal steals focus from the lesson; a slide-over keeps the canvas visible) showing the plan outline, "you are here", items linking to their Studies.
 - Home: the centered composer (with attach) is primary; the full library lives in the AppShell sidebar, and returning learners get one quiet continuation link to their most recently active Study. Typing → `POST /studies` → navigate.
@@ -536,19 +536,19 @@ Vitest + RTL, co-located (v1 convention). The stream reducer's fixture suite is 
 
 ## 6. Cross-cutting concerns
 
-**Closed 2026-07-18.** Models & cost decided from a live market scan + three named experiments; evals **deferred** with the shape pinned (pydantic-evals when built, pre-ship); observability = Logfire; auth/deploy/abuse tagged out of the MVP.
+The current roster stays in place for portfolio closure. Evaluation and cost controls below are approved; legacy model experiments are retired. Public auth/deployment remains outside this release.
 
 ### 6.1 Models & providers
 
-**Decided 2026-07-18** (July-2026 market scan across DeepSeek, Google, OpenAI, Groq, open-weight hosts, OpenRouter usage data, benchmarks, and Pydantic AI's current support surface — every price traced to a fetched page: `docs/2026-07-18-model-market-scan.json`). Constraint: no Anthropic models (cost). Governing rule — given the v1 scar (provider churn on structured output, mid-flight ports), the deliverable here is **not "the right model": it's a provisional assignment + a cheap swap mechanism + an eval gate that ratifies each assignment.** Every assignment below is one eval run away from changing, by design.
+Keep model configuration separate from agent logic. Provider compatibility tests establish protocol support; real-output evaluation establishes only the measured behavior. No model replacement or challenger experiment is required for closure.
 
 **Swap mechanism:**
 
-- Per-role model config in `core/config.py`: `role → {model string, settings, fallback chain}`, env-overridable. Explicit model ids only (DeepSeek's `deepseek-chat`/`deepseek-reasoner` aliases are removed 2026-07-24 — never depend on aliases).
+- Per-role model config in `core/config.py`: `role → {model string, settings, fallback chain}`, env-overridable. Use explicit model ids.
 - **Pydantic AI pinned to 2.47.0**. Bare `openai:` resolves to the **Responses API**, which is the provider path used for per-chunk tool-call argument streaming. Luna 6 uses an explicit model profile until the bundled profile recognizes its reasoning support. Logfire instrumentation remains on format version 5.
 - `FallbackModel(primary, fallback)` per role, respecting its verified sharp edges: run settings pass to fallbacks **as-is**, so cross-provider chains use only the unified `ModelSettings.thinking` (never provider-specific keys); FallbackModel currently ignores `NativeOutput` (pydantic-ai #3104), so structured roles use tool-based output under fallback wrappers.
 
-**Current default assignment — all GA models, zero previews** (revised 2026-09-22):
+**Current default assignment** (revised 2026-09-22):
 
 | Role | Default | Settings | Fallback | Why |
 | --- | --- | --- | --- | --- |
@@ -559,46 +559,27 @@ Vitest + RTL, co-located (v1 convention). The stream reducer's fixture suite is 
 | Compactor | `openai:gpt-6-luna` | thinking off | `google:gemini-3.5-flash-lite` | plain model call, no tools |
 | SourceDigest (unused) | `google:gemini-3.5-flash-lite` | thinking off | `openai:gpt-6-luna` | config retained; no runtime consumer |
 
-This assignment is protocol-tested but behavior-unverified for Nebula teaching and illustration. The bundled pricing snapshot does not yet recognize `gpt-6-luna`; per-run cost remains unknown until pricing data catches up. The 2026-08-19 rationale and named experiments below record earlier decisions, not the current default roster.
+This assignment is protocol-tested but behavior-unverified for Nebula teaching and illustration. Availability fallbacks remain configured; the Luna-only evaluation allowance does not authorize calling them. DeepSeek/GLM challenger and budget-mode experiments are retired, not release gates. Git history preserves their rationale.
 
-**Revision 2026-08-19 — roster refresh (Estéfano).** Reasons the July table moved: OpenAI cut Luna ~80% to **$0.20/$1.20**, which makes it the cheapest strong model in the roster and inverts the July cost logic (it now undercuts every Gemini tier, Flash-Lite included). DeepSeek shipped V4-Flash-0731 / V4-Pro-0813, both stronger and both dearer — Flash is judged good enough, so **Pro leaves the roster**. **Z.ai is dropped entirely**: the Illustrator moves to v4-flash with a Luna fallback, trading measured best-in-class SVG for one less provider key and one less account to hold. Reasoning becomes a deliberate standard rather than a per-role guess: **`medium` by default, `high` for the hard roles** (Planner, Illustrator), off only for the two mechanical roles. Fallbacks are for *availability*, not thrift — `gemini-3.7-flash` costs ~3× its primary ($0.75/$3.75 introductory, doubling 2027-01-01) and is chosen because it is a different provider. Verified while writing this: **`gemini-3.6-flash-lite` does not exist** — Google shipped 3.6 Flash alongside 3.5 Flash-Lite, and the Lite tier never got a 3.6 generation, so `gemini-3.5-flash-lite` is the current Lite id. Consequence for the named experiments below: **EXP-2 is void** (no Z.ai key), and EXP-1 now means v4-**flash** on Tutor/Composer, not v4-pro.
+### 6.2 Cost and experiment budget
 
-Why DeepSeek does not hold Tutor/Composer *by default*: those are the two latency-sensitive, schema-strict roles where product feel dies first, and exactly where its measurements are weakest — v4-flash agentic composite 49.1, v4-pro 59.1 with ~87% first-attempt tool-call success under Pydantic AI (vs Luna's 84.1 plus constrained decoding), pt-BR rated "strong, with light review" (EN/ZH-optimized). Honest market tension: v4-pro has the *highest* agentic-app adoption on OpenRouter (34 apps) — the market loves it for cheap, retry-tolerant background agents, which our interactive validated-patch pipeline is not.
+The portfolio-closure ceiling is **US$4.50 total**, revised by Estéfano on 2026-09-25. **No spending on evals:** use Pydantic Evals with fake local smoke runs and a Codex subagent as judge, not paid target or judge API calls. Disable provider requests and telemetry export for the smoke process; ordinary tests/browser fixtures remain `FAKE_MODEL=1`. A remaining account balance is not a spending target.
 
-**Named experiments** (Estéfano, 2026-07-18: "makes no sense not to at least try it" — so trying is structural, not a vibe):
+Use model-aware pricing with cached-input and reasoning/output accounting. Missing pricing or usage is unknown, never zero. Completed `runs.usage` alone is not a bill: failed/cancelled attempts and detached specialist work may consume tokens. Historical aggregate runs may lack per-model attribution; label incomplete reports rather than applying fixed rates.
 
-- **EXP-1 — the DeepSeek swap (first implementation).** Bring-up happens on the default config so protocol bugs and model weaknesses are never debugged at the same time — that confusion *was* the v1 scar. Immediately after the seam prototype runs green on defaults, swap config to `deepseek-v4-pro` on Tutor (thinking off) and Composer (thinking off/low, strict-beta tool schemas) and study on it for a week. Decision rule — deliberately human, since evals are deferred (§6.3): the Layer-1 measurements hold (schema-valid rate, retry rate, TTFT, cost) *and it feels as good to learn from* → promoted to default, Luna becomes fallback. Pre-verified collisions to watch: strict mode is beta and forbids `minItems`/`maxItems` and requires all object properties required (our ≤3-ops patch cap is validator-enforced anyway — models propose, services commit); tool-based structured output 400s on stale pydantic-ai (#5193 — fixed in our pin); `reasoning_content` must round-trip in tool loops (handled by the pinned profile); peak-hour 2× surcharge windows are UTC 01–04 & 06–10 = 22:00–01:00 & 03:00–07:00 BRT, mostly outside study hours.
-- **EXP-2 — GLM-5.2 as Composer/Tutor challenger.** **Void 2026-08-19** — Z.ai left the roster, so nothing in the build holds a GLM key any more. Reviving it means re-adding the provider first.
-- **EXP-3 — budget mode**: an all-`v4-flash` config (~$0.06/study, ~12× cheaper) kept permanently runnable behind the eval harness — "is it 85% as good for 8% the price" becomes a measured answer and a post, not a guess.
+Do not build a paid-evaluation budget framework for disabled calls. If real-model work is needed later, resolve its scope and safe accounting first; do not rename a paid evaluation “smoke” to bypass this restriction. Additional spend needs explicit approval.
 
-**⚑ Model-layer risk register:** Gemini 3.x thinking cannot be fully disabled (floor `minimal`) and bills at the output rate — budget effective output, not headline · pydantic-ai's own parity tracking (#5598): Gemini streaming drops thinking parts, and Gemini 3 requires thought signatures across tool turns — **the seam prototype must run the Composer against Gemini before the fallback chain is trusted** · METR found GPT-5.6 games tests at the highest rate it has measured — factuality rests on source grounding + the source-reference-accuracy eval, never on model trust · Anthropic stays excluded on cost; revisiting is one config line.
+### 6.3 Quality and evals — local smoke setup
 
-### 6.2 Cost model & budget
+Use **Pydantic Evals** with typed cases, explicit rubrics and inspectable local reports. Keep deterministic contract tests separate from real-model behavior evaluation. Do not build a generic evaluation platform, hosted-dataset workflow or custom Codex-provider bridge.
 
-**Decided 2026-07-18.** Reference study (~1.5h): 40 Tutor turns averaging ~18k input tokens at ~80% cache-hit, 6 composed segments (~8k in / ~3k blocks out each), 2 illustrations, 1 compaction (~30k in), amortized planning (0.5 calls) and source digest (0.3 sources). Estimates carry ±50%; the first weeks of `runs.usage` data recalibrate them.
+**Dataset design:** 12 short development conversations plus 6 held-out conversations across computing/programming, mathematics/probability, natural science, economics/conceptual subjects, humanities/history and practical skills. Use two development cases and one held-out case per family; most are source-free. Include a permitted text-source/plan case as secondary coverage. Real failures seed regressions, including the incorrect `contains 001` example; authored coverage cases are allowed but must be labeled as authored. **Execute only 2–3 fake smoke cases now**, not the full paid suite.
 
-**⚑ Superseded by measurement, 2026-08-19 (Checkpoint A).** The table below is the July estimate and predates both the §6.1 roster refresh and the ~80% Luna price cut; treat it as history. **Real numbers from the first live study turn:** one full teaching turn (6 requests, 3 tool calls, canvas composition) cost **$0.00903** at a **74% cache-hit rate** (45,611 of 61,782 input tokens — close to the 80% this model assumed), which extrapolates to roughly **$0.10–0.40 per reference study** against the ≤$1.00 p50 budget line. Cost is not a constraint on this product at single-user scale, and the budget line is not at risk. Keep recalibrating from `runs.usage`, which now persists a per-run `cost` from genai-prices directly, rather than from the estimates below.
+Across the cases, cover first explanations, prior knowledge, confusion, wrong answers, requests for shorter/deeper/different explanations, useful practice, faithful visuals, revision and continuation. Each retains input turns, expected observable properties/checkable answers, commit/model or fake identity, actual artifacts, requests/retries and available timing/usage. A Codex subagent reviews saved outputs against correctness, clarity, adaptation and appropriate representation (unacceptable / acceptable / strong). No paid `LLMJudge` call. Preserve failures and reruns, and keep held-out cases out of tuning.
 
-| Config | $/study | Notes |
-| --- | --- | --- |
-| Default (§6.1 table) | **≈ $0.60** | Tutor ($0.39) + Composer ($0.16) ≈ 90% of the bill — the cached-input and output prices of those two roles decide everything |
-| EXP-1 (DeepSeek Tutor+Composer) | ≈ $0.17 | v4-pro cache-read $0.0036/M makes Tutor input nearly free |
-| EXP-3 (budget mode) | ≈ $0.06 | |
+A passing smoke proves task/evaluator/report wiring and defined fake contracts, not real Luna teaching. For future authorized real runs, the behavioral bar is at least acceptable on each applicable dimension, no unresolved major factual/grounding/worked-example error, and relevant adaptation in confusion/wrong-answer cases. Inspect rendered visuals and use objective checks where available; successful tools or model self-ratings do not establish quality.
 
-Monthly at real scale — Estéfano as the user (~20 studies) ≈ **$12/mo**. *(Scope corrected 2026-07-18: this is a portfolio project. Estéfano is the primary and likely only user/tester; showing a few close people is a maybe, never a plan. No user cohort appears in any planning assumption — if someone else ever tries it, the marginal cost is pocket change and that's all that needs saying.)* **Budget line: ≤ $1.00/study p50; investigate anything > $2.** `runs.usage` already persists per-run tokens; the dashboard lands with observability (§6.4).
-
-### 6.3 Quality & evals — [DEFERRED], shape pinned only
-
-**Decided 2026-07-18** (Estéfano: defer — "evals should be seeded from failures; we don't even know on *what* our agent is going to fail yet. Not now."). **Nothing eval-related is built during the MVP build.** This section only pins the shape so that building them later needs zero re-litigating. No contradiction with stop-condition criterion 4: "a harness exists and has been run" is a *ship gate* — it must be true by the time we call v2 done, not before we start building.
-
-**What exists from day one is not evals — it's observability (§6.4):** schema-valid / validator-rejection rate per role · tool-call retry rate · time-to-first-chunk from native Pydantic AI telemetry · time-to-first-block from the run lifecycle plus the first successful canvas-commit event (the §4.8 warm-path p50/p95) · cost per study vs the §6.2 budget line. These measurements cost zero eval energy, and together with a week of real studying they are EXP-1's whole gate.
-
-**The judged layer — built pre-ship, not now.** When it's built: **pydantic-evals** (the family tool — `Dataset`/`Case` with the built-in `LLMJudge` evaluator carrying per-dimension rubrics; Logfire-integrated; datasets serialize to YAML natively). Not a hand-rolled runner. The shape, fixed now:
-
-- **Seeding rule (the philosophy): every case is born from a real transcript or a real failure — no synthetic eval-authoring sessions.** Real use accumulates the golden set (~15–25 cases); once the harness exists, every notable failure becomes a case *before* it gets fixed (the eval is the regression test).
-- Initial dimensions (one-paragraph rubrics, no more): **pedagogy** (teaches vs dumps; picks the right move) · **pt-BR quality** (with an explicit pt-BR-not-pt-PT variety check — LLMs measurably drift European) · **source grounding** (nothing invented beyond the deck) · **composition quality** (right blocks, coherent segment, doctrine followed).
-- Judge: a model from a *different family* than the one under test (default judge `gemini-3.5-flash`; swap it out when Gemini is the subject) — avoids self-preference bias.
-- Parked candidate dimensions from the Sol audit (adopt only when a real failure demands one): scenario coverage across quick-explanation / procedure / misconception-repair / source-grounded / revision / quiz-interruption; cross-block coherence; doctrine-tag preservation.
+Teaching refinement is limited to two evidence-backed batches using available artifacts. Do not edit prompts just to satisfy wording tests or imply that fake outputs demonstrate improvement. Report unknown real-model quality and human learning separately; ten new Estéfano sessions, a DeepSeek experiment and a paid different-family judge are not release requirements.
 
 ### 6.4 Observability
 
@@ -617,17 +598,17 @@ Monthly at real scale — Estéfano as the user (~20 studies) ≈ **$12/mo**. *(
 
 - **Auth: [LATER].** §4.2 already gives users-without-auth day one (users table + ownership scoping in service-layer base queries). Real authentication arrives with the public deploy — by §4.2's design that's an auth feature, not a WHERE-clause audit.
 - **Deployment: [MVP = local].** Locked decision: local-first, single worker, Postgres in Docker. Public deploy is its own milestone whose timing belongs to §7's build order and stop condition, not here.
-- **Abuse control: [LATER, gated on public deploy].** Until strangers can log in, the only thing to abuse is the wallet — the §6.2 budget line + Logfire usage metrics are the MVP-era control. At public deploy: per-user rate limits and daily token caps; upload size/type limits are already enforced by the §4.7 parser.
+- **Abuse control: [LATER, gated on public deploy].** Until strangers can log in, the only thing to abuse is the wallet — the §6.2 execution boundary and actual usage records govern permitted experiments; telemetry alone is not a spending cap. At public deploy: per-user rate limits and daily token caps; upload size/type limits are already enforced by the §4.7 parser.
 
 ## 7. MVP cut & stop condition
 
-**Closed 2026-07-18.** The definition round ends here. The implementation is complete; current repository mechanics and code-level standards live in `AGENTS.md`. This specification remains the product authority.
+Portfolio closure is approved. Existing surfaces are implemented; delivery still requires the verification and evidence below. Repository mechanics and code-level standards live in `AGENTS.md`.
 
 ### 7.1 The MVP cut (tag reconciliation)
 
-**In ([MVP] — everything below ships in the build):** the free-form Study loop; Studies/Topics/Plans (§1's object model, all invariants); learner memory in both scopes including the global user scope; multiple modest Sources on the bounded grounding path; the full §2 block catalog including `illustration` (day one, §3) and the `plan` block; block-pinned chat; canvas-talks-back interactions with the §3 delivery semantics; visible auto-compaction; users-without-auth + ownership scoping; soft delete with inline confirmation; the §4 backend and §5 frontend in full; Logfire observability; local single-worker deployment.
+**In ([MVP] — everything below ships in the build):** the free-form Study loop; Studies/Topics/Plans (§1's object model, all invariants); learner memory in both scopes including the global user scope; multiple modest Sources on the bounded grounding path; the available §2 authoring catalog including `illustration` and `plan`, but not source-image authoring; block-pinned chat; canvas-talks-back interactions with the §3 delivery semantics; visible auto-compaction; users-without-auth + ownership scoping; soft delete with inline confirmation; the §4 backend and §5 frontend in full; Logfire observability; local single-worker deployment; the bounded pre-release evaluation in §6.3.
 
-**Out ([LATER] — real, but after v2 "done"):** semester-scale Source retrieval + FTS + SourceDigest; the Topic-level practice surface; inline text-selection → explain; user-triggered `/compact`; LLM memory consolidation; the eval harness (§6.3 — deferred, ship-gated); public deploy + auth + abuse controls (§6.5); hard purge/retention pruning; polished plan-diff highlighting; true mobile; a Playwright smoke.
+**Out ([LATER] — real, but after v2 "done"):** semester-scale Source retrieval + FTS + SourceDigest; the Topic-level practice surface; inline text-selection → explain; user-triggered `/compact`; LLM memory consolidation; source-image understanding/authoring; public deploy + auth + abuse controls (§6.5); hard purge/retention pruning; polished plan-diff highlighting; true mobile; a Playwright smoke.
 
 **Out ([NEVER]):** revenue/billing/growth features; modes/branching UI; per-block composer workers; embeddings (until an eval demonstrates retrieval misses — which makes them [LATER]-gated in practice, [NEVER] by default).
 
@@ -639,17 +620,17 @@ Historical phase-zero record: the repo `CLAUDE.md` was rewritten for v2 and `AGE
 
 The v2 architecture and product surfaces described above are implemented on `master`. Future work is governed by the current task, this specification, `AGENTS.md`, and executable tests rather than the retired phase protocol.
 
-### 7.4 Stop condition (final — supersedes §0's draft)
+### 7.4 Stop condition
 
-v2 is **done** when:
+Portfolio closure is complete when:
 
-1. The free-form Study loop works end to end locally at the §0 quality bar, proven by **≥10 real study sessions of Estéfano's own UFSC studying** — the builder is the user, and that counts (2026-07-18 scope correction; no adoption metrics, no user counts, ever).
-2. Slides work as an input source in real use (≥1 real deck studied from).
-3. **EXP-1 has been run and decided** — the DeepSeek config promoted or reverted, in writing (§6.1).
-4. The eval harness exists per §6.3's pinned shape and has been run at least once on cases seeded from real transcripts (the ship gate).
-5. The case study + demo video exist and the README is portfolio-grade.
+1. Core free-form and optional source/plan journeys work: first lesson, clarification, correction, continuation and return. Known title, launch/load/retry and lesson-routing gaps are fixed or closed with inspected evidence.
+2. The §6.3 Pydantic Evals setup and 2–3 fake smoke cases pass their defined wiring/contract checks; a Codex subagent reviews available artifacts. Teaching claims are limited to actual evidence. Fake execution does not close unverified real-model teaching/visual quality or prove human learning.
+3. Deterministic suites, required CI and production frontend build pass. A disposable fresh setup and supported migration path are verified, alongside desktop keyboard, stop/recovery/reload, source/plan and targeted security/isolation checks. No unexplained failures or known release-blocking defects remain.
+4. The README/setup, concise architecture/tradeoffs, permitted demo assets and recorded demonstration are usable. Results, limitations and case-study evidence/outline are ready for Estéfano's public writing; public prose is not a prerequisite for finishing implementation. Finish with a documentation cleanup: delete obsolete/duplicate Markdown and keep necessary product documentation under `docs/`, retaining required root entrypoints such as README and agent instructions. Update links and instruction checks; do not discard useful evaluation evidence with obsolete prose.
+5. The final handoff names merged PRs, release commit, verification, case outcomes, latency/cost and residual limitations. No private learner/course data, traces or secrets enter portfolio assets without permission.
 
-Then **stop**: tag `v2.0`, write it up, move on. Anything further needs a new plan with its own stop condition.
+Then stop. Broad redesign, mobile, source-image understanding, simulators, mastery systems, new agent architecture and SaaS infrastructure are deferred. Repository publication, deployment and a release tag need separate approval. Unmet gates or exhausted budget mean a reported gap, not a new feature project or automatic completion.
 
 ---
 

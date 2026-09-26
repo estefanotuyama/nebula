@@ -110,7 +110,7 @@ Every test names the contract it proves. Prefer public behavior and typed bounda
 - Shared SSE fixtures are protocol examples. They do not prove that the live backend serializer emitted those bytes.
 - RTL and MSW prove accessible interaction and HTTP wiring. They do not prove geometry.
 - Manual browser QA is the current visual merge check for UI changes. Green CI is not visual proof.
-- Approved real-provider evals later measure named behaviors and quality dimensions over failure-seeded cases and explicit rubrics. They do not replace deterministic application contracts, require explicit spend approval, and stay outside deterministic CI.
+- Approved real-provider evals measure named behaviors and quality dimensions over failure-seeded and clearly labeled authored coverage cases with explicit rubrics. They do not replace deterministic application contracts, require explicit spend approval, and stay outside deterministic CI; specification §6.3 owns the release suite.
 
 A removed test must map to an equal or stronger deterministic contract, a named deferred behavioral eval, or an explicit obsolete reason.
 

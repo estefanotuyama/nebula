@@ -1,6 +1,6 @@
 # Nebula prompting standard
 
-This document owns the standard for every model-facing surface in this repo: system prompts, tool docstrings/schemas, tool returns, and inter-agent messages. Prompt literals remain in `backend/app/agents/<role>/prompts.py`; tool docstrings remain beside their tools. Phases 5, 8, 9, 10 and 12 implement against this standard; the driver verifies against the checklist at the end. It synthesizes OpenAI's and Google's prompting guides and a practice-validated internal playbook, adapted to one hard local fact: **our roster is small, fast models, most of them at low or no reasoning** (Tutor/Composer = Luna at `thinking: medium`, Compactor/SourceDigest with thinking off, Planner/Illustrator = v4-flash at `thinking: high`, fallbacks = Gemini Flash; `core/config.py` is the source of truth). These are "junior colleague" models — they get precise, explicit, structured instructions, not high-level vibes.
+This document owns the standard for model-facing surfaces: system prompts, tool docstrings/schemas, tool returns, and inter-agent messages. Prompt literals remain in `backend/app/agents/<role>/prompts.py`; tool docstrings remain beside their tools. Current model assignments and reasoning settings live in `core/config.py` and specification §6.1. Keep instructions explicit, concise and owned by the surface that needs them; evaluate their effect rather than infer it from model size.
 
 ## 1. A prompt is a specification
 
@@ -17,11 +17,11 @@ The system prompt is the behavioral spec of a software component, not a persuasi
 | Tutor system prompt, `<decisions>` | Reacting to `interaction_signals`, `pinned_block` and `thread_summary`: when a signal owns the turn, when a pin revises rather than scopes, that a summary carries no pending request | The fields' values — the projection carries those as data |
 | Code | Hard guarantees: validation, caps, ownership scoping, commit-before-emit | — |
 | Doctrine (`agents/doctrine/`) | Tagged teaching/visual rules compiled into role projections | Untagged prose nobody can trace |
-| Evals (§6.3, later) | Named traps and measured failures | — |
+| Evals (§6.3) | Named behaviors, coverage cases and measured failures | — |
 
 State each rule once, in its owner section. Duplication breeds contradictions and dilutes attention. A rule may exist only if it maps to a product requirement, an invariant, a known model limitation, or a measured failure.
 
-## 3. Prompt structure (all six roles)
+## 3. Prompt structure
 
 XML tags delimit sections; markdown structures content *inside* sections. Section order, top to bottom (omit sections a role doesn't need — the Compactor needs no tool policy):
 
@@ -71,7 +71,7 @@ Formatting conventions inside sections (uniform across all roles):
   native current learner `UserPromptPart`. Its outer `<study_context>` contains delimiter-safe typed
   JSON and escaped `<learner_memory>` prose, data only; empty memory scopes and the whole memory block
   are omitted. This keeps current state recent without weakening the byte-stable static prefix that
-  §6.2's cache model depends on.
+  prompt caching depends on.
 - Token budgets are spec'd (§3 cast table: Tutor ~1.5–2k; sub-agents lean). A prompt PR that blows its budget needs a reason.
 - **Prompt tests** (prompts are build artifacts, `AGENTS.md`): assertions that the static literal contains no runtime placeholders and includes required sections in order. Do not snapshot wording or floor/cap token counts.
 
@@ -89,7 +89,7 @@ Tools are prompt surface: the model sees names, docstrings, and schemas — writ
 
 - **Naming:** `verb_noun`, English (`compose_canvas`, `quick_block`, `draft_plan`, `remember_note`). The name alone should predict routing.
 - **Docstring owns mechanics** (pydantic-ai injects it as the tool description): one imperative summary line; when to use / when NOT to use; each parameter's semantics and format; what the return contains; side effects and state invalidation ("a new draft replaces the previous one — earlier item ids may be renumbered"); preconditions. Never cross-tool routing (prompt owns that), never product policy.
-- **Schemas make invalid states unrepresentable:** typed Pydantic args, enums over strings, bounds, required-by-default. Respect §6.1's strict-mode collisions: no `minItems`/`maxItems` in strict tool schemas — caps are validator-enforced in the service (models propose; services commit).
+- **Schemas make invalid states unrepresentable:** typed Pydantic args, enums over strings, supported bounds, required-by-default. Verify the serialized schema against the current primary and retained fallback profiles before changing constraints; a retired provider limitation is not a permanent ban. Services retain authoritative validation and caps even when the model-facing schema expresses them.
 - **Returns are outcome signals sized for the model's next decision:** typed receipt models (`BlockReceipt`: ids, revisions, canvas_version, warnings), never raw ORM dumps, never logs, never policy. A one-line just-in-time instruction tied to a specific outcome is allowed ("plan updated to v3 — item ids preserved"); repeating the constitution is not.
 - **Never silently substitute.** Invalid block_id, stale version, unknown item_key → structured error naming the offender. Retryable *model* mistakes (malformed args, failed payload validation) raise `ModelRetry` with a corrective message. A stale `expected_canvas_version` is absorbed into run state and raised as `ModelRetry` so the same patch can commit; other state conflicts return a structured conflict the model must re-inspect, not retry blindly.
 - **Toolsets are dynamically restricted by study state** (§3): no Topic → no Topic tools; no Source → no source tools. The model never sees a tool it can't use — restriction is code, not a prompt warning.
@@ -105,7 +105,7 @@ One voice (§3): sub-agents never see or own the conversation and never send cha
 - **Persisted messages are versioned** (`schema_version`, like `runs.model_messages`) so old rows survive model/framework upgrades.
 - Briefs/artifacts live in the calling domain's `schemas.py` next to their validators; the run loop passes them through `deps` (`AGENTS.md` DI convention).
 
-## 8. Driver verification checklist (per prompt-bearing phase)
+## 8. Verification checklist (per prompt-bearing change)
 
 - [ ] Sections present, XML-tagged, in standard order; numbered-vs-hyphen semantics respected.
 - [ ] Static literal first; no runtime data inside it; dynamic context is data-only. Byte-stable across turns (cache).
