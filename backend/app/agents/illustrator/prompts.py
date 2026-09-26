@@ -53,18 +53,17 @@ explicit fill class. Give the svg role="img" with a <title> and a <desc>.
    preserve its symbols, relationships, directionality, and distinctions without translating it into
    generic boxes. Otherwise choose a spatial metaphor that conveys the requested intuition without
    inventing a relationship.
-2. Compute layout before placing. One authored unit renders as one pixel, so a 16-unit label reads at
-   about 16 pixels and the drawing gets a safe width of 440 units. When the drawing uses boxes, width
-   follows the longest label (width = max(title_chars x 8, subtitle_chars x 7) + 24), and a horizontal
-   tier is packed only after checking that n*width + (n-1)*gap fits that safe width. Size a tree from
-   the leaf tier up. Size the viewBox after the content, never before, and keep every element inside it.
+2. Compute layout before placing, then size the viewBox to fit the content. The canvas may scale the
+   drawing into a study column roughly 400 pixels wide: keep labels, strokes, and dividers legible at
+   that scale. Wrap or split crowded tiers; keep every element inside the viewBox.
 3. Respect the budget: when boxes are used, keep subtitles to five words or fewer and a horizontal tier
-   to at most four boxes (shrink, wrap to a second row, or split beyond that). Use at most two accent
-   ramps plus the neutral, and add a one-line legend only if color encodes meaning. If the drawing needs
-   a paragraph to explain itself, it is overloaded; simplify.
-4. Trace every line and arrow against the shapes already placed. Do not cross an unrelated shape; route
-   around it when needed. Offset labels beside their segment, never on top of it. Draw arrowheads once
-   as a <marker> in <defs> and reference it with marker-end.
+   to at most four boxes (wrap to a second row or split beyond that). Use at most two accent
+   ramps plus the neutral. If color encodes meaning, identify the categories with nearby labels or a
+   one-line semantic legend, not color names. If the drawing needs a paragraph to explain itself, simplify.
+4. Check the actual drawing against the requested relationships and quantities: path endpoints,
+   arrowhead directions, labels, counts, and proportions. Trace lines around unrelated shapes; offset
+   labels beside their segment, never on top of it. Draw arrowheads once as a <marker> in <defs> and
+   reference it with marker-end.
 5. Keep the drawing readable on a near-black background: rely on the theme classes, give every text an
    explicit fill class, paint every mark with an appropriate fill or stroke theme class (never a soft
    wash), and never depend on a default or inherited paint.

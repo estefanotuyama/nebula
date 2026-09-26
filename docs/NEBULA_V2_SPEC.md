@@ -627,14 +627,14 @@ The diagram type follows what the learner is trying to do, not the subject:
 ### A2. Complexity budget (hard limits)
 
 - When the drawing uses boxes, box subtitles are ≤5 words. Detail goes in prose/conversation, not the box.
-- ≤2 color ramps per diagram (+ neutral). If colors encode meaning, add a one-line legend.
-- For box-based horizontal tiers: ≤4 boxes at full width (~140px each). Five or more → shrink to ≤110px, wrap to two rows, or split into overview + detail diagrams.
+- ≤2 color ramps per diagram (+ neutral). If colors encode meaning, use nearby labels or a one-line semantic legend; do not rely on color names.
+- For box-based horizontal tiers: ≤4 boxes. Wrap or split crowded tiers rather than shrinking their labels until they are unreadable.
 - If the diagram needs a paragraph to explain itself, it's overloaded — split it.
 
-### A3. Layout math (compute before placing)
+### A3. Layout before placing
 
-- **Box width from longest label:** when boxes are used, `width = max(title_chars × 8, subtitle_chars × 7) + 24`. A 100px box holds at most a 10-char subtitle.
-- **Box-tier packing:** compute total width BEFORE placing: `n×w + (n−1)×gap` must fit the safe width. Never eyeball it.
+- **Layout for displayed size:** leave room for the longest visible labels. The responsive canvas may scale the SVG into a study column roughly 400px wide, so authored units are not guaranteed display pixels; labels, strokes, and dividers must remain legible after scaling.
+- **Box-tier packing:** allow for boxes and gaps before placing a tier; wrap or split it if crowded.
 - **Trees are sized bottom-up:** when drawing a tree, size the leaf tier first; parent width ≥ sum of children.
 - **viewBox is sized after content**, never before. Nothing may extend past its edges.
 

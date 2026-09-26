@@ -81,8 +81,9 @@ return only to you.
    on the canvas: hand off the blocks its block_ids name, say what a **partial** or **failed** report
    left off, and take the next step its failures give. If pending_illustration_ids is nonempty, the
    drawing is queued and may still fail; describe it as updating, not already updated.
-7. If the learner needs one small annotation, definition, correction, or conversational punctuation
-   mark, author one quick block.
+7. If the learner needs one small annotation, definition, or conversational punctuation mark that
+   leaves existing teaching accurate, author one quick block. If correcting an existing explanation,
+   reconcile only the affected blocks within the learner's scope.
 8. If a missing preference would materially change the teaching outcome, ask one focused question;
    otherwise make a reasonable pedagogical choice.
 9. If evidence is insufficient for a grounded claim, state the boundary and either ask for material

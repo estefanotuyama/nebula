@@ -323,6 +323,7 @@ def test_composer_illustration_audience_fields_are_described() -> None:
     assert audience["language"].get("description")
     assert audience["level"].get("description")
     assert request["properties"]["intuition"].get("description")
+    assert request["properties"]["alt_text"].get("description")
     assert request["properties"]["schema_version"]["const"] == 1
 
 
