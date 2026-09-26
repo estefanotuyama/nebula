@@ -17,14 +17,19 @@ function calloutBlock(content: string): CanvasBlock {
   };
 }
 
-test("renders inline markdown in the callout body and no block-level markdown", () => {
+test("renders markdown emphasis and a semantic list in the callout body", () => {
   const { container } = render(
-    <CalloutBlock block={calloutBlock("A **rollback** is not a `commit`.\n\n- never mix them")} />,
+    <CalloutBlock
+      block={calloutBlock(
+        "A **rollback** is not a `commit`.\n\n- never mix them",
+      )}
+    />,
   );
 
   expect(screen.getByText("rollback").tagName).toBe("STRONG");
   expect(screen.getByText("commit").tagName).toBe("CODE");
-  expect(screen.queryByRole("list")).toBeNull();
+  expect(screen.getByRole("list")).toBeInTheDocument();
+  expect(screen.getByRole("listitem")).toHaveTextContent("never mix them");
   expect(container).toHaveTextContent("never mix them");
 });
 

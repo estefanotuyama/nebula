@@ -1,4 +1,3 @@
-import { PhraseMarkdown } from "@/components/Markdown";
 import { illustrationCeiling, sanitizeIllustrationSvg } from "@/lib/svg";
 
 import type { CanvasBlock } from "../types";
@@ -11,7 +10,11 @@ type IllustrationBlockProps = {
 };
 
 export function IllustrationBlock({ block }: IllustrationBlockProps) {
-  if (block.status === "pending") {
+  const svg = optionalString(block.payload, "svg");
+  const altText = optionalString(block.payload, "alt_text");
+  const drawing =
+    svg === undefined ? null : sanitizeIllustrationSvg(svg) || null;
+  if (block.status === "pending" && drawing === null) {
     return (
       <section
         aria-busy="true"
@@ -25,9 +28,6 @@ export function IllustrationBlock({ block }: IllustrationBlockProps) {
       </section>
     );
   }
-  const svg = optionalString(block.payload, "svg");
-  const altText = optionalString(block.payload, "alt_text");
-  const drawing = svg === undefined ? null : sanitizeIllustrationSvg(svg) || null;
   // The figure may shrink an authored drawing but never enlarge it past its viewBox.
   const ceiling = drawing === null ? null : illustrationCeiling(drawing);
   return (
@@ -50,9 +50,11 @@ export function IllustrationBlock({ block }: IllustrationBlockProps) {
       )}
       <figcaption className="mt-3">
         <BlockTitle>{optionalString(block.payload, "title")}</BlockTitle>
-        <p className="mt-1 text-sm leading-relaxed text-fg-secondary">
-          <PhraseMarkdown>{optionalString(block.payload, "description")}</PhraseMarkdown>
-        </p>
+        {block.status === "pending" ? (
+          <p className="mt-1 text-sm text-fg-muted" role="status">
+            Updating illustration…
+          </p>
+        ) : null}
       </figcaption>
     </figure>
   );
