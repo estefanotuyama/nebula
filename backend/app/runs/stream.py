@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from typing import cast
 from uuid import UUID
 
+import anyio
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -48,19 +49,22 @@ class StudyEventStreamer:
         self._heartbeat_seconds = heartbeat_seconds
 
     async def replay(self, study_id: UUID, after: int) -> ReplayWindow:
-        async with self._session_factory() as session:
-            retention_floor = await session.scalar(
-                select(func.min(RunEvent.event_seq)).where(RunEvent.study_id == study_id)
-            )
-            rows = tuple(
-                (
-                    await session.scalars(
-                        select(RunEvent)
-                        .where(RunEvent.study_id == study_id, RunEvent.event_seq > after)
-                        .order_by(RunEvent.event_seq)
-                    )
-                ).all()
-            )
+        retention_floor: int | None = None
+        rows: tuple[RunEvent, ...] = ()
+        with anyio.CancelScope(shield=True):
+            async with self._session_factory() as session:
+                retention_floor = await session.scalar(
+                    select(func.min(RunEvent.event_seq)).where(RunEvent.study_id == study_id)
+                )
+                rows = tuple(
+                    (
+                        await session.scalars(
+                            select(RunEvent)
+                            .where(RunEvent.study_id == study_id, RunEvent.event_seq > after)
+                            .order_by(RunEvent.event_seq)
+                        )
+                    ).all()
+                )
         return ReplayWindow(
             retention_floor=cast(int | None, retention_floor),
             events=tuple(durable_event(row) for row in rows),
@@ -161,21 +165,22 @@ class StudyEventStreamer:
                     yield HeartbeatEvent()
 
     async def _active_run_id(self, study_id: UUID, *, through_event_seq: int) -> UUID | None:
-        async with self._session_factory() as session:
-            return await session.scalar(
-                select(Run.id)
-                .join(
-                    RunEvent,
-                    (RunEvent.run_id == Run.id) & (RunEvent.kind == "run.started"),
+        with anyio.CancelScope(shield=True):
+            async with self._session_factory() as session:
+                return await session.scalar(
+                    select(Run.id)
+                    .join(
+                        RunEvent,
+                        (RunEvent.run_id == Run.id) & (RunEvent.kind == "run.started"),
+                    )
+                    .where(
+                        Run.study_id == study_id,
+                        Run.status.in_(("running", "cancel_requested")),
+                        RunEvent.event_seq <= through_event_seq,
+                    )
+                    .order_by(Run.run_seq)
+                    .limit(1)
                 )
-                .where(
-                    Run.study_id == study_id,
-                    Run.status.in_(("running", "cancel_requested")),
-                    RunEvent.event_seq <= through_event_seq,
-                )
-                .order_by(Run.run_seq)
-                .limit(1)
-            )
 
 
 async def _wait_for_wake(
