@@ -176,6 +176,42 @@ async def test_reapplying_command_returns_receipt_without_duplicate_writes(
     assert await db_session.scalar(select(func.count()).select_from(RunEvent)) == 1
 
 
+async def test_patch_size_rejects_empty_oversized_and_split_batches_before_canvas_writes(
+    db_session: AsyncSession,
+) -> None:
+    study_id, run_id = await create_study_and_run(db_session)
+    base = {
+        "command_id": uuid4(),
+        "study_id": study_id,
+        "run_id": run_id,
+        "origin": "composer",
+        "expected_canvas_version": 0,
+    }
+    block = {"type": "text", "content": "One block"}
+
+    for operations in (
+        [],
+        [{"op": "append", "blocks": [block] * 4}],
+        [{"op": "append", "blocks": [block, block]}] * 2,
+        [{"op": "append", "blocks": [block]}] * 4,
+        [
+            {"op": "append", "blocks": [block] * 3},
+            {"op": "replace", "block_id": uuid4(), "expected_revision": 1, "block": block},
+        ],
+    ):
+        with pytest.raises(ValidationError):
+            PatchCommand.model_validate({**base, "operations": operations})
+
+    for count in (1, 3):
+        command = PatchCommand.model_validate(
+            {**base, "operations": [{"op": "append", "blocks": [block] * count}]}
+        )
+        assert isinstance(command.operations[0], AppendOperation)
+        assert len(command.operations[0].blocks) == count
+
+    assert await db_session.scalar(select(func.count()).select_from(CanvasBlock)) == 0
+
+
 async def test_stale_canvas_and_block_revisions_are_rejected(db_session: AsyncSession) -> None:
     study_id, _ = await create_study_and_run(db_session, run_status=None)
     factory = session_factory(db_session)

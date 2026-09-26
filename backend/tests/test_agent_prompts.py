@@ -135,12 +135,18 @@ def test_revise_canvas_offers_the_tutor_the_same_source_policies_as_a_compositio
         assert policy in schema
 
 
-def test_the_composer_patch_schema_cannot_express_an_operation_or_block_it_may_not_commit() -> None:
-    schema = json.dumps(_composer_tool("apply_canvas_patch").parameters_json_schema)
+def test_composer_patch_schema_exposes_authored_blocks_and_per_array_bounds() -> None:
+    tool_schema = _composer_tool("apply_canvas_patch").parameters_json_schema
+    schema = json.dumps(tool_schema)
 
     assert "TextBlock" in schema
     for unreachable in ("insert_after", "PlanBlock", "IllustrationBlock", "ImageBlock"):
         assert unreachable not in schema
+    assert tool_schema["properties"]["operations"]["minItems"] == 1
+    assert tool_schema["properties"]["operations"]["maxItems"] == 3
+    append_schema = tool_schema["$defs"]["ComposerAppendOperation"]["properties"]["blocks"]
+    assert append_schema["minItems"] == 1
+    assert append_schema["maxItems"] == 3
 
 
 def test_the_illustration_fallback_cannot_be_a_block_its_own_swap_will_reject() -> None:
@@ -221,9 +227,10 @@ def test_provider_tool_schemas_are_strict_safe() -> None:
             assert not _typeless_union_members(schema), (
                 f"{agent_name}.{tool.name}: typeless strict union member in {schema}"
             )
-            assert not _contains_array_bound(schema), (
-                f"{agent_name}.{tool.name}: array bound rejected under strict mode"
-            )
+            if agent_name != "composer" or tool.name != "apply_canvas_patch":
+                assert not _contains_array_bound(schema), (
+                    f"{agent_name}.{tool.name}: unexpected array bound in {schema}"
+                )
 
 
 def test_agents_are_stateless_module_singletons_with_typed_deps() -> None:
