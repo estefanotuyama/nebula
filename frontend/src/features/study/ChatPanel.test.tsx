@@ -160,6 +160,43 @@ test("attributes attachments only to their historical learner message", () => {
   ).toBeInTheDocument();
 });
 
+test("a lesson chip blocks duplicate activation, reports failure, and allows a retry", async () => {
+  let finish: ((error?: Error) => void) | undefined;
+  const attempts: string[] = [];
+  const action = () => {
+    attempts.push("start");
+    return new Promise<void>((resolve, reject) => {
+      finish = (error) => error ? reject(error) : resolve();
+    });
+  };
+  render(
+    <ChatPanel
+      state={streamState({ action_chips: [{ kind: "start_first_lesson", label: "Start first lesson", target_id: "topic-1" }] })}
+      pinnedBlock={null}
+      onClearPinnedBlock={() => undefined}
+      onSendMessage={() => Promise.resolve()}
+      onActionChip={action}
+    />,
+  );
+
+  const chip = screen.getByRole("button", { name: "Start first lesson" });
+  fireEvent.click(chip);
+  fireEvent.click(chip);
+  expect(attempts).toHaveLength(1);
+  expect(chip).toBeDisabled();
+  expect(chip).toHaveTextContent("Starting…");
+
+  finish?.(new Error("offline"));
+  expect(await screen.findByRole("alert")).toHaveTextContent("The lesson could not be started. Try again.");
+  expect(chip).toBeEnabled();
+
+  fireEvent.click(chip);
+  expect(attempts).toHaveLength(2);
+  finish?.();
+  await waitFor(() => expect(chip).toBeEnabled());
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
+
 test("renders fenced code as code", () => {
   render(panel(streamState({ messages: [message("assistant", "Try this:\n\n```sql\nSELECT 1;\n```")] })));
 

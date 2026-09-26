@@ -3,7 +3,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { ArrowUpRight, ChevronRight, X } from "lucide-react";
 
 import { PlanStatusIcon } from "@/components/PlanStatusIcon";
-import { getTopic, startTopicLesson } from "@/lib/api";
+import { getTopic, isRetriableFailure, startTopicLesson } from "@/lib/api";
 import { useModalFocus } from "@/lib/useModalFocus";
 import { navigate } from "@/lib/navigation";
 
@@ -20,13 +20,30 @@ export function TopicStrip({ topic, open, onClose }: TopicStripProps) {
     queryKey: ["topic", topic.id],
     queryFn: () => getTopic(topic.id),
     enabled: open,
+    retry: (count, error) => isRetriableFailure(error) && count < 3,
   });
+  const launchPending = useRef(false);
+  const launchRequest = useRef<{ itemId: string; requestId: string } | null>(null);
   const launch = useMutation({
-    mutationFn: (planItemId: string) => startTopicLesson(topic.id, planItemId, crypto.randomUUID()),
-    onSuccess: (receipt) => navigate(receipt.route),
+    mutationFn: ({ itemId, requestId }: { itemId: string; requestId: string }) =>
+      startTopicLesson(topic.id, itemId, requestId),
+    onSuccess: (receipt) => {
+      launchRequest.current = null;
+      navigate(receipt.route);
+    },
+    onSettled: () => { launchPending.current = false; },
   });
   const plan = dashboard.data?.accepted_plan;
   const panel = useRef<HTMLElement>(null);
+
+  const startLesson = (itemId: string) => {
+    if (launchPending.current) return;
+    launchPending.current = true;
+    if (launchRequest.current?.itemId !== itemId) {
+      launchRequest.current = { itemId, requestId: crypto.randomUUID() };
+    }
+    launch.mutate(launchRequest.current);
+  };
 
   useModalFocus(panel, open);
 
@@ -78,7 +95,19 @@ export function TopicStrip({ topic, open, onClose }: TopicStripProps) {
             <ArrowUpRight aria-hidden="true" size={14} />
           </button>
           {dashboard.isLoading ? <p className="mt-5 text-sm text-fg-muted">Loading plan…</p> : null}
-          {dashboard.isError ? <p className="mt-5 text-sm text-warning">The plan could not be loaded.</p> : null}
+          {dashboard.isError ? (
+            <div className="mt-5">
+              <p className="text-sm text-warning" role="alert">The plan could not be loaded.</p>
+              <button
+                className="mt-3 rounded-md border border-edge px-3 py-1.5 text-sm text-fg-secondary disabled:opacity-60"
+                disabled={dashboard.isFetching}
+                onClick={() => void dashboard.refetch()}
+                type="button"
+              >
+                {dashboard.isFetching ? "Retrying…" : "Retry loading plan"}
+              </button>
+            </div>
+          ) : null}
           {plan === null ? (
             <p className="mt-5 text-sm text-fg-muted">This topic has no accepted plan yet.</p>
           ) : null}
@@ -87,16 +116,18 @@ export function TopicStrip({ topic, open, onClose }: TopicStripProps) {
               {plan.items.map((item) => {
                 // This study's plan item is wayfinding, not the topic's next recommendation.
                 const isCurrent = item.id === topic.current_plan_item_id;
-                const studyId = item.study_id;
-                const starting = launch.isPending && launch.variables === item.id;
+                const studyId = item.study_id !== null && (item.has_canvas || item.state === "covered") ? item.study_id : null;
+                const starting = launch.isPending && launch.variables?.itemId === item.id;
                 return (
                   <li key={item.id}>
                     <button
                       className="group flex w-full items-center gap-3 py-3 text-left transition-colors disabled:cursor-default"
-                      disabled={starting}
-                      onClick={() =>
-                        studyId === null ? launch.mutate(item.id) : navigate(`/studies/${studyId}`)
-                      }
+                      disabled={launch.isPending}
+                      onClick={() => {
+                        if (launchPending.current) return;
+                        if (studyId === null) startLesson(item.id);
+                        else navigate(`/studies/${studyId}`);
+                      }}
                       type="button"
                     >
                       {/* Add the action verb without replacing the row's other accessible content. */}
