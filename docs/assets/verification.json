@@ -1,0 +1,68 @@
+{
+  "verified_on": "2026-09-26",
+  "scope": "Portfolio closure; deterministic application contracts and synthetic browser journeys, not real-model teaching quality",
+  "suite": {
+    "commit": "14d3f28da587f837332fbfbae0371e0815e4a1ac",
+    "merged_as": "26641b799e205622e51b19b834c4b12c7b5c6652",
+    "ci": "https://github.com/estefanotuyama/nebula/actions/runs/36258469614",
+    "backend_passed": 394,
+    "backend_skipped": 1,
+    "skip_reason": "Dedicated fake-eval smoke is opt-in, outside ordinary CI",
+    "frontend_passed": 249,
+    "production_build": "passed",
+    "lint_types_generated_contracts": "passed"
+  },
+  "setup": {
+    "base": "0d1f5fbdbd74b309d0a4cb6c81b9411d812a00bf",
+    "checks": [
+      "Locked Python 3.12 installation and fresh npm ci",
+      "Empty PostgreSQL database upgraded to the single 0005 head",
+      "Seeded 0003 upgraded to 0005: old Study/source/message and command identity preserved",
+      "New message-source association and lesson receipt usable after upgrade",
+      "Alembic check reports no schema drift for fresh and upgraded databases",
+      "Documented migration and seed targets create one Topic, one Study and a three-page synthetic source"
+    ],
+    "user_database_modified": false
+  },
+  "browser": {
+    "base": "3baeda9587f95f2d41929fd058e6ff5bbae0a35d",
+    "environment": "Safari, Vite, FastAPI and disposable PostgreSQL; FAKE_MODEL=1",
+    "viewport_widths": [800, 1024, 1440],
+    "observed": [
+      "Free Study, continuation and reload preserve committed content",
+      "Accepted plan, first lesson, Topic return and reload",
+      "Two synthetic PDF/PPTX uploads, historical attachments, citation and source removal",
+      "Stop during a slow fake stream and reload",
+      "Backend outage preserves draft; retry creates one message"
+    ],
+    "not_proved_by_this_journey": [
+      "Pedagogical adaptation, meaningful practice or generated-visual correctness",
+      "Meaningful multi-source comparison",
+      "Keyboard-only splitter resizing"
+    ],
+    "separate_deterministic_coverage": [
+      "Topic source promotion and inheritance",
+      "Mid-composition restore/replay",
+      "Compaction threshold and lifecycle",
+      "SVG sanitization and context/ownership boundaries"
+    ],
+    "follow_up": {
+      "pr": "https://github.com/estefanotuyama/nebula/pull/196",
+      "result": "Connection leak reproduced after normal Starlette disconnect, independently reviewed and fixed by shielding only the two short database read/close scopes. Three real-Postgres regressions pass with the development DATABASE_URL deliberately unreachable; no checked-out connection or termination warning remains in those cases.",
+      "limit": "Post-fix coverage is the deterministic ASGI disconnect regression, not a repeat of the complete browser journey. Disconnect latency during a blocked SQL query was not separately measured."
+    }
+  },
+  "dependencies": {
+    "python_audit": "Zero known findings in 119 runtime / 126 all pinned packages at preflight",
+    "frontend_audit": "PR #194: fresh npm ci and full/production audits report zero known findings",
+    "limit": "Point-in-time advisories, not a comprehensive security proof"
+  },
+  "evals": "Two fake smoke cases; persistence/evaluator wiring passed; independent subagent judged generic fake teaching unacceptable. See backend/evals/artifacts/fake-smoke-2026-09-26.json. No Luna quality score.",
+  "provider_spend_usd": 0,
+  "real_model_latency": "unmeasured",
+  "telemetry_export": false,
+  "verification_corrections": [
+    "The first local SSE-fix full suite disabled the telemetry SDK and failed 13 capture assertions. With local capture enabled but no token, saved credentials or OTLP endpoints, all 394 tests passed. Both runs were retained; final exact-head CI also passed.",
+    "The initial request-dependency teardown hypothesis did not fix the leak and was rejected; no route or authentication dependency changes shipped."
+  ]
+}

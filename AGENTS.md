@@ -4,10 +4,10 @@ Nebula is a conversational learning product: the Tutor teaches on a live canvas 
 
 ## Authority
 
-1. The current work order and `NEBULA_V2_SPEC.md` own product behavior.
+1. The current work order and `docs/NEBULA_V2_SPEC.md` own product behavior.
 2. This file owns repository work, comments, docstrings, test interpretation, and verification.
 3. `docs/PROMPTING.md` owns the standard for model-facing surfaces. System prompt literals stay in `backend/app/agents/<role>/prompts.py`; tool docstrings stay beside their tools.
-4. `docs/design/UX.md` owns user-facing experience and browser QA.
+4. `docs/UX.md` owns user-facing experience and browser QA.
 5. Code, tests, Make targets, CI, and configuration show what the checkout currently enforces. They do not silently redefine product intent.
 
 On conflict, follow the higher authority and report the conflict rather than improvising. Git history preserves retired plans and audits; they are not active instructions.

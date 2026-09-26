@@ -1,37 +1,20 @@
 # Nebula v2 — Spec
 
-**Status: portfolio closure approved, 2026-09-25.** This file owns product behavior, architecture and release criteria. Finish the existing free-form tutor; do not reopen the product direction. Implementation and verification conventions live in `AGENTS.md`.
+This specification owns product behavior, architecture and release criteria. Implementation and verification conventions live in [AGENTS.md](../AGENTS.md); visual details live in [UX.md](UX.md). Runtime prompts remain in code.
 
 Nebula is an AI-engineering portfolio project: a conversational tutor driving a persistent learning canvas. The release must demonstrate useful teaching, reliable engineering and clear product judgment. It is local-first; publication and deployment require separate approval.
 
 ## Locked decisions
 
-- **Fully agentic, Jacques pattern:** a conversational agent actively drives a live content canvas. No forms, no wizard flows.
+- **Conversational:** a tutor actively drives a live content canvas. No forms or wizard flows.
 - **Stack:** Python backend — FastAPI + Pydantic AI (Pydantic v2). Frontend — React + Vite. All code and identifiers in English.
-- **Architecture mental model stolen from `jacques-api`:** orchestrator agent + tools + sub-agents, SSE streaming to the frontend.
+- **Architecture:** Tutor + typed tools + bounded specialists, SSE streaming to the frontend.
 - **Layout:** chat rail + content canvas side by side; chat resizable, up to 50/50 split; canvas gets the larger share by default.
 - **Pedagogy:** teach clearly, adapt to the learner's demonstrated difficulty, and use faithful examples and visuals. Existing doctrine guides the agents; real-output evaluation checks its effect.
 - **v1 is evidence, not doctrine.** Its patterns (tiered prompts, block catalog, slides parser) are inputs to re-evaluate on merit, never constraints. Everything can be improved.
 - **No modes.** The agent never asks the user to pick a path; source (slides vs. knowledge) and depth (quick answer vs. mastery) are disambiguated in conversation, the way a good tutor would ask. Branching UI is a design smell in this product.
 
-## Definition-round checklist
-
-Order matters: each step constrains the ones after it. Every capability we define gets a tag — **[MVP]**, **[LATER]**, or **[NEVER]** — so the spec can be deep without the build being unbounded.
-
-- [x] **0. Product frame** — who it's for, what it must prove (portfolio job), the MVP razor, first draft of the stop condition
-- [x] **1. Core interaction & object model** — Study vs. Plan, entry modes (free-form / slides), a session's lifecycle, what "resuming" means
-- [x] **2. Canvas contract & widget catalog** — what the canvas *is* (the agent↔UI contract), the widget set, the diagram answer
-- [x] **3. Agent architecture** — orchestrator, tools, sub-agents, where the teaching guidance lives, context-window strategy
-- [x] **4. Backend spec** — jacques-api pattern mapping, streaming protocol, data model & persistence, slides pipeline *(closed 2026-07-18: drafted → schema review → Sol audit → hardened → ratified)*
-- [x] **5. Frontend spec** — layout, canvas rendering, state management, stream consumption *(closed 2026-07-18, same path)*
-- [x] **6. Cross-cutting** — current model roster, bounded quality evaluation and costs, observability, and local-first deployment scope.
-- [x] **7. MVP cut & stop condition** — scope tags reconciled, repo mechanics decided, stop condition finalized
-
----
-
 ## 0. Product frame
-
-**Closed 2026-07-18.**
 
 - **What this is:** a portfolio project demonstrating a conversational agent driving a live learning canvas. Not a business. No revenue, billing, or growth features in scope.
 - **The quality bar (the whole product in one sentence):** the user talks to the agent and feels it is *sharp, precise, and can teach them anything*. The feeling of a genuinely great tutor — not a content generator. Every later decision serves this.
@@ -75,7 +58,7 @@ Container named **Topic**. Studies retain the always-split chat/canvas layout; t
 ### The three surfaces
 
 1. **Home** — one centered composer ("What do you want to learn?"). The full library lives in the AppShell sidebar; a returning learner also gets one quiet continuation link to the most recently active Study. Typing starts a Study. Attaching a file to that same composer is how slides enter.
-2. **Study view** — chat rail left, canvas right, split from first paint, including loading and empty states. Rail width is persisted and keyboard-resizable within 25–50%; `docs/design/UX.md` defines geometry. Topic context lives in the top bar and its plan flyout. No new progression controls or layout transition are part of closure.
+2. **Study view** — chat rail left, canvas right, split from first paint, including loading and empty states. Rail width is persisted and keyboard-resizable within 25–50%; [UX.md](UX.md) defines geometry. Topic context lives in the top bar and its plan flyout. No new progression controls or layout transition are part of closure.
 3. **Topic view** — a pure dashboard, **no chat** (ratified 2026-07-18). Centerpiece: the Plan as an interactive outline — per-item status (done / in progress / next / not started), each item linking to its Study. Primary action: "Continue: *next item*". Secondary: all Studies, chronological (planning session included). A "+ New study" button opens a fresh Study in the Topic with the input focused. Conversation only ever happens inside Studies.
 
 Navigation: Home / Topic / Study breadcrumb. Three surfaces, nothing else.
@@ -107,7 +90,7 @@ graph LR
 
 ## 2. Canvas contract & widget catalog
 
-### The canvas contract — **closed 2026-07-18**
+### The canvas contract
 
 The canvas is a **living document**: a flat, ordered list of **blocks with stable identity**.
 
@@ -153,8 +136,6 @@ Each block carries a one-line decision rule; this table seeds the agent's block-
 **Interaction events:** `quiz`, `predict_reveal`, and `plan` report user interactions back to the agent (canvas-talks-back contract above) and feed learner memory.
 
 ## 3. Agent architecture
-
-**Closed 2026-07-18.** Two independent designs converged on the same cast; the resulting architecture was ratified here.
 
 ### Governing rules
 
@@ -253,13 +234,13 @@ Draft: Tutor gathers only meaningful constraints → `draft_plan` → Planner re
 - Semester-scale corpora: one-time SourceDigest and Postgres full-text search over pages are [LATER]. Bounded `read_source_pages` is a current Tutor tool for attached Sources. **No embeddings in MVP**; add semantic retrieval only when an eval demonstrates misses.
 - Grounding policy is conversationally inferred, never a mode (invariant 2): source-derived blocks carry `source_refs`; supplemental general knowledge is marked as such; strict slides-only honored on request.
 
-### The riskiest seam (build-order input for step 7)
+### Composition boundary
 
-Not the Tutor prompt — the **streaming Composer coupled to the durable canvas** (model uncertainty × validation × transactional persistence × SSE replay × interaction races). Prototype this seam **first**, before widget breadth: emit only complete validated blocks, ≤3 per patch, one active composition per Study, commit-before-emit, ordered event log, disconnect/replay + cancellation tests. **Illustration ships day one** *(user call 2026-07-18 — the wow block)*: de-risked by the placeholder + mandatory-fallback + visible-degradation contract and by routing intelligence as a first-class engineering focus — never by hiding it behind a flag.
+The streaming Composer emits complete validated blocks, ≤3 per patch, with one active composition per Study, commit-before-emit and an ordered event log. Disconnect/replay and cancellation tests cover this boundary. Illustration uses a placeholder, mandatory fallback and visible degradation; it is not hidden behind a feature flag.
 
 ## 4. Backend spec
 
-**Closed 2026-07-18.** Drafted, hardened through schema and adversarial review, then ratified. Contentious calls are marked **⚑**. Everything implements §3's governing rules; where a detail *refines* a §3 statement, it says so.
+The backend implements §3's governing rules. Details below refine those contracts.
 
 ### 4.1 Shape
 
@@ -282,8 +263,6 @@ backend/app/
 - Layer rules carry from v1: routers = HTTP only; services = business logic + direct `AsyncSession`; domain exceptions from `core`. One amendment: `get_db` auto-commit applies to plain HTTP routes only — the run loop owns its own sessions (§4.5), because commit-before-emit means many short transactions per run, never one long one.
 
 ### 4.2 Data model
-
-**Revised 2026-07-18 after a dedicated access-pattern schema review** (triggered by user; reviewed against a practitioner checklist — indexes, constraints, types, deletes, naming, tenancy). Two defects in the first draft were caught and fixed here: the learner-notes unique constraint silently not applying to user-scope rows (Postgres treats NULLs as distinct), and position insert-shifts transiently violating their own unique constraint (fixed with a deferrable constraint).
 
 Postgres 16 (docker-compose survives), SQLAlchemy 2.0 async, Alembic from migration 0001.
 
@@ -481,11 +460,7 @@ Studies and Topics may own multiple modest Sources. Active Sources share one bou
 - Dev ergonomics (audit M5): deterministic seed (one Topic + Study), a sample deck fixture, a `FunctionModel` fake-model mode for offline UI work, a DB+assets reset command, and **golden stream fixtures shared by the backend and frontend seam tests**.
 - Logfire instruments everything (v1 pattern).
 
-**⚑ Review flags recap:** blocks as rows · users-without-auth day one · transcript stored twice · integer block positions with a deferrable unique · soft deletes · one multiplexed SSE stream · chat deltas not replayed (offset-synced) · Supabase dropped for local disk — all ratified 2026-07-18 and independently endorsed by the Sol audit's "would not change" list. **Post-audit changes folded in 2026-07-18:** per-study commit-ordered `event_seq` · `PatchCommand` idempotency/versioning · `StudyRestore` read model · identity-only plan items + immutable snapshots · message queue instead of 409 · FTS deferred wholesale · fetch-based SSE client + generated TS event types (§5). Compaction now uses persisted per-request Tutor input usage as specified in §3.
-
 ## 5. Frontend spec
-
-**Closed 2026-07-18.** Drafted, hardened through adversarial review, then ratified. Same convention: **⚑** marks the debated calls.
 
 ### 5.1 Shape
 
@@ -532,8 +507,6 @@ React 19 + Vite + TS + Tailwind v4 + shadcn/ui. v1's conventions carry unchanged
 ### 5.7 Testing
 
 Vitest + RTL, co-located (v1 convention). The stream reducer's fixture suite is the priority; every block renderer gets the render test the four newest v1 blocks never got.
-
-**⚑ Review flags recap:** TanStack Query in, no global state lib · Recharts for `chart` (server-sampled expressions) · slide-over (not modal) for the topic strip · fetch-based SSE client + generated event types *(both post-audit, 2026-07-18)*.
 
 ## 6. Cross-cutting concerns
 
@@ -584,7 +557,7 @@ Teaching refinement is limited to two evidence-backed batches using available ar
 
 ### 6.4 Observability
 
-**Decided 2026-07-18: Logfire all the way — traces, metrics, logs — mirroring jacques-api's pattern. Simple.**
+Logfire owns application traces, metrics and diagnostic logs.
 
 - One pre-serve bootstrap owns FastAPI, HTTPX, Pydantic AI, and SQLAlchemy instrumentation; the console exporter starts at warning level. FastAPI exports no headers, bodies, parsed endpoint values, send/receive events, or extra spans; HTTPX exports no headers or bodies. Pydantic AI format v5 exports no model request parameters or binary content. Prompt, completion, and tool content stays off by default and requires the explicit `LOGFIRE_PYDANTIC_AI_INCLUDE_CONTENT` opt-in. Application-authored logs never add raw exception messages and retain safe type/frame coordinates instead. Native framework exception messages and stack traces remain available for debugging, so the private Logfire project is sensitive diagnostic data rather than a sanitized analytics sink.
 - Pydantic AI keeps its native agent-call identity. Every agent invocation uses the Study UUID as `conversation_id`; the application Run UUID is never substituted for Pydantic AI's `run_id` and no application identifiers are propagated as baggage. `study_id`, an available application `run_id`, and `role` belong on the five durable application lifecycle spans: run execution, source ingestion, illustration job, actual compaction, and startup recovery.
@@ -594,8 +567,6 @@ Teaching refinement is limited to two evidence-backed batches using available ar
 - No custom observability infra, no self-hosted stack — single-user local product, hosted tracing backend.
 
 ### 6.5 Auth, deployment, abuse control — scope tags
-
-*(Drafted 2026-07-18 from decisions already made elsewhere — no new calls in here; veto welcome.)*
 
 - **Auth: [LATER].** §4.2 already gives users-without-auth day one (users table + ownership scoping in service-layer base queries). Real authentication arrives with the public deploy — by §4.2's design that's an auth feature, not a WHERE-clause audit.
 - **Deployment: [MVP = local].** Locked decision: local-first, single worker, Postgres in Docker. Public deploy is its own milestone whose timing belongs to §7's build order and stop condition, not here.
@@ -613,9 +584,9 @@ Portfolio closure is approved. Existing surfaces are implemented; delivery still
 
 **Out ([NEVER]):** revenue/billing/growth features; modes/branching UI; per-block composer workers; embeddings (until an eval demonstrates retrieval misses — which makes them [LATER]-gated in practice, [NEVER] by default).
 
-### 7.2 Repo mechanics (decided)
+### 7.2 Repository authorities
 
-Historical phase-zero record: the repo `CLAUDE.md` was rewritten for v2 and `AGENTS.md` was a one-line pointer to it. v1 is preserved as branch `v1` + tag `v1-final`; v2 was built fresh on `master` (new scaffolds; v1 code ported only where this spec says it survives — the slides parser, the frontend conventions and design tokens). One repo keeps the v1→v2 story, which is itself portfolio material.
+`AGENTS.md` owns repository instructions; `CLAUDE.md` imports it. Product documentation lives under `docs/`. Git history preserves retired implementation plans and audits.
 
 ### 7.3 Implementation status
 
@@ -637,7 +608,7 @@ Then stop. Broad redesign, mobile, source-image understanding, simulators, maste
 
 ## Appendix A — Visual doctrine seed: SVG illustration craft rules
 
-*Captured 2026-07-18 from a working production design doctrine (the guidance behind the diagram tool used in this spec session). These are exact, tested rules — the seed of the illustrator sub-agent's system prompt, to be adapted to Nebula's theme tokens at build time.*
+These rules govern SVG construction and validation. Sanitizer checks do not establish visual correctness or model adherence; inspect actual rendered output separately.
 
 ### A1. Routing — when to draw what ("route on the verb, not the noun")
 

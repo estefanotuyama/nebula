@@ -1,6 +1,6 @@
 # Nebula v2 — UX & visual design (normative)
 
-**Status: normative.** This document is the experience and design authority for every user-facing screen, the same role `docs/PROMPTING.md` plays for model-facing surfaces. Browser QA verifies against the checklists here. On conflict with existing code, this document wins. On conflict with `NEBULA_V2_SPEC.md` (interaction semantics, protocol, data), the spec wins.
+This document owns experience and visual design. Browser QA verifies its checklists. The [product specification](NEBULA_V2_SPEC.md) owns interaction semantics, protocol and data; [PROMPTING.md](PROMPTING.md) owns model-facing standards.
 
 It owns both visual rules and the experience invariants that were previously split across local working notes. Normative does not mean infallible: challenge each rule against the product goal, observed behavior, and current evidence. When a rule harms the experience, reconcile it here before implementation rather than following it mechanically.
 
@@ -17,16 +17,16 @@ The test for every element: does it support learning, orientation, agency, or tr
 
 ### 1.1 Color: monochrome chrome, color only in content
 
-The single biggest change from the current build: **the periwinkle-blue brand accent is removed from all chrome.** Buttons, links, focus rings, selection states, chips, and highlights are monochrome (white/grey ramp). Color appears in exactly two places:
+Buttons, links, focus rings, selection states, chips and highlights use a monochrome white/grey ramp. Color appears in exactly two places:
 
 1. **Canvas content** — the study accent ramps (mint, apricot, periwinkle, lilac, rose, gold, cyan) on canvas blocks, unchanged.
 2. **Semantic states** — `correct` (green) and `warning` (amber) for quiz results, errors, and failed states; `info` (soft blue) for content-level info callouts only, never chrome.
 
 **A semantic state belongs to the system, never to the lesson.** Amber means the software did something the learner did not ask for: a block that could not be produced, an illustration that degraded, a run that died, an answer that was wrong. A block that *teaches* a trap is content, so it takes a study accent ramp (rose) and leaves amber alone. The two must never share a card: on a canvas where blocks arrive mid-run, one treatment cannot mean both "here is a trap in the material" and "this broke".
 
-Token changes in `globals.css` (values only — token *names* are frozen, this is the "v5 Monochrome" revision of the skin):
+Chrome token values in `globals.css` (token names are frozen; change values only):
 
-| Token | New value | Note |
+| Token | Value | Note |
 | --- | --- | --- |
 | `--nebula-accent` | `#f6f7f9` (= `--fg`) | chrome accent is now white |
 | `--nebula-accent-strong` | `#ffffff` | |
@@ -43,7 +43,7 @@ Rule of thumb after this change: if an element is interactive chrome, its restin
 
 - **Sans (`--font-ui`)** — all chrome: sidebar, buttons, chat messages, labels, lists, captions.
 - **Serif (`--font-editorial`)** — editorial moments only: the home greeting, the topic page title, the study-unavailable page title, canvas block headings (existing), and the study canvas empty-state title. Never in the sidebar, buttons, or chat.
-- **Newsreader must actually be bundled.** It is currently only a font-stack name falling through to Georgia. Add self-hosted Fontsource packages (`@fontsource/newsreader`, weights 400 and 500) imported in `globals.css`. No external font requests.
+- **Bundle Newsreader locally** through `@fontsource/newsreader`, weights 400 and 500, imported in `globals.css`. No external font requests.
 - Scale: page titles serif 30–36px; canvas document headings serif 36/30/24px by level and canvas block titles serif 20px (§7.4); section labels 11px uppercase tracked `0.14em`, in chrome and on the canvas alike; body/UI 14px; captions/metadata 12–13px `fg-muted`. Two weights only: 400 and 500.
 - **A page title is one treatment, wherever it appears**: serif, `tracking-tight`, inside the 30–36px band — Home 36, Topic 34, study-unavailable 30. The optical correction is the load-bearing half: at display size the same face at the same size may not be corrected on the canvas and left at `letter-spacing: normal` on a page, which is one voice speaking with two accents. **This scale lives in Tailwind's own sizes and in this section, nowhere else.** `globals.css` declares no type ramp: a second, contradicting scale in the token file is a number a contributor can reach for that the product does not use, and `styles/tokens.test.ts` fails on a `--t-*`, `--ls-*` or `--lh-*` token the app does not reference.
 - **Measure: 45–75 characters for prose.** The standard canvas spine is `max-w-2xl` (42rem, see §7.4), while prose-first blocks cap their text at 75ch inside it. Chat prose is already inside the band at the rail's widths.
@@ -75,9 +75,9 @@ Rule of thumb after this change: if an element is interactive chrome, its restin
 - Empty states are invitations, one line, optionally + one action. Never "Nothing here yet."
 - Errors: what happened, then what to do, one sentence ("Your message could not be sent. Try again.").
 
-## 2. App frame (new)
+## 2. App frame
 
-Every screen renders inside an `AppShell`: a left **sidebar** plus the page content. This replaces the current shell-less pages and absorbs the library UI from Home.
+Every screen renders inside an `AppShell`: a left sidebar plus the page content. The sidebar owns the library.
 
 ### 2.1 Sidebar anatomy (top to bottom)
 
@@ -105,7 +105,7 @@ The trash icon alone is not the destructive gesture. It only arms the inline con
 
 ## 3. Shared component: Composer
 
-One component (`components/Composer.tsx`), used on Home and in the study chat rail. Replaces both current input clusters (Home's input+`+`+Begin row; ChatPanel's textarea+"Attach source"+"Send").
+One component (`components/Composer.tsx`), used on Home and in the Study chat rail.
 
 Anatomy, one bordered surface (`bg-surface`, `border-edge`, radius 14px, padding 12px):
 
