@@ -36,7 +36,7 @@ from app.agents.deps import (
 )
 from app.agents.models import ModelBinding
 from app.agents.tutor.agent import OPENING_HEADING_CONSTRAINT, tutor_agent
-from app.agents.tutor.schemas import ReviseCanvasArgs
+from app.agents.tutor.schemas import CanvasInspectionError, ReviseCanvasArgs
 from app.canvas.models import CanvasBlock
 from app.canvas.schemas import IllustrationBlock
 from app.canvas.service import CanvasInspectorService, queue_illustration
@@ -590,6 +590,108 @@ def test_revise_canvas_refuses_more_ids_than_one_composition_can_rewrite() -> No
 def test_revise_canvas_requires_the_tutor_to_choose_a_source_policy() -> None:
     with pytest.raises(ValidationError):
         ReviseCanvasArgs.model_validate({"block_ids": [uuid4()], "instruction": "Simplify this."})
+
+
+@pytest.mark.parametrize("tool_name", ["revise_canvas", "inspect_canvas"])
+async def test_foreign_canvas_id_returns_actionable_error_without_composing(
+    tool_name: str, db_session: AsyncSession, tmp_path
+) -> None:
+    factory = _factory(db_session)
+    seed = await _seed(factory)
+    foreign = await _seed(factory)
+    captured: list[dict[str, Any]] = []
+    returned: list[CanvasInspectionError] = []
+
+    def tutor_fn(messages: list[ModelMessage], _: AgentInfo) -> ModelResponse:
+        if _tool_return_count(messages, tool_name) == 0:
+            return ModelResponse(
+                parts=[
+                    ToolCallPart(
+                        tool_name=tool_name,
+                        tool_call_id="wrong-id",
+                        args=(
+                            {
+                                "revision": {
+                                    "block_ids": [str(foreign.block_ids[0])],
+                                    "instruction": "Clarify the drawing.",
+                                    "source_policy": "general_knowledge",
+                                }
+                            }
+                            if tool_name == "revise_canvas"
+                            else {"request": {"block_ids": [str(foreign.block_ids[0])]}}
+                        ),
+                    )
+                ]
+            )
+        returned.extend(
+            part.content
+            for message in messages
+            if isinstance(message, ModelRequest)
+            for part in message.parts
+            if isinstance(part, ToolReturnPart)
+            and part.tool_name == tool_name
+            and isinstance(part.content, CanvasInspectionError)
+        )
+        return ModelResponse(parts=[TextPart("I could not update it.")])
+
+    await tutor_agent.run(
+        "Clarify the drawing.",
+        deps=_deps(seed, _services(factory, tmp_path), _composer_capture(captured)),
+        model=FunctionModel(tutor_fn),
+    )
+
+    assert captured == []
+    assert len(returned) == 1
+    error = returned[0]
+    assert error.code == "unknown_canvas_block"
+    assert error.retryable is False
+    assert error.detail == {"block_ids": [str(foreign.block_ids[0])]}
+    assert error.message
+
+
+async def test_rejected_revision_id_can_be_corrected_in_a_new_call(
+    db_session: AsyncSession, tmp_path
+) -> None:
+    factory = _factory(db_session)
+    seed = await _seed(factory)
+    foreign = await _seed(factory)
+    reports: list[dict[str, Any]] = []
+
+    def tutor_fn(messages: list[ModelMessage], _: AgentInfo) -> ModelResponse:
+        count = _tool_return_count(messages, "revise_canvas")
+        if count < 2:
+            block_id = foreign.block_ids[0] if count == 0 else seed.block_ids[0]
+            return ModelResponse(
+                parts=[
+                    ToolCallPart(
+                        tool_name="revise_canvas",
+                        tool_call_id=f"revision-{count}",
+                        args={
+                            "revision": {
+                                "block_ids": [str(block_id)],
+                                "instruction": "Clarify the drawing.",
+                                "source_policy": "general_knowledge",
+                            }
+                        },
+                    )
+                ]
+            )
+        reports.append(_latest_report(messages))
+        return ModelResponse(parts=[TextPart("The block was updated.")])
+
+    await tutor_agent.run(
+        "Clarify the drawing.",
+        deps=_deps(seed, _services(factory, tmp_path), _composer_replacing(1)[0]),
+        model=FunctionModel(tutor_fn),
+    )
+
+    assert reports[0]["status"] == "completed"
+    assert reports[0]["block_ids"] == [str(seed.block_ids[0])]
+    async with factory() as session:
+        own = await session.get(CanvasBlock, seed.block_ids[0])
+        other = await session.get(CanvasBlock, foreign.block_ids[0])
+    assert own is not None and own.revision == 2
+    assert other is not None and other.revision == 1
 
 
 async def test_a_revision_asks_the_composer_to_rewrite_every_block_it_put_in_focus(

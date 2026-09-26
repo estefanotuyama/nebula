@@ -43,6 +43,10 @@ SEMANTIC_LABEL_LENGTH = 80
 NEIGHBORHOOD_BLOCK_LIMIT = 10
 
 
+class UnknownCanvasBlockError(ConflictError):
+    code = "unknown_canvas_block"
+
+
 class CanvasInspectorService:
     def __init__(self, session_factory: async_sessionmaker[AsyncSession]) -> None:
         self._session_factory = session_factory
@@ -63,7 +67,7 @@ class CanvasInspectorService:
         found_ids = {block.id for block in blocks}
         missing_ids = tuple(block_id for block_id in block_ids if block_id not in found_ids)
         if missing_ids:
-            raise ConflictError(
+            raise UnknownCanvasBlockError(
                 "canvas blocks do not belong to the study",
                 detail={"block_ids": [str(block_id) for block_id in missing_ids]},
             )
