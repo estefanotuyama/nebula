@@ -114,6 +114,47 @@ test("a lesson that could not be started says so in the flyout", async () => {
   );
 });
 
+test("an assigned lesson without canvas starts a lesson instead of opening its empty study", async () => {
+  let startedFor: unknown;
+  const assigned = {
+    ...dashboard,
+    accepted_plan: {
+      ...dashboard.accepted_plan!,
+      items: dashboard.accepted_plan!.items.map((planItem) =>
+        planItem.id === "item-2" ? { ...planItem, state: "in_progress" as const, study_id: "study-empty" } : planItem,
+      ),
+    },
+  };
+  server.use(
+    http.get("/topics/topic-1", () => HttpResponse.json(assigned)),
+    http.post("/topics/topic-1/lessons", async ({ request }) => {
+      startedFor = await request.json();
+      return HttpResponse.json({ kind: "lesson_launch", topic_id: "topic-1", study_id: "study-9", plan_item_id: "item-2", run_id: "run-1", route: "/studies/study-9" });
+    }),
+  );
+  renderFlyout();
+
+  fireEvent.click(await screen.findByRole("button", { name: /Start lesson.*Snapshot isolation/ }));
+  await waitFor(() => expect(window.location.pathname).toBe("/studies/study-9"));
+  expect(startedFor).toMatchObject({ plan_item_id: "item-2" });
+});
+
+test("a failed flyout load can be retried without closing it", async () => {
+  let requests = 0;
+  server.use(http.get("/topics/topic-1", () => {
+    requests += 1;
+    return requests === 1
+      ? HttpResponse.json({ message: "offline" }, { status: 400 })
+      : HttpResponse.json(dashboard);
+  }));
+  renderFlyout();
+
+  expect(await screen.findByText("The plan could not be loaded.")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Retry loading plan" }));
+  expect(await screen.findByRole("button", { name: /Start lesson.*Snapshot isolation/ })).toBeInTheDocument();
+  expect(requests).toBe(2);
+});
+
 test("the flyout marks where the learner is standing and never calls it next", async () => {
   server.use(http.get("/topics/topic-1", () => HttpResponse.json(dashboard)));
   renderFlyout();

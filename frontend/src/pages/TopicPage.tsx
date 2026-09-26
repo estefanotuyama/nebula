@@ -1,9 +1,10 @@
+import { useRef } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { ChevronRight } from "lucide-react";
 
 import { PlanStatusIcon } from "@/components/PlanStatusIcon";
 import { Button } from "@/components/ui/button";
-import { createTopicStudy, getTopic, startTopicLesson } from "@/lib/api";
+import { createTopicStudy, getTopic, isRetriableFailure, startTopicLesson } from "@/lib/api";
 import { navigate } from "@/lib/navigation";
 
 import type { TopicPlanItem, TopicStudy } from "@/features/study/types";
@@ -13,10 +14,21 @@ type TopicPageProps = {
 };
 
 export function TopicPage({ topicId }: TopicPageProps) {
-  const topic = useQuery({ queryKey: ["topic", topicId], queryFn: () => getTopic(topicId) });
+  const topic = useQuery({
+    queryKey: ["topic", topicId],
+    queryFn: () => getTopic(topicId),
+    retry: (count, error) => isRetriableFailure(error) && count < 3,
+  });
+  const launchPending = useRef(false);
+  const launchRequest = useRef<{ itemId: string; requestId: string } | null>(null);
   const launchLesson = useMutation({
-    mutationFn: (planItemId: string | null) => startTopicLesson(topicId, planItemId, crypto.randomUUID()),
-    onSuccess: (launch) => navigate(launch.route),
+    mutationFn: ({ itemId, requestId }: { itemId: string; requestId: string }) =>
+      startTopicLesson(topicId, itemId, requestId),
+    onSuccess: (launch) => {
+      launchRequest.current = null;
+      navigate(launch.route);
+    },
+    onSettled: () => { launchPending.current = false; },
   });
   const createStudy = useMutation({
     mutationFn: () => createTopicStudy(topicId, crypto.randomUUID()),
@@ -37,12 +49,20 @@ export function TopicPage({ topicId }: TopicPageProps) {
       </main>
     );
   }
-  if (topic.isError || topic.data === undefined) {
+  if (topic.data === undefined) {
     return (
       <main aria-label="Topic" className="min-h-full min-w-0 px-8 py-10">
-        <p className="mx-auto w-full min-w-0 max-w-5xl wrap-anywhere text-sm text-warning" role="alert">
-          This topic could not be loaded. Try again.
-        </p>
+        <div className="mx-auto w-full min-w-0 max-w-5xl wrap-anywhere">
+          <p className="text-sm text-warning" role="alert">This topic could not be loaded.</p>
+          <button
+            className="mt-3 rounded-md border border-edge px-3 py-1.5 text-sm text-fg-secondary disabled:opacity-60"
+            disabled={topic.isFetching}
+            onClick={() => void topic.refetch()}
+            type="button"
+          >
+            {topic.isFetching ? "Retrying…" : "Retry loading topic"}
+          </button>
+        </div>
       </main>
     );
   }
@@ -52,15 +72,20 @@ export function TopicPage({ topicId }: TopicPageProps) {
   const nextItem = plan?.items.find((item) => item.id === data.next_plan_item_id) ?? null;
   const covered = plan?.items.filter((item) => item.state === "covered").length ?? 0;
   const total = plan?.items.length ?? 0;
-  const launchingId = launchLesson.isPending ? launchLesson.variables : undefined;
+  const launchingId = launchLesson.isPending ? launchLesson.variables?.itemId : undefined;
 
   const continueLesson = (item: TopicPlanItem) => {
+    if (launchPending.current) return;
     // Covered items open their existing study even when its canvas is empty.
     if (item.study_id !== null && (item.has_canvas || item.state === "covered")) {
       navigate(`/studies/${item.study_id}`);
       return;
     }
-    launchLesson.mutate(item.id);
+    launchPending.current = true;
+    if (launchRequest.current?.itemId !== item.id) {
+      launchRequest.current = { itemId: item.id, requestId: crypto.randomUUID() };
+    }
+    launchLesson.mutate(launchRequest.current);
   };
 
   return (
@@ -85,7 +110,7 @@ export function TopicPage({ topicId }: TopicPageProps) {
             {nextItem === null ? null : (
               <Button
                 aria-label={`${launchingId === nextItem.id ? "Starting" : "Continue"}: ${nextItem.title}`}
-                disabled={launchingId === nextItem.id}
+                disabled={launchLesson.isPending}
                 onClick={() => continueLesson(nextItem)}
               >
                 {launchingId === nextItem.id ? "Starting…" : `Continue: ${truncate(nextItem.title, 28)}`}
@@ -139,6 +164,7 @@ export function TopicPage({ topicId }: TopicPageProps) {
                       item={item}
                       key={item.id}
                       onOpen={() => continueLesson(item)}
+                      disabled={launchLesson.isPending}
                       starting={launchingId === item.id}
                     />
                   ))}
@@ -177,23 +203,25 @@ function PlanRow({
   item,
   isNext,
   starting,
+  disabled,
   onOpen,
 }: {
   item: TopicPlanItem;
   isNext: boolean;
   starting: boolean;
+  disabled: boolean;
   onOpen: () => void;
 }) {
   return (
     <li>
       <button
         className="group flex w-full items-center gap-3 py-3 text-left transition-colors"
-        disabled={starting}
+        disabled={disabled}
         onClick={onOpen}
         type="button"
       >
         {/* Preserve the row contents in its accessible name. */}
-        <span className="sr-only">{item.study_id !== null ? "Open study" : "Start lesson"}</span>
+        <span className="sr-only">{item.study_id !== null && (item.has_canvas || item.state === "covered") ? "Open study" : "Start lesson"}</span>
         <PlanStatusIcon state={item.state} />
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-2">

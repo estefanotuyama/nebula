@@ -164,9 +164,43 @@ test("a plan row with an assigned study and no canvas starts a lesson", async ()
   );
   renderTopic();
 
-  fireEvent.click(await screen.findByRole("button", { name: /Open study.*Application/ }));
+  fireEvent.click(await screen.findByRole("button", { name: /Start lesson.*Application/ }));
   await waitFor(() => expect(window.location.pathname).toBe("/studies/study-9"));
   expect(startedFor).toMatchObject({ plan_item_id: "item-2" });
+});
+
+test("a failed topic load has a working retry", async () => {
+  let requests = 0;
+  server.use(http.get("/topics/topic-1", () => {
+    requests += 1;
+    return requests === 1
+      ? HttpResponse.json({ message: "offline" }, { status: 400 })
+      : HttpResponse.json(dashboard());
+  }));
+  renderTopic();
+
+  expect(await screen.findByRole("alert")).toHaveTextContent("This topic could not be loaded");
+  fireEvent.click(screen.getByRole("button", { name: "Retry loading topic" }));
+  expect(await screen.findByRole("heading", { name: "Databases" })).toBeInTheDocument();
+  expect(requests).toBe(2);
+});
+
+test("a pending lesson launch does not submit twice from another row or the continue button", async () => {
+  let requests = 0;
+  server.use(
+    http.get("/topics/topic-1", () => HttpResponse.json(dashboard())),
+    http.post("/topics/topic-1/lessons", async () => {
+      requests += 1;
+      await new Promise(() => undefined);
+      return HttpResponse.json(lessonLaunch());
+    }),
+  );
+  renderTopic();
+
+  fireEvent.click(await screen.findByRole("button", { name: /Start lesson.*Application/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Continue: Application" }));
+  await waitFor(() => expect(requests).toBe(1));
+  expect(screen.getByRole("button", { name: /Starting.*Application/ })).toBeDisabled();
 });
 
 test("continue opens the existing study when it already has a canvas", async () => {

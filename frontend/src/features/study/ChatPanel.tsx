@@ -80,6 +80,9 @@ export function ChatPanel({
   );
   const [stoppingRunId, setStoppingRunId] = useState<string | null>(null);
   const [stopError, setStopError] = useState<string | null>(null);
+  const [pendingChip, setPendingChip] = useState<string | null>(null);
+  const [chipError, setChipError] = useState<string | null>(null);
+  const pendingChipRef = useRef(false);
   const attachmentQueue = useRef(Promise.resolve());
   const pendingRef = useRef<PendingAttachment[]>([]);
   const sendingRef = useRef(false);
@@ -224,6 +227,21 @@ export function ChatPanel({
     }
   };
 
+  const activateChip = async (chip: ActionChipView) => {
+    if (pendingChipRef.current) return;
+    pendingChipRef.current = true;
+    setPendingChip(`${chip.kind}-${chip.target_id}`);
+    setChipError(null);
+    try {
+      await onActionChip(chip);
+    } catch {
+      setChipError("The lesson could not be started. Try again.");
+    } finally {
+      pendingChipRef.current = false;
+      setPendingChip(null);
+    }
+  };
+
   const chips: ComposerChip[] = [
     ...pendingAttachments.map((attachment): ComposerChip => ({
       id: attachment.key,
@@ -353,16 +371,22 @@ export function ChatPanel({
               />
             </div>
           )}
-          {state.action_chips.map((chip) => (
-            <button
-              className="rounded-lg border border-edge bg-surface px-3 py-2 text-sm text-fg transition-colors hover:bg-surface-2"
-              key={`${chip.kind}-${chip.target_id}`}
-              onClick={() => void onActionChip(chip)}
-              type="button"
-            >
-              {chip.label}
-            </button>
-          ))}
+          {state.action_chips.map((chip) => {
+            const starting = pendingChip === `${chip.kind}-${chip.target_id}`;
+            return (
+              <button
+                aria-busy={starting}
+                className="rounded-lg border border-edge bg-surface px-3 py-2 text-sm text-fg transition-colors hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-60"
+                disabled={pendingChip !== null}
+                key={`${chip.kind}-${chip.target_id}`}
+                onClick={() => void activateChip(chip)}
+                type="button"
+              >
+                {starting && chip.kind === "start_first_lesson" ? "Starting…" : chip.label}
+              </button>
+            );
+          })}
+          {chipError === null ? null : <p className="text-sm text-warning" role="alert">{chipError}</p>}
         </div>
         <JumpToLatest onClick={follow.jumpToLatest} show={follow.hasNewBelow} />
       </div>

@@ -103,6 +103,42 @@ export function StudyUnavailable() {
   );
 }
 
+export function StudyRestoreError({ onRetry, retrying }: { onRetry: () => void; retrying: boolean }) {
+  const { openSidebar } = useAppShell();
+  return (
+    <main aria-label="Study" className="flex h-dvh flex-col overflow-hidden bg-bg">
+      <header className="flex h-12 shrink-0 items-center gap-3 border-b border-edge-faint px-4">
+        <button
+          aria-label="Open sidebar"
+          className="flex size-7 shrink-0 items-center justify-center rounded-md text-fg-muted hover:bg-surface-2 hover:text-fg"
+          onClick={openSidebar}
+          type="button"
+        >
+          <PanelLeft aria-hidden="true" size={16} />
+        </button>
+      </header>
+      <div className="flex min-h-0 flex-1">
+        <aside className="min-w-[min(21.25rem,50%)] shrink-0 bg-bg-elev" style={{ width: `${readStoredRailWidth()}%` }} />
+        <div className="w-2 shrink-0 border-l border-edge-faint" />
+        <div className="flex min-w-0 flex-1 flex-col items-center justify-center gap-4 px-6 text-center">
+          <div className="space-y-1">
+            <h1 className="serif text-3xl tracking-tight text-fg">The study could not be loaded</h1>
+            <p className="text-sm text-fg-muted" role="alert">Check your connection and try again.</p>
+          </div>
+          <button
+            className="rounded-md border border-edge px-3 py-1.5 text-sm text-fg-secondary hover:bg-surface disabled:opacity-60"
+            disabled={retrying}
+            onClick={onRetry}
+            type="button"
+          >
+            {retrying ? "Retrying…" : "Retry loading study"}
+          </button>
+        </div>
+      </div>
+    </main>
+  );
+}
+
 export function StudyShell() {
   const {
     state,
@@ -137,6 +173,8 @@ export function StudyShell() {
     await acceptPlan(planId, version);
   };
 
+  const lessonRequest = useRef<{ topicId: string; requestId: string } | null>(null);
+
   const activateChip = async (chip: { kind: string; target_id: string }) => {
     if (chip.kind === "open_lesson") {
       navigate(`/studies/${chip.target_id}`);
@@ -145,7 +183,11 @@ export function StudyShell() {
     if (chip.kind !== "start_first_lesson") {
       return;
     }
-    const launch = await startTopicLesson(chip.target_id, null, crypto.randomUUID());
+    if (lessonRequest.current?.topicId !== chip.target_id) {
+      lessonRequest.current = { topicId: chip.target_id, requestId: crypto.randomUUID() };
+    }
+    const launch = await startTopicLesson(chip.target_id, null, lessonRequest.current.requestId);
+    lessonRequest.current = null;
     navigate(launch.route);
   };
 

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { delay, http, HttpResponse } from "msw";
 
@@ -6,14 +6,24 @@ import { server } from "@/test/server";
 
 import { StudyPage } from "./StudyPage";
 import { HttpError, isRetriableFailure } from "@/lib/api";
+import type { StudyRestore } from "@/features/study/types";
 
-function renderPage() {
+const restoredStudy: StudyRestore = {
+  id: "study-1", title: "Recovered study", language: "en", canvas_version: 0,
+  messages: [], blocks: [], interactions: [], active_run: null, queued_runs: [],
+  partial_chat: null, tool_activity: [], pending_jobs: [], action_chips: [],
+  topic: null, sources: [], stream_cursor: 0,
+};
+
+function renderPage(cached?: StudyRestore) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
+  if (cached !== undefined) client.setQueryData(["study", "study-1"], cached);
+  const view = render(
     <QueryClientProvider client={client}>
       <StudyPage studyId="study-1" />
     </QueryClientProvider>,
   );
+  return { ...view, client };
 }
 
 test("a deleted study's URL still offers a way out", async () => {
@@ -58,4 +68,40 @@ test("a study that is gone keeps navigation and a page heading", async () => {
   await screen.findByRole("button", { name: "Back to home" });
   expect(screen.getByRole("button", { name: "Open sidebar" })).toBeInTheDocument();
   expect(screen.getByRole("heading", { name: "This study could not be opened" })).toBeInTheDocument();
+});
+
+test("a temporary restore failure keeps the Study frame and can be retried", async () => {
+  let requests = 0;
+  server.use(
+    http.get("/studies/study-1", () => {
+      requests += 1;
+      return requests <= 4
+        ? HttpResponse.json({ message: "temporarily unavailable" }, { status: 503 })
+        : HttpResponse.json(restoredStudy);
+    }),
+    http.get("/studies/study-1/events", () => new HttpResponse(null, { status: 204 })),
+  );
+  window.history.replaceState(null, "", "/studies/study-1");
+  renderPage();
+
+  expect(await screen.findByRole("button", { name: "Retry loading study" }, { timeout: 12000 })).toBeInTheDocument();
+  expect(screen.getByRole("main", { name: "Study" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Open sidebar" })).toBeInTheDocument();
+  expect(screen.queryByText("It may have been deleted.")).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Retry loading study" }));
+  await waitFor(() => expect(screen.getByText("Recovered study")).toBeInTheDocument());
+  expect(requests).toBe(5);
+}, 15000);
+
+test("a failed background restore does not replace an already open Study", async () => {
+  server.use(
+    http.get("/studies/study-1", () => HttpResponse.json({ message: "offline" }, { status: 400 })),
+    http.get("/studies/study-1/events", () => new HttpResponse(null, { status: 204 })),
+  );
+  window.history.replaceState(null, "", "/studies/study-1");
+  const { client } = renderPage(restoredStudy);
+
+  await waitFor(() => expect(client.getQueryState(["study", "study-1"])?.status).toBe("error"));
+  expect(screen.getByText("Recovered study")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Retry loading study" })).not.toBeInTheDocument();
 });
