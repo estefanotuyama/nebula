@@ -55,7 +55,9 @@ AuthoredBlock = Annotated[
 
 
 class ComposerAppendOperation(AppendOperation):
-    blocks: tuple[AuthoredBlock, ...]  # type: ignore -- the narrowing is the point
+    blocks: tuple[AuthoredBlock, ...] = Field(  # type: ignore -- the narrowing is the point
+        json_schema_extra={"minItems": 1, "maxItems": 3}
+    )
 
 
 class ComposerReplaceOperation(ReplaceOperation):

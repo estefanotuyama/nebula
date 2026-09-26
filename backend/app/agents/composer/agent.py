@@ -1,4 +1,6 @@
-from pydantic import ValidationError
+from typing import Annotated
+
+from pydantic import Field, ValidationError
 from pydantic_ai import Agent, ModelRetry, RunContext, ToolOutput
 
 from app.agents.composer.prompts import COMPOSER_SYSTEM_PROMPT
@@ -49,7 +51,10 @@ composer_agent = Agent[AppDeps, ComposerCompletion](
 @composer_agent.tool(strict=True, sequential=True)
 async def apply_canvas_patch(
     ctx: RunContext[AppDeps],
-    operations: tuple[ComposerPatchOperation, ...],
+    # Schema-only: let PatchCommand reject oversized batches inside the tool for an actionable retry.
+    operations: Annotated[
+        tuple[ComposerPatchOperation, ...], Field(json_schema_extra={"minItems": 1, "maxItems": 3})
+    ],
 ) -> PatchReceipt | PatchConflict:
     """Commit one ready canvas batch.
 
