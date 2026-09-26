@@ -798,11 +798,12 @@ async def test_start_lesson_reuses_an_empty_assigned_study(db_session: AsyncSess
     launched_item = stored.snapshot.items[1]
     item_id = launched_item.plan_item_id
     key_cased = launched_item.item_key.replace("_", " ").title()
+    first_request_id = uuid4()
     first = await service.start_lesson(
         user_id=user_id,
         topic_id=adoption.topic_id,
         plan_item_id=item_id,
-        client_request_id=uuid4(),
+        client_request_id=first_request_id,
     )
     async with factory() as session, session.begin():
         run = await session.get(Run, first.run_id)
@@ -813,26 +814,162 @@ async def test_start_lesson_reuses_an_empty_assigned_study(db_session: AsyncSess
         assert lesson.canvas_version == 0
         # Continue on an unfilled lesson reuses this row; the name must become the plan title.
         lesson.title = key_cased
+    second_request_id = uuid4()
     second = await service.start_lesson(
         user_id=user_id,
         topic_id=adoption.topic_id,
         plan_item_id=item_id,
-        client_request_id=uuid4(),
+        client_request_id=second_request_id,
+    )
+    retry_while_empty = await service.start_lesson(
+        user_id=user_id,
+        topic_id=adoption.topic_id,
+        plan_item_id=item_id,
+        client_request_id=second_request_id,
+    )
+    async with factory() as session, session.begin():
+        run = await session.get(Run, second.run_id)
+        assert run is not None
+        run.status = "completed"
+    retry_after_completion = await service.start_lesson(
+        user_id=user_id,
+        topic_id=adoption.topic_id,
+        plan_item_id=item_id,
+        client_request_id=second_request_id,
+    )
+    async with factory() as session, session.begin():
+        lesson = await session.get(Study, first.study_id)
+        assert lesson is not None
+        lesson.canvas_version = 1
+    retry_after_progress = await service.start_lesson(
+        user_id=user_id,
+        topic_id=adoption.topic_id,
+        plan_item_id=item_id,
+        client_request_id=second_request_id,
+    )
+    first_retry = await service.start_lesson(
+        user_id=user_id,
+        topic_id=adoption.topic_id,
+        plan_item_id=item_id,
+        client_request_id=first_request_id,
     )
 
     async with factory() as session:
         assigned = (await session.scalars(select(Study).where(Study.plan_item_id == item_id))).all()
         follow_on = await session.get(Run, second.run_id)
+        runs = (await session.scalars(select(Run).where(Run.study_id == first.study_id))).all()
+        events = (await session.scalars(select(RunEvent).where(RunEvent.study_id == first.study_id))).all()
 
     assert second.study_id == first.study_id
     assert second.run_id != first.run_id
+    assert retry_while_empty == retry_after_completion == retry_after_progress == second
+    assert first_retry == first
     assert len(assigned) == 1
+    assert len(runs) == 2
+    assert len(events) == 3
     assert assigned[0].title == launched_item.title
     assert assigned[0].title != key_cased
     assert follow_on is not None
     assert follow_on.study_id == first.study_id
     assert follow_on.trigger == "lesson_start"
-    assert follow_on.status == "running"
+    assert follow_on.status == "completed"
+
+
+async def test_reused_lesson_keeps_topic_study_creation_receipt(db_session: AsyncSession) -> None:
+    user_id, study_id = await seed_study(db_session)
+    factory = session_factory(db_session)
+    service = PlanService(session_factory=factory, wake_channel=InMemoryStudyEventBus())
+    plan_id = await service.create_draft(study_id=study_id, user_id=user_id)
+    stored = await service.store_draft(
+        study_id=study_id,
+        user_id=user_id,
+        plan_id=plan_id,
+        expected_version=0,
+        goal="Understand transactions",
+        draft=draft(),
+        source_ids=(),
+    )
+    adoption = await service.adopt(
+        study_id=study_id,
+        user_id=user_id,
+        plan_id=plan_id,
+        version=stored.version,
+        topic_id=None,
+        new_topic=None,
+        plan_item_id=None,
+    )
+    create_request_id = uuid4()
+    created = await service.create_topic_study(
+        user_id=user_id,
+        topic_id=adoption.topic_id,
+        client_request_id=create_request_id,
+    )
+    item_id = stored.snapshot.items[0].plan_item_id
+    async with factory() as session, session.begin():
+        assigned = await session.get(Study, created.study_id)
+        assert assigned is not None
+        assigned.plan_item_id = item_id
+
+    launch_request_id = uuid4()
+    launch = await service.start_lesson(
+        user_id=user_id,
+        topic_id=adoption.topic_id,
+        plan_item_id=item_id,
+        client_request_id=launch_request_id,
+    )
+    created_retry = await service.create_topic_study(
+        user_id=user_id,
+        topic_id=adoption.topic_id,
+        client_request_id=create_request_id,
+    )
+    launch_retry = await service.start_lesson(
+        user_id=user_id,
+        topic_id=adoption.topic_id,
+        plan_item_id=item_id,
+        client_request_id=launch_request_id,
+    )
+    with pytest.raises(ConflictError, match="client_request_id"):
+        await service.create_topic_study(
+            user_id=user_id,
+            topic_id=adoption.topic_id,
+            client_request_id=launch_request_id,
+        )
+    async with factory() as session, session.begin():
+        other_topic = Topic(user_id=user_id, name="Other topic", goal="Unrelated goal")
+        session.add(other_topic)
+        await session.flush()
+        other_topic_id = other_topic.id
+    with pytest.raises(ConflictError, match="client_request_id"):
+        await service.start_lesson(
+            user_id=user_id,
+            topic_id=other_topic_id,
+            plan_item_id=None,
+            client_request_id=launch_request_id,
+        )
+    concurrent_request_id = uuid4()
+    results = await asyncio.gather(
+        service.start_lesson(
+            user_id=user_id,
+            topic_id=adoption.topic_id,
+            plan_item_id=item_id,
+            client_request_id=concurrent_request_id,
+        ),
+        service.create_topic_study(
+            user_id=user_id,
+            topic_id=other_topic_id,
+            client_request_id=concurrent_request_id,
+        ),
+        return_exceptions=True,
+    )
+    async with factory() as session:
+        assigned = await session.get(Study, created.study_id)
+
+    assert sum(isinstance(result, ConflictError) for result in results) == 1
+    assert sum(isinstance(result, BaseException) for result in results) == 1
+    assert launch.study_id == created.study_id
+    assert launch_retry == launch
+    assert created_retry == created
+    assert assigned is not None and assigned.client_request_id == create_request_id
 
 
 async def test_start_lesson_of_this_studys_own_lesson_does_not_mint(db_session: AsyncSession) -> None:

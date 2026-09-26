@@ -100,3 +100,14 @@ class PlanItemCoverage(CreatedAtMixin, UpdatedAtMixin, Base):
     evidence_study_id: Mapped[UUID | None] = mapped_column(
         PG_UUID(as_uuid=True), ForeignKey("studies.id", ondelete="SET NULL")
     )
+
+
+class LessonLaunchReceipt(CreatedAtMixin, Base):
+    __tablename__ = "lesson_launch_receipts"
+    __table_args__ = (Index("ix_lesson_launch_receipts_study_id", "study_id"),)
+
+    client_request_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True)
+    study_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("studies.id", ondelete="CASCADE"), nullable=False
+    )
+    receipt: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
