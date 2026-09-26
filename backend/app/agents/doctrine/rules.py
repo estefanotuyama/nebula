@@ -68,8 +68,9 @@ DOCTRINE_RULES = (
     ),
     DoctrineRule(
         "PED-CHECK-01",
-        "For a mechanically checkable example, verify its steps and conclusion against the stated "
-        "rules, using a boundary or counterexample when it tests the distinction.",
+        "For a mechanically checkable example, verify before committing that its intermediate steps, "
+        "final conclusion, and representation agree with the stated rules; use a boundary or "
+        "counterexample when it tests the distinction.",
     ),
     DoctrineRule(
         "PED-VOICE-01",

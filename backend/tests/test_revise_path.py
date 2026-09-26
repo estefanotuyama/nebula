@@ -6,6 +6,7 @@ from uuid import UUID, uuid4
 
 import pytest
 from pydantic import ValidationError
+from pydantic_ai import UnexpectedModelBehavior
 from pydantic_ai.messages import (
     ModelMessage,
     ModelRequest,
@@ -1268,6 +1269,141 @@ async def test_a_recovered_retry_does_not_report_a_finished_revision_as_partial(
     assert report["status"] == "completed", (
         f"a recovered retry is not a partial composition: {report['status']} / {report['failures']}"
     )
+
+
+async def test_append_recovers_from_two_distinct_rejections_without_invalid_commits(
+    db_session: AsyncSession, tmp_path
+) -> None:
+    factory = _factory(db_session)
+    seed = await _seed(factory)
+    retries: list[str] = []
+    blocks = [{"type": "text", "content": f"Step {number}.", "style": "default"} for number in range(4)]
+    quiz = {
+        "type": "quiz",
+        "question": "Which step comes first?",
+        "quiz_type": "multiple_choice",
+        "options": ["Step 1", "Step 4"],
+        "correct_answer": "Step 1",
+    }
+
+    def composer_fn(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        retries[:] = _retry_texts(messages)
+        committed = _tool_return_count(messages, "apply_canvas_patch")
+        if len(retries) < 2:
+            proposed_quiz = {**quiz, "quiz_type": "open", "options": None} if not retries else quiz
+            operations = [
+                {"op": "append", "blocks": blocks[:3]},
+                {"op": "append", "blocks": [blocks[3], proposed_quiz]},
+            ]
+        elif committed == 0:
+            operations = [{"op": "append", "blocks": blocks[:3]}]
+        elif committed == 1:
+            operations = [{"op": "append", "blocks": [blocks[3], quiz]}]
+        else:
+            return ModelResponse(
+                parts=[
+                    ToolCallPart(tool_name=info.output_tools[0].name, tool_call_id="done", args=COMPLETION)
+                ]
+            )
+        return ModelResponse(
+            parts=[
+                ToolCallPart(
+                    tool_name="apply_canvas_patch",
+                    tool_call_id=f"patch-{len(retries)}-{committed}",
+                    args={"operations": operations},
+                )
+            ]
+        )
+
+    deps = _deps(seed, _services(factory, tmp_path), FunctionModel(composer_fn))
+    await tutor_agent.run(
+        "Explain a procedure and let me practice.",
+        deps=deps,
+        model=_tutor_composing(
+            {
+                "schema_version": 1,
+                "objective": "Explain a procedure and add practice.",
+                "depth": "standard",
+                "audience": {"level": "mixed", "language": "en"},
+                "constraints": [],
+                "style_contract": [],
+                "block_count": {"minimum": 3, "maximum": 5},
+                "plan_item": None,
+                "focus_blocks": [],
+                "source_policy": "general_knowledge",
+            }
+        ),
+    )
+
+    assert len(retries) == 2
+    assert "open quizzes" in retries[0]
+    assert "at most three blocks" in retries[1]
+    assert [len(patch.result.blocks) for patch in deps.canvas.committed] == [3, 2]
+    async with factory() as session:
+        persisted = (
+            await session.scalars(
+                select(CanvasBlock)
+                .where(CanvasBlock.study_id == seed.study_id)
+                .order_by(CanvasBlock.position)
+            )
+        ).all()
+    assert len(persisted) == len(seed.block_ids) + 5
+
+
+async def test_append_retry_allowance_still_terminates(db_session: AsyncSession, tmp_path) -> None:
+    factory = _factory(db_session)
+    seed = await _seed(factory)
+    attempts = 0
+
+    def composer_fn(_messages: list[ModelMessage], _info: AgentInfo) -> ModelResponse:
+        nonlocal attempts
+        attempts += 1
+        return ModelResponse(
+            parts=[
+                ToolCallPart(
+                    tool_name="apply_canvas_patch",
+                    tool_call_id=f"invalid-{attempts}",
+                    args={
+                        "operations": [
+                            {
+                                "op": "append",
+                                "blocks": [
+                                    {
+                                        "type": "quiz",
+                                        "question": "Explain your answer.",
+                                        "quiz_type": "open",
+                                        "correct_answer": "An answer that must not be stored.",
+                                    }
+                                ],
+                            }
+                        ]
+                    },
+                )
+            ]
+        )
+
+    deps = _deps(seed, _services(factory, tmp_path), FunctionModel(composer_fn))
+    with pytest.raises(UnexpectedModelBehavior, match="max retries count of 2"):
+        await tutor_agent.run(
+            "Teach this with practice.",
+            deps=deps,
+            model=_tutor_composing(
+                {
+                    "schema_version": 1,
+                    "objective": "Teach one concept and practice it.",
+                    "depth": "standard",
+                    "audience": {"level": "mixed", "language": "en"},
+                    "constraints": [],
+                    "style_contract": [],
+                    "block_count": {"minimum": 3, "maximum": 3},
+                    "plan_item": None,
+                    "focus_blocks": [],
+                    "source_policy": "general_knowledge",
+                }
+            ),
+        )
+    assert attempts == 3
+    assert not deps.canvas.committed
 
 
 _SWAP_SVG = (

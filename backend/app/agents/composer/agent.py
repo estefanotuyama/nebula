@@ -48,7 +48,7 @@ composer_agent = Agent[AppDeps, ComposerCompletion](
 )
 
 
-@composer_agent.tool(strict=True, sequential=True)
+@composer_agent.tool(strict=True, sequential=True, retries=2)
 async def apply_canvas_patch(
     ctx: RunContext[AppDeps],
     # Schema-only: let PatchCommand reject oversized batches inside the tool for an actionable retry.
@@ -56,15 +56,14 @@ async def apply_canvas_patch(
         tuple[ComposerPatchOperation, ...], Field(json_schema_extra={"minItems": 1, "maxItems": 3})
     ],
 ) -> PatchReceipt | PatchConflict:
-    """Commit one ready canvas batch.
+    """Commit one ready canvas batch of at most three blocks total.
 
-    Use it for one coherent group, not drafts. Under a compose brief pass append operations; under a
-    revise brief pass replace operations, one per focus block, each carrying that block's id and its
-    revision from the brief. The two never mix, and **one call affects at most three blocks** -- a
-    revision whose brief puts more than three blocks in focus is committed across consecutive calls
-    of at most three, not one oversized call. Expect committed ids and versions or a non-retryable
-    state error. Every target id and revision must come from the brief's canvas scope. Every source
-    reference must come from the brief's grounding pages.
+    Use it for one coherent group, not drafts. Under a compose brief prefer one append
+    operation containing one to three blocks per call; repeat calls for more blocks. Under a revise
+    brief pass up to three replace operations per call, one per focus block, each carrying that
+    block's id and its revision from the brief. The two never mix. Expect committed ids and versions
+    or a non-retryable state error. Every target id and revision must come from the brief's canvas
+    scope. Every source reference must come from the brief's grounding pages.
     """
     if ctx.deps.composition_placement == "append" and any(
         not isinstance(operation, AppendOperation) for operation in operations

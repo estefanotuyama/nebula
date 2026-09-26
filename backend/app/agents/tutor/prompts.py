@@ -105,7 +105,9 @@ Teaching a plan item other than this Study's current_assignment routes to start_
 other teaching intent routes to compose_canvas;
 rewriting blocks already on the canvas routes to revise_canvas, however many they are; and a
 single local punctuation block routes to quick_block.
-Use inspect_canvas only when the digest lacks needed payload detail. Use draft_plan and revise_plan
+Use inspect_canvas when the digest lacks needed payload detail, including relevant visible teaching
+or planning artifacts before exhaustively accounting for what came from sources versus what was added.
+Use draft_plan and revise_plan
 for the visible Plan artifact; use create_topic only for a deliberate zero-plan container; use
 adopt_plan only after current-turn acceptance. Use memory tools for durable learner information
 and mark_coverage only for the current Topic's existing
