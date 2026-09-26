@@ -3,9 +3,20 @@ import remarkGfm from "remark-gfm";
 
 import { cn } from "@/lib/utils";
 
-// Canvas blocks own block-level structure, so inline markdown preserves only phrasing content.
 const INLINE_ELEMENTS = ["p", "strong", "em", "del", "code", "a", "br"];
 const PHRASE_ELEMENTS = INLINE_ELEMENTS.filter((element) => element !== "p");
+const PROSE_ELEMENTS = [
+  ...INLINE_ELEMENTS,
+  "ol",
+  "ul",
+  "li",
+  "table",
+  "thead",
+  "tbody",
+  "tr",
+  "th",
+  "td",
+];
 const REMARK_PLUGINS = [remarkGfm];
 // Model-authored markdown must not initiate remote image requests.
 const REMOTE_ELEMENTS = ["img"];
@@ -69,8 +80,8 @@ export function InlineMarkdown({ children, className }: InlineMarkdownProps) {
   return (
     <div className={cn("space-y-3 wrap-anywhere", className)}>
       <ReactMarkdown
-        allowedElements={INLINE_ELEMENTS}
-        components={INLINE_COMPONENTS}
+        allowedElements={PROSE_ELEMENTS}
+        components={CHAT_COMPONENTS}
         remarkPlugins={REMARK_PLUGINS}
         unwrapDisallowed
       >

@@ -102,14 +102,37 @@ test.each(technicalSvgs)("renders a conventional $name through the production SV
   });
 });
 
-test("shows a caption alongside the drawing", () => {
+test("keeps the figure title and accessible drawing without exposing its generation brief", () => {
   const svg =
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10" role="img"><title>t</title></svg>';
 
   render(<IllustrationBlock block={activeSvg(svg)} />);
 
   expect(screen.getByRole("heading", { name: "Diffusion" })).toBeInTheDocument();
-  expect(screen.getByText("A visual metaphor for spreading.")).toBeInTheDocument();
+  expect(screen.getByRole("img", { name: "Particles spreading out" })).toBeInTheDocument();
+  expect(screen.queryByText("A visual metaphor for spreading.")).toBeNull();
+});
+
+test("keeps the old named drawing visible while an update is pending", () => {
+  const svg =
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect class="ill-panel" width="10" height="10"/></svg>';
+
+  render(
+    <IllustrationBlock
+      block={{ ...activeSvg(svg), revision: 2, status: "pending" }}
+    />,
+  );
+
+  expect(
+    screen.getByRole("img", { name: "Particles spreading out" }),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByRole("heading", { name: "Diffusion" }),
+  ).toBeInTheDocument();
+  expect(screen.getByRole("status")).toHaveTextContent(
+    "Updating illustration…",
+  );
+  expect(screen.getByRole("status").closest('[aria-busy="true"]')).toBeNull();
 });
 
 test("describes a pending technical or metaphorical drawing generically", () => {
