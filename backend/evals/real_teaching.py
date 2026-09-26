@@ -8,6 +8,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 from collections import deque
 from datetime import UTC, datetime
@@ -328,6 +329,425 @@ async def _drain_run(
     return timings, followup_runs
 
 
+async def _visible_study(
+    factory: async_sessionmaker[AsyncSession], live_chat: Any, user_id: UUID, study_id: UUID
+) -> dict[str, Any]:
+    from app.studies.service import get_study_restore
+
+    restored = await get_study_restore(
+        session_factory=factory, live_chat=live_chat, user_id=user_id, study_id=study_id
+    )
+    visible = restored.model_dump(mode="json")
+    revealed = {
+        (event["block_id"], event["block_revision"], event["kind"]) for event in visible["interactions"]
+    }
+    for block in visible["blocks"]:
+        identity = (block["id"], block["revision"])
+        if block["type"] == "quiz" and (*identity, "quiz_answer") not in revealed:
+            block["payload"].pop("explanation", None)
+        elif block["type"] == "predict_reveal" and (*identity, "predict_reveal_flip") not in revealed:
+            block["payload"].pop("answer", None)
+    return visible
+
+
+def _journey_block(visible: dict[str, Any], block_id: str) -> dict[str, Any]:
+    block = next((item for item in visible["blocks"] if item["id"] == block_id), None)
+    if block is None or block["status"] != "active":
+        raise ValueError("the selected block is not active in the learner-visible Study")
+    return block
+
+
+async def _journey_step(
+    result: dict[str, Any],
+    command: dict[str, Any],
+    *,
+    factory: async_sessionmaker[AsyncSession],
+    lifecycle: RunLifecycle,
+    executor: Any,
+    illustrations: Any,
+    compaction: Any,
+    ingestion: Any,
+    live_chat: Any,
+    ledger: BudgetLedger,
+    path: Path,
+    key: str,
+) -> None:
+    from app.runs.models import Run
+    from app.runs.schemas import (
+        PredictRevealFlipCommand,
+        PredictRevealFlipPayload,
+        QuizAnswerCommand,
+        QuizAnswerPayload,
+        SendMessageCommand,
+    )
+    from app.runs.tasks import RunControl
+
+    kind = command.get("kind")
+    if kind not in {
+        "create",
+        "message",
+        "quiz_answer",
+        "reveal",
+        "open_answer",
+        "accept_plan",
+        "start_lesson",
+        "restore",
+    }:
+        raise ValueError("unknown journey action")
+    user_id = UUID(result["user_id"])
+    active_id = UUID(result["active_study_id"]) if result.get("active_study_id") else None
+    visible = await _visible_study(factory, live_chat, user_id, active_id) if active_id is not None else None
+    action: dict[str, Any] = {
+        "kind": kind,
+        "input": command,
+        "action_id": str(uuid4()),
+        "status": "prepared",
+        "study_id_before": str(active_id) if active_id else None,
+        "visible_before": visible,
+    }
+    if kind in {"message", "open_answer"}:
+        action["client_message_id"] = str(uuid4())
+    elif kind in {"quiz_answer", "reveal"}:
+        action["event_id"] = str(uuid4())
+    elif kind == "start_lesson":
+        action["client_request_id"] = str(uuid4())
+    result["actions"].append(action)
+    result["status"] = "running"
+    ledger.turn_index = len(result["actions"]) - 1
+    _save(path, result)
+
+    run_id: UUID | None = None
+    origin_id = active_id
+    try:
+        if kind == "create":
+            if active_id is not None or len(result["actions"]) != 1:
+                raise ValueError("a journey can create only its initial Study")
+            message = command["content"]
+            source_text = command.get("source_text")
+            if source_text is None:
+                created = await lifecycle.create_study(user_id=user_id, message=message)
+                active_id, run_id = created.study_id, created.run_id
+                action["receipt"] = {"study_id": str(active_id), "run_id": str(run_id)}
+                action["status"] = "accepted"
+                result["active_study_id"] = str(active_id)
+                _save(path, result)
+            else:
+                created_source = await lifecycle.create_study_with_source(
+                    user_id=user_id,
+                    message=message,
+                    filename="authored-journey-source.pdf",
+                    content=_text_pdf(source_text),
+                )
+                active_id = created_source.study_id
+                action["receipt"] = {
+                    "study_id": str(active_id),
+                    "source_id": str(created_source.source_id),
+                }
+                action["status"] = "accepted"
+                result["active_study_id"] = str(active_id)
+                _save(path, result)
+                run_id = await ingestion.run_ingestion(created_source.source_id, RunControl())
+                if run_id is None:
+                    raise RuntimeError("authored journey source did not promote its queued run")
+        elif kind in {"message", "open_answer"}:
+            assert visible is not None and active_id is not None
+            pinned_id = None
+            if kind == "open_answer":
+                selected = _journey_block(visible, command["block_id"])
+                if selected["type"] != "quiz" or selected["payload"].get("quiz_type") != "open":
+                    raise ValueError("open_answer requires a visible open quiz")
+                pinned_id = UUID(selected["id"])
+            submitted = await lifecycle.send_message(
+                user_id=user_id,
+                study_id=active_id,
+                command=SendMessageCommand(
+                    content=command["content"],
+                    pinned_block_id=pinned_id,
+                    client_message_id=UUID(action["client_message_id"]),
+                ),
+            )
+            run_id = submitted.receipt.run_id
+            action["receipt"] = submitted.receipt.model_dump(mode="json")
+            action["status"] = "accepted"
+            _save(path, result)
+        elif kind == "quiz_answer":
+            assert visible is not None and active_id is not None
+            selected = _journey_block(visible, command["block_id"])
+            payload = selected["payload"]
+            if selected["type"] != "quiz" or payload.get("quiz_type") == "open":
+                raise ValueError("quiz_answer requires a visible closed quiz")
+            answer = command["answer"]
+            if payload.get("quiz_type") == "multiple_choice" and answer not in payload.get("options", []):
+                raise ValueError("multiple-choice answer must be a visible option")
+            if payload.get("quiz_type") == "true_false" and answer.lower() not in {"true", "false"}:
+                raise ValueError("true-false answer must be true or false")
+            submitted = await lifecycle.submit_interaction(
+                user_id=user_id,
+                study_id=active_id,
+                command=QuizAnswerCommand(
+                    event_id=UUID(action["event_id"]),
+                    block_id=UUID(selected["id"]),
+                    block_revision=selected["revision"],
+                    kind="quiz_answer",
+                    payload=QuizAnswerPayload(answer=answer),
+                ),
+            )
+            action["receipt"] = submitted.receipt.model_dump(mode="json")
+            action["status"] = "accepted"
+            _save(path, result)
+            run_id = submitted.start_run_id
+        elif kind == "reveal":
+            assert visible is not None and active_id is not None
+            selected = _journey_block(visible, command["block_id"])
+            if selected["type"] != "predict_reveal":
+                raise ValueError("reveal requires a visible prediction block")
+            submitted = await lifecycle.submit_interaction(
+                user_id=user_id,
+                study_id=active_id,
+                command=PredictRevealFlipCommand(
+                    event_id=UUID(action["event_id"]),
+                    block_id=UUID(selected["id"]),
+                    block_revision=selected["revision"],
+                    kind="predict_reveal_flip",
+                    payload=PredictRevealFlipPayload(),
+                ),
+            )
+            action["receipt"] = submitted.receipt.model_dump(mode="json")
+            action["status"] = "accepted"
+            _save(path, result)
+            run_id = submitted.start_run_id
+        elif kind == "accept_plan":
+            assert visible is not None
+            selected = _journey_block(visible, command["block_id"])
+            payload = selected["payload"]
+            if selected["type"] != "plan" or payload.get("status") != "validated":
+                raise ValueError("accept_plan requires a visible validated plan")
+            receipt = await lifecycle.accept_plan(
+                user_id=user_id,
+                plan_id=UUID(payload["plan_id"]),
+                version=payload["version"],
+            )
+            action["receipt"] = receipt.model_dump(mode="json")
+            action["status"] = "accepted"
+            _save(path, result)
+        elif kind == "start_lesson":
+            assert visible is not None
+            topic = visible.get("topic")
+            if topic is None:
+                raise ValueError("start_lesson requires an accepted Topic visible in the Study")
+            receipt = await lifecycle.start_lesson(
+                user_id=user_id,
+                topic_id=UUID(topic["id"]),
+                plan_item_id=None,
+                client_request_id=UUID(action["client_request_id"]),
+            )
+            active_id, run_id = receipt.study_id, receipt.run_id
+            result["active_study_id"] = str(active_id)
+            action["receipt"] = receipt.model_dump(mode="json")
+            action["status"] = "accepted"
+            _save(path, result)
+
+        timings: dict[str, float] = {}
+        followup_ids: list[UUID] = []
+        if run_id is not None:
+            action["run_id"] = str(run_id)
+            _save(path, result)
+            settled_started = perf_counter()
+            timings, followup_ids = await _drain_run(run_id, lifecycle, executor, illustrations, compaction)
+            async with factory() as session:
+                children = [await session.get(Run, child_id) for child_id in followup_ids]
+            action["followup_run_statuses"] = {
+                str(child_id): child.status if child is not None else "missing"
+                for child_id, child in zip(followup_ids, children, strict=True)
+            }
+            child_study_ids = {
+                child.study_id for child in children if child is not None and child.study_id != active_id
+            }
+            if len(child_study_ids) > 1:
+                raise RuntimeError("one journey step launched multiple different Studies")
+            if child_study_ids:
+                active_id = child_study_ids.pop()
+                result["active_study_id"] = str(active_id)
+            action["timings"] = timings
+            action["sequential_settled_seconds"] = perf_counter() - settled_started
+            action["followup_run_ids"] = [str(child_id) for child_id in followup_ids]
+        assert active_id is not None
+        audit: dict[str, Any] = {}
+        if origin_id is not None and origin_id != active_id:
+            audit["origin_study"] = await _snapshot_study(factory, origin_id)
+            action["origin_visible"] = await _visible_study(factory, live_chat, user_id, origin_id)
+        snapshot = await _snapshot_study(factory, active_id)
+        audit["study"] = snapshot
+        audit_path = path.parent / "internal" / f"{path.stem}-{action['action_id']}.json"
+        _save(audit_path, audit)
+        action["raw_snapshot_path"] = str(audit_path)
+        action["visible"] = await _visible_study(factory, live_chat, user_id, active_id)
+        action["request_ids"] = ledger.request_ids(ledger.case_name, ledger.turn_index)
+        action["accounted_upper_bound_usd_total"] = str(ledger.spent)
+        if run_id is not None:
+            run_study = snapshot
+            if not any(item["id"] == str(run_id) for item in snapshot["runs"]):
+                run_study = audit["origin_study"]
+            run = next(item for item in run_study["runs"] if item["id"] == str(run_id))
+            action["run_status"] = run["status"]
+            action["assistant"] = next(
+                (
+                    item["content"]
+                    for item in run_study["chat"]
+                    if item["run_id"] == str(run_id) and item["role"] == "assistant"
+                ),
+                None,
+            )
+            action["first_canvas_commit_seconds_from_run_creation"] = _first_canvas_commit_seconds(
+                run_study, run_id
+            )
+            if run["status"] != "completed":
+                raise RuntimeError(f"journey run ended {run['status']}")
+            if any(status != "completed" for status in action["followup_run_statuses"].values()):
+                raise RuntimeError("journey follow-up run did not complete")
+        action["status"] = "completed"
+        result["status"] = "awaiting_action"
+        _save(path, result)
+    except BaseException as exc:
+        action["status"] = "failed"
+        result["status"] = "failed"
+        result["failure"] = {
+            "type": type(exc).__name__,
+            "detail": str(exc).replace(key, "[redacted]")[:1000],
+        }
+        if active_id is not None:
+            try:
+                audit_path = path.parent / "internal" / f"{path.stem}-{action['action_id']}.json"
+                _save(audit_path, {"study": await _snapshot_study(factory, active_id)})
+                action["raw_snapshot_path"] = str(audit_path)
+                action["visible"] = await _visible_study(factory, live_chat, user_id, active_id)
+            except Exception as snapshot_exc:
+                action["snapshot_error"] = type(snapshot_exc).__name__
+        action["request_ids"] = ledger.request_ids(ledger.case_name, ledger.turn_index)
+        result["accounted_upper_bound_usd_total"] = str(ledger.spent)
+        _save(path, result)
+        raise
+
+
+async def _run_journey(
+    journey: dict[str, str],
+    *,
+    factory: async_sessionmaker[AsyncSession],
+    lifecycle: RunLifecycle,
+    executor: Any,
+    illustrations: Any,
+    compaction: Any,
+    ingestion: Any,
+    live_chat: Any,
+    ledger: BudgetLedger,
+    path: Path,
+    commit: str,
+    dataset_hash: str,
+    key: str,
+) -> None:
+    from app.core.models import User
+
+    if _existing_case(path) is not None:
+        raise RuntimeError(f"journey artifact already exists; review it before another attempt: {path}")
+    ledger.case_name = journey["name"]
+    ledger.attempt_id = str(uuid4())
+    result: dict[str, Any] = {
+        "kind": "interactive_journey",
+        "name": journey["name"],
+        "family": journey["family"],
+        "split": journey["split"],
+        "provenance": "synthetic_operator_authored",
+        "attempt_id": ledger.attempt_id,
+        "commit": commit,
+        "dataset_sha256": dataset_hash,
+        "journey_config_sha256": hashlib.sha256(
+            json.dumps(journey, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode()
+        ).hexdigest(),
+        "model": "openai:gpt-6-luna",
+        "max_output_tokens_per_request": MAX_OUTPUT_TOKENS,
+        "service_tier": "default",
+        "ledger_path": str(ledger.path),
+        "status": "started",
+        "actions": [],
+    }
+    _save(path, result)
+    try:
+        async with factory() as session:
+            user = User()
+            session.add(user)
+            await session.commit()
+            result["user_id"] = str(user.id)
+        _save(path, result)
+        await _journey_step(
+            result,
+            {
+                "kind": "create",
+                "content": journey["initial_message"],
+                "source_text": journey.get("source_text"),
+            },
+            factory=factory,
+            lifecycle=lifecycle,
+            executor=executor,
+            illustrations=illustrations,
+            compaction=compaction,
+            ingestion=ingestion,
+            live_chat=live_chat,
+            ledger=ledger,
+            path=path,
+            key=key,
+        )
+        while True:
+            sys.stdout.write(
+                json.dumps(
+                    {
+                        "awaiting_action": str(path),
+                        "active_study_id": result["active_study_id"],
+                        "accounted_upper_bound_usd_total": str(ledger.spent),
+                    }
+                )
+                + "\n"
+            )
+            sys.stdout.flush()
+            line = sys.stdin.readline()
+            if not line:
+                raise EOFError("journey input ended before done; artifact requires manual review")
+            command = json.loads(line)
+            if not isinstance(command, dict):
+                raise ValueError("journey action must be a JSON object")
+            if command.get("kind") == "done":
+                result["learner_move_count"] = sum(
+                    action["kind"] != "restore" for action in result["actions"]
+                )
+                result["status"] = "completed"
+                result["completed_at"] = datetime.now(UTC).isoformat()
+                _save(path, result)
+                return
+            await _journey_step(
+                result,
+                command,
+                factory=factory,
+                lifecycle=lifecycle,
+                executor=executor,
+                illustrations=illustrations,
+                compaction=compaction,
+                ingestion=ingestion,
+                live_chat=live_chat,
+                ledger=ledger,
+                path=path,
+                key=key,
+            )
+    except BaseException as exc:
+        if result["status"] != "failed":
+            result["status"] = "failed"
+            result["failure"] = {
+                "type": type(exc).__name__,
+                "detail": str(exc).replace(key, "[redacted]")[:1000],
+            }
+            result["accounted_upper_bound_usd_total"] = str(ledger.spent)
+            _save(path, result)
+        raise
+
+
 async def _run_case(
     case: Case[TeachingInput, SmokeOutput, TeachingCriteria],
     *,
@@ -484,6 +904,7 @@ async def _run_case(
 async def _execute(
     cases: list[Case[TeachingInput, SmokeOutput, TeachingCriteria]],
     *,
+    journey: dict[str, str] | None,
     database_url: str,
     output_dir: Path,
     commit: str,
@@ -568,10 +989,11 @@ async def _execute(
         factory = async_sessionmaker(engine, expire_on_commit=False)
         bus = InMemoryStudyEventBus()
         storage = AssetStorage(settings.assets_dir)
+        live_chat = LiveChatHub()
         lifecycle = RunLifecycle(
             session_factory=factory,
             wake_channel=bus,
-            live_chat=LiveChatHub(),
+            live_chat=live_chat,
             storage=storage,
             grounding_token_budget=settings.source_grounding_token_budget,
         )
@@ -596,6 +1018,22 @@ async def _execute(
         )
         executor = PydanticRunExecutor(bindings=bindings)
         try:
+            if journey is not None:
+                await _run_journey(
+                    journey,
+                    factory=factory,
+                    lifecycle=lifecycle,
+                    executor=executor,
+                    illustrations=illustrations,
+                    compaction=compaction,
+                    ingestion=ingestion,
+                    live_chat=live_chat,
+                    ledger=ledger,
+                    path=output_dir / "journeys" / f"{journey['name']}.json",
+                    commit=commit,
+                    dataset_hash=dataset_hash,
+                    key=key,
+                )
             for case in cases:
                 assert case.name is not None and case.metadata is not None
                 await _run_case(
@@ -631,6 +1069,20 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Opt-in, budgeted real Luna teaching evaluation")
     parser.add_argument("--split", choices=("development", "held_out"), required=True)
     parser.add_argument("--case", action="append", default=[], help="Optional case name; repeat to select")
+    parser.add_argument("--journey-name", help="New synthetic interactive journey name")
+    parser.add_argument(
+        "--family",
+        choices=(
+            "computing",
+            "mathematics",
+            "natural_science",
+            "economics",
+            "humanities",
+            "practical_skills",
+        ),
+    )
+    parser.add_argument("--initial-message", help="First learner message for the interactive journey")
+    parser.add_argument("--source-text", help="Optional authored text source for the first journey move")
     parser.add_argument("--database-url", required=True)
     parser.add_argument("--output-dir", type=Path, required=True)
     parser.add_argument(
@@ -640,12 +1092,31 @@ def main() -> None:
     output_dir = args.output_dir.resolve()
     ledger_path = args.ledger.resolve()
     commit, dataset_hash = _prepare_process(args.database_url, output_dir, ledger_path)
-    cases = _selected_cases(args.split, args.case)
+    journey = None
+    if args.journey_name is not None:
+        if args.case or not args.family or not args.initial_message:
+            parser.error("a journey requires family and initial-message without --case")
+        if not re.fullmatch(r"[a-z0-9-]+", args.journey_name):
+            parser.error("journey-name must contain only lowercase letters, numbers, and hyphens")
+        journey = {
+            "name": args.journey_name,
+            "family": args.family,
+            "split": args.split,
+            "initial_message": args.initial_message,
+        }
+        if args.source_text is not None:
+            journey["source_text"] = args.source_text
+        cases: list[Case[TeachingInput, SmokeOutput, TeachingCriteria]] = []
+    else:
+        if args.family or args.initial_message or args.source_text:
+            parser.error("family, initial-message, and source-text require --journey-name")
+        cases = _selected_cases(args.split, args.case)
     key = os.environ["OPENAI_API_KEY"]
     with BudgetLedger(ledger_path) as ledger:
         asyncio.run(
             _execute(
                 cases,
+                journey=journey,
                 database_url=args.database_url,
                 output_dir=output_dir,
                 commit=commit,
