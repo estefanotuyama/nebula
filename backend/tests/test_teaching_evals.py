@@ -73,6 +73,7 @@ def smoke_artifact_path() -> Path:
     assert url.database == "nebula_eval_smoke" and url.port == 55443
     assert os.getenv("FAKE_MODEL") == "1"
     assert not os.getenv("LOGFIRE_TOKEN")
+    assert not settings.logfire_token
     assert not os.getenv("OTEL_EXPORTER_OTLP_ENDPOINT")
     assert pydantic_ai.models.ALLOW_MODEL_REQUESTS is False
     return Path(raw_path)
@@ -94,7 +95,7 @@ async def test_two_fake_cases_use_the_study_lifecycle_and_save_report(
     artifact = {
         "commit": smoke_head,
         "model": "FunctionModel from FakeRunExecutor; no real provider requests",
-        "telemetry_export": "disabled; no Logfire configure or token",
+        "telemetry_export": "disabled; Logfire configured with no token",
         "rubric": RUBRIC,
         "report": json.loads(EvaluationReportAdapter.dump_json(report)),
         "review": "pending independent Codex rubric review; not a Luna quality score",

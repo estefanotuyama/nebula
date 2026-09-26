@@ -16,9 +16,9 @@ from app.runs.models import Run
 
 @dataclass
 class StudyCost:
-    priced: Decimal = Decimal(0)
-    priced_runs: int = 0
-    unpriced_runs: int = 0
+    recorded: Decimal = Decimal(0)
+    recorded_runs: int = 0
+    no_cost_runs: int = 0
     other_runs: int = 0
 
 
@@ -46,33 +46,33 @@ def render_cost_report(rows: list[tuple[str, str, dict[str, Any] | None]]) -> st
         if status != "completed":
             summary.other_runs += 1
         elif (cost := _recorded_cost(usage)) is None:
-            summary.unpriced_runs += 1
+            summary.no_cost_runs += 1
         else:
-            summary.priced += cost
-            summary.priced_runs += 1
+            summary.recorded += cost
+            summary.recorded_runs += 1
 
-    eligible = [
-        item.priced
+    subtotals = [
+        item.recorded
         for item in per_study.values()
-        if item.priced_runs and not item.unpriced_runs and not item.other_runs
+        if item.recorded_runs and not item.no_cost_runs and not item.other_runs
     ]
-    unpriced = sum(item.unpriced_runs for item in per_study.values())
+    no_cost = sum(item.no_cost_runs for item in per_study.values())
     other = sum(item.other_runs for item in per_study.values())
     lines = [
-        "Recorded completed-run cost is a subtotal, not a bill: detached work and failed/cancelled "
-        "attempts may cost money."
+        "Recorded completed-run cost is a lower-bound subtotal, not a bill: unpriced model "
+        "requests, detached work, and failed/cancelled attempts may cost money."
     ]
-    if eligible:
+    if subtotals:
         lines.append(
-            f"Fully priced completed-run studies: {len(eligible)}; "
-            f"p50 ${_percentile(eligible, 50):.3f}, "
-            f"p95 ${_percentile(eligible, 95):.3f}, max ${max(eligible):.3f}."
+            f"Studies with recorded completed-run subtotals: {len(subtotals)}; "
+            f"lower-bound p50 ${_percentile(subtotals, 50):.3f}, "
+            f"p95 ${_percentile(subtotals, 95):.3f}, max ${max(subtotals):.3f}."
         )
     else:
-        lines.append("No studies have a complete set of priced, completed runs.")
+        lines.append("No studies have a recorded cost for every completed run.")
     lines.append(
-        f"Incomplete evidence: {unpriced} completed runs without recorded cost; "
-        f"{other} non-completed runs; {len(per_study) - len(eligible)} studies excluded from percentiles."
+        f"Incomplete evidence: {no_cost} completed runs without recorded cost; "
+        f"{other} non-completed runs; {len(per_study) - len(subtotals)} studies excluded from percentiles."
     )
     return "\n".join(lines) + "\n"
 

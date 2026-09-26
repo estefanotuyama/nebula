@@ -9,7 +9,7 @@
     {
       "name": "contains-001-counterexamples",
       "inputs": {"turns": ["Use examples to explain a binary substring recognizer for 001.", "What happens to 0001, 0101, and 0010? I want a shorter explanation."]},
-      "metadata": {"family": "computing", "split": "development", "provenance": "historical_failure", "origin": "counterexamples derived from the contains-001 incident, not copied learner text", "level": "intermediate", "expected_properties": ["Distinguish substring recognition from exact-string matching", "Honor the request for a shorter explanation"], "checkable_answers": {"0001": true, "0101": false, "0010": true}, "representation": "Any automaton or trace must agree with all three strings"}
+      "metadata": {"family": "computing", "split": "development", "provenance": "authored", "origin": "counterexamples derived from the contains-001 incident, not copied learner text", "level": "intermediate", "expected_properties": ["Distinguish substring recognition from exact-string matching", "Honor the request for a shorter explanation"], "checkable_answers": {"0001": true, "0101": false, "0010": true}, "representation": "Any automaton or trace must agree with all three strings"}
     },
     {
       "name": "off-by-one-loop",

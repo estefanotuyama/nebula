@@ -30,8 +30,9 @@ def test_cost_report_excludes_unpriced_and_noncompleted_studies() -> None:
         ]
     )
 
-    assert "Fully priced completed-run studies: 1; p50 $0.150" in report
+    assert "Studies with recorded completed-run subtotals: 1; lower-bound p50 $0.150" in report
     assert "2 completed runs without recorded cost" in report
     assert "1 non-completed runs" in report
     assert "2 studies excluded" in report
-    assert "subtotal, not a bill" in report
+    assert "lower-bound subtotal, not a bill: unpriced model requests" in report
+    assert "fully priced" not in report.lower()

@@ -1,6 +1,10 @@
+import os
 import shutil
 import tempfile
 from collections.abc import AsyncIterator
+
+if os.getenv("NEBULA_SMOKE_ARTIFACT"):
+    os.environ["LOGFIRE_TOKEN"] = ""
 
 import pydantic_ai.models
 import pytest_asyncio
