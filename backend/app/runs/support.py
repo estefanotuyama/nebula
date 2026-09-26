@@ -107,7 +107,7 @@ async def next_event_seq(session: AsyncSession, study_id: UUID) -> int:
 
 
 async def acquired_study_title(session: AsyncSession, study: Study) -> str | None:
-    """Name a still-untitled study after the first heading its canvas carries."""
+    """Name a still-untitled study after its first heading or validated plan."""
     if study.title != UNTITLED_STUDY_TITLE:
         return None
     heading = await session.scalar(
@@ -116,10 +116,24 @@ async def acquired_study_title(session: AsyncSession, study: Study) -> str | Non
         .order_by(CanvasBlock.position)
         .limit(1)
     )
-    if heading is None:
+    if heading is not None:
+        text = heading.payload.get("text")
+        return text if isinstance(text, str) else None
+    plan = await session.scalar(
+        select(CanvasBlock)
+        .where(
+            CanvasBlock.study_id == study.id,
+            CanvasBlock.type == "plan",
+            CanvasBlock.status == "active",
+            CanvasBlock.payload["status"].astext == "validated",
+        )
+        .order_by(CanvasBlock.position)
+        .limit(1)
+    )
+    if plan is None:
         return None
-    text = heading.payload.get("text")
-    return text if isinstance(text, str) else None
+    title = plan.payload.get("title")
+    return title if isinstance(title, str) and title.strip() else None
 
 
 def message_payload(message: StudyMessage, sources: Sequence[Source] = ()) -> dict[str, object]:
