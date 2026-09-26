@@ -174,7 +174,7 @@ The 7.3k-word teaching doctrine is the **canonical policy source**, kept as vers
 - `remember_note(scope: user|topic, kind, concept_key, observation, basis)` / `resolve_note(note_ref, reason)` — the Tutor sees deterministic per-run references (`U1`, `T1`), while the application resolves durable note ids internally; see memory. Memory work is visible in the run's inline tool activity; `memory.updated` remains the durable state event and does not create a toast.
 - `read_source_pages(source_id, pages≤8)` — only when Sources are attached; `attach_source_to_topic(source_id)` requires explicit intent. Search/retrieval tooling is [LATER].
 
-**Composer:** `inspect_canvas` (scoped), `apply_canvas_patch(operations≤3 blocks) -> PatchReceipt` (`Append` for composition or scoped `Replace` for revision; service validates payloads + source refs, assigns/preserves ids, commits transactionally, bumps canvas version, emits after commit), and `queue_illustration(request incl. mandatory pre-authored fallback) -> placeholder immediately`. Grounding arrives in the application-supplied text-page brief; Composer has no source-reading tools. `InsertAfter` is a service capability, not a Composer tool operation.
+**Composer:** `inspect_canvas` (scoped), `apply_canvas_patch(operations≤3 blocks) -> PatchReceipt` (`Append` for composition or scoped `Replace` for revision; service validates payloads + source refs, assigns/preserves ids, commits transactionally, bumps canvas version, emits after commit), and `queue_illustration` (append with mandatory pre-authored fallback, or revise a scoped existing SVG in place while retaining its previous drawing until the async job succeeds). Grounding arrives in the application-supplied text-page brief; Composer has no source-reading tools. `InsertAfter` is a service capability, not a Composer tool operation.
 
 **Planner / Illustrator:** no tools; typed artifacts in, typed artifacts out.
 
@@ -216,7 +216,7 @@ Events carry `{event_id, study_id, block_id, block_revision, kind, payload}` —
 | Interaction | State | Agent delivery | Why |
 | --- | --- | --- | --- |
 | Correct closed quiz | persist attempt; UI reveals stored explanation | queued | UI already gave feedback; an unsolicited "correct!" turn is cost + noise |
-| **Incorrect** closed quiz | persist; reveal explanation | **immediate turn when idle; if composing, cancel after current batch, enqueue urgent** | a wrong answer is a repair opportunity that should change what gets authored next |
+| **Incorrect** closed quiz | persist; reveal explanation | queued for the next learner turn | the inline explanation provides immediate feedback; the next learner message can use the wrong answer as context without an unsolicited lesson |
 | Open quiz | answered in chat | normal user turn | evaluation is semantic and conversational |
 | Predict-reveal flip | persist revealed state | state-only, queued | a flip doesn't reveal what the learner predicted |
 | Plan accept (button) | **deterministic adoption transaction immediately** | queued info event | buttons don't need models; UI confirms |
@@ -486,7 +486,7 @@ React 19 + Vite + TS + Tailwind v4 + shadcn/ui. v1's conventions carry unchanged
 
 - `features/study/canvas/`: a `BlockRenderer` registry (type → component), one file per block type. Blocks memoized on `(id, revision)` — a block re-renders only when its revision bumps; patches never re-render the whole canvas. Interaction/view state (answered quiz, revealed prediction) lives in the interaction projection, not the authored payload — renderers subscribe to it separately so answering doesn't fight the revision memo (audit M2).
 - Append animates in as blocks stream; insert/replace animate in place (Framer Motion layout).
-- Pending / degraded / failed are **first-class visual states**: themed skeleton for an `illustration` placeholder; an honest "couldn't produce the illustration — showing a structured fallback" banner for `degraded` (§A6); failed blocks show an error state, never vanish (v1's silent-degradation lesson, client side).
+- Pending / degraded / failed are **first-class visual states**: themed skeleton for a new `illustration` placeholder; a revision keeps the previous valid SVG visible while pending and after failure, with an honest update status; a failed new drawing shows its structured fallback (§A6). Failed blocks show an error state, never vanish (v1's silent-degradation lesson, client side).
 - Libraries: KaTeX, Shiki, @xyflow/react + dagre survive from v1. `chart` → **Recharts ⚑**, fed **only bounded numeric series — expressions are validated (strict AST allowlist) and sampled into points server-side before persistence** (audit I12: Recharts doesn't evaluate expressions, and v1's client-side expression sandbox stays dead). `illustration` → sanitized SVG injected via `dangerouslySetInnerHTML` with **defense in depth (audit I11):** the hardened §A6 server pipeline + a strict SVG-profile DOMPurify pass in the browser + CSP as depth, not as the sanitizer.
 - Block-pinned chat: the dedicated contextual **Ask about this** gutter action → reference chip in the composer → `pinned_block_id` on the message. The block itself is not a click target.
 
@@ -557,7 +557,7 @@ Teaching refinement is limited to two evidence-backed batches using real develop
 
 Fix general teaching causes, not dataset-specific symptoms: no subject recipes, answer literals or case-name routing in production prompts/tools. Check refinements across subject families, preserve the original cases and ground truth, and report regressions outside the motivating example.
 
-Current capability boundary: Composer revision replaces directly authored blocks, not generated SVGs. The real triangle probe produced a correct drawing but could not annotate it in place; the Tutor gave an honest textual explanation. Do not advertise illustration editing as validated. Two successful SVG probes establish only those drawings' correctness, not arbitrary diagram reliability.
+Current capability boundary: Composer can queue an in-place revision of an existing generated SVG. The service preserves its block identity and previous sanitized drawing while pending, swaps a sanitized replacement on success, and retains the old drawing with a visible failure state otherwise. The real triangle probe predates this change and failed to annotate its drawing, so general model-driven SVG revision quality remains behavior-unverified. Two successful earlier SVG probes establish only those drawings' correctness, not arbitrary diagram reliability.
 
 ### 6.4 Observability
 

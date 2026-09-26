@@ -110,6 +110,8 @@ class LifecycleIllustrationService:
         placeholder: IllustrationBlock,
         fallback_source_refs: tuple[SourceRef, ...],
         request: dict[str, object],
+        target_block_id: UUID | None,
+        expected_block_revision: int | None,
         citable_pages: tuple[SourceRef, ...] | None,
         event_emitter: StudyWakeChannel,
     ) -> QueueIllustrationResult:
@@ -122,6 +124,8 @@ class LifecycleIllustrationService:
                 placeholder=placeholder,
                 fallback_source_refs=fallback_source_refs,
                 request=request,
+                target_block_id=target_block_id,
+                expected_block_revision=expected_block_revision,
                 citable_pages=citable_pages,
                 session=session,
                 wake_channel=event_emitter,

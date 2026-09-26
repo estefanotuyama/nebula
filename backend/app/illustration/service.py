@@ -70,12 +70,27 @@ class IllustrationJobService:
                 if control.shutdown_requested.is_set():
                     span.set_attribute("outcome", "interrupted")
                     return
-                outcome = await self._executor.execute(
-                    prepared.request,
-                    study_id=prepared.study_id,
-                    namespace=prepared.block_id.hex,
-                    max_retries=self._max_retries,
-                )
+                try:
+                    outcome = await self._executor.execute(
+                        prepared.request,
+                        study_id=prepared.study_id,
+                        namespace=prepared.block_id.hex,
+                        max_retries=self._max_retries,
+                    )
+                except Exception as exc:
+                    if (
+                        not isinstance(prepared.fallback, IllustrationBlock)
+                        or control.shutdown_requested.is_set()
+                    ):
+                        raise
+                    logfire.warn(
+                        "illustration revision failed; retaining previous drawing",
+                        job_id=str(job_id),
+                        **safe_exception_attributes(exc),
+                    )
+                    final_outcome = await self._swap(job_id, prepared, prepared.fallback, outcome="degraded")
+                    span.set_attribute("outcome", final_outcome)
+                    return
                 if control.shutdown_requested.is_set():
                     span.set_attribute("outcome", "interrupted")
                     return
