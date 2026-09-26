@@ -488,6 +488,29 @@ test("an open-lesson chip is a door to that study, not another start", () => {
   expect(started).toBe(false);
 });
 
+test("a failed first-lesson launch stays inline and retries with the same request id", async () => {
+  const requestIds: string[] = [];
+  server.use(http.post("/topics/topic-1/lessons", async ({ request }) => {
+    const body = await request.json() as { client_request_id: string };
+    requestIds.push(body.client_request_id);
+    return requestIds.length === 1
+      ? HttpResponse.json({ message: "offline" }, { status: 503 })
+      : HttpResponse.json({ kind: "lesson_launch", topic_id: "topic-1", study_id: "study-3", plan_item_id: "item-1", run_id: "run-3", route: "/studies/study-3" });
+  }));
+  window.history.replaceState(null, "", "/studies/study-1");
+  render(shell(streamState([], {
+    action_chips: [{ kind: "start_first_lesson", label: "Start first lesson", target_id: "topic-1" }],
+  })));
+
+  fireEvent.click(screen.getByRole("button", { name: "Start first lesson" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("The lesson could not be started. Try again.");
+  expect(window.location.pathname).toBe("/studies/study-1");
+  fireEvent.click(screen.getByRole("button", { name: "Start first lesson" }));
+  await waitFor(() => expect(window.location.pathname).toBe("/studies/study-3"));
+  expect(requestIds).toHaveLength(2);
+  expect(requestIds[0]).toBe(requestIds[1]);
+});
+
 test("hides the coverage caption when the topic has no plan items", () => {
   render(shell(streamState([textBlock()], { topic: topicStrip({ plan_item_count: 0, covered_item_count: 0 }) })));
   expect(screen.queryByText(/covered/)).not.toBeInTheDocument();

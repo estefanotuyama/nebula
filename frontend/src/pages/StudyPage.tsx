@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 
-import { getStudyRestore, isRetriableFailure } from "@/lib/api";
+import { getStudyRestore, HttpError, isRetriableFailure } from "@/lib/api";
 
 import { StudyProvider } from "@/features/study/StudyProvider";
-import { StudyLoadingShell, StudyShell, StudyUnavailable } from "@/features/study/StudyShell";
+import { StudyLoadingShell, StudyRestoreError, StudyShell, StudyUnavailable } from "@/features/study/StudyShell";
 import type { StudyRestore } from "@/features/study/types";
 
 type StudyPageProps = {
@@ -24,8 +24,11 @@ export function StudyPage({ studyId }: StudyPageProps) {
   });
   const initial = bootstrap ?? restore.data;
 
-  if (restore.isError || gone) {
+  if (gone || (restore.isError && restore.error instanceof HttpError && restore.error.status === 404)) {
     return <StudyUnavailable />;
+  }
+  if (restore.isError && initial === undefined) {
+    return <StudyRestoreError onRetry={() => void restore.refetch()} retrying={restore.isFetching} />;
   }
   if (initial === undefined) {
     return <StudyLoadingShell />;
