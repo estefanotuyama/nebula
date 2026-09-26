@@ -1,7 +1,7 @@
 import asyncio
 import json
 from dataclasses import replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from typing import Any, cast
 from unittest.mock import AsyncMock
@@ -49,19 +49,39 @@ from app.agents.planner.schemas import (
     PlannerGroundingPage,
     PlannerSource,
 )
-from app.agents.tutor.agent import _compose, _run_planner, inspect_canvas, read_source_pages, tutor_agent
+from app.agents.tutor.agent import (
+    _compose,
+    _run_planner,
+    inspect_canvas,
+    read_source_pages,
+    remember_note,
+    resolve_note,
+    tutor_agent,
+)
 from app.agents.tutor.prompts import TUTOR_SYSTEM_PROMPT
-from app.agents.tutor.schemas import CanvasInspection, InspectCanvasArgs, ReadSourcePagesArgs
+from app.agents.tutor.schemas import (
+    CanvasInspection,
+    CanvasInspectionError,
+    InspectCanvasArgs,
+    ReadSourcePagesArgs,
+    RememberNoteArgs,
+    ResolveNoteArgs,
+)
 from app.core.models import User
 from app.core.wake_channel import InMemoryStudyEventBus
 from app.memory.models import LearnerNote
-from app.memory.prompt import render_learner_memory
+from app.memory.prompt import learner_memory_context, render_learner_memory
 from app.memory.schemas import LearnerMemoryContext
-from app.memory.service import LANGUAGE_NOTE_KEY, MemoryService
+from app.memory.service import (
+    LANGUAGE_NOTE_KEY,
+    TOPIC_MEMORY_INJECTION_CAP,
+    USER_MEMORY_INJECTION_CAP,
+    MemoryService,
+)
 from app.runs.models import Run
 from app.sources.grounding import GroundingPack, GroundingSlice
 from app.sources.schemas import SourcePageView, SourceReadResult
-from app.studies.models import Study
+from app.studies.models import UNDETERMINED_LANGUAGE, Study
 from app.studies.projection import (
     _projection_from_parts,
     bound_stale_tool_results,
@@ -876,6 +896,325 @@ async def test_same_run_memory_receipt_adds_a_resolvable_reference(db_session: A
         )
     assert stored is not None and stored.status == "resolved"
     assert str(stored.id) not in serialized
+
+
+async def test_committed_same_run_memory_reaches_composer_and_planner(
+    db_session: AsyncSession,
+) -> None:
+    user, _study, run, topic = await _seed_projection(db_session, in_topic=True)
+    assert topic is not None
+    other_topic = Topic(user_id=user.id, name="Other", goal="Unrelated")
+    db_session.add(other_topic)
+    await db_session.flush()
+    initial_notes = (
+        LearnerNote(
+            user_id=user.id,
+            scope="user",
+            topic_id=None,
+            concept_key="pacing",
+            kind="preference",
+            observation="Prefers slow steps.",
+            basis="stated",
+            status="active",
+            evidence_refs=[],
+            last_observed_at=datetime.now(UTC),
+        ),
+        LearnerNote(
+            user_id=user.id,
+            scope="topic",
+            topic_id=topic.id,
+            concept_key="transactions",
+            kind="misconception",
+            observation="Confuses transactions and retries.",
+            basis="inferred",
+            status="active",
+            evidence_refs=[],
+            last_observed_at=datetime.now(UTC),
+        ),
+        LearnerNote(
+            user_id=user.id,
+            scope="topic",
+            topic_id=other_topic.id,
+            concept_key="routing",
+            kind="struggle",
+            observation="Other topic secret.",
+            basis="inferred",
+            status="active",
+            evidence_refs=[],
+            last_observed_at=datetime.now(UTC),
+        ),
+    )
+    db_session.add_all(initial_notes)
+    await db_session.commit()
+    factory = _factory(db_session)
+    async with factory() as session:
+        projection = await build_study_projection(session, run_id=run.id, system_prompt=TUTOR_SYSTEM_PROMPT)
+    assert projection is not None
+    assert projection.snapshot.memory_note_refs == {"U1": initial_notes[0].id, "T1": initial_notes[1].id}
+    prompts: dict[str, str] = {}
+
+    def composer_fn(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        prompts["composer"] = _last_user_prompt(messages)
+        return ModelResponse(
+            parts=[
+                ToolCallPart(
+                    tool_name=info.output_tools[0].name,
+                    tool_call_id="done",
+                    args={
+                        "schema_version": 1,
+                        "claimed_status": "completed",
+                        "claimed_block_ids": [],
+                        "claimed_failures": [],
+                        "addressed_objectives": ["Explain retries."],
+                    },
+                )
+            ]
+        )
+
+    def planner_fn(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        prompts["planner"] = _last_user_prompt(messages)
+        return ModelResponse(
+            parts=[
+                ToolCallPart(
+                    tool_name=info.output_tools[0].name,
+                    tool_call_id="done",
+                    args={
+                        "schema_version": 1,
+                        "title": "Retries",
+                        "overview": "Understand retries.",
+                        "items": [
+                            {
+                                "item_key": "retries",
+                                "title": "Retries",
+                                "objective": "Explain retries.",
+                                "prerequisites": [],
+                                "page_ranges": [],
+                            }
+                        ],
+                    },
+                )
+            ]
+        )
+
+    deps = _deps(
+        projection.snapshot,
+        run.id,
+        MemoryService(session_factory=factory, wake_channel=InMemoryStudyEventBus()),
+    )
+    deps = replace(
+        deps,
+        composer_model=ModelBinding(model=FunctionModel(composer_fn), settings={}),
+        planner_model=ModelBinding(model=FunctionModel(planner_fn), settings={}),
+    )
+    ctx = RunContext(
+        deps=deps,
+        model=FunctionModel(lambda _messages, _info: ModelResponse(parts=[TextPart("unused")])),
+        usage=RunUsage(),
+    )
+    updated = await remember_note(
+        ctx,
+        RememberNoteArgs(
+            scope="user",
+            kind="preference",
+            concept_key="pacing",
+            observation="Prefers concrete examples.",
+            basis="stated",
+        ),
+    )
+    added = await remember_note(
+        ctx,
+        RememberNoteArgs(
+            scope="topic",
+            kind="struggle",
+            concept_key="retry_boundaries",
+            observation="Needs help distinguishing retry boundaries.",
+            basis="inferred",
+        ),
+    )
+    resolved = await resolve_note(
+        ctx,
+        ResolveNoteArgs(note_ref="T1", reason="Learner corrected the misconception."),
+    )
+    assert updated.note_ref == "U1"
+    assert added.note_ref == "T2"
+    assert resolved.note_ref == "T1"
+    assert deps.study.memory_note_refs["T1"] == initial_notes[1].id
+
+    await _compose(
+        ctx,
+        NewSegmentBrief(
+            schema_version=1,
+            objective="Explain retries.",
+            depth="standard",
+            audience=AudienceFrame(level="mixed", language="en"),
+            constraints=(),
+            style_contract=(),
+            block_count=BlockCountEnvelope(minimum=3, maximum=3),
+            plan_item=None,
+            source_policy="general_knowledge",
+        ),
+        placement="append",
+        scope=(),
+    )
+    await _run_planner(
+        ctx,
+        PlanBrief(
+            goal="Understand retries",
+            audience=PlannerAudience(level="mixed", language="en"),
+            constraints=(),
+            source_manifest=(),
+            current_plan=None,
+            feedback=None,
+        ),
+    )
+
+    for prompt in prompts.values():
+        assert "<global>\n- preference (stated): Prefers concrete examples.\n</global>" in prompt
+        assert (
+            "<current_topic>\n- struggle (inferred): Needs help distinguishing retry boundaries."
+            "\n</current_topic>" in prompt
+        )
+        assert "Prefers slow steps." not in prompt
+        assert "Confuses transactions and retries." not in prompt
+        assert "Other topic secret." not in prompt
+        assert "concept_key" not in prompt
+        assert str(initial_notes[0].id) not in prompt
+
+    async with factory() as session:
+        refreshed = await build_study_projection(session, run_id=run.id, system_prompt=TUTOR_SYSTEM_PROMPT)
+    assert refreshed is not None
+    assert deps.study.user_memory == refreshed.snapshot.user_memory
+    assert deps.study.topic_memory == refreshed.snapshot.topic_memory
+
+
+async def test_same_run_refresh_keeps_projection_caps_and_uncapped_language(
+    db_session: AsyncSession,
+) -> None:
+    user, _study, run, topic = await _seed_projection(db_session, in_topic=True)
+    assert topic is not None
+    now = datetime.now(UTC)
+    db_session.add_all(
+        [
+            LearnerNote(
+                user_id=user.id,
+                scope=scope,
+                topic_id=None if scope == "user" else topic.id,
+                concept_key=f"{scope}_{index}",
+                kind="preference",
+                observation=f"{scope} preference {index}.",
+                basis="stated",
+                status="active",
+                evidence_refs=[],
+                last_observed_at=now,
+            )
+            for scope, cap in (("user", USER_MEMORY_INJECTION_CAP), ("topic", TOPIC_MEMORY_INJECTION_CAP))
+            for index in range(cap)
+        ]
+    )
+    db_session.add(
+        LearnerNote(
+            user_id=user.id,
+            scope="user",
+            topic_id=None,
+            concept_key=LANGUAGE_NOTE_KEY,
+            kind="preference",
+            observation="Brazilian Portuguese (pt-BR)",
+            basis="stated",
+            status="active",
+            evidence_refs=[],
+            last_observed_at=now - timedelta(days=1),
+        )
+    )
+    await db_session.commit()
+    factory = _factory(db_session)
+    async with factory() as session:
+        projection = await build_study_projection(session, run_id=run.id, system_prompt=TUTOR_SYSTEM_PROMPT)
+    assert projection is not None
+    assert projection.snapshot.language == "Brazilian Portuguese (pt-BR)"
+    assert all(note.concept_key != LANGUAGE_NOTE_KEY for note in projection.snapshot.user_memory)
+    initial_refs = projection.snapshot.memory_note_refs.copy()
+    deps = _deps(
+        projection.snapshot,
+        run.id,
+        MemoryService(session_factory=factory, wake_channel=InMemoryStudyEventBus()),
+    )
+    ctx = RunContext(
+        deps=deps,
+        model=FunctionModel(lambda _messages, _info: ModelResponse(parts=[TextPart("unused")])),
+        usage=RunUsage(),
+    )
+    for scope in ("user", "topic"):
+        await remember_note(
+            ctx,
+            RememberNoteArgs(
+                scope=scope,
+                kind="struggle",
+                concept_key=f"{scope}_priority",
+                observation=f"New {scope} priority.",
+                basis="inferred",
+            ),
+        )
+
+    assert len(deps.study.user_memory) == USER_MEMORY_INJECTION_CAP
+    assert len(deps.study.topic_memory) == TOPIC_MEMORY_INJECTION_CAP
+    assert deps.study.user_memory[0].concept_key == "user_priority"
+    assert deps.study.topic_memory[0].concept_key == "topic_priority"
+    assert deps.study.language == "Brazilian Portuguese (pt-BR)"
+    assert all(deps.study.memory_note_refs[ref] == note_id for ref, note_id in initial_refs.items())
+    async with factory() as session:
+        refreshed = await build_study_projection(session, run_id=run.id, system_prompt=TUTOR_SYSTEM_PROMPT)
+    assert refreshed is not None
+    assert deps.study.user_memory == refreshed.snapshot.user_memory
+    assert deps.study.topic_memory == refreshed.snapshot.topic_memory
+
+    language_receipt = await remember_note(
+        ctx,
+        RememberNoteArgs(
+            scope="user",
+            kind="preference",
+            concept_key=LANGUAGE_NOTE_KEY,
+            observation="English (en-US)",
+            basis="stated",
+        ),
+    )
+    assert language_receipt.note_ref.startswith("U")
+    assert deps.study.language == "English (en-US)"
+    assert len(deps.study.user_memory) == USER_MEMORY_INJECTION_CAP
+    assert LANGUAGE_NOTE_KEY not in render_learner_memory(
+        learner_memory_context(deps.study.user_memory, deps.study.topic_memory)
+    )
+    await resolve_note(ctx, ResolveNoteArgs(note_ref=language_receipt.note_ref, reason="Language changed."))
+    assert deps.study.language == UNDETERMINED_LANGUAGE
+
+
+async def test_rejected_topic_memory_write_does_not_refresh_snapshot(db_session: AsyncSession) -> None:
+    _user, _study, run, _topic = await _seed_projection(db_session, in_topic=False)
+    projection = await build_study_projection(db_session, run_id=run.id, system_prompt=TUTOR_SYSTEM_PROMPT)
+    assert projection is not None
+    factory = _factory(db_session)
+    deps = _deps(
+        projection.snapshot,
+        run.id,
+        MemoryService(session_factory=factory, wake_channel=InMemoryStudyEventBus()),
+    )
+    ctx = RunContext(
+        deps=deps,
+        model=FunctionModel(lambda _messages, _info: ModelResponse(parts=[TextPart("unused")])),
+        usage=RunUsage(),
+    )
+    before = deps.study.model_copy(deep=True)
+    rejected = await remember_note(
+        ctx,
+        RememberNoteArgs(
+            scope="topic",
+            kind="preference",
+            concept_key="pacing",
+            observation="No Topic exists.",
+            basis="stated",
+        ),
+    )
+    assert isinstance(rejected, CanvasInspectionError)
+    assert deps.study == before
 
 
 def test_historical_memory_receipts_drop_raw_note_ids() -> None:

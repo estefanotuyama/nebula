@@ -30,14 +30,10 @@ from app.core.config import settings
 from app.memory.models import LearnerNote
 from app.memory.prompt import render_tutor_learner_memory, tutor_memory_references
 from app.memory.service import (
-    TOPIC_MEMORY_INJECTION_CAP,
-    USER_MEMORY_INJECTION_CAP,
-    audience_language,
     learner_note_view,
-    rank_notes,
-    select_active_notes,
+    select_projected_memory,
 )
-from app.plans.models import Plan, PlanItem, PlanItemCoverage, PlanVersion
+from app.plans.models import Plan, PlanItemCoverage, PlanVersion
 from app.plans.schemas import PlanSnapshot
 from app.runs.interactions import tutor_interaction_state
 from app.runs.models import InteractionEvent, Run
@@ -119,36 +115,12 @@ async def build_study_projection(
     )
     pinned_block = await _pinned_block(session, study_id=study.id, block_id=pinned_block_id)
     topic = await _topic_projection(session, study)
-    current_concept_keys = await _current_concept_keys(session, study)
     # The language is resolved from every active user note, not from the ten that survive the
     # injection cap: a learner with a busy memory would otherwise lose the language their whole
     # lesson is written in to a ranking that has no reason to keep a preference note.
-    active_user_notes = await select_active_notes(
-        session,
-        user_id=study.user_id,
-        scope="user",
-        topic_id=None,
-    )
-    user_memory = tuple(
-        _memory_projection(note)
-        for note in rank_notes(active_user_notes, current_concept_keys=current_concept_keys)[
-            :USER_MEMORY_INJECTION_CAP
-        ]
-    )
-    topic_memory = ()
-    if study.topic_id is not None:
-        topic_memory = tuple(
-            _memory_projection(note)
-            for note in rank_notes(
-                await select_active_notes(
-                    session,
-                    user_id=study.user_id,
-                    scope="topic",
-                    topic_id=study.topic_id,
-                ),
-                current_concept_keys=current_concept_keys,
-            )[:TOPIC_MEMORY_INJECTION_CAP]
-        )
+    user_notes, topic_notes, language = await select_projected_memory(session, study)
+    user_memory = tuple(_memory_projection(note) for note in user_notes)
+    topic_memory = tuple(_memory_projection(note) for note in topic_notes)
     source_manifest = await _source_manifest(session, study)
     omitted_pages, omitted = await _grounding_omission(
         session,
@@ -166,7 +138,7 @@ async def build_study_projection(
         topic_id=study.topic_id,
         title=study.title,
         # Only the Tutor sees enough conversation to persist language, so read it from user memory.
-        language=audience_language(active_user_notes),
+        language=language,
         canvas_version=study.canvas_version,
         current_date=date.today(),
         thread_summary=cast(dict[str, object] | None, study.thread_summary),
@@ -314,13 +286,6 @@ async def _topic_projection(session: AsyncSession, study: Study) -> TopicProject
         current_assignment=current_assignment,
         neighbors=neighbors,
     )
-
-
-async def _current_concept_keys(session: AsyncSession, study: Study) -> frozenset[str]:
-    if study.plan_item_id is None:
-        return frozenset()
-    item_key = await session.scalar(select(PlanItem.item_key).where(PlanItem.id == study.plan_item_id))
-    return frozenset({item_key}) if item_key is not None else frozenset()
 
 
 async def _source_manifest(session: AsyncSession, study: Study) -> tuple[SourceManifestItem, ...]:

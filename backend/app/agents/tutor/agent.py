@@ -18,7 +18,7 @@ from app.agents.composer.schemas import (
     PatchConflict,
     PlanItemContext,
 )
-from app.agents.deps import AppDeps, CanvasDigestEntry
+from app.agents.deps import AppDeps, CanvasDigestEntry, MemoryProjection
 from app.agents.planner.agent import planner_agent
 from app.agents.planner.schemas import (
     PlanBrief,
@@ -71,7 +71,6 @@ from app.plans.schemas import (
     TopicReceipt,
 )
 from app.sources.schemas import SourceAttachReceipt, SourceReadError, SourceReadResult
-from app.studies.models import UNDETERMINED_LANGUAGE
 
 ACCEPTANCE_NEXT_STEP: dict[MissingConsent, str] = {
     "no_learner_message": (
@@ -197,6 +196,7 @@ async def revise_canvas(
         }
         for block in blocks
     )
+    plan_item, plan_constraints = _current_lesson_context(ctx)
     brief = ComposeBrief.model_validate(
         {
             "schema_version": 1,
@@ -212,7 +212,8 @@ async def revise_canvas(
             # Every focus block is rewritten: the ids the Tutor passed are the revision. An envelope
             # narrower than the focus set would ask the Composer for a rewrite and then forbid it.
             "block_count": {"minimum": len(focus_blocks), "maximum": len(focus_blocks)},
-            "plan_item": None,
+            "plan_item": plan_item,
+            "plan_constraints": plan_constraints,
             "focus_blocks": focus_blocks,
             "source_policy": revision.source_policy,
         }
@@ -469,8 +470,9 @@ async def remember_note(
         )
     except (ConflictError, NotFoundError) as exc:
         return _inspection_error(exc)
-    _sync_audience_language(ctx, receipt.note)
-    return _tutor_memory_receipt(ctx, receipt)
+    safe_receipt = _tutor_memory_receipt(ctx, receipt)
+    await _refresh_projected_memory(ctx)
+    return safe_receipt
 
 
 @tutor_toolset.tool(strict=True, sequential=True)
@@ -508,8 +510,9 @@ async def resolve_note(
         )
     except ConflictError as exc:
         return _inspection_error(exc)
-    _sync_audience_language(ctx, receipt.note)
-    return _tutor_memory_receipt(ctx, receipt)
+    safe_receipt = _tutor_memory_receipt(ctx, receipt)
+    await _refresh_projected_memory(ctx)
+    return safe_receipt
 
 
 @tutor_toolset.tool(strict=True, sequential=True)
@@ -580,14 +583,35 @@ def _memory_reference(ctx: RunContext[AppDeps], note: LearnerNoteView) -> str:
     return reference
 
 
-def _sync_audience_language(ctx: RunContext[AppDeps], note: LearnerNoteView) -> None:
-    # The projection snapshot is bound once per run. A language note committed this turn has to
-    # reach compose_canvas and draft_plan in the same run, or the first lesson is written in
-    # whatever the snapshot still says -- undetermined, which the Composer treats as the language
-    # of the material. OPENING_HEADING_CONSTRAINT is English.
-    if note.scope != "user" or note.kind != "preference" or note.concept_key.casefold() != LANGUAGE_NOTE_KEY:
-        return
-    ctx.deps.study.language = note.observation if note.status == "active" else UNDETERMINED_LANGUAGE
+async def _refresh_projected_memory(ctx: RunContext[AppDeps]) -> None:
+    # A memory mutation commits before this read. Re-selecting with the startup projection's
+    # ranking and caps lets later specialists see the committed state, while existing per-run
+    # U/T references (including a just-issued receipt) never change identity.
+    user_notes, topic_notes, language = await ctx.deps.services.memory.projected_notes(
+        study_id=ctx.deps.study.study_id, user_id=ctx.deps.study.user_id
+    )
+    for note in (*user_notes, *topic_notes):
+        is_language = (
+            note.scope == "user"
+            and note.kind == "preference"
+            and note.concept_key.casefold() == LANGUAGE_NOTE_KEY
+        )
+        if not is_language:
+            _memory_reference(ctx, note)
+    ctx.deps.study.user_memory = tuple(_memory_projection(note) for note in user_notes)
+    ctx.deps.study.topic_memory = tuple(_memory_projection(note) for note in topic_notes)
+    ctx.deps.study.language = language
+
+
+def _memory_projection(note: LearnerNoteView) -> MemoryProjection:
+    return MemoryProjection(
+        id=note.id,
+        concept_key=note.concept_key,
+        kind=note.kind,
+        observation=note.observation,
+        basis=note.basis,
+        status=note.status,
+    )
 
 
 @tutor_toolset.tool(strict=True, sequential=True)
