@@ -250,7 +250,7 @@ Draft: Tutor gathers only meaningful constraints → `draft_plan` → Planner re
 
 - Parsing is **code, not an agent** (v1 parser survives: python-pptx / PyMuPDF → `SourcePage` rows + assets; status events until `ready`/`failed`; the Tutor never claims deck knowledge before `ready`).
 - **MVP path = the simple model:** modest attached Sources share one bounded Planner/Composer grounding pack in upload order — v1-style, no retrieval machinery or per-file budget.
-- Semester-scale corpora only: one-time SourceDigest (model call) + Postgres full-text search over pages + `read_source_pages` are [LATER]. **No embeddings in MVP**; add semantic retrieval only when an eval demonstrates misses.
+- Semester-scale corpora: one-time SourceDigest and Postgres full-text search over pages are [LATER]. Bounded `read_source_pages` is a current Tutor tool for attached Sources. **No embeddings in MVP**; add semantic retrieval only when an eval demonstrates misses.
 - Grounding policy is conversationally inferred, never a mode (invariant 2): source-derived blocks carry `source_refs`; supplemental general knowledge is marked as such; strict slides-only honored on request.
 
 ### The riskiest seam (build-order input for step 7)
