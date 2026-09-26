@@ -354,8 +354,10 @@ async def _run_case(
             return
         raise RuntimeError(f"partial or mismatched case artifact requires manual review: {path}")
     ledger.case_name = case.name
+    ledger.attempt_id = str(uuid4())
     result: dict[str, Any] = {
         "case": case.name,
+        "attempt_id": ledger.attempt_id,
         "split": case.metadata.split,
         "inputs": case.inputs.model_dump(mode="json"),
         "criteria": case.metadata.model_dump(mode="json"),

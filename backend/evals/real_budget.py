@@ -43,6 +43,7 @@ class BudgetLedger:
     def __init__(self, path: Path) -> None:
         self.path = path
         self.case_name = ""
+        self.attempt_id = ""
         self.turn_index: int | None = None
         self._lock_fd: int | None = None
         self._journal: Any = None
@@ -99,6 +100,7 @@ class BudgetLedger:
                 "kind": "reserve",
                 "request_id": request_id,
                 "case": self.case_name,
+                "attempt_id": self.attempt_id,
                 "turn_index": self.turn_index,
                 "role": role,
                 "model": model,
@@ -162,6 +164,7 @@ class BudgetLedger:
                 for line in journal
                 if (event := json.loads(line))["kind"] == "reserve"
                 and event["case"] == case_name
+                and event.get("attempt_id", "") == self.attempt_id
                 and event["turn_index"] == turn_index
             ]
 

@@ -62,6 +62,20 @@ def test_budget_ledger_excludes_concurrent_processes_and_keeps_missing_usage(tmp
     assert [event["outcome"] for event in _journal(path) if event["kind"] == "outcome"] == ["usage_unknown"]
 
 
+def test_repeated_case_receipts_are_scoped_without_resetting_spend(tmp_path: Path) -> None:
+    path = tmp_path / "requests.jsonl"
+    for attempt in ("baseline", "refinement"):
+        with BudgetLedger(path) as ledger:
+            ledger.case_name = "repeated-case"
+            ledger.turn_index = 0
+            ledger.attempt_id = attempt
+            request_id = ledger.reserve(role="tutor", model="gpt-6-luna", thinking="medium")
+            ledger.settle(request_id, _response(), 0.1)
+            assert ledger.request_ids("repeated-case", 0) == [request_id]
+    assert ledger.spent == Decimal("0.0000250")
+    assert len([event for event in _journal(path) if event["kind"] == "reserve"]) == 2
+
+
 async def test_budgeted_model_caps_and_records_nonstreamed_request(tmp_path: Path) -> None:
     settings: list[dict[str, Any]] = []
 
