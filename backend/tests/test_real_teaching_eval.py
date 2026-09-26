@@ -1,8 +1,13 @@
+import asyncio
+import io
 import json
+import sys
 from collections.abc import AsyncIterator
 from decimal import Decimal
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
+from uuid import UUID, uuid4
 
 import pytest
 from httpx2 import AsyncClient, MockTransport, Request, Response
@@ -12,9 +17,21 @@ from pydantic_ai.models.function import AgentInfo, FunctionModel
 from pydantic_ai.models.openai import OpenAIResponsesModel
 from pydantic_ai.providers.openai import OpenAIProvider
 from pydantic_ai.usage import RequestUsage
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.canvas.schemas import AppendOperation, PatchCommand, PredictRevealBlock, QuizBlock
+from app.canvas.service import apply_patch
+from app.core.models import User
+from app.core.wake_channel import InMemoryStudyEventBus
+from app.runs.executor import FakeRunExecutor
+from app.runs.lifecycle import RunLifecycle
+from app.runs.live_chat import LiveChatHub
+from app.runs.models import InteractionEvent
+from app.studies.compaction import CompactionService, FakeCompactorExecutor
+from app.studies.models import Study, StudyMessage
 from evals.real_budget import MAX_OUTPUT_TOKENS, RESERVATION, BudgetedModel, BudgetExceeded, BudgetLedger
-from evals.real_teaching import _selected_cases, _text_pdf
+from evals.real_teaching import _journey_step, _run_journey, _selected_cases, _text_pdf
 
 
 def _response(*, input_tokens: int = 20, output_tokens: int = 10) -> ModelResponse:
@@ -201,3 +218,200 @@ def test_real_eval_selects_split_and_source_fixture_uses_production_pdf_parser()
     )
     source = parse_pdf(_text_pdf(source_text), max_pages=1)
     assert " ".join(source.slides[0].text.split()) == source_text
+
+
+async def test_journey_uses_visible_quiz_plan_lesson_and_consumes_wrong_answer(
+    db_session: AsyncSession, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    bind = db_session.bind
+    assert bind is not None
+    factory = async_sessionmaker(bind, expire_on_commit=False)
+    bus = InMemoryStudyEventBus()
+    live_chat = LiveChatHub()
+    lifecycle = RunLifecycle(session_factory=factory, wake_channel=bus, live_chat=live_chat)
+    compaction = CompactionService(
+        session_factory=factory,
+        wake_channel=bus,
+        executor=FakeCompactorExecutor(),
+        threshold=1_000_000,
+    )
+
+    async def unexpected_illustration(*_args: object) -> None:
+        raise AssertionError("this fake journey did not queue an illustration")
+
+    async with factory() as session:
+        user = User()
+        session.add(user)
+        await session.commit()
+        user_id = user.id
+    path = tmp_path / "journey.json"
+    result: dict[str, Any] = {"user_id": str(user_id), "actions": [], "status": "started"}
+    with BudgetLedger(tmp_path / "requests.jsonl") as ledger:
+        ledger.case_name = "journey-test"
+        ledger.attempt_id = str(uuid4())
+
+        async def step(command: dict[str, Any]) -> None:
+            await _journey_step(
+                result,
+                command,
+                factory=factory,
+                lifecycle=lifecycle,
+                executor=FakeRunExecutor(delay_seconds=0),
+                illustrations=SimpleNamespace(run_job=unexpected_illustration),
+                compaction=compaction,
+                ingestion=None,
+                live_chat=live_chat,
+                ledger=ledger,
+                path=path,
+                key="offline",
+            )
+
+        await step({"kind": "create", "content": "I want to master timekeeping."})
+        planning_id = result["active_study_id"]
+        plan = next(block for block in result["actions"][-1]["visible"]["blocks"] if block["type"] == "plan")
+        await step({"kind": "accept_plan", "block_id": plan["id"]})
+        await step({"kind": "start_lesson"})
+        lesson_id = result["active_study_id"]
+        assert lesson_id != planning_id
+        assert result["actions"][-1]["origin_visible"]["id"] == planning_id
+        assert result["actions"][-1]["receipt"]["study_id"] == lesson_id
+
+        async with factory() as session:
+            lesson = await session.get(Study, UUID(lesson_id))
+            assert lesson is not None
+            version = lesson.canvas_version
+        async with factory() as session:
+            await apply_patch(
+                PatchCommand(
+                    command_id=uuid4(),
+                    study_id=UUID(lesson_id),
+                    origin="composer",
+                    expected_canvas_version=version,
+                    operations=(
+                        AppendOperation(
+                            blocks=(
+                                QuizBlock(
+                                    question="Which clock is accurate?",
+                                    quiz_type="multiple_choice",
+                                    options=("A", "B"),
+                                    correct_answer="A",
+                                    explanation="A keeps time; B drifts.",
+                                ),
+                                QuizBlock(question="Explain why.", quiz_type="open"),
+                                PredictRevealBlock(
+                                    question="What will happen next?", answer="The clock drifts."
+                                ),
+                            )
+                        ),
+                    ),
+                ),
+                session=session,
+                wake_channel=bus,
+            )
+        await step({"kind": "restore"})
+        quiz, open_quiz = [
+            block for block in result["actions"][-1]["visible"]["blocks"] if block["type"] == "quiz"
+        ]
+        prediction = next(
+            block for block in result["actions"][-1]["visible"]["blocks"] if block["type"] == "predict_reveal"
+        )
+        assert "correct_answer" not in quiz["payload"]
+        assert "explanation" not in quiz["payload"]
+        assert "answer" not in prediction["payload"]
+        assert quiz["payload"]["options"] == ["A", "B"]
+        assert "correct_answer" not in path.read_text()
+        raw = json.loads(await asyncio.to_thread(Path(result["actions"][-1]["raw_snapshot_path"]).read_text))
+        assert any(block["payload"].get("correct_answer") == "A" for block in raw["study"]["canvas"])
+
+        await step({"kind": "quiz_answer", "block_id": quiz["id"], "answer": "B"})
+        assert result["actions"][-1]["receipt"]["delivery"] == "queued"
+        assert result["actions"][-1]["receipt"]["state"]["correct"] is False
+        answered_quiz = next(
+            block for block in result["actions"][-1]["visible"]["blocks"] if block["id"] == quiz["id"]
+        )
+        assert answered_quiz["payload"]["explanation"] == "A keeps time; B drifts."
+        assert (
+            "answer"
+            not in next(
+                block
+                for block in result["actions"][-1]["visible"]["blocks"]
+                if block["id"] == prediction["id"]
+            )["payload"]
+        )
+        event_id = UUID(result["actions"][-1]["event_id"])
+        await step({"kind": "reveal", "block_id": prediction["id"]})
+        await step({"kind": "restore"})
+        revealed_prediction = next(
+            block for block in result["actions"][-1]["visible"]["blocks"] if block["id"] == prediction["id"]
+        )
+        assert revealed_prediction["payload"]["answer"] == "The clock drifts."
+        await step(
+            {"kind": "message", "content": "Why was B wrong?", "reason": "The visible quiz marked B wrong."}
+        )
+        async with factory() as session:
+            event = await session.get(InteractionEvent, event_id)
+            assert event is not None and event.consumed_at is not None
+
+        await step({"kind": "open_answer", "block_id": open_quiz["id"], "content": "Because B drifts."})
+        async with factory() as session:
+            pinned = await session.scalar(
+                select(StudyMessage)
+                .where(StudyMessage.study_id == UUID(lesson_id), StudyMessage.role == "user")
+                .order_by(StudyMessage.seq.desc())
+                .limit(1)
+            )
+        assert pinned is not None and pinned.pinned_block_id == UUID(open_quiz["id"])
+        assert result["actions"][-2]["input"]["reason"] == "The visible quiz marked B wrong."
+        assert len(result["actions"]) == 9
+        assert all(action["status"] == "completed" for action in result["actions"])
+        assert not _journal(ledger.path)
+
+        scripted = [{"kind": "message", "content": f"Follow-up {number}"} for number in range(4)] + [
+            {"kind": "done"}
+        ]
+        monkeypatch.setattr(sys, "stdin", io.StringIO("".join(json.dumps(item) + "\n" for item in scripted)))
+        scripted_path = tmp_path / "scripted-journey.json"
+        await _run_journey(
+            {"name": "scripted-journey", "family": "computing", "initial_message": "Explain clocks."},
+            factory=factory,
+            lifecycle=lifecycle,
+            executor=FakeRunExecutor(delay_seconds=0),
+            illustrations=SimpleNamespace(run_job=unexpected_illustration),
+            compaction=compaction,
+            ingestion=None,
+            live_chat=live_chat,
+            ledger=ledger,
+            path=scripted_path,
+            commit="offline",
+            dataset_hash="offline",
+            key="offline",
+        )
+        scripted_result = json.loads(scripted_path.read_text())
+        assert scripted_result["status"] == "completed"
+        assert scripted_result["learner_move_count"] == 5
+        assert len(scripted_result["actions"]) == 5
+
+
+async def test_existing_journey_artifact_refuses_automatic_resume(tmp_path: Path) -> None:
+    path = tmp_path / "journey.json"
+    path.write_text('{"status":"awaiting_action","actions":[{"status":"accepted"}]}')
+    with (
+        BudgetLedger(tmp_path / "requests.jsonl") as ledger,
+        pytest.raises(RuntimeError, match="already exists"),
+    ):
+        await _run_journey(
+            {"name": "journey-test", "family": "computing", "initial_message": "Start"},
+            factory=None,  # type: ignore[arg-type] -- existing artifact exits before DB access
+            lifecycle=None,  # type: ignore[arg-type] -- existing artifact exits before runtime access
+            executor=None,
+            illustrations=None,
+            compaction=None,
+            ingestion=None,
+            live_chat=None,
+            ledger=ledger,
+            path=path,
+            commit="offline",
+            dataset_hash="offline",
+            key="offline",
+        )
+    assert json.loads(path.read_text())["status"] == "awaiting_action"
