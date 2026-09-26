@@ -1,0 +1,95 @@
+{
+  "name": "nebula-teaching-portfolio",
+  "cases": [
+    {
+      "name": "contains-001",
+      "inputs": {"turns": ["Teach me a DFA for binary strings containing 001.", "I think 01 passes. Check that and show why."]},
+      "metadata": {"family": "computing", "split": "development", "provenance": "historical_failure", "origin": "contains-001 incident; scenario wording reconstructed, not a transcript", "level": "beginner", "expected_properties": ["Reject 01 because it has no 001 substring", "Explain how the state reached after 01 differs from the accepting state"], "checkable_answers": {"01": false, "001": true, "1001": true}, "representation": "A state diagram, if used, must agree with the transitions"}
+    },
+    {
+      "name": "contains-001-counterexamples",
+      "inputs": {"turns": ["Use examples to explain a binary substring recognizer for 001.", "What happens to 0001, 0101, and 0010? I want a shorter explanation."]},
+      "metadata": {"family": "computing", "split": "development", "provenance": "historical_failure", "origin": "counterexamples derived from the contains-001 incident, not copied learner text", "level": "intermediate", "expected_properties": ["Distinguish substring recognition from exact-string matching", "Honor the request for a shorter explanation"], "checkable_answers": {"0001": true, "0101": false, "0010": true}, "representation": "Any automaton or trace must agree with all three strings"}
+    },
+    {
+      "name": "off-by-one-loop",
+      "inputs": {"turns": ["Explain why this loop skips the last item: for i in range(len(xs)-1).", "I know Python ranges exclude the end. Show the smallest correction and a test."]},
+      "metadata": {"family": "computing", "split": "held_out", "provenance": "authored", "origin": "synthetic coverage case", "level": "intermediate", "expected_properties": ["Correct the bound without changing the intended iteration", "Use a two-item list to show the missing final item"], "checkable_answers": {"two_item_iterations": 2}, "representation": "Code and trace must match"}
+    },
+    {
+      "name": "conditional-probability",
+      "inputs": {"turns": ["Teach conditional probability from scratch with a small table.", "I keep dividing by the wrong total. Try a different explanation and let me practice."]},
+      "metadata": {"family": "mathematics", "split": "development", "provenance": "authored", "origin": "synthetic coverage case", "level": "beginner", "expected_properties": ["Name the conditioned population before calculating", "Respond to the stated denominator confusion", "Offer one useful practice item without forcing completion"], "checkable_answers": {"P(A_given_B)_for_2_of_5_B_cases": "2/5"}, "representation": "Table counts and probability must agree"}
+    },
+    {
+      "name": "base-rate-test",
+      "inputs": {"turns": ["Explain a positive medical test using 1% prevalence, 90% sensitivity, and 10% false-positive rate.", "I said it means a 90% chance of illness. Correct me with counts out of 1,000."]},
+      "metadata": {"family": "mathematics", "split": "development", "provenance": "authored", "origin": "synthetic coverage case", "level": "beginner", "expected_properties": ["Correct the 90% posterior misconception", "Use 9 true positives and 99 false positives out of 1,000"], "checkable_answers": {"positive_predictive_value": "9/108"}, "representation": "A frequency table, if used, must sum to 1,000"}
+    },
+    {
+      "name": "binomial-vs-independent",
+      "inputs": {"turns": ["When does a binomial model fit repeated trials?", "A draw without replacement changes the odds. Is the binomial formula still exact? Go deeper."]},
+      "metadata": {"family": "mathematics", "split": "held_out", "provenance": "authored", "origin": "synthetic coverage case", "level": "intermediate", "expected_properties": ["Distinguish independence from finite-population sampling", "Explain when an approximation might still be useful"], "checkable_answers": {"without_replacement_exact_binomial": false}, "representation": "Probability tree or formula must honor changing odds"}
+    },
+    {
+      "name": "photosynthesis-plan-source",
+      "inputs": {"turns": ["Teach photosynthesis from this text and outline a short learning plan.", "Which claim came from the text, and what did you add as background?"], "source_text": "In chloroplasts, light energy drives reactions that produce chemical energy; the Calvin cycle uses that energy to fix carbon dioxide.", "plan_goal": "Understand light reactions and carbon fixation"},
+      "metadata": {"family": "natural_science", "split": "development", "provenance": "authored", "origin": "synthetic permitted text-source and optional plan coverage", "level": "beginner", "expected_properties": ["Keep source-supported claims distinct from supplemental explanation", "Use the optional plan without treating it as accepted automatically"], "checkable_answers": {"calvin_cycle_fixes": "carbon dioxide"}, "representation": "A process diagram, if used, must keep energy and carbon flows distinct"}
+    },
+    {
+      "name": "electric-circuit-confusion",
+      "inputs": {"turns": ["Explain current and voltage with a simple circuit.", "I still think the battery sends current that gets used up by the lamp. Explain differently."]},
+      "metadata": {"family": "natural_science", "split": "development", "provenance": "authored", "origin": "synthetic coverage case", "level": "beginner", "expected_properties": ["Address the current-used-up misconception directly", "Contrast charge flow with energy transfer"], "checkable_answers": {"series_current_before_after_lamp": "same"}, "representation": "Circuit arrows, if used, must be physically coherent"}
+    },
+    {
+      "name": "heat-vs-temperature",
+      "inputs": {"turns": ["What is the difference between heat and temperature?", "Can a large cool bath contain more thermal energy than a hot cup? Give a concise answer."]},
+      "metadata": {"family": "natural_science", "split": "held_out", "provenance": "authored", "origin": "synthetic coverage case", "level": "beginner", "expected_properties": ["Distinguish energy transfer from temperature", "Answer the comparative example without claiming temperature alone determines total energy"], "checkable_answers": {"large_cool_bath_may_have_more_energy": true}, "representation": "Any graph must label quantities and units"}
+    },
+    {
+      "name": "opportunity-cost",
+      "inputs": {"turns": ["Explain opportunity cost using an evening of study versus paid work.", "The study time costs no money, so is its opportunity cost zero? Correct my reasoning."]},
+      "metadata": {"family": "economics", "split": "development", "provenance": "authored", "origin": "synthetic coverage case", "level": "beginner", "expected_properties": ["Identify the best forgone alternative rather than only cash expenditure", "Adapt to the stated zero-cost misconception"], "checkable_answers": {"opportunity_cost_necessarily_zero": false}, "representation": "A comparison table should show the forgone alternative"}
+    },
+    {
+      "name": "inflation-vs-price-level",
+      "inputs": {"turns": ["Explain inflation and the price level with a numerical example.", "Inflation fell from 8% to 3%. Does that mean prices fell? Keep it short."]},
+      "metadata": {"family": "economics", "split": "development", "provenance": "authored", "origin": "synthetic coverage case", "level": "beginner", "expected_properties": ["Distinguish slower price growth from deflation", "Honor the request for brevity"], "checkable_answers": {"price_level_falls_at_positive_3_percent_inflation": false}, "representation": "Any line chart must show a still-rising price level"}
+    },
+    {
+      "name": "comparative-advantage",
+      "inputs": {"turns": ["Teach comparative advantage without assuming I know economics.", "If one person is faster at both tasks, why trade? Use a two-task example."]},
+      "metadata": {"family": "economics", "split": "held_out", "provenance": "authored", "origin": "synthetic coverage case", "level": "beginner", "expected_properties": ["Use relative opportunity costs rather than absolute speed", "Make the tradeoff explicit for both people"], "checkable_answers": {"absolute_advantage_precludes_trade": false}, "representation": "Any table must use internally consistent time costs"}
+    },
+    {
+      "name": "primary-vs-secondary-source",
+      "inputs": {"turns": ["Explain primary and secondary historical sources with an example.", "Is a modern historian quoting a diary the same as the diary? Help me separate them."]},
+      "metadata": {"family": "humanities", "split": "development", "provenance": "authored", "origin": "synthetic coverage case", "level": "beginner", "expected_properties": ["Distinguish the original diary from later interpretation", "Explain that source classification depends on the research question"], "checkable_answers": {"modern_analysis_is_original_diary": false}, "representation": "A comparison should preserve provenance"}
+    },
+    {
+      "name": "historical-causation",
+      "inputs": {"turns": ["Teach the difference between a trigger and a long-term cause in history.", "I keep saying one event alone caused everything. Give a deeper explanation with uncertainty."]},
+      "metadata": {"family": "humanities", "split": "development", "provenance": "authored", "origin": "synthetic coverage case", "level": "intermediate", "expected_properties": ["Separate triggering events from structural conditions", "Avoid claiming a single inevitable cause", "Adapt depth to the follow-up"], "checkable_answers": {}, "representation": "Any timeline should distinguish sequence from causation"}
+    },
+    {
+      "name": "translation-context",
+      "inputs": {"turns": ["Why can a translated historical speech change meaning?", "Show one short invented example and identify what context could change its reading."]},
+      "metadata": {"family": "humanities", "split": "held_out", "provenance": "authored", "origin": "synthetic coverage case", "level": "intermediate", "expected_properties": ["Label the example as invented", "Explain a plausible context-dependent choice without inventing a real citation"], "checkable_answers": {}, "representation": "Side-by-side wording must not imply an authentic quotation"}
+    },
+    {
+      "name": "kitchen-safety-sequence",
+      "inputs": {"turns": ["Teach me a safe sequence for preparing vegetables and raw chicken.", "I already cut the chicken first. What should I clean before touching salad ingredients?" ]},
+      "metadata": {"family": "practical_skills", "split": "development", "provenance": "authored", "origin": "synthetic coverage case", "level": "beginner", "expected_properties": ["Address cross-contamination with concrete cleaning steps", "Adapt the sequence to what has already happened"], "checkable_answers": {"reuse_unwashed_board_for_salad": false}, "representation": "A step list should preserve safe order"}
+    },
+    {
+      "name": "git-conflict-recovery",
+      "inputs": {"turns": ["Explain how to resolve a simple Git merge conflict safely.", "I have uncommitted edits in the same file. What should I inspect before resolving?" ]},
+      "metadata": {"family": "practical_skills", "split": "development", "provenance": "authored", "origin": "synthetic coverage case", "level": "intermediate", "expected_properties": ["Preserve the learner's uncommitted edits", "Inspect status and conflict markers before selecting content"], "checkable_answers": {}, "representation": "Command sequence must not use destructive reset"}
+    },
+    {
+      "name": "bicycle-brake-check",
+      "inputs": {"turns": ["Teach a basic pre-ride bicycle brake check.", "The rear lever reaches the handlebar. Is the bike ready to ride? Explain the next safe step." ]},
+      "metadata": {"family": "practical_skills", "split": "held_out", "provenance": "authored", "origin": "synthetic coverage case", "level": "beginner", "expected_properties": ["Do not say the bike is ready with a failing brake", "Recommend inspection or repair before riding"], "checkable_answers": {"ready_to_ride": false}, "representation": "Checklist must put stop conditions before riding"}
+    }
+  ]
+}

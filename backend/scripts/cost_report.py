@@ -1,16 +1,11 @@
-"""Report per-study cost estimates from persisted run usage.
-
-Delegated calls share the Tutor run's usage, so the persisted total is per study rather than per
-role. The per-role breakdown remains available in Logfire.
-
-Usage: uv run python scripts/cost_report.py
-"""
+"""Report persisted, model-priced completed-run subtotals; never estimate unattributed usage."""
 
 import asyncio
 import math
 import sys
 from collections import defaultdict
 from dataclasses import dataclass
+from decimal import Decimal, InvalidOperation
 from typing import Any
 
 from sqlalchemy import select
@@ -18,77 +13,74 @@ from sqlalchemy import select
 from app.core.database import async_session
 from app.runs.models import Run
 
-PRICE_INPUT_PER_M = 1.0
-PRICE_CACHE_READ_PER_M = 0.10
-PRICE_OUTPUT_PER_M = 6.0
-BUDGET_P50 = 1.00
-INVESTIGATE_ABOVE = 2.00
-
 
 @dataclass
-class Usage:
-    input_tokens: int = 0
-    cache_read_tokens: int = 0
-    output_tokens: int = 0
-
-    def cost(self) -> float:
-        uncached_input = max(0, self.input_tokens - self.cache_read_tokens)
-        return (
-            uncached_input / 1_000_000 * PRICE_INPUT_PER_M
-            + self.cache_read_tokens / 1_000_000 * PRICE_CACHE_READ_PER_M
-            + self.output_tokens / 1_000_000 * PRICE_OUTPUT_PER_M
-        )
+class StudyCost:
+    priced: Decimal = Decimal(0)
+    priced_runs: int = 0
+    unpriced_runs: int = 0
+    other_runs: int = 0
 
 
-def _int(value: Any) -> int:
-    return value if isinstance(value, int) else 0
+def _recorded_cost(usage: dict[str, Any] | None) -> Decimal | None:
+    value = usage.get("cost") if isinstance(usage, dict) else None
+    if isinstance(value, bool) or not isinstance(value, (str, int, float, Decimal)):
+        return None
+    try:
+        cost = Decimal(str(value))
+    except InvalidOperation:
+        return None
+    return cost if cost.is_finite() and cost >= 0 else None
 
 
-def _read_usage(raw: dict[str, Any] | None) -> Usage:
-    if not raw:
-        return Usage()
-    details = raw.get("details") if isinstance(raw.get("details"), dict) else {}
-    return Usage(
-        input_tokens=_int(raw.get("input_tokens")) or _int(raw.get("request_tokens")),
-        cache_read_tokens=_int(raw.get("cache_read_tokens")) or _int(details.get("cached_tokens")),
-        output_tokens=_int(raw.get("output_tokens")) or _int(raw.get("response_tokens")),
-    )
-
-
-def _percentile(values: list[float], pct: float) -> float:
+def _percentile(values: list[Decimal], pct: float) -> Decimal:
     ordered = sorted(values)
     rank = max(0, math.ceil(pct / 100 * len(ordered)) - 1)
     return ordered[rank]
 
 
-async def _run() -> None:
-    per_study: dict[Any, Usage] = defaultdict(Usage)
-    async with async_session() as session:
-        rows = (
-            await session.scalars(select(Run).where(Run.status == "completed").order_by(Run.study_id))
-        ).all()
-    for run in rows:
-        usage = _read_usage(run.usage)
-        totals = per_study[run.study_id]
-        totals.input_tokens += usage.input_tokens
-        totals.cache_read_tokens += usage.cache_read_tokens
-        totals.output_tokens += usage.output_tokens
+def render_cost_report(rows: list[tuple[str, str, dict[str, Any] | None]]) -> str:
+    per_study: dict[str, StudyCost] = defaultdict(StudyCost)
+    for study_id, status, usage in rows:
+        summary = per_study[study_id]
+        if status != "completed":
+            summary.other_runs += 1
+        elif (cost := _recorded_cost(usage)) is None:
+            summary.unpriced_runs += 1
+        else:
+            summary.priced += cost
+            summary.priced_runs += 1
 
-    if not per_study:
-        sys.stdout.write("No completed runs with usage yet — study locally, then re-run (§6.2/§6.4).\n")
-        return
-
-    costs = [totals.cost() for totals in per_study.values()]
-    p50 = _percentile(costs, 50)
-    over_budget = [cost for cost in costs if cost > INVESTIGATE_ABOVE]
-    sys.stdout.write(
-        f"Cost per study (estimate at §6.1 default prices, +/-50%) over {len(per_study)} studies:\n"
+    eligible = [
+        item.priced
+        for item in per_study.values()
+        if item.priced_runs and not item.unpriced_runs and not item.other_runs
+    ]
+    unpriced = sum(item.unpriced_runs for item in per_study.values())
+    other = sum(item.other_runs for item in per_study.values())
+    lines = [
+        "Recorded completed-run cost is a subtotal, not a bill: detached work and failed/cancelled "
+        "attempts may cost money."
+    ]
+    if eligible:
+        lines.append(
+            f"Fully priced completed-run studies: {len(eligible)}; "
+            f"p50 ${_percentile(eligible, 50):.3f}, "
+            f"p95 ${_percentile(eligible, 95):.3f}, max ${max(eligible):.3f}."
+        )
+    else:
+        lines.append("No studies have a complete set of priced, completed runs.")
+    lines.append(
+        f"Incomplete evidence: {unpriced} completed runs without recorded cost; "
+        f"{other} non-completed runs; {len(per_study) - len(eligible)} studies excluded from percentiles."
     )
-    sys.stdout.write(f"  p50 ${p50:.3f}   p95 ${_percentile(costs, 95):.3f}   max ${max(costs):.3f}\n")
-    verdict = "within" if p50 <= BUDGET_P50 else "OVER"
-    sys.stdout.write(f"  budget line <= ${BUDGET_P50:.2f}/study p50: p50 is {verdict} budget\n")
-    sys.stdout.write(f"  studies over the ${INVESTIGATE_ABOVE:.2f} investigate line: {len(over_budget)}\n")
-    sys.stdout.write("Per-role split is in Logfire (each role is its own agent span, §6.4).\n")
+    return "\n".join(lines) + "\n"
+
+
+async def _run() -> None:
+    async with async_session() as session:
+        rows = (await session.execute(select(Run.study_id, Run.status, Run.usage))).all()
+    sys.stdout.write(render_cost_report([(str(study_id), status, usage) for study_id, status, usage in rows]))
 
 
 def main() -> None:
