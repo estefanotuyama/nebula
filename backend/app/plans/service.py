@@ -3,14 +3,14 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from uuid import UUID
 
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.agents.planner.schemas import PlanDraft
 from app.canvas.schemas import PlanBlock, PlanBlockChange, PlanBlockItem
 from app.core.exceptions import ConflictError, NotFoundError
 from app.core.wake_channel import StudyWakeChannel
-from app.plans.models import Plan, PlanItem, PlanItemCoverage, PlanVersion
+from app.plans.models import LessonLaunchReceipt, Plan, PlanItem, PlanItemCoverage, PlanVersion
 from app.plans.schemas import (
     AdoptionReceipt,
     CoverageReceipt,
@@ -46,6 +46,12 @@ _REFUSAL = re.compile(
 
 def _refuses(content: str) -> bool:
     return _REFUSAL.search(" ".join(content.split())) is not None
+
+
+async def _lock_request_id(session: AsyncSession, client_request_id: UUID) -> None:
+    # The same key can be stored on a Study or a lesson receipt; lock before checking either table.
+    key = int.from_bytes(client_request_id.bytes[:8], "big", signed=True)
+    await session.execute(select(func.pg_advisory_xact_lock(key)))
 
 
 @dataclass(frozen=True)
@@ -501,7 +507,10 @@ class PlanService:
         client_request_id: UUID,
     ) -> TopicStudyReceipt:
         async with self._session_factory() as session, session.begin():
+            await _lock_request_id(session, client_request_id)
             topic = await self._owned_topic(session, user_id=user_id, topic_id=topic_id, lock=True)
+            if await session.get(LessonLaunchReceipt, client_request_id) is not None:
+                raise ConflictError("client_request_id is already used by a lesson launch")
             existing = await session.scalar(
                 select(Study).where(Study.client_request_id == client_request_id).with_for_update()
             )
@@ -537,7 +546,19 @@ class PlanService:
     ) -> LessonLaunch:
         wake_ids: list[UUID] = []
         async with self._session_factory() as session, session.begin():
+            await _lock_request_id(session, client_request_id)
             topic = await self._owned_topic(session, user_id=user_id, topic_id=topic_id, lock=True)
+            stored = await session.get(LessonLaunchReceipt, client_request_id)
+            if stored is not None:
+                launched_study = await session.get(Study, stored.study_id)
+                receipt = LessonLaunch.model_validate(stored.receipt)
+                if (
+                    launched_study is None
+                    or launched_study.user_id != user_id
+                    or receipt.topic_id != topic.id
+                ):
+                    raise ConflictError("client_request_id is already used by another study")
+                return receipt
             existing = await session.scalar(
                 select(Study).where(Study.client_request_id == client_request_id).with_for_update()
             )
@@ -579,6 +600,13 @@ class PlanService:
                 item_id=item.id,
             )
             if already is not None:
+                session.add(
+                    LessonLaunchReceipt(
+                        client_request_id=client_request_id,
+                        study_id=already.study_id,
+                        receipt=already.model_dump(mode="json"),
+                    )
+                )
                 return already
             # The learner already saw this title on the Topic. item_key is an identity slug;
             # title-casing it minted names like "Levels" that chrome never replaced.
@@ -677,6 +705,13 @@ class PlanService:
                     route=f"/studies/{study.id}",
                 )
                 wake_ids.append(study.id)
+            session.add(
+                LessonLaunchReceipt(
+                    client_request_id=client_request_id,
+                    study_id=launch.study_id,
+                    receipt=launch.model_dump(mode="json"),
+                )
+            )
         for wake_id in wake_ids:
             await self._wake_channel.poke(wake_id)
         return launch
