@@ -22637,6 +22637,81 @@
     "candidate_commit": "de733ea2c379f5b73affac148e84906f49e143e3",
     "candidate_pr": "https://github.com/estefanotuyama/nebula/pull/204",
     "quality_gate": "unmet: the decision-costs refinement still leaves contradictory lesson premises and reveals the reasoning for its purported unanswered exercise. Three fresh final journeys measure the frozen candidate; they do not erase that known failure or imply PR #204 is merged.",
+    "failure_evidence": {
+      "same_case_practice_brief": {
+        "request_id": "ba4675a4-72cd-45a1-9ac5-583b25e7a810",
+        "tool_name": "compose_canvas",
+        "arguments": {
+          "schema_version": 1,
+          "mode": "compose",
+          "objective": "Clarify how opportunity cost and marginal cost can overlap while remaining different questions, then give one short reasoning exercise without its answer.",
+          "depth": "standard",
+          "audience": {
+            "level": "mixed",
+            "language": "English"
+          },
+          "constraints": [
+            "Use the current campsite choice: leave now for a $120 refund or stay one more night, forfeiting the refund and paying about $65.",
+            "Give a concise comparison of sunk cost, opportunity cost, and marginal cost, emphasizing the distinct question each asks rather than treating them as mutually exclusive boxes.",
+            "Explain that a cost can be both a marginal change in the choice and an opportunity cost when it is a valuable alternative forgone; do not double-count the same $120.",
+            "Include exactly one brief exercise asking the learner to explain their reasoning.",
+            "Do not reveal, hint at, or include the exercise answer."
+          ],
+          "plan_constraints": [],
+          "style_contract": [
+            "Short, clear English.",
+            "Keep the comparison compact and the exercise genuinely open-ended."
+          ],
+          "block_count": {
+            "minimum": 3,
+            "maximum": 4
+          },
+          "plan_item": null,
+          "focus_blocks": [],
+          "source_policy": "general_knowledge",
+          "required_pages": [],
+          "grounding": [],
+          "grounding_omitted_pages": 0
+        }
+      },
+      "market_premise_brief": {
+        "request_id": "bf98936e-051e-45db-8cb7-8550ce4907f1",
+        "tool_name": "compose_canvas",
+        "arguments": {
+          "schema_version": 1,
+          "mode": "compose",
+          "objective": "Repair the learner's reasoning about the $120 campsite refund, the $65 extra-night fee, and the free morning market.",
+          "depth": "standard",
+          "audience": {
+            "level": "mixed",
+            "language": "English"
+          },
+          "constraints": [
+            "Respond directly to the learner's three claims using the current campsite scenario: leaving now earns a $120 refund; staying forfeits it and costs another $65; staying also means missing the morning market.",
+            "Explain that sunkness depends on whether a cost can still be changed by the present choice, not merely when the payment happened; therefore the $120 is not sunk here.",
+            "Distinguish the $65 new cash payment from the full incremental financial difference between staying and leaving, which includes the forfeited $120 refund; avoid double-counting.",
+            "Explain that an alternative can have opportunity cost without a ticket price: the relevant amount is the value of the best alternative forgone, potentially the morning market, if it is the best alternative.",
+            "Do not assume the market is necessarily the best alternative or assign it an unsupported dollar value.",
+            "Do not shame the learner or reveal unsupported facts."
+          ],
+          "plan_constraints": [],
+          "style_contract": [
+            "Clear, concise English.",
+            "Repair each stated claim explicitly and explain why."
+          ],
+          "block_count": {
+            "minimum": 3,
+            "maximum": 4
+          },
+          "plan_item": null,
+          "focus_blocks": [],
+          "source_policy": "general_knowledge",
+          "required_pages": [],
+          "grounding": [],
+          "grounding_omitted_pages": 0
+        }
+      }
+    },
     "boundary": "These are authored, operator-driven learner moves and independent reviews, not observed human learning. Capture hashes identify retained local screenshots; learner-visible deltas contain actual SVG payloads, but do not themselves prove production-browser interaction."
   },
   "request_receipts": [
