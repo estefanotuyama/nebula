@@ -192,3 +192,18 @@ test("keeps every step visible when no animation ever runs", () => {
   expect(container.querySelector('[style*="opacity"]')).toBeNull();
   expect(screen.getByRole("list").querySelector('[class*="animate"]')).toBeNull();
 });
+
+test("the mark's motion follows what the tutor is doing", () => {
+  const mode = () => document.querySelector(".nebula-mark")?.getAttribute("data-mode");
+  const view = render(trace({ phase: "thinking" }));
+  expect(mode()).toBe("thinking");
+
+  view.rerender(trace({ steps: [compose], phase: "tool" }));
+  expect(mode()).toBe("composing");
+
+  view.rerender(trace({ steps: [compose, source], phase: "tool" }));
+  expect(mode()).toBe("tool");
+
+  view.rerender(trace({ steps: [compose, source], phase: null }));
+  expect(mode()).toBe("still");
+});

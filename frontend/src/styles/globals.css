@@ -195,6 +195,7 @@
   /* Popover and modal shadows */
   --shadow-card:    0 18px 50px -32px rgba(0, 0, 0, 0.7);
   --shadow-lift:    0 30px 80px -42px rgba(0, 0, 0, 0.8);
+  --shadow-composer: 0 8px 24px -12px rgba(0, 0, 0, 0.6);
 
   /* Legacy aliases still referenced by components. */
   --background: var(--bg);
@@ -360,7 +361,7 @@ html, body { background: var(--bg-elev); }
   animation: mark-breathe var(--mark-period) ease-in-out var(--mark-delay) infinite;
 }
 .nebula-mark[data-mode="tool"] .nebula-mark-dot {
-  animation: mark-swell 1.8s ease-in-out calc(var(--mark-i) * 0.15s) infinite;
+  animation: mark-swell 1.8s ease-in-out calc(var(--mark-i) * var(--mark-step)) infinite;
 }
 .nebula-mark[data-mode="composing"] .nebula-mark-dot {
   animation: mark-inhale 4s ease-in-out calc(var(--mark-i) * 0.04s) infinite;
@@ -400,7 +401,7 @@ html, body { background: var(--bg-elev); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .nebula-mark circle,
+  .nebula-mark[data-mode] circle,
   .shimmer-text {
     animation: none;
   }
@@ -432,9 +433,9 @@ html, body { background: var(--bg-elev); }
     outline: 1px solid var(--color-ring);
     outline-offset: 0;
   }
-  /* Filled primary controls need an inverted outline against their matching fill. */
+  /* A filled control's ring stands off its fill so it lands on the dark surround. */
   button.bg-fg:focus-visible {
-    outline-color: var(--bg-deep);
+    outline-offset: 2px;
   }
   /* Tailwind Preflight resets buttons to the default cursor. */
   button:not(:disabled) {

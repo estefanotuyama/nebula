@@ -23,6 +23,8 @@ function ring(count: number, radius: number, rStart: number, rStep: number): Dot
         "--mark-uy": uy.toFixed(3),
         "--mark-period": `${period}s`,
         "--mark-delay": `${((index * 0.37) % period).toFixed(2)}s`,
+        // The swell travels once around the ring per 1.8s cycle, whatever the dot count.
+        "--mark-step": `${(1.8 / count).toFixed(3)}s`,
       } as CSSProperties,
     };
   });
