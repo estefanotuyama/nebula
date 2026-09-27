@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type PointerEvent } from "react";
+import { useEffect, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { ChevronRight, FileText } from "lucide-react";
 
@@ -11,7 +11,6 @@ import { navigate } from "@/lib/navigation";
 const ARRIVAL_KEY = "nebula.arrival";
 const GREETING = "What would you like to learn?";
 const BOOT_MS = 1900;
-const SETTLE_MS = 450;
 
 // The mark assembles on the first visit of the day; every other visit it is simply there.
 function claimArrival(): boolean {
@@ -43,7 +42,6 @@ export function HomePage() {
   const [arrival] = useState(claimArrival);
   const [booting, setBooting] = useState(arrival);
   const [aboutToAsk, setAboutToAsk] = useState(false);
-  const markRef = useRef<HTMLDivElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const [focusSignal, setFocusSignal] = useState<number | undefined>(undefined);
   const library = useQuery({ queryKey: ["library"], queryFn: getLibrary });
@@ -77,34 +75,12 @@ export function HomePage() {
     return () => window.clearTimeout(timer);
   }, [booting]);
 
-  // Leaning is written straight to CSS variables so following the cursor never re-renders the page.
-  // The mark only leans while the pointer moves; once it rests, the mark glides back to centre.
-  const settleTimer = useRef<number | undefined>(undefined);
-  const settle = () => {
-    window.clearTimeout(settleTimer.current);
-    markRef.current?.style.setProperty("--mark-mx", "0");
-    markRef.current?.style.setProperty("--mark-my", "0");
-  };
-  useEffect(() => () => window.clearTimeout(settleTimer.current), []);
-  const lean = (event: PointerEvent<HTMLElement>) => {
-    const mark = markRef.current;
-    if (mark === null) {
-      return;
-    }
-    window.clearTimeout(settleTimer.current);
-    settleTimer.current = window.setTimeout(settle, SETTLE_MS);
-    const box = mark.getBoundingClientRect();
-    const dx = (event.clientX - (box.left + box.width / 2)) / window.innerWidth;
-    const dy =
-      (event.clientY - (box.top + box.height / 2)) / window.innerHeight;
-    mark.style.setProperty("--mark-mx", (dx * 12).toFixed(2));
-    mark.style.setProperty("--mark-my", (dy * 12).toFixed(2));
-  };
+  // At rest the mark breathes in slowly; over the composer it quickens into a travelling swell.
   const markMode: MarkMode = booting
     ? "boot"
     : aboutToAsk
-      ? "composing"
-      : "still";
+      ? "tool"
+      : "composing";
 
   const recentStudy = [...(library.data?.studies ?? [])].sort((left, right) =>
     left.last_activity_at < right.last_activity_at ? 1 : -1,
@@ -133,14 +109,9 @@ export function HomePage() {
   };
 
   return (
-    <main
-      aria-label="Nebula"
-      className="flex min-h-full flex-col px-6 text-fg"
-      onPointerLeave={settle}
-      onPointerMove={lean}
-    >
+    <main aria-label="Nebula" className="flex min-h-full flex-col px-6 text-fg">
       <div className="mx-auto flex w-full max-w-[37.5rem] flex-1 flex-col justify-center pb-[10dvh]">
-        <div className="mb-5 flex justify-center text-fg" ref={markRef}>
+        <div className="mb-5 flex justify-center text-fg">
           <NebulaMark mode={markMode} size={44} />
         </div>
         <h1 className="serif text-center text-[2rem] leading-tight tracking-tight sm:text-[2.5rem]">

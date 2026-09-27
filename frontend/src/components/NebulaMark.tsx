@@ -31,7 +31,6 @@ function ring(count: number, radius: number, rStart: number, rStep: number): Dot
         "--mark-step": `${(1.8 / count).toFixed(3)}s`,
         "--mark-sx": `${(swirlRadius * Math.cos(swirl) - radius * ux).toFixed(1)}px`,
         "--mark-sy": `${(swirlRadius * Math.sin(swirl) - radius * uy).toFixed(1)}px`,
-        "--mark-w": (0.35 + (((index * 5) % 12) / 11) * 0.9).toFixed(2),
       } as CSSProperties,
     };
   });
@@ -45,12 +44,10 @@ export function NebulaMark({
   size = 16,
   mode = "still",
   className,
-  style,
 }: {
   size?: number;
   mode?: MarkMode;
   className?: string;
-  style?: CSSProperties;
 }) {
   const cut = size <= 24 ? SMALL : FULL;
   return (
@@ -59,7 +56,6 @@ export function NebulaMark({
       className={className ? `nebula-mark ${className}` : "nebula-mark"}
       data-mode={mode}
       height={size}
-      style={style}
       viewBox="0 0 48 48"
       width={size}
     >

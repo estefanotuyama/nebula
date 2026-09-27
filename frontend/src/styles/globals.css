@@ -419,11 +419,6 @@ html, body { background: var(--bg-elev); }
 .nebula-mark[data-mode="boot"] .nebula-mark-core {
   animation: mark-pop 700ms var(--motion-spring) 700ms both;
 }
-/* The idle Home mark leans toward the cursor; each dot moves by its own weight. */
-.nebula-mark[data-mode="still"] .nebula-mark-dot {
-  transform: translate(calc(var(--mark-mx, 0) * var(--mark-w) * 1px), calc(var(--mark-my, 0) * var(--mark-w) * 1px));
-  transition: transform 700ms var(--motion-enter);
-}
 @keyframes mark-assemble {
   from { opacity: 0; transform: translate(calc(var(--mark-ux) * 12px), calc(var(--mark-uy) * 12px)) scale(0.2); }
   to   { opacity: 1; transform: none; }
@@ -602,7 +597,6 @@ html, body { background: var(--bg-elev); }
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
-  .nebula-mark[data-mode="still"] .nebula-mark-dot { transform: none; }
 }
 
 /* React Flow theme */
