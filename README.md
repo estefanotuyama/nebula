@@ -75,7 +75,7 @@ FAKE_MODEL=1 make bdev   # backend on :8031, scripted model: no API key, no cost
 make fdev                # open http://localhost:5173
 ```
 
-`FAKE_MODEL=1` runs the real application with scripted model responses, which is enough to explore the interface (`make seed-review` adds a populated learner). For real teaching, set `OPENAI_API_KEY` and `GOOGLE_API_KEY` in `backend/.env` and drop `FAKE_MODEL`. Gemini is the configured availability fallback and the source-digest model. Calls cost money. The app has ownership-scoped services but **no authentication**, so keep it on localhost. Set `LOGFIRE_TOKEN` to export lifecycle, agent and tool traces to a private Logfire project. Content and SQL spans are opt-in.
+`FAKE_MODEL=1` runs the real application with scripted model responses, which is enough to explore the interface (`make seed-review` adds a populated learner). For real teaching, set `OPENAI_API_KEY` and `GOOGLE_API_KEY` in `backend/.env` and drop `FAKE_MODEL`. Gemini is the configured cross-provider availability fallback. Calls cost money. The app has ownership-scoped services but **no authentication**, so keep it on localhost. Set `LOGFIRE_TOKEN` to export lifecycle, agent and tool traces to a private Logfire project. Content and SQL spans are opt-in.
 
 ```bash
 FAKE_MODEL=1 make verify && (cd frontend && npm run build)   # the CI checks
