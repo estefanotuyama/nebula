@@ -11,12 +11,7 @@ import { navigate } from "@/lib/navigation";
 const ARRIVAL_KEY = "nebula.arrival";
 const GREETING = "What would you like to learn?";
 const BOOT_MS = 1900;
-const HINTS = [
-  "How TCP opens a connection",
-  "Eigenvectors, visually",
-  "The Krebs cycle, simply",
-  "Why the sky is blue",
-];
+const SETTLE_MS = 450;
 
 // The mark assembles on the first visit of the day; every other visit it is simply there.
 function claimArrival(): boolean {
@@ -31,7 +26,11 @@ function claimArrival(): boolean {
 // The sidebar's New study asks for focus through history state, because Home may mount a frame later.
 function consumeFocusRequest(): boolean {
   const state: unknown = window.history.state;
-  if (typeof state !== "object" || state === null || !("focusComposer" in state)) {
+  if (
+    typeof state !== "object" ||
+    state === null ||
+    !("focusComposer" in state)
+  ) {
     return false;
   }
   const rest: Record<string, unknown> = { ...state };
@@ -50,8 +49,15 @@ export function HomePage() {
   const library = useQuery({ queryKey: ["library"], queryFn: getLibrary });
 
   const create = useMutation({
-    mutationFn: ({ content, source }: { content: string; source: File | null }) => createStudy(content, source),
-    onSuccess: (restore) => navigate(`/studies/${restore.id}`, { bootstrap: restore }),
+    mutationFn: ({
+      content,
+      source,
+    }: {
+      content: string;
+      source: File | null;
+    }) => createStudy(content, source),
+    onSuccess: (restore) =>
+      navigate(`/studies/${restore.id}`, { bootstrap: restore }),
   });
 
   useEffect(() => {
@@ -72,18 +78,33 @@ export function HomePage() {
   }, [booting]);
 
   // Leaning is written straight to CSS variables so following the cursor never re-renders the page.
+  // The mark only leans while the pointer moves; once it rests, the mark glides back to centre.
+  const settleTimer = useRef<number | undefined>(undefined);
+  const settle = () => {
+    window.clearTimeout(settleTimer.current);
+    markRef.current?.style.setProperty("--mark-mx", "0");
+    markRef.current?.style.setProperty("--mark-my", "0");
+  };
+  useEffect(() => () => window.clearTimeout(settleTimer.current), []);
   const lean = (event: PointerEvent<HTMLElement>) => {
     const mark = markRef.current;
     if (mark === null) {
       return;
     }
+    window.clearTimeout(settleTimer.current);
+    settleTimer.current = window.setTimeout(settle, SETTLE_MS);
     const box = mark.getBoundingClientRect();
     const dx = (event.clientX - (box.left + box.width / 2)) / window.innerWidth;
-    const dy = (event.clientY - (box.top + box.height / 2)) / window.innerHeight;
+    const dy =
+      (event.clientY - (box.top + box.height / 2)) / window.innerHeight;
     mark.style.setProperty("--mark-mx", (dx * 12).toFixed(2));
     mark.style.setProperty("--mark-my", (dy * 12).toFixed(2));
   };
-  const markMode: MarkMode = booting ? "boot" : aboutToAsk ? "composing" : "still";
+  const markMode: MarkMode = booting
+    ? "boot"
+    : aboutToAsk
+      ? "composing"
+      : "still";
 
   const recentStudy = [...(library.data?.studies ?? [])].sort((left, right) =>
     left.last_activity_at < right.last_activity_at ? 1 : -1,
@@ -112,7 +133,12 @@ export function HomePage() {
   };
 
   return (
-    <main aria-label="Nebula" className="flex min-h-full flex-col px-6 text-fg" onPointerMove={lean}>
+    <main
+      aria-label="Nebula"
+      className="flex min-h-full flex-col px-6 text-fg"
+      onPointerLeave={settle}
+      onPointerMove={lean}
+    >
       <div className="mx-auto flex w-full max-w-[37.5rem] flex-1 flex-col justify-center pb-[10dvh]">
         <div className="mb-5 flex justify-center text-fg" ref={markRef}>
           <NebulaMark mode={markMode} size={44} />
@@ -143,7 +169,6 @@ export function HomePage() {
             focusSignal={focusSignal}
             onAttach={setFile}
             onSubmit={submit}
-            hints={HINTS}
             placeholder="Ask a question or name a topic"
             variant="home"
           />
@@ -154,9 +179,14 @@ export function HomePage() {
               onClick={() => navigate(`/studies/${recentStudy.id}`)}
               type="button"
             >
-              <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-fg" />
+              <span
+                aria-hidden="true"
+                className="size-1.5 shrink-0 rounded-full bg-fg"
+              />
               <span className="text-fg-muted">Continue</span>
-              <span className="min-w-0 flex-1 truncate">{recentStudy.title}</span>
+              <span className="min-w-0 flex-1 truncate">
+                {recentStudy.title}
+              </span>
               <ChevronRight
                 aria-hidden="true"
                 className="shrink-0 text-fg-muted transition-transform group-hover:translate-x-0.5"
@@ -171,5 +201,7 @@ export function HomePage() {
 }
 
 function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : "The study could not be created. Try again.";
+  return error instanceof Error
+    ? error.message
+    : "The study could not be created. Try again.";
 }

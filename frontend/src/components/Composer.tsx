@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
-import { AnimatePresence, motion } from "framer-motion";
 import { ArrowUp, Check, Plus, Square, X, type LucideIcon } from "lucide-react";
 
 import { NebulaMark } from "@/components/NebulaMark";
@@ -10,10 +9,6 @@ const ATTACH_ACCEPT =
   ".pdf,.pptx,application/pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation";
 const MAX_TEXTAREA_HEIGHT = 176;
 const STOP_ARM_MS = 400;
-const HINT_MS = 2600;
-// framer-motion takes easing as numbers; these match --motion-enter and --motion-exit.
-const ENTER_EASE = [0.22, 1, 0.36, 1] as const;
-const EXIT_EASE = [0.4, 0, 1, 1] as const;
 
 type ComposerChipBase = {
   id: string;
@@ -53,7 +48,6 @@ type ComposerProps = {
   variant?: "rail" | "home";
   /** Clear the draft as soon as it is submitted and restore it if `onSubmit` rejects. */
   optimistic?: boolean;
-  hints?: string[];
 };
 
 export function Composer({
@@ -72,11 +66,8 @@ export function Composer({
   stopping = false,
   variant = "rail",
   optimistic = false,
-  hints,
 }: ComposerProps) {
   const [content, setContent] = useState("");
-  const [focused, setFocused] = useState(false);
-  const [hintIndex, setHintIndex] = useState(0);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const inputId = useId();
@@ -117,16 +108,6 @@ export function Composer({
   if (stopAvailable && !stopSeen) {
     setStopSeen(true);
   }
-
-  const hintCount = hints?.length ?? 0;
-  const showHints = hintCount > 0 && content === "" && !focused;
-  useEffect(() => {
-    if (!showHints || hintCount < 2 || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      return;
-    }
-    const timer = window.setInterval(() => setHintIndex((index) => (index + 1) % hintCount), HINT_MS);
-    return () => window.clearInterval(timer);
-  }, [hintCount, showHints]);
 
   const canSubmit = !busy && !disabled && (content.trim() !== "" || canSubmitEmpty);
 
@@ -252,38 +233,16 @@ export function Composer({
       <div className={cn("relative", variant === "home" && "[view-transition-name:first-message]")}>
         <textarea
           autoFocus={autoFocus}
-          className={cn(
-            "block max-h-44 w-full resize-none overflow-y-auto bg-transparent text-fg outline-none placeholder:text-fg-faint disabled:cursor-not-allowed disabled:text-fg-muted",
-            showHints && "placeholder:text-transparent",
-          )}
+          className="block max-h-44 w-full resize-none overflow-y-auto bg-transparent text-fg outline-none placeholder:text-fg-faint disabled:cursor-not-allowed disabled:text-fg-muted"
           disabled={disabled}
           id={inputId}
-          onBlur={() => setFocused(false)}
           onChange={(event) => setContent(event.target.value)}
-          onFocus={() => setFocused(true)}
           onKeyDown={onKeyDown}
           placeholder={placeholder}
           ref={textareaRef}
           rows={1}
           value={content}
         />
-        {/* This overlay draws the rolling hints; the real placeholder stays for assistive technology. */}
-        {!showHints ? null : (
-          <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden text-fg-faint">
-            <AnimatePresence initial={false}>
-              <motion.span
-                animate={{ opacity: 1, y: 0 }}
-                className="absolute inset-x-0 top-0 truncate"
-                exit={{ opacity: 0, y: "-0.875rem", transition: { duration: 0.3, ease: EXIT_EASE } }}
-                initial={{ opacity: 0, y: "0.875rem" }}
-                key={hintIndex}
-                transition={{ duration: 0.38, ease: ENTER_EASE }}
-              >
-                {hints?.[hintIndex % hintCount]}
-              </motion.span>
-            </AnimatePresence>
-          </div>
-        )}
       </div>
       <div className="mt-2 flex items-center justify-between">
         {onAttach ? (

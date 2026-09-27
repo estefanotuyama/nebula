@@ -146,13 +146,13 @@ Placeholders: Home "Ask a question or name a topic". Study "Ask a question or co
 Purpose: start a study or resume the most recent one.
 
 - **First run** — AppShell with docked sidebar. Main area contains the mark, the greeting and the composer, horizontally centered, vertically centered at ~45% viewport height.
-- Mark: 44px, centered above the greeting (§1.6). On the first visit of the day it assembles (`boot`) and the greeting's words rise in after it; otherwise it rests and leans a few pixels toward the cursor, each dot by its own weight, and inhales (`composing`) while the pointer is over the composer.
+- Mark: 44px, centered above the greeting (§1.6). On the first visit of the day it assembles (`boot`) and the greeting's words rise in after it; otherwise it rests, leans a few pixels toward the cursor while the pointer moves (each dot by its own weight) and glides back to centre once the pointer stops or leaves, and inhales (`composing`) while the pointer is over the composer.
 - Greeting: serif, 32px (40px from `sm`), `fg`, centered: **"What would you like to learn?"**
 - Composer below (max-width 600px, full-width within), 24px gap.
 - **Returning** — keep the same primary composition and add one quiet continuation row below the composer for the most recently active study. It is full width: a small ink dot, "Continue" in `fg-muted`, that study's title, and a chevron, with hover `bg-surface`; it opens the study. It is a link row, not a card, dashboard, or second library.
 - The library section is deleted from this page (it lives in the sidebar).
 - Create-study error: one warning line under the composer.
-- No suggestion chips or additional secondary content. Sparse first-run space is intentional. While the field is empty and unfocused, the placeholder position rolls through a few example topics (an `aria-hidden` overlay; the real placeholder stays for assistive technology and returns under reduced motion as a still first hint).
+- No suggestion chips or additional secondary content. Sparse first-run space is intentional.
 
 QA checklist: greeting copy exact; passive Home load does not focus the composer or draw its focus boundary; the sidebar's New study action does focus it; Enter submits, Shift+Enter newline; attach → chip appears in composer with working remove; send disabled when empty and no file; success navigates to the study with bootstrap state; first run stays sparse; returning Home shows exactly one continuation row for the most recent study; sidebar shows the new study in Recents on return.
 
