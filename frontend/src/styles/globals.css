@@ -421,10 +421,10 @@ html, body { background: var(--bg-elev); }
 }
 /* Greet runs once, a spring wave around the ring that lands on the core, then rests. */
 .nebula-mark[data-mode="greet"] .nebula-mark-dot {
-  animation: mark-greet 720ms var(--motion-spring) calc(var(--mark-i) * var(--mark-step) / 3) both;
+  animation: mark-greet 460ms var(--motion-spring) calc(var(--mark-i) * var(--mark-step) / 6) both;
 }
 .nebula-mark[data-mode="greet"] .nebula-mark-core {
-  animation: mark-settle-core 560ms var(--motion-spring) 480ms both;
+  animation: mark-settle-core 420ms var(--motion-spring) 260ms both;
 }
 @keyframes mark-greet {
   0%, 100% { transform: none; }
