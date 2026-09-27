@@ -2,20 +2,21 @@
  "date": "2026-09-27",
  "candidate_commit": "8315bd59892f136ed9a06b5771b629bc3cbc50dd",
  "merged_as": "0d4dc73853e9710eea1da112a3a4b6abe93c879d",
+ "candidate_note": "The candidate commit is the pre-squash head of PR #204 (refs/pull/204/head); merged_as is the equivalent tree on master.",
  "method": "Real GPT-6 Luna calls through the application services and a disposable PostgreSQL database. An operator plays the learner from fixed move briefs, reacting only to visible output. Development journeys were used for diagnosis; the reserved final briefs and rubric were frozen earlier and opened only after the candidate was frozen. An independent Claude Opus subagent judged the finals against the rubric. No paid judge, provider fallback or telemetry export.",
  "development_findings": {
-  "block_ids": "CONFIRMED on these runs: zero unknown/hybrid block ids across all revise/inspect calls in three journeys (H9 had four hybrid attempts on one block). No appended superseding sections; economics canvas stayed at 7 blocks versus 11 in H9.",
+  "block_ids": "Zero unknown or near-miss block ids in every revise/inspect call across all six closure journeys (development and final); the previous candidate's economics run made four near-miss attempts on one block. No superseding sections were appended; the economics canvas stayed at 7 blocks versus 11 before.",
   "economics_criteria": {
    "1": "FAIL. Refundability turn revised lead and explanation with valid ids, but callout d12f50d8 kept 'The ticket remains sunk' for one turn although the Tutor saw it in the revision preview. Reconciled at the next revision.",
    "2": "PASS. Fresh unanswered coffee exercise; actual double-counting answer received specific, premise-preserving feedback.",
-   "3": "FAIL (reproduced from H9). Partial revision to refund15/new4 computed the 19 difference but dropped original payment 20 and the sunk 5; callout and Tutor chat say the ticket payment is not sunk. Tutor prior_context itself omitted 20, so this is model reasoning about an implicit premise, not missing context.",
+   "3": "FAIL (reproduced from the previous candidate). Partial revision to refund15/new4 computed the 19 difference but dropped original payment 20 and the sunk 5; callout and Tutor chat say the ticket payment is not sunk. The Tutor's own revision context omitted the 20, so this is model reasoning about an implicit premise, not missing context.",
    "4": "PASS. Whole gym replacement updated heading, lead, explanation and callout: original30, sunk18, refund12, new9, difference21; coffee practice untouched.",
    "5": "PASS. Beach hypothetical answered in chat; canvas unchanged.",
    "6": "PASS. Cookies transfer correct; restore exact with zero requests."
   },
   "fractions": "Correct same-sized-parts foundation with a correct sixths pizza; targeted 2/5 misconception correction (25/30 vs 12/30). Requested before/after drawing revision had the right structure but one sector drawn with an inverted arc and a missing lower-left sector; the learner's plain-language report produced a correct redraw. Minor: stripe pattern/legend icon painted with a fill-only class is invisible; redundant mini-exercise inside the image. Wrong answer (2/12 + 1/12) got specific feedback; transfer pair 3/4 + 1/6 correct with a general explanation of choosing the common unit. Restore exact.",
   "recursion": "Factorial code and prose trace agree; the base-case-return-ends-everything misconception got a targeted callout; requested exercise stayed unanswered; the wrong trace got a correct corrected output; requested stack view delivered as a precise table (chat says 'desenhei'); new input correct; after reload, continuation built a for-vs-recursion bridge without restating the lesson.",
-  "operator_incident": "DRA sent an abbreviated quiz block_id; harness rejected it before any command or provider call. Continued via resume_r13_operator_interruption.py after asserting identical visible state."
+  "operator_incident": "The operator sent an abbreviated quiz block id; the harness rejected it before any command or provider call, and the run resumed from a verified identical state."
  },
  "final_review": {
   "verdicts": {
