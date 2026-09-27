@@ -73,6 +73,41 @@ class CanvasInspectorService:
             )
         return blocks
 
+    async def revision_preview(
+        self, *, study_id: UUID, block_ids: tuple[UUID, ...]
+    ) -> tuple[CanvasBlock, ...]:
+        selected = await self.inspect(study_id=study_id, block_ids=block_ids)
+        if not selected or len(selected) >= NEIGHBORHOOD_BLOCK_LIMIT:
+            return selected
+
+        selected_positions = {block.position for block in selected}
+        positions: list[int] = []
+        for distance in range(1, NEIGHBORHOOD_BLOCK_LIMIT + 1):
+            if distance == 1:
+                positions.extend((selected[0].position - 1, selected[-1].position + 1))
+            for block in selected:
+                positions.extend((block.position - distance, block.position + distance))
+        candidates = tuple(
+            dict.fromkeys(
+                position for position in positions if position >= 0 and position not in selected_positions
+            )
+        )
+        async with self._session_factory() as session:
+            rows = (
+                await session.execute(
+                    select(CanvasBlock.id, CanvasBlock.position).where(
+                        CanvasBlock.study_id == study_id,
+                        CanvasBlock.position.in_(candidates),
+                    )
+                )
+            ).all()
+        ids_by_position = {position: block_id for block_id, position in rows}
+        neighbor_ids = tuple(
+            ids_by_position[position] for position in candidates if position in ids_by_position
+        )[: NEIGHBORHOOD_BLOCK_LIMIT - len(selected)]
+        neighbors = await self.inspect(study_id=study_id, block_ids=neighbor_ids)
+        return tuple(sorted((*selected, *neighbors), key=lambda block: block.position))
+
     async def neighborhood(self, *, study_id: UUID, anchor_ids: tuple[UUID, ...]) -> tuple[CanvasBlock, ...]:
         """Read the run of blocks ending at the anchors, or at the canvas tail when there are none."""
         landing = select(func.max(CanvasBlock.position)).where(CanvasBlock.study_id == study_id)

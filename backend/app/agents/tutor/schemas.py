@@ -58,6 +58,13 @@ class CanvasInspection(TutorSchema):
     blocks: tuple[CanvasBlockView, ...]
 
 
+class CanvasRevisionPreview(TutorSchema):
+    kind: Literal["canvas_revision_preview"] = "canvas_revision_preview"
+    requested_block_ids: tuple[UUID, ...]
+    blocks: tuple[CanvasBlockView, ...]
+    mutation: Literal["none"] = "none"
+
+
 class CanvasInspectionError(TutorSchema):
     kind: Literal["tool_error"] = "tool_error"
     code: str
@@ -94,7 +101,15 @@ class MarkCoverageArgs(TutorSchema):
 
 class ReviseCanvasArgs(TutorSchema):
     block_ids: tuple[UUID, ...]
-    instruction: NonEmptyText
+    requested_changes: NonEmptyText = Field(
+        description="Changes and consequences to reflect in selected blocks."
+    )
+    established_context: tuple[NonEmptyText, ...] = Field(
+        description=(
+            "Still-applicable conversation premises absent from selected blocks; empty if none. "
+            "Requested changes supersede older facts."
+        )
+    )
     source_policy: Literal["general_knowledge", "grounded", "strict_sources"] = Field(
         description=(
             "Whether the learner's sources reach this rewrite: general_knowledge sends no pages, "

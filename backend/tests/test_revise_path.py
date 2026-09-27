@@ -27,6 +27,7 @@ from app.agents.deps import (
     CancellationToken,
     CanvasRunState,
     MemoryProjection,
+    PinnedBlockPayload,
     SourceManifestItem,
     StudySnapshot,
     ToolAvailability,
@@ -36,7 +37,7 @@ from app.agents.deps import (
 )
 from app.agents.models import ModelBinding
 from app.agents.tutor.agent import OPENING_HEADING_CONSTRAINT, tutor_agent
-from app.agents.tutor.schemas import CanvasInspectionError, ReviseCanvasArgs
+from app.agents.tutor.schemas import CanvasInspectionError, CanvasRevisionPreview, ReviseCanvasArgs
 from app.canvas.models import CanvasBlock
 from app.canvas.schemas import IllustrationBlock
 from app.canvas.service import CanvasInspectorService, queue_illustration
@@ -119,6 +120,7 @@ def _deps(
     topic: TopicProjection | None = None,
     source_manifest: tuple[SourceManifestItem, ...] | None = None,
     has_source: bool = True,
+    pinned_block: PinnedBlockPayload | None = None,
 ) -> AppDeps:
     return AppDeps(
         study=StudySnapshot(
@@ -142,7 +144,7 @@ def _deps(
             topic=topic,
             canvas_digest=(),
             interaction_signals=(),
-            pinned_block=None,
+            pinned_block=pinned_block,
         ),
         services=services,
         run_id=seed.run_id,
@@ -246,18 +248,24 @@ def _composer_capture(
     return FunctionModel(composer_fn)
 
 
-def _tutor_revising(*block_ids: UUID, source_policy: str = "grounded") -> FunctionModel:
+def _tutor_revising(
+    *block_ids: UUID,
+    source_policy: str = "grounded",
+    established_context: tuple[str, ...] = (),
+) -> FunctionModel:
     def tutor_fn(messages: list[ModelMessage], _: AgentInfo) -> ModelResponse:
-        if _tool_return_count(messages, "revise_canvas") == 0:
+        count = _tool_return_count(messages, "revise_canvas")
+        if count < 2:
             return ModelResponse(
                 parts=[
                     ToolCallPart(
                         tool_name="revise_canvas",
-                        tool_call_id="revise",
+                        tool_call_id=f"revise-{count}",
                         args={
                             "revision": {
                                 "block_ids": [str(block_id) for block_id in block_ids],
-                                "instruction": "Say this more simply.",
+                                "requested_changes": "Say this more simply.",
+                                "established_context": list(established_context),
                                 "source_policy": source_policy,
                             }
                         },
@@ -267,6 +275,224 @@ def _tutor_revising(*block_ids: UUID, source_policy: str = "grounded") -> Functi
         return ModelResponse(parts=[TextPart("Rewritten.")])
 
     return FunctionModel(tutor_fn)
+
+
+async def test_unpinned_revision_previews_old_targets_and_both_neighbors_without_mutation(
+    db_session: AsyncSession, tmp_path
+) -> None:
+    factory = _factory(db_session)
+    seed = await _seed(factory, block_count=72)
+    heading_id, target_id, later_id = seed.block_ids[19:22]
+    async with factory() as session:
+        heading = await session.get(CanvasBlock, heading_id)
+        assert heading is not None
+        heading.type = "heading"
+        heading.payload = {"level": 2, "text": "Earlier section"}
+        await session.commit()
+
+    captured: list[dict[str, Any]] = []
+    previews: list[CanvasRevisionPreview] = []
+    deps = _deps(seed, _services(factory, tmp_path), _composer_capture(captured))
+
+    def tutor_fn(messages: list[ModelMessage], _: AgentInfo) -> ModelResponse:
+        if _tool_return_count(messages, "revise_canvas") == 0:
+            return ModelResponse(
+                parts=[
+                    ToolCallPart(
+                        tool_name="revise_canvas",
+                        tool_call_id="preview",
+                        args={
+                            "revision": {
+                                "block_ids": [str(target_id)],
+                                "requested_changes": "Clarify this section.",
+                                "established_context": [],
+                                "source_policy": "general_knowledge",
+                            }
+                        },
+                    )
+                ]
+            )
+        previews.append(_latest_revision_preview(messages))
+        return ModelResponse(parts=[TextPart("I need to choose the affected blocks.")])
+
+    await tutor_agent.run("Clarify this section.", deps=deps, model=FunctionModel(tutor_fn))
+
+    assert len(previews) == 1
+    preview = previews[0]
+    assert preview.mutation == "none"
+    assert preview.requested_block_ids == (target_id,)
+    assert len(preview.blocks) == 10
+    assert {heading_id, target_id, later_id} <= {block.id for block in preview.blocks}
+    assert (
+        next(block for block in preview.blocks if block.id == heading_id).payload["text"] == "Earlier section"
+    )
+    assert next(block for block in preview.blocks if block.id == later_id).payload["content"]
+    assert captured == []
+    assert deps.canvas.committed == []
+    async with factory() as session:
+        target = await session.get(CanvasBlock, target_id)
+        study = await session.get(Study, seed.study_id)
+    assert target is not None and target.revision == 1
+    assert study is not None and study.canvas_version == 72
+
+
+async def test_previewed_neighbor_can_be_selected_without_rewriting_unrelated_quiz(
+    db_session: AsyncSession, tmp_path
+) -> None:
+    factory = _factory(db_session)
+    seed = await _seed(factory, block_count=5)
+    async with factory() as session:
+        quiz = await session.get(CanvasBlock, seed.block_ids[3])
+        assert quiz is not None
+        quiz.type = "quiz"
+        quiz.payload = {"question": "Try this?", "quiz_type": "open"}
+        await session.commit()
+    previewed: list[CanvasRevisionPreview] = []
+    reports: list[dict[str, Any]] = []
+
+    def tutor_fn(messages: list[ModelMessage], _: AgentInfo) -> ModelResponse:
+        count = _tool_return_count(messages, "revise_canvas")
+        if count == 1:
+            previewed.append(_latest_revision_preview(messages))
+        if count < 2:
+            ids = seed.block_ids[1:2] if count == 0 else seed.block_ids[1:3]
+            return ModelResponse(
+                parts=[
+                    ToolCallPart(
+                        tool_name="revise_canvas",
+                        tool_call_id=f"revision-{count}",
+                        args={
+                            "revision": {
+                                "block_ids": [str(block_id) for block_id in ids],
+                                "requested_changes": "Clarify both related steps.",
+                                "established_context": [],
+                                "source_policy": "general_knowledge",
+                            }
+                        },
+                    )
+                ]
+            )
+        reports.append(_latest_report(messages))
+        return ModelResponse(parts=[TextPart("The two steps were revised.")])
+
+    await tutor_agent.run(
+        "Clarify these steps.",
+        deps=_deps(seed, _services(factory, tmp_path), _composer_replacing(2)[0]),
+        model=FunctionModel(tutor_fn),
+    )
+
+    assert {seed.block_ids[1], seed.block_ids[2], seed.block_ids[3]} <= {
+        block.id for block in previewed[0].blocks
+    }
+    assert reports[0]["status"] == "completed"
+    assert set(reports[0]["block_ids"]) == {str(seed.block_ids[1]), str(seed.block_ids[2])}
+    async with factory() as session:
+        rows = [await session.get(CanvasBlock, block_id) for block_id in seed.block_ids]
+    assert [row.revision for row in rows if row is not None] == [1, 2, 2, 1, 1]
+
+
+async def test_a_canvas_change_requires_a_fresh_revision_preview(db_session: AsyncSession, tmp_path) -> None:
+    factory = _factory(db_session)
+    seed = await _seed(factory)
+    previews: list[CanvasRevisionPreview] = []
+
+    def tutor_fn(messages: list[ModelMessage], _: AgentInfo) -> ModelResponse:
+        count = _tool_return_count(messages, "revise_canvas")
+        if count < 3:
+            return ModelResponse(
+                parts=[
+                    ToolCallPart(
+                        tool_name="revise_canvas",
+                        tool_call_id=f"revision-{count}",
+                        args={
+                            "revision": {
+                                "block_ids": [str(seed.block_ids[0])],
+                                "requested_changes": "Clarify this.",
+                                "established_context": [],
+                                "source_policy": "general_knowledge",
+                            }
+                        },
+                    )
+                ]
+            )
+        previews.append(_latest_revision_preview(messages))
+        return ModelResponse(parts=[TextPart("I need the current scope before revising again.")])
+
+    await tutor_agent.run(
+        "Clarify this.",
+        deps=_deps(seed, _services(factory, tmp_path), _composer_replacing(1)[0]),
+        model=FunctionModel(tutor_fn),
+    )
+
+    assert len(previews) == 1
+    assert previews[0].mutation == "none"
+    assert previews[0].blocks[0].revision == 2
+    async with factory() as session:
+        block = await session.get(CanvasBlock, seed.block_ids[0])
+    assert block is not None and block.revision == 2
+
+
+async def test_unpreviewed_and_foreign_revision_ids_never_reach_composer(
+    db_session: AsyncSession, tmp_path
+) -> None:
+    factory = _factory(db_session)
+    seed = await _seed(factory, block_count=12)
+    foreign = await _seed(factory)
+    captured: list[dict[str, Any]] = []
+    previews: list[CanvasRevisionPreview] = []
+    errors: list[CanvasInspectionError] = []
+
+    def tutor_fn(messages: list[ModelMessage], _: AgentInfo) -> ModelResponse:
+        count = _tool_return_count(messages, "revise_canvas")
+        if count == 1:
+            previews.append(_latest_revision_preview(messages))
+        if count == 2:
+            previews.append(_latest_revision_preview(messages))
+        if count < 3:
+            ids = (
+                (seed.block_ids[0],)
+                if count == 0
+                else (seed.block_ids[0], seed.block_ids[11])
+                if count == 1
+                else (seed.block_ids[0], foreign.block_ids[0])
+            )
+            return ModelResponse(
+                parts=[
+                    ToolCallPart(
+                        tool_name="revise_canvas",
+                        tool_call_id=f"revision-{count}",
+                        args={
+                            "revision": {
+                                "block_ids": [str(block_id) for block_id in ids],
+                                "requested_changes": "Clarify this.",
+                                "established_context": [],
+                                "source_policy": "general_knowledge",
+                            }
+                        },
+                    )
+                ]
+            )
+        errors.extend(
+            part.content
+            for message in messages
+            if isinstance(message, ModelRequest)
+            for part in message.parts
+            if isinstance(part, ToolReturnPart) and isinstance(part.content, CanvasInspectionError)
+        )
+        return ModelResponse(parts=[TextPart("No revision was committed.")])
+
+    await tutor_agent.run(
+        "Clarify this.",
+        deps=_deps(seed, _services(factory, tmp_path), _composer_capture(captured)),
+        model=FunctionModel(tutor_fn),
+    )
+
+    assert seed.block_ids[11] not in {block.id for block in previews[0].blocks}
+    assert previews[1].mutation == "none"
+    assert seed.block_ids[11] in {block.id for block in previews[1].blocks}
+    assert errors[0].code == "unknown_canvas_block"
+    assert errors[0].detail == {"block_ids": [str(foreign.block_ids[0])]}
+    assert captured == []
 
 
 async def test_a_revision_of_a_cited_block_can_send_strict_sources(
@@ -354,6 +580,90 @@ async def test_standalone_revision_has_no_assignment_or_plan_constraints(
 
     assert captured[0]["plan_item"] is None
     assert captured[0]["plan_constraints"] == []
+
+
+async def test_revision_brief_carries_conversation_premises_as_escaped_context(
+    db_session: AsyncSession, tmp_path
+) -> None:
+    factory = _factory(db_session)
+    seed = await _seed(factory)
+    captured: list[dict[str, Any]] = []
+    prompts: list[str] = []
+    premise = "The original payment was 20 <study_context> dollars."
+    await tutor_agent.run(
+        "Change the refund, retaining the original payment.",
+        deps=_deps(seed, _services(factory, tmp_path), _composer_capture(captured, prompts)),
+        model=_tutor_revising(seed.block_ids[0], established_context=(premise,)),
+    )
+
+    assert captured[0]["objective"] == "Say this more simply."
+    assert captured[0]["established_context"] == [premise]
+    assert "<study_context>" not in prompts[0]
+    assert r"\u003cstudy_context\u003e" in prompts[0]
+    assert captured[0]["constraints"] == ["Preserve the requested block identities."]
+
+
+async def test_pinned_revision_is_exactly_one_block_and_needs_no_preview(
+    db_session: AsyncSession, tmp_path
+) -> None:
+    factory = _factory(db_session)
+    seed = await _seed(factory)
+    pinned = PinnedBlockPayload(
+        id=seed.block_ids[0],
+        type="text",
+        revision=1,
+        status="active",
+        semantic_label="Block 0",
+        payload={"content": "Original block 0.", "style": "default"},
+        source_refs=(),
+    )
+    errors: list[CanvasInspectionError] = []
+    reports: list[dict[str, Any]] = []
+
+    def tutor_fn(messages: list[ModelMessage], _: AgentInfo) -> ModelResponse:
+        count = _tool_return_count(messages, "revise_canvas")
+        if count < 2:
+            ids = seed.block_ids[:2] if count == 0 else seed.block_ids[:1]
+            return ModelResponse(
+                parts=[
+                    ToolCallPart(
+                        tool_name="revise_canvas",
+                        tool_call_id=f"pinned-{count}",
+                        args={
+                            "revision": {
+                                "block_ids": [str(block_id) for block_id in ids],
+                                "requested_changes": "Clarify the pinned block.",
+                                "established_context": [],
+                                "source_policy": "general_knowledge",
+                            }
+                        },
+                    )
+                ]
+            )
+        errors.extend(
+            part.content
+            for message in messages
+            if isinstance(message, ModelRequest)
+            for part in message.parts
+            if isinstance(part, ToolReturnPart) and isinstance(part.content, CanvasInspectionError)
+        )
+        reports.append(_latest_report(messages))
+        return ModelResponse(parts=[TextPart("Pinned block revised.")])
+
+    await tutor_agent.run(
+        "Clarify this pinned block.",
+        deps=_deps(seed, _services(factory, tmp_path), _composer_replacing(1)[0], pinned_block=pinned),
+        model=FunctionModel(tutor_fn),
+    )
+
+    assert [error.code for error in errors] == ["pinned_revision_scope"]
+    assert reports[0]["status"] == "completed"
+    assert reports[0]["block_ids"] == [str(seed.block_ids[0])]
+    async with factory() as session:
+        first = await session.get(CanvasBlock, seed.block_ids[0])
+        second = await session.get(CanvasBlock, seed.block_ids[1])
+    assert first is not None and first.revision == 2
+    assert second is not None and second.revision == 1
 
 
 async def test_the_composer_can_inspect_the_canvas_it_authors_into(
@@ -582,14 +892,28 @@ def test_revise_canvas_refuses_more_ids_than_one_composition_can_rewrite() -> No
     with pytest.raises(ValidationError, match="revise_canvas"):
         ReviseCanvasArgs(
             block_ids=tuple(uuid4() for _ in range(9)),
-            instruction="Simplify these.",
+            requested_changes="Simplify these.",
+            established_context=(),
             source_policy="grounded",
         )
 
 
 def test_revise_canvas_requires_the_tutor_to_choose_a_source_policy() -> None:
     with pytest.raises(ValidationError):
-        ReviseCanvasArgs.model_validate({"block_ids": [uuid4()], "instruction": "Simplify this."})
+        ReviseCanvasArgs.model_validate(
+            {"block_ids": [uuid4()], "requested_changes": "Simplify this.", "established_context": []}
+        )
+
+
+def test_revision_context_must_be_deliberately_present_even_when_empty() -> None:
+    with pytest.raises(ValidationError):
+        ReviseCanvasArgs.model_validate(
+            {
+                "block_ids": [uuid4()],
+                "requested_changes": "Simplify this.",
+                "source_policy": "general_knowledge",
+            }
+        )
 
 
 @pytest.mark.parametrize("tool_name", ["revise_canvas", "inspect_canvas"])
@@ -613,7 +937,8 @@ async def test_foreign_canvas_id_returns_actionable_error_without_composing(
                             {
                                 "revision": {
                                     "block_ids": [str(foreign.block_ids[0])],
-                                    "instruction": "Clarify the drawing.",
+                                    "requested_changes": "Clarify the drawing.",
+                                    "established_context": [],
                                     "source_policy": "general_knowledge",
                                 }
                             }
@@ -659,7 +984,7 @@ async def test_rejected_revision_id_can_be_corrected_in_a_new_call(
 
     def tutor_fn(messages: list[ModelMessage], _: AgentInfo) -> ModelResponse:
         count = _tool_return_count(messages, "revise_canvas")
-        if count < 2:
+        if count < 3:
             block_id = foreign.block_ids[0] if count == 0 else seed.block_ids[0]
             return ModelResponse(
                 parts=[
@@ -669,7 +994,8 @@ async def test_rejected_revision_id_can_be_corrected_in_a_new_call(
                         args={
                             "revision": {
                                 "block_ids": [str(block_id)],
-                                "instruction": "Clarify the drawing.",
+                                "requested_changes": "Clarify the drawing.",
+                                "established_context": [],
                                 "source_policy": "general_knowledge",
                             }
                         },
@@ -714,6 +1040,23 @@ async def test_a_revision_asks_the_composer_to_rewrite_every_block_it_put_in_foc
     )
 
 
+async def test_explicit_eight_block_replacement_still_reaches_composer(
+    db_session: AsyncSession, tmp_path
+) -> None:
+    factory = _factory(db_session)
+    seed = await _seed(factory, block_count=8)
+    captured: list[dict[str, Any]] = []
+
+    await tutor_agent.run(
+        "Replace the whole example.",
+        deps=_deps(seed, _services(factory, tmp_path), _composer_capture(captured)),
+        model=_tutor_revising(*seed.block_ids),
+    )
+
+    assert len(captured[0]["focus_blocks"]) == 8
+    assert captured[0]["block_count"] == {"minimum": 8, "maximum": 8}
+
+
 async def test_a_half_finished_revision_is_never_reported_as_completed(
     db_session: AsyncSession, tmp_path
 ) -> None:
@@ -724,16 +1067,18 @@ async def test_a_half_finished_revision_is_never_reported_as_completed(
     reports: list[dict[str, Any]] = []
 
     def tutor_fn(messages: list[ModelMessage], _: AgentInfo) -> ModelResponse:
-        if _tool_return_count(messages, "revise_canvas") == 0:
+        count = _tool_return_count(messages, "revise_canvas")
+        if count < 2:
             return ModelResponse(
                 parts=[
                     ToolCallPart(
                         tool_name="revise_canvas",
-                        tool_call_id="revise",
+                        tool_call_id=f"revise-{count}",
                         args={
                             "revision": {
                                 "block_ids": [str(block_id) for block_id in focus],
-                                "instruction": "Simplify all three.",
+                                "requested_changes": "Simplify all three.",
+                                "established_context": [],
                                 "source_policy": "grounded",
                             }
                         },
@@ -960,16 +1305,18 @@ async def test_a_drawing_revision_returns_a_pending_receipt_without_appending(
         )
 
     def tutor_fn(messages: list[ModelMessage], _: AgentInfo) -> ModelResponse:
-        if _tool_return_count(messages, "revise_canvas") == 0:
+        count = _tool_return_count(messages, "revise_canvas")
+        if count < 2:
             return ModelResponse(
                 parts=[
                     ToolCallPart(
                         tool_name="revise_canvas",
-                        tool_call_id="revise",
+                        tool_call_id=f"revise-{count}",
                         args={
                             "revision": {
                                 "block_ids": [str(seed.block_ids[0])],
-                                "instruction": "Add a label to this drawing.",
+                                "requested_changes": "Add a label to this drawing.",
+                                "established_context": [],
                                 "source_policy": "general_knowledge",
                             }
                         },
@@ -1298,6 +1645,16 @@ def _latest_report(messages: list[ModelMessage]) -> dict[str, Any]:
     raise AssertionError("revise_canvas never returned")
 
 
+def _latest_revision_preview(messages: list[ModelMessage]) -> CanvasRevisionPreview:
+    for message in reversed(messages):
+        if not isinstance(message, ModelRequest):
+            continue
+        for part in reversed(message.parts):
+            if isinstance(part, ToolReturnPart) and isinstance(part.content, CanvasRevisionPreview):
+                return part.content
+    raise AssertionError("revise_canvas never returned a preview")
+
+
 async def test_a_revision_wider_than_one_patch_gets_a_sentence_it_can_act_on(
     db_session: AsyncSession, tmp_path
 ) -> None:
@@ -1308,16 +1665,18 @@ async def test_a_revision_wider_than_one_patch_gets_a_sentence_it_can_act_on(
     composer, retries = _composer_replacing(6)
 
     def tutor_fn(messages: list[ModelMessage], _: AgentInfo) -> ModelResponse:
-        if _tool_return_count(messages, "revise_canvas") == 0:
+        count = _tool_return_count(messages, "revise_canvas")
+        if count < 2:
             return ModelResponse(
                 parts=[
                     ToolCallPart(
                         tool_name="revise_canvas",
-                        tool_call_id="revise",
+                        tool_call_id=f"revise-{count}",
                         args={
                             "revision": {
                                 "block_ids": [str(block_id) for block_id in focus],
-                                "instruction": "Simplify all six.",
+                                "requested_changes": "Simplify all six.",
+                                "established_context": [],
                                 "source_policy": "grounded",
                             }
                         },
@@ -1433,16 +1792,18 @@ async def test_a_recovered_retry_does_not_report_a_finished_revision_as_partial(
     reports: list[dict[str, Any]] = []
 
     def tutor_fn(messages: list[ModelMessage], _: AgentInfo) -> ModelResponse:
-        if _tool_return_count(messages, "revise_canvas") == 0:
+        count = _tool_return_count(messages, "revise_canvas")
+        if count < 2:
             return ModelResponse(
                 parts=[
                     ToolCallPart(
                         tool_name="revise_canvas",
-                        tool_call_id="revise",
+                        tool_call_id=f"revise-{count}",
                         args={
                             "revision": {
                                 "block_ids": [str(block_id) for block_id in focus],
-                                "instruction": "Simplify all six.",
+                                "requested_changes": "Simplify all six.",
+                                "established_context": [],
                                 "source_policy": "grounded",
                             }
                         },
@@ -1721,16 +2082,18 @@ async def test_an_illustration_swap_does_not_trap_a_follow_up_revision_on_a_stal
         )
 
     def tutor_fn(messages: list[ModelMessage], _: AgentInfo) -> ModelResponse:
-        if _tool_return_count(messages, "revise_canvas") == 0:
+        count = _tool_return_count(messages, "revise_canvas")
+        if count < 2:
             return ModelResponse(
                 parts=[
                     ToolCallPart(
                         tool_name="revise_canvas",
-                        tool_call_id="revise",
+                        tool_call_id=f"revise-{count}",
                         args={
                             "revision": {
                                 "block_ids": [str(focus_id)],
-                                "instruction": "Say this more simply.",
+                                "requested_changes": "Say this more simply.",
+                                "established_context": [],
                                 "source_policy": "grounded",
                             }
                         },

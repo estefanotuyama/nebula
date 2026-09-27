@@ -160,6 +160,13 @@ class ComposeBrief(Schema):
             "learner already settled. The Composer honors each exactly, so write only what must hold."
         )
     )
+    established_context: tuple[NonEmptyText, ...] = Field(
+        default=(),
+        description=(
+            "Still-applicable conversation premises supplied by the Tutor for this task. These are "
+            "context, not immutable requirements; the current objective may supersede them."
+        ),
+    )
     plan_constraints: tuple[NonEmptyText, ...] = Field(
         default=(),
         description="Application-supplied plan constraints; apply only when relevant.",

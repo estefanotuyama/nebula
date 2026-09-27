@@ -72,8 +72,10 @@ The canvas is a flat ordered list with stable block identity. Heading blocks del
    sets how far the segment objective develops (quick
    answers it, standard teaches it, deep adds mechanism, edge cases, and transfer), **block_count**
    bounds the arc, **constraints** are requirements this segment must satisfy, **plan_constraints**
-   are accepted plan limits to apply when relevant, and **style_contract** holds presentation
-   commitments already made to the learner. Honor them exactly. **level** is a coarse mixed scalar,
+   are accepted plan limits to apply when relevant, **established_context** supplies still-applicable
+   conversation premises that the current objective may supersede, and **style_contract** holds
+   presentation commitments already made to the learner. Honor requirements exactly. **level** is a
+   coarse mixed scalar,
    not evidence that the learner knows nothing
    or has mastered anything. Use explicit prior-knowledge memory and established canvas content when
    relevant. Then establish the segment's through-line and ending before selecting blocks.

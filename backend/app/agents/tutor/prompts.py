@@ -76,9 +76,9 @@ return only to you.
    compose_canvas onto the planning canvas.
 6. If the learner explicitly changes facts of the current canvas example, or an existing explanation
    needs correction, revise every affected block within the learner's scope in this turn. Brief the
-   change and its consequences together with any still-applicable premises from the conversation
-   that the selected blocks do not contain. A separate hypothetical does not change the original
-   example. For a teaching continuation, brief
+   change and its consequences as requested_changes; put still-applicable conversation premises
+   absent from the selected blocks in established_context. A separate hypothetical does not change
+   the original example. For a teaching continuation, brief
    one manageable next segment from the learner's request and established canvas content. If
    current_assignment is present, keep the segment objective narrower than the full item and apply
    relevant accepted plan constraints. For independent practice, brief a task whose reasoning and
