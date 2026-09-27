@@ -251,7 +251,7 @@ test("renders a streaming partial with unterminated emphasis as plain text", () 
     ),
   );
 
-  expect(screen.getByText("A transaction is **atomic")).toBeInTheDocument();
+  expect(container).toHaveTextContent("A transaction is **atomic");
   expect(container.querySelector("strong")).toBeNull();
 });
 
@@ -705,3 +705,85 @@ test("a send the server refused is not told to send the same thing again", async
 function waitForStopToArm(): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, 400));
 }
+
+function sentBubbles(text: string): HTMLElement[] {
+  return screen.queryAllByRole("article").filter((article) => article.textContent === text);
+}
+
+test("a sent message shows in the transcript before the server confirms it, and the rail follows it", () => {
+  const { rerender } = render(panel(asked, () => new Promise<void>(() => undefined)));
+  const rail = stubScroller(railScroller(), 600, 900);
+  rerender(panel(asked, () => new Promise<void>(() => undefined)));
+
+  rail.height = 1000;
+  typeAndSend("And deadlocks?");
+
+  expect(sentBubbles("And deadlocks?")).toHaveLength(1);
+  expect(composer()).toHaveValue("");
+  expect(rail.top).toBe(400);
+});
+
+test("a send that fails takes back its pending message and restores the draft", async () => {
+  render(panel(asked, () => Promise.reject(new HttpError("upstream unavailable", 503))));
+
+  typeAndSend("And deadlocks?");
+
+  expect(await screen.findByRole("alert")).toHaveTextContent("Your message could not be sent. Try again.");
+  expect(sentBubbles("And deadlocks?")).toHaveLength(0);
+  expect(composer()).toHaveValue("And deadlocks?");
+});
+
+const confirmed = streamState({
+  messages: [...answered.messages, { ...message("user", "And deadlocks?"), id: "user-2", seq: 3 }],
+});
+
+test("a confirmation that arrives mid-lift waits for the pending bubble to land, without duplicating it", () => {
+  const { rerender } = render(panel(answered));
+
+  typeAndSend("And deadlocks?");
+  const [pending] = sentBubbles("And deadlocks?");
+
+  rerender(panel(confirmed));
+  expect(sentBubbles("And deadlocks?")).toEqual([pending]);
+
+  fireEvent.animationEnd(pending);
+  expect(sentBubbles("And deadlocks?")).toHaveLength(1);
+  expect(sentBubbles("And deadlocks?")[0]).not.toBe(pending);
+  expect(composer()).toHaveValue("");
+});
+
+test("a confirmation that arrives after the lift ended replaces the pending bubble at once", () => {
+  const { rerender } = render(panel(answered));
+
+  typeAndSend("And deadlocks?");
+  const [pending] = sentBubbles("And deadlocks?");
+  fireEvent.animationEnd(pending);
+
+  rerender(panel(confirmed));
+  expect(sentBubbles("And deadlocks?")).toHaveLength(1);
+  expect(sentBubbles("And deadlocks?")[0]).not.toBe(pending);
+});
+
+test("the pending bubble hands over to the confirmed copy even when no lift animation runs", async () => {
+  const { rerender } = render(panel(answered));
+
+  typeAndSend("And deadlocks?");
+  const [pending] = sentBubbles("And deadlocks?");
+  rerender(panel(confirmed));
+
+  await waitFor(() => expect(sentBubbles("And deadlocks?")[0]).not.toBe(pending));
+  expect(sentBubbles("And deadlocks?")).toHaveLength(1);
+});
+
+test("only the turn that just finished marks its settling, never restored history", () => {
+  const tool_activity = [{ run_id: "run-1", steps: [{ event_seq: 1, tool_name: "compose_canvas" }] }];
+  const settled = { ...answered, tool_activity };
+  const mode = (root: HTMLElement) => root.querySelector(".nebula-mark")?.getAttribute("data-mode");
+  const live = render(panel({ ...asked, tool_activity, active_run: activeRun() }));
+
+  live.rerender(panel(settled));
+  expect(mode(live.container)).toBe("settle");
+
+  const restored = render(panel(settled));
+  expect(mode(restored.container)).toBe("still");
+});

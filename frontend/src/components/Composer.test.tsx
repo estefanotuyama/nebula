@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 import { Composer } from "./Composer";
 
@@ -117,4 +117,67 @@ test("a click that lands on Stop the instant it replaces Send does not stop the 
   await new Promise((resolve) => setTimeout(resolve, 400));
   fireEvent.click(stop);
   expect(onStop).toHaveBeenCalledOnce();
+});
+
+test("an optimistic submit clears at once and restores the exact draft when it fails", async () => {
+  let fail: (() => void) | undefined;
+  const onSubmit = vi.fn(
+    () =>
+      new Promise<void>((_, reject) => {
+        fail = () => reject(new Error("offline"));
+      }),
+  );
+  render(<Composer onSubmit={onSubmit} optimistic placeholder="Ask a question" />);
+  const textarea = screen.getByRole("textbox", { name: "Ask a question" });
+  fireEvent.change(textarea, { target: { value: "  hello  " } });
+  fireEvent.keyDown(textarea, { key: "Enter" });
+
+  expect(onSubmit).toHaveBeenCalledWith("hello");
+  expect(textarea).toHaveValue("");
+
+  fail?.();
+  await waitFor(() => expect(textarea).toHaveValue("  hello  "));
+});
+
+test("a pending send keeps its name and stays unavailable while it works", () => {
+  render(<Composer busy onSubmit={vi.fn()} placeholder="Ask a question" />);
+  expect(screen.getByRole("button", { name: "Send message" })).toBeDisabled();
+});
+
+function stubReducedMotion(reduce: boolean) {
+  vi.stubGlobal("matchMedia", (query: string) => ({ matches: reduce, media: query }));
+}
+
+test("rolling hints draw over an empty field without replacing its accessible placeholder", () => {
+  stubReducedMotion(false);
+  vi.useFakeTimers();
+  try {
+    render(<Composer hints={["Explain TCP", "Teach me SQL joins"]} onSubmit={vi.fn()} placeholder="Ask a question" />);
+    const textarea = screen.getByRole("textbox", { name: "Ask a question" });
+    expect(textarea).toHaveAttribute("placeholder", "Ask a question");
+    expect(screen.getByText("Explain TCP").closest("[aria-hidden='true']")).not.toBeNull();
+
+    act(() => vi.advanceTimersByTime(2600));
+    expect(screen.getByText("Teach me SQL joins")).toBeInTheDocument();
+
+    fireEvent.focus(textarea);
+    expect(screen.queryByText("Teach me SQL joins")).not.toBeInTheDocument();
+  } finally {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  }
+});
+
+test("rolling hints hold still for reduced motion", () => {
+  stubReducedMotion(true);
+  vi.useFakeTimers();
+  try {
+    render(<Composer hints={["Explain TCP", "Teach me SQL joins"]} onSubmit={vi.fn()} placeholder="Ask a question" />);
+    act(() => vi.advanceTimersByTime(2600));
+    expect(screen.getByText("Explain TCP")).toBeInTheDocument();
+    expect(screen.queryByText("Teach me SQL joins")).not.toBeInTheDocument();
+  } finally {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  }
 });

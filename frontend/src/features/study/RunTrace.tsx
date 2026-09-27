@@ -73,9 +73,10 @@ export type RunTraceProps = {
   failure: RunError | null;
   startedMs: number | null;
   endedMs: number | null;
+  justSettled?: boolean;
 };
 
-export function RunTrace({ steps, phase, failure, startedMs, endedMs }: RunTraceProps) {
+export function RunTrace({ steps, phase, failure, startedMs, endedMs, justSettled = false }: RunTraceProps) {
   const failed = failure !== null;
   const live = !failed && phase !== null;
   const expandable = failed ? steps.length > 0 : steps.length > 1;
@@ -83,6 +84,7 @@ export function RunTrace({ steps, phase, failure, startedMs, endedMs }: RunTrace
   const userToggled = useRef(false);
   const contentId = useId();
   const elapsedMs = useElapsed(startedMs, endedMs, live);
+  const [assembling, setAssembling] = useState(live);
 
   useEffect(() => {
     if (!userToggled.current) {
@@ -108,20 +110,26 @@ export function RunTrace({ steps, phase, failure, startedMs, endedMs }: RunTrace
       {failed ? (
         <TriangleAlert aria-hidden="true" className="size-3.5 shrink-0 text-warning" />
       ) : (
-        <NebulaMark
-          className="shrink-0 text-fg-secondary"
-          mode={markMode(phase, lastStep, live)}
-          size={14}
-        />
+        // The one-shot assemble hands over to the phase loop when its first dot lands.
+        <span className="contents" onAnimationEnd={() => setAssembling(false)}>
+          <NebulaMark
+            className="shrink-0 text-fg-secondary"
+            mode={
+              live && assembling
+                ? "assemble"
+                : !live && justSettled
+                  ? "settle"
+                  : markMode(phase, lastStep, live)
+            }
+            size={14}
+          />
+        </span>
       )}
-      <span
-        className={cn(
-          "truncate",
-          live && "text-fg",
-          live && phase !== "responding" && "shimmer-text",
-        )}
-      >
-        {label}
+      {/* The slide-in and the shimmer each own an animation, so they sit on separate spans. */}
+      <span className={cn("truncate", live && "motion-slide-in")} key={label}>
+        <span className={cn(live && "text-fg", live && phase !== "responding" && "shimmer-text")}>
+          {label}
+        </span>
       </span>
       {countLabel === null ? null : (
         <>
@@ -145,7 +153,7 @@ export function RunTrace({ steps, phase, failure, startedMs, endedMs }: RunTrace
         <ChevronDown
           aria-hidden="true"
           className={cn(
-            "size-3.5 shrink-0 transition-transform duration-150",
+            "size-3.5 shrink-0 transition-transform duration-300 ease-spring",
             !open && "-rotate-90",
           )}
         />
@@ -182,16 +190,8 @@ export function RunTrace({ steps, phase, failure, startedMs, endedMs }: RunTrace
       )}
 
       {expandable && open ? (
-        <div className="ml-1 border-l border-edge-faint py-1 pl-3" id={contentId}>
-          <ol className="flex flex-col gap-2">
-            {steps.map((step, index) => (
-              <ActivityStep
-                key={step.event_seq}
-                state={stepState(index, steps.length, phase, failed)}
-                step={step}
-              />
-            ))}
-          </ol>
+        <div className="motion-grow ml-1 border-l border-edge-faint py-1 pl-3" id={contentId}>
+          <StepList failed={failed} phase={phase} steps={steps} />
         </div>
       ) : null}
 
@@ -228,16 +228,38 @@ function markMode(
   return kind === "compose" ? "composing" : "tool";
 }
 
-function ActivityStep({ step, state }: { step: ToolActivityStep; state: StepState }) {
+function StepList({ steps, phase, failed }: { steps: ToolActivityStep[]; phase: RunPhase | null; failed: boolean }) {
+  // Only rows present when the list opens stagger; steps appended later enter at once.
+  const [openedWith] = useState(steps.length);
+  return (
+    <ol className="flex flex-col gap-2">
+      {steps.map((step, index) => (
+        <ActivityStep
+          delayMs={index < openedWith ? Math.min(index, 6) * 40 : 0}
+          key={step.event_seq}
+          state={stepState(index, steps.length, phase, failed)}
+          step={step}
+        />
+      ))}
+    </ol>
+  );
+}
+
+function ActivityStep({ step, state, delayMs }: { step: ToolActivityStep; state: StepState; delayMs: number }) {
+  const [ranHere, setRanHere] = useState(state === "running");
+  if (state === "running" && !ranHere) {
+    setRanHere(true);
+  }
   const definition = TOOL_ACTIVITY[step.tool_name];
   const KindIcon = definition ? ACTIVITY_KIND_ICONS[definition.kind] : CircleEllipsis;
   const Icon = state === "done" ? Check : state === "failed" ? X : KindIcon;
   return (
-    <li className="flex items-start gap-2">
+    <li className="motion-slide-in flex items-start gap-2" style={{ animationDelay: `${delayMs}ms` }}>
       <Icon
         aria-hidden="true"
         className={cn(
           "mt-0.5 size-3.5 shrink-0",
+          state === "done" && ranHere && "motion-pop-in",
           state === "done" && "text-fg-muted",
           state === "running" && "text-fg-secondary",
           state === "failed" && "text-warning",

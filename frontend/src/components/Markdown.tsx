@@ -1,6 +1,6 @@
 import katex from "katex";
 import "katex/dist/katex.min.css";
-import ReactMarkdown, { type Components, type Options } from "react-markdown";
+import ReactMarkdown, { type Components, type ExtraProps, type Options } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 
@@ -97,6 +97,42 @@ function normalizeMath(markdown: string): string {
     .replace(/\\\(([\s\S]+?)\\\)/g, (_, latex: string) => `$$${latex}$$`);
 }
 
+type HastElement = NonNullable<ExtraProps["node"]>;
+type HastContent = HastElement["children"][number];
+
+// Each prose word becomes its own span so React mounts, and fades in, only newly streamed words.
+// Code and math (rendered from code elements) keep their raw text.
+function rehypeStreamWords() {
+  const wrap = (parent: { children: HastContent[] }) => {
+    parent.children = parent.children.flatMap((child): HastContent[] => {
+      if (child.type === "element") {
+        if (child.tagName !== "code" && child.tagName !== "pre") {
+          wrap(child);
+        }
+        return [child];
+      }
+      if (child.type !== "text" || child.value.trim() === "") {
+        return [child];
+      }
+      return child.value
+        .split(/(\s+)/)
+        .filter((part) => part !== "")
+        .map((part) =>
+          /^\s/.test(part)
+            ? { type: "text", value: part }
+            : {
+                type: "element",
+                tagName: "span",
+                properties: { className: ["stream-word"] },
+                children: [{ type: "text", value: part }],
+              },
+        );
+    });
+  };
+  return wrap;
+}
+const STREAM_PLUGINS: Options["rehypePlugins"] = [rehypeStreamWords];
+
 type InlineMarkdownProps = {
   children: string;
   className?: string;
@@ -133,12 +169,13 @@ export function PhraseMarkdown({ children }: { children: string | undefined }) {
   );
 }
 
-export function ChatMarkdown({ children }: { children: string }) {
+export function ChatMarkdown({ children, streaming = false }: { children: string; streaming?: boolean }) {
   return (
     <div className="space-y-3 wrap-anywhere">
       <ReactMarkdown
         components={CHAT_COMPONENTS}
         disallowedElements={REMOTE_ELEMENTS}
+        rehypePlugins={streaming ? STREAM_PLUGINS : undefined}
         remarkPlugins={REMARK_PLUGINS}
         unwrapDisallowed
       >

@@ -14,7 +14,7 @@ export function JumpToLatest({ show, onClick }: JumpToLatestProps) {
     >
       {!show ? null : (
         <button
-          className="pointer-events-auto flex h-7 items-center gap-1.5 rounded-full bg-surface-2 px-3 text-[13px] text-fg shadow-lg ring-1 ring-edge transition-colors hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+          className="motion-jump-in pointer-events-auto flex h-7 items-center gap-1.5 rounded-full bg-surface-2 px-3 text-[13px] text-fg shadow-lg ring-1 ring-edge transition-colors hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
           onClick={onClick}
           type="button"
         >
