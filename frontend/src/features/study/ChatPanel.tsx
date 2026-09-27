@@ -385,14 +385,14 @@ export function ChatPanel({
                 return (
                   <button
                     aria-busy={starting}
-                    className="group flex h-10 w-full items-center gap-2.5 rounded-md bg-transparent px-2 text-left text-sm text-fg transition-colors hover:bg-surface disabled:cursor-not-allowed disabled:opacity-60"
+                    className="group flex min-h-10 w-full items-center gap-2.5 rounded-md bg-transparent px-2 py-2 text-left text-sm text-fg transition-colors hover:bg-surface disabled:cursor-not-allowed disabled:opacity-60"
                     disabled={pendingChip !== null}
                     key={`${chip.kind}-${chip.target_id}`}
                     onClick={() => void activateChip(chip)}
                     type="button"
                   >
                     <CornerDownRight aria-hidden="true" className="shrink-0 text-fg-muted" size={16} />
-                    <span className="min-w-0 flex-1 truncate">
+                    <span className="min-w-0 flex-1">
                       {starting && chip.kind === "start_first_lesson" ? "Starting…" : chip.label}
                     </span>
                     <ChevronRight

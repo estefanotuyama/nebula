@@ -18,9 +18,6 @@ const buttonVariants = cva(
         chrome: "disabled:bg-surface-3 disabled:text-fg-faint disabled:hover:bg-surface-3",
         canvas: "disabled:opacity-60 disabled:hover:bg-fg",
       },
-      busy: {
-        true: "motion-safe:animate-pulse",
-      },
     },
     defaultVariants: {
       variant: "primary",
@@ -38,15 +35,14 @@ export function Button({
   variant,
   size,
   surface,
-  busy,
   disabled,
   type = "button",
   ...props
 }: ButtonProps) {
   return (
     <button
-      className={cn(buttonVariants({ variant, size, surface, busy }), className)}
-      disabled={disabled || busy === true}
+      className={cn(buttonVariants({ variant, size, surface }), className)}
+      disabled={disabled}
       type={type}
       {...props}
     />

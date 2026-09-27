@@ -426,6 +426,7 @@ test("a running turn can be stopped, and the stop reaches the run's cancel endpo
     }),
   );
   render(panel(streamState({ active_run: activeRun() })));
+  await waitForStopToArm();
 
   fireEvent.click(screen.getByRole("button", { name: "Stop the tutor" }));
 
@@ -671,6 +672,7 @@ test("a stop that fails says so instead of leaving the turn looking stopped", as
     ),
   );
   render(panel(streamState({ active_run: activeRun() })));
+  await waitForStopToArm();
 
   fireEvent.click(screen.getByRole("button", { name: "Stop the tutor" }));
 
@@ -698,3 +700,8 @@ test("a send the server refused is not told to send the same thing again", async
     "Your message could not be sent. Try rewriting it.",
   );
 });
+
+// Stop ignores clicks briefly after it replaces Send, so a double-click cannot cancel the new turn.
+function waitForStopToArm(): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, 400));
+}

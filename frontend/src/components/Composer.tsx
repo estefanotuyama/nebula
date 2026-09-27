@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 const ATTACH_ACCEPT =
   ".pdf,.pptx,application/pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation";
 const MAX_TEXTAREA_HEIGHT = 176;
+const STOP_ARM_MS = 400;
 
 type ComposerChipBase = {
   id: string;
@@ -91,6 +92,15 @@ export function Composer({
     textareaRef.current?.focus();
   }, [focusSignal]);
 
+  // Stop takes Send's place, so a double-click on Send must not cancel the turn it just started.
+  const stopAvailable = onStop !== undefined;
+  const stopArmedAt = useRef(0);
+  useEffect(() => {
+    if (stopAvailable) {
+      stopArmedAt.current = Date.now() + STOP_ARM_MS;
+    }
+  }, [stopAvailable]);
+
   const canSubmit = !busy && !disabled && (content.trim() !== "" || canSubmitEmpty);
 
   const submit = async () => {
@@ -128,7 +138,7 @@ export function Composer({
     <form
       aria-busy={busy || disabled}
       className={cn(
-        "border border-edge p-3 shadow-[0_8px_24px_-12px_rgba(0,0,0,0.6)] transition-[border-color,box-shadow] duration-200 has-[textarea:focus-visible]:border-fg-faint",
+        "border border-edge p-3 shadow-[var(--shadow-composer)] transition-[border-color,box-shadow] duration-200 has-[textarea:focus-visible]:border-fg-faint",
         variant === "home" ? "rounded-[18px] bg-surface text-[15px]" : "rounded-2xl bg-bg",
       )}
       onSubmit={(event) => {
@@ -254,7 +264,11 @@ export function Composer({
             aria-label={stopping ? "Stopping the tutor" : "Stop the tutor"}
             className="size-7.5 rounded-full"
             disabled={stopping}
-            onClick={onStop}
+            onClick={() => {
+              if (Date.now() >= stopArmedAt.current) {
+                onStop();
+              }
+            }}
             size="icon"
           >
             <Square aria-hidden="true" className="fill-current" size={10} />

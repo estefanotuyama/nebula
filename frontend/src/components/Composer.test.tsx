@@ -105,3 +105,16 @@ test("clears the textarea after a successful submit", async () => {
   fireEvent.keyDown(textarea, { key: "Enter" });
   await waitFor(() => expect(textarea.value).toBe(""));
 });
+
+test("a click that lands on Stop the instant it replaces Send does not stop the turn", async () => {
+  const onStop = vi.fn();
+  render(<Composer onStop={onStop} onSubmit={vi.fn()} placeholder="Wait for the tutor…" />);
+  const stop = screen.getByRole("button", { name: "Stop the tutor" });
+
+  fireEvent.click(stop);
+  expect(onStop).not.toHaveBeenCalled();
+
+  await new Promise((resolve) => setTimeout(resolve, 400));
+  fireEvent.click(stop);
+  expect(onStop).toHaveBeenCalledOnce();
+});
