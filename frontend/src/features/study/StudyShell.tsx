@@ -295,7 +295,7 @@ export function StudyShell() {
         <div className="relative mb-2 mr-2 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-sheet bg-bg ring-1 ring-edge-faint">
           {/* The canvas scroll region remains keyboard reachable. */}
           <div
-            className="min-h-0 flex-1 overflow-y-auto"
+            className="min-h-0 flex-1 overflow-y-auto focus-visible:-outline-offset-2"
             id={CANVAS_ID}
             onKeyDown={moveAlongGutterPins}
             onScroll={canvasFollow.onScroll}
