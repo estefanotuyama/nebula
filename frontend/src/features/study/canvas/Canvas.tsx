@@ -17,6 +17,11 @@ const DOCUMENT_SPINE = "mx-auto w-full max-w-2xl";
 const SIBLING_GAP = "mt-6";
 const SECTION_GAP = "mt-12";
 const HEADING_GAP = "mt-3";
+const ARRIVAL_STAGGER_MS = 90;
+
+function revisionKey(block: CanvasBlock): string {
+  return `${block.id}-${block.revision}`;
+}
 
 function gapAbove(block: CanvasBlock, previous: CanvasBlock | undefined): string | undefined {
   if (previous === undefined) {
@@ -31,6 +36,8 @@ function gapAbove(block: CanvasBlock, previous: CanvasBlock | undefined): string
 
 type CanvasProps = {
   blocks: CanvasBlock[];
+  /** Blocks present when the study loaded; they render at rest. Defaults to the blocks at mount. */
+  loadedBlocks?: readonly CanvasBlock[];
   interactions: InteractionProjection[];
   sources: SourceStatusView[];
   showProvenance: boolean;
@@ -42,6 +49,7 @@ type CanvasProps = {
 
 export function Canvas({
   blocks,
+  loadedBlocks,
   interactions,
   sources,
   showProvenance,
@@ -50,14 +58,34 @@ export function Canvas({
   onAcceptPlan,
   pinnedBlockId,
 }: CanvasProps) {
-  const initialBlockRevisions = useRef(
-    new Set(blocks.map((block) => `${block.id}-${block.revision}`)),
-  );
+  const [loaded] = useState(() => {
+    const initial = loadedBlocks ?? blocks;
+    return { ids: new Set(initial.map((block) => block.id)), keys: new Set(initial.map(revisionKey)) };
+  });
+  const seenIds = useRef(new Set<string>());
+  let arrivals = 0;
+
+  useEffect(() => {
+    for (const block of blocks) {
+      seenIds.current.add(block.id);
+    }
+  }, [blocks]);
 
   return (
     <section aria-label="Lesson canvas" className="lesson-canvas py-8 pl-10 pr-6 wrap-anywhere lg:pr-10">
       {blocks.map((block, index) => {
-        const revisionKey = `${block.id}-${block.revision}`;
+        const key = revisionKey(block);
+        const arrived = !loaded.keys.has(key);
+        // A block rises once, on its first appearance; a later revision gets at most the fresh bar,
+        // and an illustration's finished drawing carries its own wipe instead.
+        const entrance: Entrance =
+          !loaded.ids.has(block.id) && !seenIds.current.has(block.id)
+            ? "new"
+            : arrived && block.status !== "pending" && block.type !== "illustration"
+              ? "revised"
+              : null;
+        // Blocks first rendered together enter as a staggered batch.
+        const delayMs = entrance === "new" ? arrivals++ * ARRIVAL_STAGGER_MS : 0;
         return (
           <motion.div
             className={cn(
@@ -68,11 +96,9 @@ export function Canvas({
             key={block.id}
             transition={{ duration: 0.24, ease: "easeOut" }}
           >
-            <BlockEntrance
-              animateIn={!initialBlockRevisions.current.has(revisionKey)}
-              key={revisionKey}
-            >
+            <BlockEntrance delayMs={delayMs} entrance={entrance} key={key}>
               <BlockRenderer
+                arrived={arrived}
                 block={block}
                 provenance={showProvenance ? blockProvenance(block, sources) : null}
                 interaction={interactions.find(
@@ -92,25 +118,27 @@ export function Canvas({
   );
 }
 
-// Resting styles keep blocks visible when animation frames are suspended.
-function BlockEntrance({ animateIn, children }: { animateIn: boolean; children: ReactNode }) {
-  const [entering, setEntering] = useState(animateIn);
+type Entrance = "new" | "revised" | null;
 
-  useEffect(() => {
-    if (!entering) {
-      return;
-    }
-    const timer = window.setTimeout(() => setEntering(false), 20);
-    return () => window.clearTimeout(timer);
-  }, [entering]);
-
+// The entrance is fixed at mount; a later render must not retime or restart a running entrance.
+function BlockEntrance({
+  entrance,
+  delayMs,
+  children,
+}: {
+  entrance: Entrance;
+  delayMs: number;
+  children: ReactNode;
+}) {
+  const [mounted] = useState({ entrance, delayMs });
+  if (mounted.entrance === null) {
+    return children;
+  }
   return (
     <div
-      className="transition-[opacity,transform] duration-[240ms] ease-out"
-      style={{
-        opacity: entering ? 0 : 1,
-        transform: entering ? "translateY(12px)" : "translateY(0)",
-      }}
+      className={cn(mounted.entrance === "new" && "motion-rise", "canvas-block-fresh")}
+      data-arrival={mounted.entrance}
+      style={mounted.entrance === "new" ? { animationDelay: `${mounted.delayMs}ms` } : undefined}
     >
       {children}
     </div>

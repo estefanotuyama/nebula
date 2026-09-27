@@ -1,4 +1,4 @@
-import { render } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 
 import {
   ChatMarkdown,
@@ -57,4 +57,24 @@ test("invalid LaTeX renders an inline error instead of throwing", () => {
 
   expect(container).toHaveTextContent("broken");
   expect(container).toHaveTextContent("math");
+});
+
+test("streamed chat text mounts only newly appended words, leaving code and math intact", () => {
+  const { container, rerender } = render(
+    <ChatMarkdown streaming>{"A lock is `SELECT 1` and \\(x^2\\) here"}</ChatMarkdown>,
+  );
+  const first = screen.getByText("lock");
+
+  rerender(<ChatMarkdown streaming>{"A lock is `SELECT 1` and \\(x^2\\) here, and more"}</ChatMarkdown>);
+
+  expect(screen.getByText("lock")).toBe(first);
+  expect(screen.getByText("more")).toBeInTheDocument();
+  expect(screen.getByText("SELECT 1")).toBeInTheDocument();
+  expect(container.querySelector(".katex")).not.toBeNull();
+});
+
+test("settled chat text is not split into words", () => {
+  render(<ChatMarkdown>{"A lock is a claim"}</ChatMarkdown>);
+
+  expect(screen.getByText("A lock is a claim")).toBeInTheDocument();
 });

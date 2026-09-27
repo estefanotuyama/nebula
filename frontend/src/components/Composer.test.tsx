@@ -118,3 +118,28 @@ test("a click that lands on Stop the instant it replaces Send does not stop the 
   fireEvent.click(stop);
   expect(onStop).toHaveBeenCalledOnce();
 });
+
+test("an optimistic submit clears at once and restores the exact draft when it fails", async () => {
+  let fail: (() => void) | undefined;
+  const onSubmit = vi.fn(
+    () =>
+      new Promise<void>((_, reject) => {
+        fail = () => reject(new Error("offline"));
+      }),
+  );
+  render(<Composer onSubmit={onSubmit} optimistic placeholder="Ask a question" />);
+  const textarea = screen.getByRole("textbox", { name: "Ask a question" });
+  fireEvent.change(textarea, { target: { value: "  hello  " } });
+  fireEvent.keyDown(textarea, { key: "Enter" });
+
+  expect(onSubmit).toHaveBeenCalledWith("hello");
+  expect(textarea).toHaveValue("");
+
+  fail?.();
+  await waitFor(() => expect(textarea).toHaveValue("  hello  "));
+});
+
+test("a pending send keeps its name and stays unavailable while it works", () => {
+  render(<Composer busy onSubmit={vi.fn()} placeholder="Ask a question" />);
+  expect(screen.getByRole("button", { name: "Send message" })).toBeDisabled();
+});

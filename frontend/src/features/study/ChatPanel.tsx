@@ -6,6 +6,7 @@ import { ChatMarkdown } from "@/components/Markdown";
 import { attachStudySource, cancelRun, deleteStudySource, isRetriableFailure } from "@/lib/api";
 import type { StudyStreamState } from "@/lib/stream/state";
 import { useFollowLatest } from "@/lib/useFollowLatest";
+import { cn } from "@/lib/utils";
 
 import { JumpToLatest } from "./JumpToLatest";
 import { RunTrace } from "./RunTrace";
@@ -17,6 +18,9 @@ import type {
   SourceStatusView,
   ToolActivityStep,
 } from "./types";
+
+const USER_BUBBLE =
+  "ml-auto w-fit max-w-[85%] rounded-sheet bg-surface px-3.5 py-2.5 leading-normal text-fg ring-1 ring-edge-faint";
 
 function sourceLabel(source: SourceStatusView): string {
   switch (source.status) {
@@ -52,6 +56,13 @@ type PendingAttachment = {
   failed: boolean;
 };
 
+type PendingMessage = {
+  content: string;
+  afterCount: number;
+  // The lift finished, so the confirmed copy can take over without a snap.
+  landed: boolean;
+};
+
 type ChatPanelProps = {
   state: StudyStreamState;
   pinnedBlock: CanvasBlock | null;
@@ -82,6 +93,11 @@ export function ChatPanel({
   const [stopError, setStopError] = useState<string | null>(null);
   const [pendingChip, setPendingChip] = useState<string | null>(null);
   const [chipError, setChipError] = useState<string | null>(null);
+  const [pendingMessage, setPendingMessage] = useState<PendingMessage | null>(null);
+  // The run this panel saw live; only its turn marks settling, never restored history.
+  const [liveRunId, setLiveRunId] = useState<string | null>(null);
+  // Chips present at load are history; chips that arrive after a turn animate in.
+  const [chipsFromLoad, setChipsFromLoad] = useState(state.action_chips.length > 0);
   const pendingChipRef = useRef(false);
   const attachmentQueue = useRef(Promise.resolve());
   const pendingRef = useRef<PendingAttachment[]>([]);
@@ -92,6 +108,13 @@ export function ChatPanel({
   const transcriptRef = useRef<HTMLDivElement>(null);
   const follow = useFollowLatest(transcriptRef, true);
   const nextLabelId = useId();
+
+  if (activeRunId !== null && activeRunId !== liveRunId) {
+    setLiveRunId(activeRunId);
+  }
+  if (chipsFromLoad && state.action_chips.length === 0) {
+    setChipsFromLoad(false);
+  }
 
   const updatePending = (
     update: (items: PendingAttachment[]) => PendingAttachment[],
@@ -130,6 +153,13 @@ export function ChatPanel({
     });
   };
 
+  // Fallback for when no lift animation runs, so the pending bubble never sticks.
+  useEffect(() => {
+    if (pendingMessage === null || pendingMessage.landed) return;
+    const timer = setTimeout(() => setPendingMessage((pending) => pending && { ...pending, landed: true }), 700);
+    return () => clearTimeout(timer);
+  }, [pendingMessage]);
+
   useEffect(() => {
     if (
       sourceRemoval !== null &&
@@ -162,6 +192,7 @@ export function ChatPanel({
     sendingRef.current = true;
     setIsSending(true);
     setSendError(null);
+    setPendingMessage({ content, afterCount: state.messages.length, landed: false });
     const selectedKeys = new Set(pendingRef.current.map((item) => item.key));
     const queuedUploads = attachmentQueue.current;
     let uploadFailed = false;
@@ -199,6 +230,7 @@ export function ChatPanel({
       );
       retryRef.current = null;
     } catch (error) {
+      setPendingMessage(null);
       if (!uploadFailed) {
         setSendError(
           isRetriableFailure(error)
@@ -283,8 +315,20 @@ export function ChatPanel({
     activeRunId !== null &&
     !state.messages.some((message) => message.role === "assistant" && message.run_id === activeRunId);
   const lessonOnCanvas = state.blocks.length > 0 || state.topic?.current_item_covered === true;
+  const pendingEcho =
+    pendingMessage === null
+      ? undefined
+      : state.messages
+          .slice(pendingMessage.afterCount)
+          .find((message) => message.role === "user" && message.content === pendingMessage.content);
+  if (pendingMessage?.landed && pendingEcho !== undefined) {
+    setPendingMessage(null);
+  }
+  const showPendingMessage = pendingMessage !== null;
+  const firstUserMessageId = state.messages.find((message) => message.role === "user")?.id;
   const railEmpty =
     state.messages.length === 0 &&
+    !showPendingMessage &&
     !showActiveTurn &&
     state.run_error === null &&
     state.action_chips.length === 0;
@@ -310,10 +354,17 @@ export function ChatPanel({
           {state.compaction_markers
             .filter((marker) => marker.after_message_seq === 0)
             .map((marker) => <CompactionMarker key={marker.event_seq} />)}
-          {state.messages.map((message) => (
+          {/* The confirmed copy stays hidden while its pending bubble finishes lifting. */}
+          {state.messages.filter((message) => message !== pendingEcho).map((message) => (
             <Fragment key={message.id}>
               {message.role === "user" ? (
-                <article className="ml-auto w-fit max-w-[85%] rounded-sheet bg-surface px-3.5 py-2.5 leading-normal text-fg ring-1 ring-edge-faint">
+                <article
+                  className={cn(
+                    USER_BUBBLE,
+                    // Home's typed text morphs into this bubble on the route change.
+                    message.id === firstUserMessageId && "[view-transition-name:first-message]",
+                  )}
+                >
                   <ChatMarkdown>{message.content}</ChatMarkdown>
                   {(message.attachments ?? []).length === 0 ? null : (
                     <ul
@@ -339,6 +390,7 @@ export function ChatPanel({
                 <TutorTurn
                   clock={runClock.finish(message.run_id)}
                   content={message.content}
+                  justSettled={message.run_id !== null && message.run_id === liveRunId}
                   steps={activityForRun(state.tool_activity, message.run_id)}
                 />
               )}
@@ -347,6 +399,18 @@ export function ChatPanel({
                 .map((marker) => <CompactionMarker key={marker.event_seq} />)}
             </Fragment>
           ))}
+          {!showPendingMessage ? null : (
+            <article
+              className={cn(USER_BUBBLE, "motion-lift")}
+              onAnimationEnd={(event) => {
+                if (event.target === event.currentTarget) {
+                  setPendingMessage((pending) => pending && { ...pending, landed: true });
+                }
+              }}
+            >
+              <ChatMarkdown>{pendingMessage.content}</ChatMarkdown>
+            </article>
+          )}
           {!showActiveTurn ? null : (
             <div className="max-w-[92%] space-y-2 leading-relaxed text-fg-secondary">
               <RunTrace
@@ -357,7 +421,7 @@ export function ChatPanel({
                 steps={activeSteps}
               />
               {partialText === "" ? null : (
-                <ChatMarkdown>{partialText}</ChatMarkdown>
+                <ChatMarkdown streaming>{partialText}</ChatMarkdown>
               )}
             </div>
           )}
@@ -373,7 +437,11 @@ export function ChatPanel({
             </div>
           )}
           {state.action_chips.length === 0 ? null : (
-            <div aria-labelledby={nextLabelId} className="border-t border-edge pt-3" role="group">
+            <div
+              aria-labelledby={nextLabelId}
+              className={cn("border-t border-edge pt-3", !chipsFromLoad && "motion-rise")}
+              role="group"
+            >
               <p
                 className="mb-1 text-[11px] font-medium tracking-[0.14em] text-fg-faint uppercase"
                 id={nextLabelId}
@@ -481,6 +549,7 @@ export function ChatPanel({
           multipleAttachments
           onStop={activeRunId === null ? undefined : () => void stop()}
           onSubmit={send}
+          optimistic
           placeholder={
             activeRunId === null
               ? "Ask a question or continue the lesson"
@@ -506,10 +575,12 @@ function CompactionMarker() {
 function TutorTurn({
   clock,
   content,
+  justSettled,
   steps,
 }: {
   clock: RunClock | null;
   content: string;
+  justSettled: boolean;
   steps: ToolActivityStep[];
 }) {
   return (
@@ -517,6 +588,7 @@ function TutorTurn({
       <RunTrace
         endedMs={clock?.ended ?? null}
         failure={null}
+        justSettled={justSettled}
         phase={null}
         startedMs={clock?.started ?? null}
         steps={steps}

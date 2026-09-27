@@ -178,3 +178,35 @@ test("a plan row says its state and where the learner is, to a screen reader too
   expect(other).toHaveAccessibleName(/Not started/);
   expect(other).toHaveAccessibleName(/Start lesson/);
 });
+
+test("closing the flyout removes the dialog", async () => {
+  server.use(http.get("/topics/topic-1", () => HttpResponse.json(dashboard)));
+  const client = new QueryClient();
+  const flyout = (open: boolean) => (
+    <QueryClientProvider client={client}>
+      <TopicStrip onClose={() => undefined} open={open} topic={topic} />
+    </QueryClientProvider>
+  );
+  const { rerender } = render(flyout(true));
+  expect(screen.getByRole("dialog", { name: "Topic plan" })).toBeInTheDocument();
+
+  rerender(flyout(false));
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+});
+
+test("a closing flyout stops taking clicks and acting as a modal before its exit ends", () => {
+  server.use(http.get("/topics/topic-1", () => HttpResponse.json(dashboard)));
+  const client = new QueryClient();
+  const flyout = (open: boolean) => (
+    <QueryClientProvider client={client}>
+      <TopicStrip onClose={() => undefined} open={open} topic={topic} />
+    </QueryClientProvider>
+  );
+  const { rerender } = render(flyout(true));
+  const dialog = screen.getByRole("dialog", { name: "Topic plan" });
+  expect(dialog.closest("[inert]")).toBeNull();
+
+  rerender(flyout(false));
+  expect(dialog).toBeInTheDocument();
+  expect(dialog.closest("[inert]")).not.toBeNull();
+});

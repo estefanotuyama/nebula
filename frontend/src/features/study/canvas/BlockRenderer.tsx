@@ -1,6 +1,8 @@
 import { MessageSquarePlus, TriangleAlert } from "lucide-react";
 import { memo, type ComponentType, type ReactNode } from "react";
 
+import { NebulaMark } from "@/components/NebulaMark";
+
 import { CalloutBlock } from "../blocks/CalloutBlock";
 import { AnalogyBlock } from "../blocks/AnalogyBlock";
 import { ChartBlock } from "../blocks/ChartBlock";
@@ -28,6 +30,8 @@ import type {
 
 type BlockRendererProps = {
   block: CanvasBlock;
+  /** This revision arrived during the session rather than with the loaded study. */
+  arrived?: boolean;
   provenance?: string | null;
   interaction?: InteractionProjection;
   onPinBlock?: (blockId: string) => void;
@@ -61,6 +65,7 @@ const blockRenderers: Record<string, ComponentType<BlockRendererProps>> = {
 export const BlockRenderer = memo(
   function BlockRenderer({
     block,
+    arrived = false,
     provenance = null,
     interaction,
     onPinBlock,
@@ -76,8 +81,10 @@ export const BlockRenderer = memo(
         return (
           <div
             aria-busy="true"
-            className="h-28 animate-pulse rounded-lg bg-surface"
-          />
+            className="flex h-28 items-center justify-center rounded-lg bg-surface text-fg-muted"
+          >
+            <NebulaMark mode="composing" size={20} />
+          </div>
         );
       }
     }
@@ -120,6 +127,7 @@ export const BlockRenderer = memo(
           <p className="text-xs text-fg-muted">{provenance}</p>
         )}
         <Renderer
+          arrived={arrived}
           block={block}
           interaction={interaction}
           onPinBlock={onPinBlock}
@@ -132,6 +140,7 @@ export const BlockRenderer = memo(
   (previous, next) =>
     previous.block.id === next.block.id &&
     previous.block.revision === next.block.revision &&
+    previous.arrived === next.arrived &&
     previous.provenance === next.provenance &&
     previous.interaction?.event_id === next.interaction?.event_id &&
     previous.interaction?.state === next.interaction?.state &&

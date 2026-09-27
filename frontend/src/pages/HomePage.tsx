@@ -3,25 +3,84 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { ChevronRight, FileText } from "lucide-react";
 
 import { Composer, type ComposerChip } from "@/components/Composer";
+import { NebulaMark, type MarkMode } from "@/components/NebulaMark";
 import { NEW_STUDY_EVENT } from "@/components/Sidebar";
 import { createStudy, getLibrary } from "@/lib/api";
 import { navigate } from "@/lib/navigation";
 
+const ARRIVAL_KEY = "nebula.arrival";
+const GREETING = "What would you like to learn?";
+const BOOT_MS = 1900;
+
+// The mark assembles on the first visit of the day; every other visit it is simply there.
+function claimArrival(): boolean {
+  const today = new Date().toDateString();
+  if (window.localStorage.getItem(ARRIVAL_KEY) === today) {
+    return false;
+  }
+  window.localStorage.setItem(ARRIVAL_KEY, today);
+  return true;
+}
+
+// The sidebar's New study asks for focus through history state, because Home may mount a frame later.
+function consumeFocusRequest(): boolean {
+  const state: unknown = window.history.state;
+  if (
+    typeof state !== "object" ||
+    state === null ||
+    !("focusComposer" in state)
+  ) {
+    return false;
+  }
+  const rest: Record<string, unknown> = { ...state };
+  delete rest.focusComposer;
+  window.history.replaceState(Object.keys(rest).length === 0 ? null : rest, "");
+  return true;
+}
+
 export function HomePage() {
+  const [arrival] = useState(claimArrival);
+  const [booting, setBooting] = useState(arrival);
+  const [aboutToAsk, setAboutToAsk] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [focusSignal, setFocusSignal] = useState<number | undefined>(undefined);
   const library = useQuery({ queryKey: ["library"], queryFn: getLibrary });
 
   const create = useMutation({
-    mutationFn: ({ content, source }: { content: string; source: File | null }) => createStudy(content, source),
-    onSuccess: (restore) => navigate(`/studies/${restore.id}`, { bootstrap: restore }),
+    mutationFn: ({
+      content,
+      source,
+    }: {
+      content: string;
+      source: File | null;
+    }) => createStudy(content, source),
+    onSuccess: (restore) =>
+      navigate(`/studies/${restore.id}`, { bootstrap: restore }),
   });
 
   useEffect(() => {
     const refocus = () => setFocusSignal((value) => (value ?? 0) + 1);
+    if (consumeFocusRequest()) {
+      refocus();
+    }
     window.addEventListener(NEW_STUDY_EVENT, refocus);
     return () => window.removeEventListener(NEW_STUDY_EVENT, refocus);
   }, []);
+
+  useEffect(() => {
+    if (!booting) {
+      return;
+    }
+    const timer = window.setTimeout(() => setBooting(false), BOOT_MS);
+    return () => window.clearTimeout(timer);
+  }, [booting]);
+
+  // At rest the mark breathes in slowly; reaching the composer greets once, then holds still.
+  const markMode: MarkMode = booting
+    ? "boot"
+    : aboutToAsk
+      ? "greet"
+      : "composing";
 
   const recentStudy = [...(library.data?.studies ?? [])].sort((left, right) =>
     left.last_activity_at < right.last_activity_at ? 1 : -1,
@@ -52,10 +111,27 @@ export function HomePage() {
   return (
     <main aria-label="Nebula" className="flex min-h-full flex-col px-6 text-fg">
       <div className="mx-auto flex w-full max-w-[37.5rem] flex-1 flex-col justify-center pb-[10dvh]">
+        <div className="mb-5 flex justify-center text-fg">
+          <NebulaMark mode={markMode} size={44} />
+        </div>
         <h1 className="serif text-center text-[2rem] leading-tight tracking-tight sm:text-[2.5rem]">
-          What would you like to learn?
+          {arrival
+            ? GREETING.split(" ").map((word, index) => (
+                <span
+                  className="motion-rise inline-block whitespace-pre"
+                  key={index}
+                  style={{ animationDelay: `${1150 + index * 70}ms` }}
+                >
+                  {index === 0 ? word : ` ${word}`}
+                </span>
+              ))
+            : GREETING}
         </h1>
-        <div className="mt-6">
+        <div
+          className="mt-6"
+          onPointerEnter={() => setAboutToAsk(true)}
+          onPointerLeave={() => setAboutToAsk(false)}
+        >
           <Composer
             busy={create.isPending}
             canSubmitEmpty={file !== null}
@@ -74,9 +150,14 @@ export function HomePage() {
               onClick={() => navigate(`/studies/${recentStudy.id}`)}
               type="button"
             >
-              <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-fg" />
+              <span
+                aria-hidden="true"
+                className="size-1.5 shrink-0 rounded-full bg-fg"
+              />
               <span className="text-fg-muted">Continue</span>
-              <span className="min-w-0 flex-1 truncate">{recentStudy.title}</span>
+              <span className="min-w-0 flex-1 truncate">
+                {recentStudy.title}
+              </span>
               <ChevronRight
                 aria-hidden="true"
                 className="shrink-0 text-fg-muted transition-transform group-hover:translate-x-0.5"
@@ -91,5 +172,7 @@ export function HomePage() {
 }
 
 function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : "The study could not be created. Try again.";
+  return error instanceof Error
+    ? error.message
+    : "The study could not be created. Try again.";
 }

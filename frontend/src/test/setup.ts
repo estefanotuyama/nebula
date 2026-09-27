@@ -31,6 +31,20 @@ if (globalThis.localStorage === undefined) {
   });
 }
 
+if (typeof window !== "undefined" && window.matchMedia === undefined) {
+  window.matchMedia = (query: string) =>
+    ({
+      matches: false,
+      media: query,
+      onchange: null,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+      addListener: () => undefined,
+      removeListener: () => undefined,
+      dispatchEvent: () => false,
+    }) as MediaQueryList;
+}
+
 if (globalThis.ResizeObserver === undefined) {
   globalThis.ResizeObserver = class ResizeObserverStub {
     observe(): void {

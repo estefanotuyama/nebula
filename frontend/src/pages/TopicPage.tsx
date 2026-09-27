@@ -28,6 +28,7 @@ export function TopicPage({ topicId }: TopicPageProps) {
       launchRequest.current = null;
       navigate(launch.route);
     },
+    onError: () => nameTitleForMorph(null),
     onSettled: () => { launchPending.current = false; },
   });
   const createStudy = useMutation({
@@ -127,7 +128,7 @@ export function TopicPage({ topicId }: TopicPageProps) {
         {plan === null ? null : (
           <div className="mt-8">
             <div className="h-1 w-full overflow-hidden rounded-full bg-surface-3">
-              <div className="h-full bg-fg" style={{ width: `${total === 0 ? 0 : (covered / total) * 100}%` }} />
+              <div className="motion-fill h-full bg-fg" style={{ width: `${total === 0 ? 0 : (covered / total) * 100}%` }} />
             </div>
             <p className="mt-2 text-right text-[13px] text-fg-muted">
               {covered} of {total} covered
@@ -217,7 +218,10 @@ function PlanRow({
       <button
         className="group flex w-full items-center gap-3 py-3 text-left transition-colors"
         disabled={disabled}
-        onClick={onOpen}
+        onClick={(event) => {
+          nameTitleForMorph(event.currentTarget);
+          onOpen();
+        }}
         type="button"
       >
         {/* Preserve the row contents in its accessible name. */}
@@ -225,7 +229,9 @@ function PlanRow({
         <PlanStatusIcon state={item.state} />
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-2">
-            <span className="truncate text-sm text-fg">{item.title}</span>
+            <span className="truncate text-sm text-fg" data-morph-title>
+              {item.title}
+            </span>
             {isNext ? (
               <span className="shrink-0 rounded-full bg-surface-2 px-1.5 py-0.5 text-[11px] text-fg-muted">Next</span>
             ) : null}
@@ -249,12 +255,17 @@ function StudyRow({ study }: { study: TopicStudy }) {
     <li>
       <button
         className="group flex w-full items-center gap-3 rounded-md px-1 py-3 text-left transition-colors hover:bg-surface-2"
-        onClick={() => navigate(`/studies/${study.id}`)}
+        onClick={(event) => {
+          nameTitleForMorph(event.currentTarget);
+          navigate(`/studies/${study.id}`);
+        }}
         type="button"
       >
         <span className="sr-only">Open study</span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm text-fg">{study.title}</span>
+          <span className="block truncate text-sm text-fg" data-morph-title>
+            {study.title}
+          </span>
           <span className="mt-0.5 block text-xs text-fg-muted">
             Last active {new Date(study.last_activity_at).toLocaleDateString()}
           </span>
@@ -267,6 +278,17 @@ function StudyRow({ study }: { study: TopicStudy }) {
       </button>
     </li>
   );
+}
+
+// The clicked title becomes the study's breadcrumb title across the route change; names must stay unique.
+function nameTitleForMorph(row: HTMLElement | null) {
+  for (const title of document.querySelectorAll<HTMLElement>("[data-morph-title]")) {
+    title.style.viewTransitionName = "";
+  }
+  const title = row?.querySelector<HTMLElement>("[data-morph-title]") ?? null;
+  if (title !== null) {
+    title.style.viewTransitionName = "study-title";
+  }
 }
 
 function SkeletonCard() {

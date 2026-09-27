@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { ArrowUp, Check, Plus, Square, X, type LucideIcon } from "lucide-react";
 
+import { NebulaMark } from "@/components/NebulaMark";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -45,6 +46,8 @@ type ComposerProps = {
   onStop?: () => void;
   stopping?: boolean;
   variant?: "rail" | "home";
+  /** Clear the draft as soon as it is submitted and restore it if `onSubmit` rejects. */
+  optimistic?: boolean;
 };
 
 export function Composer({
@@ -62,6 +65,7 @@ export function Composer({
   onStop,
   stopping = false,
   variant = "rail",
+  optimistic = false,
 }: ComposerProps) {
   const [content, setContent] = useState("");
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -100,6 +104,10 @@ export function Composer({
       stopArmedAt.current = Date.now() + STOP_ARM_MS;
     }
   }, [stopAvailable]);
+  const [stopSeen, setStopSeen] = useState(false);
+  if (stopAvailable && !stopSeen) {
+    setStopSeen(true);
+  }
 
   const canSubmit = !busy && !disabled && (content.trim() !== "" || canSubmitEmpty);
 
@@ -107,11 +115,21 @@ export function Composer({
     if (!canSubmit) {
       return;
     }
-    try {
-      await onSubmit(content.trim());
+    const draft = content;
+    if (optimistic) {
       setContent("");
+    }
+    try {
+      await onSubmit(draft.trim());
+      // Home leaves the page on success; its text must survive to morph into the first message.
+      if (!optimistic && variant !== "home") {
+        setContent("");
+      }
     } catch {
-      // Preserve the draft so a failed submission can be retried.
+      // Restore the draft for a retry unless the learner has started a new one meanwhile.
+      if (optimistic) {
+        setContent((current) => (current === "" ? draft : current));
+      }
     }
   };
 
@@ -138,7 +156,7 @@ export function Composer({
     <form
       aria-busy={busy || disabled}
       className={cn(
-        "border border-edge p-3 shadow-[var(--shadow-composer)] transition-[border-color,box-shadow] duration-200 has-[textarea:focus-visible]:border-fg-faint",
+        "border border-edge p-3 shadow-[var(--shadow-composer)] transition-[border-color] duration-200 [view-transition-name:composer] has-[textarea:focus-visible]:border-fg-faint",
         variant === "home" ? "rounded-[18px] bg-surface text-[15px]" : "rounded-2xl bg-bg",
       )}
       onSubmit={(event) => {
@@ -212,18 +230,20 @@ export function Composer({
       <label className="sr-only" htmlFor={inputId}>
         {placeholder}
       </label>
-      <textarea
-        autoFocus={autoFocus}
-        className="block max-h-44 w-full resize-none overflow-y-auto bg-transparent text-fg outline-none placeholder:text-fg-faint disabled:cursor-not-allowed disabled:text-fg-muted"
-        disabled={disabled}
-        id={inputId}
-        onChange={(event) => setContent(event.target.value)}
-        onKeyDown={onKeyDown}
-        placeholder={placeholder}
-        ref={textareaRef}
-        rows={1}
-        value={content}
-      />
+      <div className={cn("relative", variant === "home" && "[view-transition-name:first-message]")}>
+        <textarea
+          autoFocus={autoFocus}
+          className="block max-h-44 w-full resize-none overflow-y-auto bg-transparent text-fg outline-none placeholder:text-fg-faint disabled:cursor-not-allowed disabled:text-fg-muted"
+          disabled={disabled}
+          id={inputId}
+          onChange={(event) => setContent(event.target.value)}
+          onKeyDown={onKeyDown}
+          placeholder={placeholder}
+          ref={textareaRef}
+          rows={1}
+          value={content}
+        />
+      </div>
       <div className="mt-2 flex items-center justify-between">
         {onAttach ? (
           <>
@@ -252,12 +272,20 @@ export function Composer({
         {onStop === undefined ? (
           <Button
             aria-label="Send message"
-            className="size-7.5 rounded-full"
+            className={cn(
+              "size-7.5 rounded-full transition-[color,background-color,scale] duration-400 ease-spring active:scale-[0.86]",
+              // A pending send is working, not unavailable, so it keeps the ink fill.
+              busy && "disabled:bg-fg disabled:text-bg-deep disabled:hover:bg-fg",
+            )}
             disabled={!canSubmit}
             size="icon"
             type="submit"
           >
-            <ArrowUp aria-hidden="true" size={16} />
+            {busy ? (
+              <NebulaMark mode="thinking" size={16} />
+            ) : (
+              <ArrowUp aria-hidden="true" className={cn(stopSeen && "motion-roll-in")} size={16} />
+            )}
           </Button>
         ) : (
           <Button
@@ -271,7 +299,7 @@ export function Composer({
             }}
             size="icon"
           >
-            <Square aria-hidden="true" className="fill-current" size={10} />
+            <Square aria-hidden="true" className="motion-pop-in fill-current" size={10} />
           </Button>
         )}
       </div>

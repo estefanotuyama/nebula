@@ -2,6 +2,8 @@ import { useState, type FormEvent } from "react";
 import { Check, X } from "lucide-react";
 
 import { PhraseMarkdown } from "@/components/Markdown";
+import { NebulaMark } from "@/components/NebulaMark";
+import { cn } from "@/lib/utils";
 
 import type {
   CanvasBlock,
@@ -42,6 +44,8 @@ export function QuizBlock({
           )
         : [];
   const answered = interaction?.kind === "quiz_answer";
+  // A verdict restored with the study renders at rest; only one that lands here animates.
+  const [answeredOnMount] = useState(answered);
   const correct = answered && interaction.state.correct === true;
   const givenAnswer = answered ? optionalString(interaction.state, "answer") : undefined;
   // Only the graded projection may reveal the answer key.
@@ -84,6 +88,7 @@ export function QuizBlock({
       </BlockTitle>
       {answered ? (
         <QuizFeedback
+          animate={!answeredOnMount}
           correct={correct}
           explanation={explanation}
           rows={answerRows(options, correctAnswer, givenAnswer, correct)}
@@ -116,7 +121,7 @@ export function QuizBlock({
                 {options.map((option) => (
                   <li key={option}>
                     <label
-                      className={`flex cursor-pointer items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors has-[:focus-visible]:ring-1 has-[:focus-visible]:ring-ring ${
+                      className={`flex cursor-pointer items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors duration-200 ease-enter has-[:focus-visible]:ring-1 has-[:focus-visible]:ring-ring ${
                         selected === option
                           ? "bg-surface-2 text-fg"
                           : "bg-surface text-fg-secondary hover:bg-surface-2"
@@ -133,7 +138,7 @@ export function QuizBlock({
                       />
                       <span
                         aria-hidden="true"
-                        className={`size-3.5 shrink-0 rounded-full border transition-colors ${
+                        className={`size-3.5 shrink-0 rounded-full border transition-colors duration-200 ease-enter ${
                           selected === option ? "border-fg bg-fg" : "border-fg-faint"
                         }`}
                       />
@@ -161,7 +166,12 @@ export function QuizBlock({
           </div>
         </form>
       )}
-      {isPending ? <p aria-busy="true" className="mt-3 text-sm text-fg-muted">Submitting answer…</p> : null}
+      {isPending ? (
+        <p aria-busy="true" className="mt-3 flex items-center gap-2 text-sm text-fg-muted">
+          <NebulaMark mode="thinking" size={14} />
+          Submitting answer…
+        </p>
+      ) : null}
       {submitError === null ? null : <p role="alert" className="mt-3 text-sm text-warning">{submitError}</p>}
     </section>
   );
@@ -197,29 +207,36 @@ function sameAnswer(option: string, answer: string | undefined): boolean {
 }
 
 type QuizFeedbackProps = {
+  animate: boolean;
   correct: boolean;
   explanation: string | undefined;
   rows: AnswerRowView[];
 };
 
-function QuizFeedback({ correct, explanation, rows }: QuizFeedbackProps) {
+function QuizFeedback({ animate, correct, explanation, rows }: QuizFeedbackProps) {
   return (
     <div
-      className={`mt-4 rounded-md border px-4 py-3 text-sm ${
-        correct
-          ? "border-correct/40 bg-correct-soft motion-safe:animate-correct-pulse"
-          : "border-warning/40 bg-warning-soft"
-      }`}
+      className={cn(
+        "mt-4 rounded-md border px-4 py-3 text-sm",
+        correct ? "border-correct/40 bg-correct-soft" : "border-warning/40 bg-warning-soft",
+        animate && (correct ? "motion-ping" : "motion-shake"),
+      )}
+      data-verdict-arrival={animate ? "live" : undefined}
       role="status"
     >
       <p
         className={`flex items-center gap-1.5 font-medium ${correct ? "text-correct" : "text-warning"}`}
       >
-        {correct ? <Check aria-hidden="true" size={16} /> : <X aria-hidden="true" size={16} />}
+        {correct ? (
+          <Check aria-hidden="true" className={animate ? "motion-pop-in" : undefined} size={16} />
+        ) : (
+          <X aria-hidden="true" size={16} />
+        )}
         {correct ? "Correct" : "Not quite"}
       </p>
       {rows.length === 0 ? null : (
-        <ul className="mt-3 space-y-1.5">
+        // The answer key is corrective feedback: its entrance moves it but never hides it.
+        <ul className={cn("mt-3 space-y-1.5", animate && !correct && "motion-slide-in")}>
           {rows.map((row) => (
             <li
               className={`flex items-center justify-between gap-3 rounded-md px-3 py-2 ${

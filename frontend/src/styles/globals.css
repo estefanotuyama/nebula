@@ -109,7 +109,6 @@
 
   --animate-thinking-dot-pulse: thinking-dot-pulse 1.4s ease-in-out infinite;
   --animate-thinking-glow: thinking-glow 4s ease-in-out infinite;
-  --animate-correct-pulse: correct-pulse 0.6s ease-out;
   --animate-code-shimmer: code-shimmer 1.2s ease-in-out;
 
   /* Radii */
@@ -118,6 +117,13 @@
   --radius-lg: var(--r-3);
   --radius-xl: var(--r-4);
   --radius-sheet: var(--r-sheet);
+
+  /* Motion: enters ease out, exits ease in, morphs are emphasized, confirmations spring. */
+  --ease-enter: var(--motion-enter);
+  --ease-exit: var(--motion-exit);
+  --ease-emph: var(--motion-emph);
+  --ease-spring: var(--motion-spring);
+  --ease-glide: var(--motion-glide);
   --radius-2xl: calc(var(--r-4) * 1.4);
   --radius-3xl: calc(var(--r-4) * 1.8);
   --radius-4xl: calc(var(--r-4) * 2.2);
@@ -196,6 +202,14 @@
   --shadow-card:    0 18px 50px -32px rgba(0, 0, 0, 0.7);
   --shadow-lift:    0 30px 80px -42px rgba(0, 0, 0, 0.8);
   --shadow-composer: 0 8px 24px -12px rgba(0, 0, 0, 0.6);
+
+  /* Motion */
+  --motion-enter:  cubic-bezier(0.22, 1, 0.36, 1);
+  --motion-exit:   cubic-bezier(0.4, 0, 1, 1);
+  --motion-emph:   cubic-bezier(0.2, 0, 0, 1);
+  --motion-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --motion-glide:  cubic-bezier(0.65, 0, 0.35, 1);
+  --motion-morph:  620ms;
 
   /* Legacy aliases still referenced by components. */
   --background: var(--bg);
@@ -335,11 +349,6 @@ html, body { background: var(--bg-elev); }
   0%, 100% { border-color: var(--edge-faint); }
   50% { border-color: var(--edge-strong); }
 }
-@keyframes correct-pulse {
-  0% { box-shadow: 0 0 0 0 var(--correct-soft); }
-  70% { box-shadow: 0 0 0 10px transparent; }
-  100% { box-shadow: 0 0 0 0 transparent; }
-}
 @keyframes code-shimmer {
   0% { background-position: -200% 0; }
   100% { background-position: 200% 0; }
@@ -386,6 +395,68 @@ html, body { background: var(--bg-elev); }
   50%      { transform: scale(1.3); }
 }
 
+.nebula-mark[data-mode="assemble"] .nebula-mark-dot {
+  animation: mark-assemble 680ms var(--motion-enter) calc(var(--mark-i) * 26ms) both;
+}
+.nebula-mark[data-mode="assemble"] .nebula-mark-core {
+  animation: mark-pop 560ms var(--motion-spring) 180ms both;
+}
+.nebula-mark[data-mode="settle"] .nebula-mark-dot {
+  animation: mark-settle 640ms var(--motion-enter) calc(var(--mark-i) * 24ms) both;
+}
+.nebula-mark[data-mode="settle"] .nebula-mark-core {
+  animation: mark-settle-core 640ms var(--motion-enter) 300ms both;
+}
+.nebula-mark[data-mode="burst"] .nebula-mark-dot {
+  animation: mark-burst 1100ms var(--motion-enter) calc(var(--mark-i) * 20ms) both;
+}
+.nebula-mark[data-mode="burst"] .nebula-mark-core {
+  animation: mark-settle-core 760ms var(--motion-spring) 180ms both;
+}
+.nebula-mark[data-mode="boot"] .nebula-mark-dot {
+  animation: mark-boot 1300ms var(--motion-emph) calc(var(--mark-i) * 55ms) both;
+}
+.nebula-mark[data-mode="boot"] .nebula-mark-core {
+  animation: mark-pop 700ms var(--motion-spring) 700ms both;
+}
+/* Greet runs once, a spring wave around the ring that lands on the core, then rests. */
+.nebula-mark[data-mode="greet"] .nebula-mark-dot {
+  animation: mark-greet 520ms var(--motion-spring) calc(var(--mark-i) * var(--mark-step) / 5) both;
+}
+.nebula-mark[data-mode="greet"] .nebula-mark-core {
+  animation: mark-settle-core 500ms var(--motion-spring) 330ms both;
+}
+@keyframes mark-greet {
+  0%, 100% { transform: none; }
+  45%      { transform: translate(calc(var(--mark-ux) * 3px), calc(var(--mark-uy) * 3px)) scale(1.55); }
+}
+@keyframes mark-assemble {
+  from { opacity: 0; transform: translate(calc(var(--mark-ux) * 12px), calc(var(--mark-uy) * 12px)) scale(0.2); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes mark-pop {
+  0%   { transform: scale(0); }
+  60%  { transform: scale(1.3); }
+  100% { transform: scale(1); }
+}
+@keyframes mark-settle {
+  0%, 100% { transform: scale(1); }
+  35%      { transform: scale(1.5); }
+}
+@keyframes mark-settle-core {
+  0%, 100% { transform: scale(1); }
+  40%      { transform: scale(1.3); }
+}
+@keyframes mark-burst {
+  0%, 100% { transform: none; }
+  30%      { transform: translate(calc(var(--mark-ux) * 9px), calc(var(--mark-uy) * 9px)) scale(1.6); }
+}
+@keyframes mark-boot {
+  0%   { opacity: 0; transform: translate(var(--mark-sx), var(--mark-sy)) scale(0.3); }
+  35%  { opacity: 1; }
+  100% { opacity: 1; transform: none; }
+}
+
 /* Live labels shimmer; the text stays readable at every frame. */
 .shimmer-text {
   background: linear-gradient(90deg, var(--fg-muted) 0%, var(--fg-muted) 40%, var(--fg) 50%, var(--fg-muted) 60%, var(--fg-muted) 100%);
@@ -400,12 +471,143 @@ html, body { background: var(--bg-elev); }
   100% { background-position: 0% 0; }
 }
 
+/* Motion vocabulary. Every entrance ends on the element's resting state, so nothing waits on a frame. */
+.motion-rise    { animation: motion-rise 520ms var(--motion-enter) backwards; }
+.motion-fade-in { animation: motion-fade-in 320ms var(--motion-enter) backwards; }
+.motion-roll-in { animation: motion-roll-in 380ms var(--motion-enter) backwards; }
+/* Moves without fading, for text that must be readable from its first frame. */
+.motion-slide-in { animation: motion-slide-in 380ms var(--motion-enter) backwards; }
+.motion-pop-in  { animation: motion-pop-in 420ms var(--motion-spring) backwards; }
+.motion-jump-in { animation: motion-jump-in 520ms var(--motion-spring) backwards; }
+.motion-lift    { transform-origin: right bottom; animation: motion-lift 520ms var(--motion-enter) backwards; }
+.motion-shake   { animation: motion-shake 460ms var(--motion-enter); }
+.motion-ping    { animation: motion-ping 900ms var(--motion-enter); }
+.motion-reveal  { animation: motion-reveal 900ms var(--motion-glide) backwards; }
+/* A row that just arrived slides in on a brief wash, then settles into its normal background. */
+.motion-highlight { animation: motion-highlight 1800ms var(--motion-enter) backwards; }
+/* A progress fill grows from its start the first time it is shown. */
+.motion-fill { transform-origin: left; animation: motion-fill 1100ms var(--motion-emph) 300ms backwards; }
+/* Height grows from zero through a one-row grid; the child must clip. */
+.motion-grow { display: grid; animation: motion-grow 460ms var(--motion-emph) backwards; }
+.motion-grow > * { min-height: 0; overflow: hidden; }
+/* Streamed words arrive through a soft blur. */
+.stream-word { animation: motion-word 420ms var(--motion-enter) backwards; }
+/* A bar at the spine's edge marks a block that just arrived, then fades. */
+.canvas-block-fresh { position: relative; }
+.canvas-block-fresh::before {
+  content: "";
+  position: absolute;
+  left: -1.25rem;
+  top: 0.125rem;
+  bottom: 0.125rem;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--fg);
+  transform-origin: top;
+  opacity: 0;
+  animation: motion-fresh 3.4s var(--motion-enter) backwards;
+  animation-delay: inherit;
+  pointer-events: none;
+}
+
+@keyframes motion-rise {
+  from { opacity: 0; transform: translateY(12px); filter: blur(6px); }
+  to   { opacity: 1; transform: none; filter: none; }
+}
+@keyframes motion-fade-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+@keyframes motion-slide-in {
+  from { transform: translateY(0.875rem); }
+}
+@keyframes motion-roll-in {
+  from { opacity: 0; transform: translateY(0.875rem); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes motion-pop-in {
+  from { opacity: 0; transform: scale(0.2); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes motion-jump-in {
+  from { opacity: 0; transform: translateY(18px) scale(0.9); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes motion-lift {
+  from { opacity: 0; transform: translateY(40px) scale(0.94); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes motion-shake {
+  0%, 100% { transform: none; }
+  18%      { transform: translateX(-6px); }
+  38%      { transform: translateX(5px); }
+  58%      { transform: translateX(-3px); }
+  78%      { transform: translateX(2px); }
+}
+@keyframes motion-ping {
+  from { box-shadow: 0 0 0 0 var(--nebula-accent-glow); }
+  to   { box-shadow: 0 0 0 10px transparent; }
+}
+@keyframes motion-reveal {
+  from { clip-path: inset(0 100% 0 0); }
+  to   { clip-path: inset(0 0 0 0); }
+}
+@keyframes motion-fill {
+  from { transform: scaleX(0); }
+}
+@keyframes motion-highlight {
+  0%   { opacity: 0; transform: translateX(-10px); background-color: var(--surface-2); }
+  20%  { opacity: 1; transform: none; background-color: var(--surface-2); }
+}
+@keyframes motion-grow {
+  from { grid-template-rows: 0fr; }
+  to   { grid-template-rows: 1fr; }
+}
+@keyframes motion-word {
+  from { opacity: 0; filter: blur(4px); }
+  to   { opacity: 1; filter: none; }
+}
+@keyframes motion-fresh {
+  0%   { opacity: 0; transform: scaleY(0); }
+  10%  { opacity: 1; transform: none; }
+  65%  { opacity: 0.8; }
+  100% { opacity: 0; }
+}
+
+/* Route changes morph what persists between screens: the sheet, the composer, the sidebar,
+   the first message and the study title share view-transition names across routes. */
+::view-transition-group(*) {
+  animation-duration: var(--motion-morph);
+  animation-timing-function: var(--motion-emph);
+}
+::view-transition-old(root) { animation: motion-vt-out 180ms var(--motion-exit) both; }
+::view-transition-new(root) { animation: motion-vt-in 360ms var(--motion-enter) 120ms both; }
+::view-transition-old(sidebar):only-child { animation: motion-vt-slide-out 320ms var(--motion-exit) both; }
+::view-transition-new(sidebar):only-child { animation: motion-vt-slide-in 420ms var(--motion-enter) both; }
+@keyframes motion-vt-out { to { opacity: 0; } }
+@keyframes motion-vt-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes motion-vt-slide-out { to { opacity: 0; transform: translateX(-32px); } }
+@keyframes motion-vt-slide-in {
+  from { opacity: 0; transform: translateX(-32px); }
+  to   { opacity: 1; transform: none; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .nebula-mark[data-mode] circle,
   .shimmer-text {
     animation: none;
   }
   .shimmer-text { color: var(--fg-muted); background: none; }
+  /* Movement becomes an instant change; every animation above ends on its resting state. */
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 /* React Flow theme */
@@ -482,9 +684,12 @@ code, kbd, pre, samp, .mono { font-variant-ligatures: none; }
   }
   .contextual-row:hover .contextual-row-action,
   .contextual-row:focus-within .contextual-row-action,
-  .contextual-block:hover .contextual-block-action,
-  .contextual-block:focus-within .contextual-block-action,
   .contextual-block[data-pinned="true"] .contextual-block-action {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  /* Pointer users ask by selecting text (SelectionAsk); the gutter action is for the keyboard. */
+  .contextual-block:has(:focus-visible) .contextual-block-action {
     opacity: 1;
     pointer-events: auto;
   }

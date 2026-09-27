@@ -190,12 +190,27 @@ test("keeps every step visible when no animation ever runs", () => {
   expect(screen.getByRole("list")).toBeVisible();
   expect(container.querySelector('[class*="opacity-0"]')).toBeNull();
   expect(container.querySelector('[style*="opacity"]')).toBeNull();
-  expect(screen.getByRole("list").querySelector('[class*="animate"]')).toBeNull();
+  // Entrances that start transparent would gate visibility on the animation running.
+  expect(container.querySelector(".motion-roll-in, .motion-rise, .motion-fade-in")).toBeNull();
 });
 
-test("the mark's motion follows what the tutor is doing", () => {
+test("a step that arrives while the list is open enters without waiting behind the stagger", () => {
+  const initial = Array.from({ length: 8 }, (_, index) => ({ event_seq: index + 1, tool_name: "compose_canvas" }));
+  const view = render(trace({ steps: initial, phase: "tool" }));
+  const late = { event_seq: 9, tool_name: "draft_plan" };
+
+  view.rerender(trace({ steps: [...initial, late], phase: "tool" }));
+
+  const row = within(screen.getByRole("list")).getByText("Drafting a plan").closest("li");
+  expect(row).toHaveStyle({ animationDelay: "0ms" });
+});
+
+test("a live mark assembles once, then its motion follows what the tutor is doing", () => {
   const mode = () => document.querySelector(".nebula-mark")?.getAttribute("data-mode");
   const view = render(trace({ phase: "thinking" }));
+  expect(mode()).toBe("assemble");
+
+  fireEvent.animationEnd(document.querySelector(".nebula-mark")!);
   expect(mode()).toBe("thinking");
 
   view.rerender(trace({ steps: [compose], phase: "tool" }));
@@ -205,5 +220,14 @@ test("the mark's motion follows what the tutor is doing", () => {
   expect(mode()).toBe("tool");
 
   view.rerender(trace({ steps: [compose, source], phase: null }));
+  expect(mode()).toBe("still");
+});
+
+test("a settled mark pulses only for the turn that just finished", () => {
+  const mode = () => document.querySelector(".nebula-mark")?.getAttribute("data-mode");
+  const view = render(<RunTrace endedMs={null} failure={null} justSettled phase={null} startedMs={null} steps={[compose]} />);
+  expect(mode()).toBe("settle");
+
+  view.rerender(trace({ steps: [compose], phase: null }));
   expect(mode()).toBe("still");
 });
