@@ -1,5 +1,8 @@
-import ReactMarkdown, { type Components } from "react-markdown";
+import katex from "katex";
+import "katex/dist/katex.min.css";
+import ReactMarkdown, { type Components, type Options } from "react-markdown";
 import remarkGfm from "remark-gfm";
+import remarkMath from "remark-math";
 
 import { cn } from "@/lib/utils";
 
@@ -17,7 +20,7 @@ const PROSE_ELEMENTS = [
   "th",
   "td",
 ];
-const REMARK_PLUGINS = [remarkGfm];
+const REMARK_PLUGINS: Options["remarkPlugins"] = [remarkGfm, [remarkMath, { singleDollarTextMath: false }]];
 // Model-authored markdown must not initiate remote image requests.
 const REMOTE_ELEMENTS = ["img"];
 const CELL = "border border-edge-faint px-2 py-1 align-top";
@@ -34,11 +37,17 @@ const INLINE_COMPONENTS: Components = {
       {children}
     </a>
   ),
-  code: ({ children }) => (
-    <code className="rounded bg-surface-2 px-1 py-0.5 font-mono text-[0.9em] text-fg [pre_&]:bg-transparent [pre_&]:p-0">
-      {children}
-    </code>
-  ),
+  code: ({ children, className }) => {
+    const math = className?.split(" ").find((name) => name.startsWith("math-"));
+    if (math !== undefined) {
+      return <MathMarkup display={math === "math-display"} latex={String(children)} />;
+    }
+    return (
+      <code className="rounded bg-surface-2 px-1 py-0.5 font-mono text-[0.9em] text-fg [pre_&]:bg-transparent [pre_&]:p-0">
+        {children}
+      </code>
+    );
+  },
 };
 
 const CHAT_COMPONENTS: Components = {
@@ -56,11 +65,15 @@ const CHAT_COMPONENTS: Components = {
     </ol>
   ),
   p: ({ children }) => <p className="whitespace-pre-wrap leading-relaxed">{children}</p>,
-  pre: ({ children }) => (
-    <pre className="overflow-x-auto rounded-lg border border-edge bg-bg-deep p-3 text-sm leading-relaxed text-fg">
-      {children}
-    </pre>
-  ),
+  pre: ({ children, node }) =>
+    node?.children[0]?.type === "element" &&
+    String(node.children[0].properties.className).includes("math-display") ? (
+      children
+    ) : (
+      <pre className="overflow-x-auto rounded-lg border border-edge bg-bg-deep p-3 text-sm leading-relaxed text-fg">
+        {children}
+      </pre>
+    ),
   table: ({ children }) => (
     <div className="overflow-x-auto">
       <table className="w-full border-collapse text-sm">{children}</table>
@@ -70,6 +83,19 @@ const CHAT_COMPONENTS: Components = {
   th: ({ children }) => <th className={`${CELL} text-left font-medium text-fg`}>{children}</th>,
   ul: ({ children }) => <ul className="list-disc space-y-1 pl-5">{children}</ul>,
 };
+
+// KaTeX escapes its output, and trust stays off so \href and \html* cannot emit links or markup.
+function MathMarkup({ display, latex }: { display: boolean; latex: string }) {
+  const html = katex.renderToString(latex, { displayMode: display, strict: false, throwOnError: false });
+  return <span dangerouslySetInnerHTML={{ __html: html }} />;
+}
+
+// ponytail: also rewrites \( and \[ inside code; move to a micromark extension if that bites.
+function normalizeMath(markdown: string): string {
+  return markdown
+    .replace(/\\\[([\s\S]+?)\\\]/g, (_, latex: string) => `\n$$\n${latex.trim()}\n$$\n`)
+    .replace(/\\\(([\s\S]+?)\\\)/g, (_, latex: string) => `$$${latex}$$`);
+}
 
 type InlineMarkdownProps = {
   children: string;
@@ -85,7 +111,7 @@ export function InlineMarkdown({ children, className }: InlineMarkdownProps) {
         remarkPlugins={REMARK_PLUGINS}
         unwrapDisallowed
       >
-        {children}
+        {normalizeMath(children)}
       </ReactMarkdown>
     </div>
   );
@@ -102,7 +128,7 @@ export function PhraseMarkdown({ children }: { children: string | undefined }) {
       remarkPlugins={REMARK_PLUGINS}
       unwrapDisallowed
     >
-      {children}
+      {normalizeMath(children)}
     </ReactMarkdown>
   );
 }
@@ -116,7 +142,7 @@ export function ChatMarkdown({ children }: { children: string }) {
         remarkPlugins={REMARK_PLUGINS}
         unwrapDisallowed
       >
-        {children}
+        {normalizeMath(children)}
       </ReactMarkdown>
     </div>
   );
