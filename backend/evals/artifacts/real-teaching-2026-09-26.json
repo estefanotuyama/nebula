@@ -2,7 +2,7 @@
   "date": "2026-09-26",
   "candidate_commit": "b16ab96e6ceb7028ad536625d71806c7bffbc527",
   "historical_scope": "The baseline, candidate_development, supplemental_visuals, held_out, protocol and outcomes fields describe the initial short-case stage at b16ab96. Later operator-driven quality evidence is separate below.",
-  "method": "Real application services and disposable PostgreSQL with real GPT-6 Luna Responses calls; authored scripted learner turns, not observed human learning. Independent Codex GPT-6 Astra judgment plus DRA evidence inspection; no paid judge.",
+  "method": "Real application services and disposable PostgreSQL with real GPT-6 Luna Responses calls; authored scripted learner turns, not observed human learning. Independent Codex subagent judgment plus DRA evidence inspection; no paid judge.",
   "role_efforts": {
     "tutor": "medium",
     "composer": "medium",
