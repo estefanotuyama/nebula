@@ -33,7 +33,9 @@ class IllustrationRequest(Schema):
 
     schema_version: Literal[1] = 1
     title: NonEmptyText
-    alt_text: NonEmptyText
+    alt_text: NonEmptyText = Field(
+        description="Describe labeled entities, relationships, and quantities without guessing theme colors."
+    )
     description: NonEmptyText
     intuition: NonEmptyText = Field(
         description=(

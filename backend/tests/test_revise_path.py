@@ -15,8 +15,9 @@ from pydantic_ai.messages import (
     TextPart,
     ToolCallPart,
     ToolReturnPart,
+    UserPromptPart,
 )
-from pydantic_ai.models.function import AgentInfo, FunctionModel
+from pydantic_ai.models.function import AgentInfo, DeltaToolCall, FunctionModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -25,8 +26,11 @@ from app.agents.deps import (
     AgentServices,
     AppDeps,
     CancellationToken,
+    CanvasDigestItem,
     CanvasRunState,
+    CanvasSectionDigest,
     MemoryProjection,
+    PinnedBlockPayload,
     SourceManifestItem,
     StudySnapshot,
     ToolAvailability,
@@ -34,9 +38,9 @@ from app.agents.deps import (
     TopicPlanProjection,
     TopicProjection,
 )
-from app.agents.models import ModelBinding
+from app.agents.models import AgentModelBindings, ModelBinding
 from app.agents.tutor.agent import OPENING_HEADING_CONSTRAINT, tutor_agent
-from app.agents.tutor.schemas import CanvasInspectionError, ReviseCanvasArgs
+from app.agents.tutor.schemas import CanvasInspectionError, CanvasRevisionPreview, ReviseCanvasArgs
 from app.canvas.models import CanvasBlock
 from app.canvas.schemas import IllustrationBlock
 from app.canvas.service import CanvasInspectorService, queue_illustration
@@ -46,7 +50,12 @@ from app.illustration.executor import PydanticIllustrationExecutor
 from app.illustration.service import IllustrationJobService
 from app.memory.service import MemoryService
 from app.plans.service import CoverageService, PlanService
-from app.runs.executor import _current_user_prompt, _tool_return_count
+from app.runs.executor import (
+    PydanticRunExecutor,
+    RunExecutionContext,
+    _current_user_prompt,
+    _tool_return_count,
+)
 from app.runs.lifecycle import LifecycleCanvasPatchService, LifecycleIllustrationService
 from app.runs.models import Run
 from app.runs.tasks import RunControl
@@ -54,6 +63,7 @@ from app.sources.models import Source, SourcePage
 from app.sources.service import SourceService
 from app.sources.storage import AssetStorage
 from app.studies.models import UNDETERMINED_LANGUAGE, Study
+from app.studies.projection import StudyProjection
 
 COMPLETION = {
     "schema_version": 1,
@@ -85,6 +95,21 @@ def _factory(db_session: AsyncSession) -> async_sessionmaker[AsyncSession]:
     bind = db_session.bind
     assert bind is not None
     return async_sessionmaker(bind, expire_on_commit=False)
+
+
+def _digest_for(seed: Seed) -> tuple[CanvasDigestItem, ...]:
+    return tuple(
+        CanvasDigestItem(
+            id=block_id,
+            position=position,
+            type="text",
+            revision=1,
+            status="active",
+            section=None,
+            semantic_label=f"Block {position}",
+        )
+        for position, block_id in enumerate(seed.block_ids)
+    )
 
 
 def _services(
@@ -119,6 +144,9 @@ def _deps(
     topic: TopicProjection | None = None,
     source_manifest: tuple[SourceManifestItem, ...] | None = None,
     has_source: bool = True,
+    pinned_block: PinnedBlockPayload | None = None,
+    current_learner_request: str | None = "Revise the selected blocks.",
+    canvas_digest: tuple[CanvasDigestItem | CanvasSectionDigest, ...] = (),
 ) -> AppDeps:
     return AppDeps(
         study=StudySnapshot(
@@ -140,9 +168,9 @@ def _deps(
             user_memory=user_memory,
             topic_memory=(),
             topic=topic,
-            canvas_digest=(),
+            canvas_digest=canvas_digest,
             interaction_signals=(),
-            pinned_block=None,
+            pinned_block=pinned_block,
         ),
         services=services,
         run_id=seed.run_id,
@@ -152,6 +180,7 @@ def _deps(
         planner_model=ModelBinding(model=composer, settings={"thinking": "xhigh"}),
         canvas=CanvasRunState(expected_canvas_version=len(seed.block_ids)),
         tool_availability=ToolAvailability(topic_id=None, has_source=has_source),
+        current_learner_request=current_learner_request,
     )
 
 
@@ -246,18 +275,21 @@ def _composer_capture(
     return FunctionModel(composer_fn)
 
 
-def _tutor_revising(*block_ids: UUID, source_policy: str = "grounded") -> FunctionModel:
+def _tutor_revising(
+    *block_ids: UUID,
+    source_policy: str = "grounded",
+) -> FunctionModel:
     def tutor_fn(messages: list[ModelMessage], _: AgentInfo) -> ModelResponse:
-        if _tool_return_count(messages, "revise_canvas") == 0:
+        count = _tool_return_count(messages, "revise_canvas")
+        if count < 2:
             return ModelResponse(
                 parts=[
                     ToolCallPart(
                         tool_name="revise_canvas",
-                        tool_call_id="revise",
+                        tool_call_id=f"revise-{count}",
                         args={
                             "revision": {
                                 "block_ids": [str(block_id) for block_id in block_ids],
-                                "instruction": "Say this more simply.",
                                 "source_policy": source_policy,
                             }
                         },
@@ -267,6 +299,465 @@ def _tutor_revising(*block_ids: UUID, source_policy: str = "grounded") -> Functi
         return ModelResponse(parts=[TextPart("Rewritten.")])
 
     return FunctionModel(tutor_fn)
+
+
+async def test_small_study_canvas_tools_offer_only_exact_current_ids(
+    db_session: AsyncSession, tmp_path
+) -> None:
+    factory = _factory(db_session)
+    seed = await _seed(factory, block_count=3)
+    digest = _digest_for(seed)
+    schemas: dict[str, dict[str, Any]] = {}
+
+    def tutor_fn(_messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        schemas.update(
+            (tool.name, tool.parameters_json_schema)
+            for tool in info.function_tools
+            if tool.name in {"inspect_canvas", "revise_canvas"}
+        )
+        return ModelResponse(parts=[TextPart("I will inspect before editing.")])
+
+    await tutor_agent.run(
+        "Clarify the middle block.",
+        deps=_deps(
+            seed,
+            _services(factory, tmp_path),
+            _composer_replacing(1)[0],
+            canvas_digest=digest,
+        ),
+        model=FunctionModel(tutor_fn),
+    )
+
+    exact_ids = [str(block_id) for block_id in seed.block_ids]
+    hybrid_id = f"{str(seed.block_ids[0])[:14]}{str(seed.block_ids[1])[14:]}"
+    assert hybrid_id not in exact_ids
+    for schema in schemas.values():
+        choices = schema["properties"]["block_ids"]["items"]["enum"]
+        assert choices == exact_ids
+        assert hybrid_id not in choices
+
+
+async def test_empty_canvas_exposes_newly_appended_id_on_next_model_step(
+    db_session: AsyncSession, tmp_path
+) -> None:
+    factory = _factory(db_session)
+    seed = await _seed(factory, block_count=0)
+    deps = _deps(seed, _services(factory, tmp_path), _composer_replacing(1)[0])
+    schemas: list[dict[str, dict[str, Any]]] = []
+
+    def tutor_fn(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        schemas.append(
+            {
+                tool.name: tool.parameters_json_schema
+                for tool in info.function_tools
+                if tool.name in {"inspect_canvas", "revise_canvas"}
+            }
+        )
+        if _tool_return_count(messages, "quick_block") == 0:
+            return ModelResponse(
+                parts=[
+                    ToolCallPart(
+                        tool_name="quick_block",
+                        tool_call_id="new-block",
+                        args={"block": {"type": "text", "content": "A brief note."}},
+                    )
+                ]
+            )
+        return ModelResponse(parts=[TextPart("The note is on the canvas.")])
+
+    await tutor_agent.run("Add a brief note.", deps=deps, model=FunctionModel(tutor_fn))
+
+    assert len(schemas) == 2
+    assert len(deps.canvas.committed) == 1
+    new_id = str(deps.canvas.committed[0].result.blocks[0].id)
+    for name in ("inspect_canvas", "revise_canvas"):
+        assert "enum" not in schemas[0][name]["properties"]["block_ids"]["items"]
+        assert schemas[1][name]["properties"]["block_ids"]["items"]["enum"] == [new_id]
+
+
+async def test_queued_illustration_id_enters_next_canvas_tool_schema(
+    db_session: AsyncSession, tmp_path
+) -> None:
+    factory = _factory(db_session)
+    seed = await _seed(factory, block_count=3)
+    digest = _digest_for(seed)
+    schemas: list[dict[str, dict[str, Any]]] = []
+
+    def composer_fn(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        if _tool_return_count(messages, "queue_illustration") == 0:
+            return ModelResponse(
+                parts=[
+                    ToolCallPart(
+                        tool_name="queue_illustration",
+                        tool_call_id="new-drawing",
+                        args={
+                            "request": {
+                                "schema_version": 1,
+                                "title": "Concept drawing",
+                                "alt_text": "A drawing of the concept.",
+                                "description": "Show the relationship.",
+                                "intuition": "Two connected shapes.",
+                                "audience": {"level": "mixed", "language": "en"},
+                                "constraints": [],
+                            },
+                            "fallback": {"type": "text", "content": "The shapes are connected."},
+                        },
+                    )
+                ]
+            )
+        return ModelResponse(
+            parts=[ToolCallPart(tool_name=info.output_tools[0].name, tool_call_id="done", args=COMPLETION)]
+        )
+
+    def tutor_fn(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        schemas.append(
+            {
+                tool.name: tool.parameters_json_schema
+                for tool in info.function_tools
+                if tool.name in {"inspect_canvas", "revise_canvas"}
+            }
+        )
+        if _tool_return_count(messages, "compose_canvas") == 0:
+            return ModelResponse(
+                parts=[
+                    ToolCallPart(
+                        tool_name="compose_canvas",
+                        tool_call_id="drawing",
+                        args={
+                            "brief": {
+                                "schema_version": 1,
+                                "objective": "Add a concept drawing.",
+                                "depth": "standard",
+                                "audience": {"level": "mixed", "language": "en"},
+                                "constraints": [],
+                                "style_contract": [],
+                                "block_count": {"minimum": 3, "maximum": 3},
+                                "plan_item": None,
+                                "focus_blocks": [],
+                                "source_policy": "general_knowledge",
+                            }
+                        },
+                    )
+                ]
+            )
+        return ModelResponse(parts=[TextPart("The drawing is queued.")])
+
+    deps = _deps(seed, _services(factory, tmp_path), FunctionModel(composer_fn), canvas_digest=digest)
+    await tutor_agent.run("Add a concept drawing.", deps=deps, model=FunctionModel(tutor_fn))
+
+    assert len(schemas) == 2
+    assert len(deps.canvas.queued_illustration_ids) == 1
+    expected = {str(block_id) for block_id in (*seed.block_ids, *deps.canvas.queued_illustration_ids)}
+    for name in ("inspect_canvas", "revise_canvas"):
+        assert set(schemas[1][name]["properties"]["block_ids"]["items"]["enum"]) == expected
+
+
+async def test_unpinned_revision_previews_old_targets_and_both_neighbors_without_mutation(
+    db_session: AsyncSession, tmp_path
+) -> None:
+    factory = _factory(db_session)
+    seed = await _seed(factory, block_count=72)
+    heading_id, target_id, later_id = seed.block_ids[19:22]
+    async with factory() as session:
+        heading = await session.get(CanvasBlock, heading_id)
+        assert heading is not None
+        heading.type = "heading"
+        heading.payload = {"level": 2, "text": "Earlier section"}
+        await session.commit()
+
+    captured: list[dict[str, Any]] = []
+    previews: list[CanvasRevisionPreview] = []
+    deps = _deps(seed, _services(factory, tmp_path), _composer_capture(captured))
+
+    def tutor_fn(messages: list[ModelMessage], _: AgentInfo) -> ModelResponse:
+        if _tool_return_count(messages, "revise_canvas") == 0:
+            return ModelResponse(
+                parts=[
+                    ToolCallPart(
+                        tool_name="revise_canvas",
+                        tool_call_id="preview",
+                        args={
+                            "revision": {
+                                "block_ids": [str(target_id)],
+                                "source_policy": "general_knowledge",
+                            }
+                        },
+                    )
+                ]
+            )
+        previews.append(_latest_revision_preview(messages))
+        return ModelResponse(parts=[TextPart("I need to choose the affected blocks.")])
+
+    await tutor_agent.run("Clarify this section.", deps=deps, model=FunctionModel(tutor_fn))
+
+    assert len(previews) == 1
+    preview = previews[0]
+    assert preview.mutation == "none"
+    assert preview.requested_block_ids == (target_id,)
+    assert len(preview.blocks) == 10
+    assert {heading_id, target_id, later_id} <= {block.id for block in preview.blocks}
+    assert (
+        next(block for block in preview.blocks if block.id == heading_id).payload["text"] == "Earlier section"
+    )
+    assert next(block for block in preview.blocks if block.id == later_id).payload["content"]
+    assert captured == []
+    assert deps.canvas.committed == []
+    async with factory() as session:
+        target = await session.get(CanvasBlock, target_id)
+        study = await session.get(Study, seed.study_id)
+    assert target is not None and target.revision == 1
+    assert study is not None and study.canvas_version == 72
+
+
+async def test_collapsed_canvas_keeps_older_block_read_and_revision_access(
+    db_session: AsyncSession, tmp_path
+) -> None:
+    factory = _factory(db_session)
+    seed = await _seed(factory, block_count=72)
+    older_id = seed.block_ids[19]
+    digest: tuple[CanvasDigestItem | CanvasSectionDigest, ...] = (
+        CanvasSectionDigest(
+            start_position=0,
+            end_position=59,
+            section="Earlier lesson",
+            block_count=60,
+            block_types=("text",),
+            semantic_labels=("Earlier material",),
+        ),
+        *(
+            CanvasDigestItem(
+                id=block_id,
+                position=position,
+                type="text",
+                revision=1,
+                status="active",
+                section="Recent lesson",
+                semantic_label=f"Block {position}",
+            )
+            for position, block_id in enumerate(seed.block_ids[60:], start=60)
+        ),
+    )
+    schemas: list[dict[str, dict[str, Any]]] = []
+    inspections: list[Any] = []
+    reports: list[dict[str, Any]] = []
+
+    def tutor_fn(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        schemas.append(
+            {
+                tool.name: tool.parameters_json_schema
+                for tool in info.function_tools
+                if tool.name in {"inspect_canvas", "revise_canvas"}
+            }
+        )
+        if _tool_return_count(messages, "inspect_canvas") == 0:
+            return ModelResponse(
+                parts=[
+                    ToolCallPart(
+                        tool_name="inspect_canvas",
+                        tool_call_id="older-read",
+                        args={"request": {"block_ids": [str(older_id)]}},
+                    )
+                ]
+            )
+        if _tool_return_count(messages, "revise_canvas") < 2:
+            return ModelResponse(
+                parts=[
+                    ToolCallPart(
+                        tool_name="revise_canvas",
+                        tool_call_id=f"older-revise-{_tool_return_count(messages, 'revise_canvas')}",
+                        args={
+                            "revision": {
+                                "block_ids": [str(older_id)],
+                                "source_policy": "general_knowledge",
+                            }
+                        },
+                    )
+                ]
+            )
+        inspections.extend(
+            part.content
+            for message in messages
+            if isinstance(message, ModelRequest)
+            for part in message.parts
+            if isinstance(part, ToolReturnPart) and part.tool_name == "inspect_canvas"
+        )
+        reports.append(_latest_report(messages))
+        return ModelResponse(parts=[TextPart("The older block was revised.")])
+
+    await tutor_agent.run(
+        "Clarify that earlier block.",
+        deps=_deps(seed, _services(factory, tmp_path), _composer_replacing(1)[0], canvas_digest=digest),
+        model=FunctionModel(tutor_fn),
+    )
+
+    assert inspections and inspections[0].blocks[0].id == older_id
+    assert reports[0]["status"] == "completed"
+    assert reports[0]["block_ids"] == [str(older_id)]
+    for step in schemas:
+        for name in ("inspect_canvas", "revise_canvas"):
+            assert "enum" not in step[name]["properties"]["block_ids"]["items"]
+
+
+async def test_previewed_neighbor_can_be_selected_without_rewriting_unrelated_quiz(
+    db_session: AsyncSession, tmp_path
+) -> None:
+    factory = _factory(db_session)
+    seed = await _seed(factory, block_count=5)
+    async with factory() as session:
+        quiz = await session.get(CanvasBlock, seed.block_ids[3])
+        assert quiz is not None
+        quiz.type = "quiz"
+        quiz.payload = {"question": "Try this?", "quiz_type": "open"}
+        await session.commit()
+    previewed: list[CanvasRevisionPreview] = []
+    reports: list[dict[str, Any]] = []
+    choices: list[set[str]] = []
+
+    def tutor_fn(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        revision_tool = next(tool for tool in info.function_tools if tool.name == "revise_canvas")
+        choices.append(set(revision_tool.parameters_json_schema["properties"]["block_ids"]["items"]["enum"]))
+        count = _tool_return_count(messages, "revise_canvas")
+        if count == 1:
+            previewed.append(_latest_revision_preview(messages))
+        if count < 2:
+            ids = seed.block_ids[1:2] if count == 0 else seed.block_ids[1:3]
+            return ModelResponse(
+                parts=[
+                    ToolCallPart(
+                        tool_name="revise_canvas",
+                        tool_call_id=f"revision-{count}",
+                        args={
+                            "revision": {
+                                "block_ids": [str(block_id) for block_id in ids],
+                                "source_policy": "general_knowledge",
+                            }
+                        },
+                    )
+                ]
+            )
+        reports.append(_latest_report(messages))
+        return ModelResponse(parts=[TextPart("The two steps were revised.")])
+
+    await tutor_agent.run(
+        "Clarify these steps.",
+        deps=_deps(
+            seed,
+            _services(factory, tmp_path),
+            _composer_replacing(2)[0],
+            canvas_digest=_digest_for(seed),
+        ),
+        model=FunctionModel(tutor_fn),
+    )
+
+    assert {seed.block_ids[1], seed.block_ids[2], seed.block_ids[3]} <= {
+        block.id for block in previewed[0].blocks
+    }
+    assert reports[0]["status"] == "completed"
+    assert set(reports[0]["block_ids"]) == {str(seed.block_ids[1]), str(seed.block_ids[2])}
+    assert all({str(seed.block_ids[1]), str(seed.block_ids[2])} <= step for step in choices)
+    async with factory() as session:
+        rows = [await session.get(CanvasBlock, block_id) for block_id in seed.block_ids]
+    assert [row.revision for row in rows if row is not None] == [1, 2, 2, 1, 1]
+
+
+async def test_a_canvas_change_requires_a_fresh_revision_preview(db_session: AsyncSession, tmp_path) -> None:
+    factory = _factory(db_session)
+    seed = await _seed(factory)
+    previews: list[CanvasRevisionPreview] = []
+
+    def tutor_fn(messages: list[ModelMessage], _: AgentInfo) -> ModelResponse:
+        count = _tool_return_count(messages, "revise_canvas")
+        if count < 3:
+            return ModelResponse(
+                parts=[
+                    ToolCallPart(
+                        tool_name="revise_canvas",
+                        tool_call_id=f"revision-{count}",
+                        args={
+                            "revision": {
+                                "block_ids": [str(seed.block_ids[0])],
+                                "source_policy": "general_knowledge",
+                            }
+                        },
+                    )
+                ]
+            )
+        previews.append(_latest_revision_preview(messages))
+        return ModelResponse(parts=[TextPart("I need the current scope before revising again.")])
+
+    await tutor_agent.run(
+        "Clarify this.",
+        deps=_deps(seed, _services(factory, tmp_path), _composer_replacing(1)[0]),
+        model=FunctionModel(tutor_fn),
+    )
+
+    assert len(previews) == 1
+    assert previews[0].mutation == "none"
+    assert previews[0].blocks[0].revision == 2
+    async with factory() as session:
+        block = await session.get(CanvasBlock, seed.block_ids[0])
+    assert block is not None and block.revision == 2
+
+
+async def test_unpreviewed_and_foreign_revision_ids_never_reach_composer(
+    db_session: AsyncSession, tmp_path
+) -> None:
+    factory = _factory(db_session)
+    seed = await _seed(factory, block_count=12)
+    foreign = await _seed(factory)
+    captured: list[dict[str, Any]] = []
+    previews: list[CanvasRevisionPreview] = []
+    errors: list[CanvasInspectionError] = []
+
+    def tutor_fn(messages: list[ModelMessage], _: AgentInfo) -> ModelResponse:
+        count = _tool_return_count(messages, "revise_canvas")
+        if count == 1:
+            previews.append(_latest_revision_preview(messages))
+        if count == 2:
+            previews.append(_latest_revision_preview(messages))
+        if count < 3:
+            ids = (
+                (seed.block_ids[0],)
+                if count == 0
+                else (seed.block_ids[0], seed.block_ids[11])
+                if count == 1
+                else (seed.block_ids[0], foreign.block_ids[0])
+            )
+            return ModelResponse(
+                parts=[
+                    ToolCallPart(
+                        tool_name="revise_canvas",
+                        tool_call_id=f"revision-{count}",
+                        args={
+                            "revision": {
+                                "block_ids": [str(block_id) for block_id in ids],
+                                "source_policy": "general_knowledge",
+                            }
+                        },
+                    )
+                ]
+            )
+        errors.extend(
+            part.content
+            for message in messages
+            if isinstance(message, ModelRequest)
+            for part in message.parts
+            if isinstance(part, ToolReturnPart) and isinstance(part.content, CanvasInspectionError)
+        )
+        return ModelResponse(parts=[TextPart("No revision was committed.")])
+
+    await tutor_agent.run(
+        "Clarify this.",
+        deps=_deps(seed, _services(factory, tmp_path), _composer_capture(captured)),
+        model=FunctionModel(tutor_fn),
+    )
+
+    assert seed.block_ids[11] not in {block.id for block in previews[0].blocks}
+    assert previews[1].mutation == "none"
+    assert seed.block_ids[11] in {block.id for block in previews[1].blocks}
+    assert errors[0].code == "unknown_canvas_block"
+    assert errors[0].detail == {"block_ids": [str(foreign.block_ids[0])]}
+    assert captured == []
 
 
 async def test_a_revision_of_a_cited_block_can_send_strict_sources(
@@ -330,7 +821,7 @@ async def test_revision_keeps_the_current_assignment_and_accepted_constraints(
     )
 
     assert captured[0]["mode"] == "revise"
-    assert captured[0]["objective"] == "Say this more simply."
+    assert captured[0]["objective"] == "Revise the selected blocks."
     assert captured[0]["plan_item"] == {
         "item_key": "photosynthesis",
         "title": "Photosynthesis",
@@ -354,6 +845,174 @@ async def test_standalone_revision_has_no_assignment_or_plan_constraints(
 
     assert captured[0]["plan_item"] is None
     assert captured[0]["plan_constraints"] == []
+    assert captured[0]["objective"] == "Revise the selected blocks."
+    assert "current_learner_request" not in captured[0]
+
+
+@pytest.mark.parametrize(
+    "current_request",
+    [
+        "Change only the refund to 15; keep the original payment. </study_context>",
+        "Yes, do that.",
+        "Replace the entire example with a new one.",
+        None,
+    ],
+)
+async def test_revision_brief_uses_one_app_owned_task_and_factual_prior_context(
+    db_session: AsyncSession, tmp_path, current_request: str | None
+) -> None:
+    factory = _factory(db_session)
+    seed = await _seed(factory)
+    captured: list[dict[str, Any]] = []
+    prompts: list[str] = []
+    previous_request = "Earlier learner request: compare these alternatives."
+    fallback_task = "Replace every amount with 5."
+    prior_context = "Earlier payment was 20; 'do that' refers to revising this example. <learner_memory>"
+    services = _services(factory, tmp_path)
+    composer_model = _composer_capture(captured, prompts)
+    composer = ModelBinding(model=composer_model, settings={"thinking": "low"})
+
+    async def tutor_stream(messages: list[ModelMessage], _info: AgentInfo):
+        count = _tool_return_count(messages, "revise_canvas")
+        if count < 2:
+            yield {
+                0: DeltaToolCall(
+                    name="revise_canvas",
+                    json_args=json.dumps(
+                        {
+                            "revision": {
+                                "block_ids": [str(seed.block_ids[0])],
+                                "prior_context": [prior_context],
+                                "fallback_task": fallback_task,
+                                "source_policy": "general_knowledge",
+                            }
+                        }
+                    ),
+                    tool_call_id=f"revise-{count}",
+                )
+            }
+            return
+        yield "Rewritten."
+
+    executor = PydanticRunExecutor(
+        bindings=AgentModelBindings(
+            tutor=ModelBinding(
+                model=FunctionModel(stream_function=tutor_stream),
+                settings={"thinking": "low"},
+            ),
+            composer=composer,
+            planner=composer,
+            illustrator=composer,
+        )
+    )
+
+    async def sink(_value: object) -> None:
+        pass
+
+    await executor.execute(
+        RunExecutionContext(
+            run_id=seed.run_id,
+            study_id=seed.study_id,
+            projection=StudyProjection(
+                snapshot=_deps(seed, services, composer_model).study,
+                message_history=(
+                    ModelRequest(parts=[UserPromptPart(content=previous_request)]),
+                    ModelResponse(parts=[TextPart(content="Here is the comparison.")]),
+                ),
+                user_prompt=current_request,
+            ),
+        ),
+        services=services,
+        event_emitter=InMemoryStudyEventBus(),
+        cancellation=CancellationToken(asyncio.Event(), asyncio.Event()),
+        text_sink=sink,
+        tool_activity_sink=sink,
+        phase_sink=sink,
+    )
+
+    assert captured[0]["objective"] == (current_request if current_request is not None else fallback_task)
+    assert captured[0]["prior_context"] == [prior_context]
+    assert "current_learner_request" not in captured[0]
+    assert captured[0]["focus_blocks"][0]["payload"] == {
+        "content": "Original block 0.",
+        "style": "default",
+    }
+    assert previous_request not in prompts[0]
+    if current_request is not None:
+        assert fallback_task not in prompts[0]
+    assert "<learner_memory>" not in prompts[0].split("\n<learner_memory>", 1)[0]
+    assert r"\u003clearner_memory\u003e" in prompts[0]
+    if current_request is not None and "</study_context>" in current_request:
+        assert "</study_context>" not in prompts[0]
+        assert r"\u003c/study_context\u003e" in prompts[0]
+    assert captured[0]["constraints"] == ["Preserve the requested block identities."]
+
+
+async def test_pinned_revision_is_exactly_one_block_and_needs_no_preview(
+    db_session: AsyncSession, tmp_path
+) -> None:
+    factory = _factory(db_session)
+    seed = await _seed(factory)
+    pinned = PinnedBlockPayload(
+        id=seed.block_ids[0],
+        type="text",
+        revision=1,
+        status="active",
+        semantic_label="Block 0",
+        payload={"content": "Original block 0.", "style": "default"},
+        source_refs=(),
+    )
+    errors: list[CanvasInspectionError] = []
+    reports: list[dict[str, Any]] = []
+
+    def tutor_fn(messages: list[ModelMessage], _: AgentInfo) -> ModelResponse:
+        count = _tool_return_count(messages, "revise_canvas")
+        if count < 2:
+            ids = seed.block_ids[:2] if count == 0 else seed.block_ids[:1]
+            return ModelResponse(
+                parts=[
+                    ToolCallPart(
+                        tool_name="revise_canvas",
+                        tool_call_id=f"pinned-{count}",
+                        args={
+                            "revision": {
+                                "block_ids": [str(block_id) for block_id in ids],
+                                "source_policy": "general_knowledge",
+                            }
+                        },
+                    )
+                ]
+            )
+        errors.extend(
+            part.content
+            for message in messages
+            if isinstance(message, ModelRequest)
+            for part in message.parts
+            if isinstance(part, ToolReturnPart) and isinstance(part.content, CanvasInspectionError)
+        )
+        reports.append(_latest_report(messages))
+        return ModelResponse(parts=[TextPart("Pinned block revised.")])
+
+    await tutor_agent.run(
+        "Clarify this pinned block.",
+        deps=_deps(
+            seed,
+            _services(factory, tmp_path),
+            _composer_replacing(1)[0],
+            pinned_block=pinned,
+            canvas_digest=_digest_for(seed),
+        ),
+        model=FunctionModel(tutor_fn),
+    )
+
+    assert [error.code for error in errors] == ["pinned_revision_scope"]
+    assert reports[0]["status"] == "completed"
+    assert reports[0]["block_ids"] == [str(seed.block_ids[0])]
+    async with factory() as session:
+        first = await session.get(CanvasBlock, seed.block_ids[0])
+        second = await session.get(CanvasBlock, seed.block_ids[1])
+    assert first is not None and first.revision == 2
+    assert second is not None and second.revision == 1
 
 
 async def test_the_composer_can_inspect_the_canvas_it_authors_into(
@@ -582,14 +1241,79 @@ def test_revise_canvas_refuses_more_ids_than_one_composition_can_rewrite() -> No
     with pytest.raises(ValidationError, match="revise_canvas"):
         ReviseCanvasArgs(
             block_ids=tuple(uuid4() for _ in range(9)),
-            instruction="Simplify these.",
             source_policy="grounded",
         )
 
 
 def test_revise_canvas_requires_the_tutor_to_choose_a_source_policy() -> None:
     with pytest.raises(ValidationError):
-        ReviseCanvasArgs.model_validate({"block_ids": [uuid4()], "instruction": "Simplify this."})
+        ReviseCanvasArgs.model_validate({"block_ids": [uuid4()]})
+
+
+def test_revise_canvas_rejects_removed_model_authored_task_fields() -> None:
+    with pytest.raises(ValidationError, match=r"requested_changes|established_context"):
+        ReviseCanvasArgs.model_validate(
+            {
+                "block_ids": [uuid4()],
+                "requested_changes": "Simplify this.",
+                "established_context": ["Unverified context"],
+                "fallback_task": "Simplify this.",
+                "source_policy": "general_knowledge",
+            }
+        )
+
+
+async def test_message_free_revision_without_fallback_task_does_not_inspect_or_mutate(
+    db_session: AsyncSession, tmp_path
+) -> None:
+    factory = _factory(db_session)
+    seed = await _seed(factory)
+    captured: list[dict[str, Any]] = []
+    returned: list[CanvasInspectionError] = []
+    deps = _deps(
+        seed,
+        _services(factory, tmp_path),
+        _composer_capture(captured),
+        current_learner_request=None,
+    )
+
+    def tutor_fn(messages: list[ModelMessage], _info: AgentInfo) -> ModelResponse:
+        if _tool_return_count(messages, "revise_canvas") == 0:
+            return ModelResponse(
+                parts=[
+                    ToolCallPart(
+                        tool_name="revise_canvas",
+                        tool_call_id="missing-task",
+                        args={
+                            "revision": {
+                                "block_ids": [str(seed.block_ids[0])],
+                                "source_policy": "general_knowledge",
+                            }
+                        },
+                    )
+                ]
+            )
+        returned.extend(
+            part.content
+            for message in messages
+            if isinstance(message, ModelRequest)
+            for part in message.parts
+            if isinstance(part, ToolReturnPart)
+            and part.tool_name == "revise_canvas"
+            and isinstance(part.content, CanvasInspectionError)
+        )
+        return ModelResponse(parts=[TextPart("I need a task for this interaction.")])
+
+    await tutor_agent.run("", deps=deps, model=FunctionModel(tutor_fn))
+
+    assert len(returned) == 1
+    assert returned[0].code == "missing_revision_task"
+    assert captured == []
+    assert deps.canvas.revision_preview_ids == set()
+    assert deps.canvas.committed == []
+    async with factory() as session:
+        block = await session.get(CanvasBlock, seed.block_ids[0])
+    assert block is not None and block.revision == 1
 
 
 @pytest.mark.parametrize("tool_name", ["revise_canvas", "inspect_canvas"])
@@ -613,7 +1337,6 @@ async def test_foreign_canvas_id_returns_actionable_error_without_composing(
                             {
                                 "revision": {
                                     "block_ids": [str(foreign.block_ids[0])],
-                                    "instruction": "Clarify the drawing.",
                                     "source_policy": "general_knowledge",
                                 }
                             }
@@ -659,7 +1382,7 @@ async def test_rejected_revision_id_can_be_corrected_in_a_new_call(
 
     def tutor_fn(messages: list[ModelMessage], _: AgentInfo) -> ModelResponse:
         count = _tool_return_count(messages, "revise_canvas")
-        if count < 2:
+        if count < 3:
             block_id = foreign.block_ids[0] if count == 0 else seed.block_ids[0]
             return ModelResponse(
                 parts=[
@@ -669,7 +1392,6 @@ async def test_rejected_revision_id_can_be_corrected_in_a_new_call(
                         args={
                             "revision": {
                                 "block_ids": [str(block_id)],
-                                "instruction": "Clarify the drawing.",
                                 "source_policy": "general_knowledge",
                             }
                         },
@@ -714,6 +1436,23 @@ async def test_a_revision_asks_the_composer_to_rewrite_every_block_it_put_in_foc
     )
 
 
+async def test_explicit_eight_block_replacement_still_reaches_composer(
+    db_session: AsyncSession, tmp_path
+) -> None:
+    factory = _factory(db_session)
+    seed = await _seed(factory, block_count=8)
+    captured: list[dict[str, Any]] = []
+
+    await tutor_agent.run(
+        "Replace the whole example.",
+        deps=_deps(seed, _services(factory, tmp_path), _composer_capture(captured)),
+        model=_tutor_revising(*seed.block_ids),
+    )
+
+    assert len(captured[0]["focus_blocks"]) == 8
+    assert captured[0]["block_count"] == {"minimum": 8, "maximum": 8}
+
+
 async def test_a_half_finished_revision_is_never_reported_as_completed(
     db_session: AsyncSession, tmp_path
 ) -> None:
@@ -724,16 +1463,16 @@ async def test_a_half_finished_revision_is_never_reported_as_completed(
     reports: list[dict[str, Any]] = []
 
     def tutor_fn(messages: list[ModelMessage], _: AgentInfo) -> ModelResponse:
-        if _tool_return_count(messages, "revise_canvas") == 0:
+        count = _tool_return_count(messages, "revise_canvas")
+        if count < 2:
             return ModelResponse(
                 parts=[
                     ToolCallPart(
                         tool_name="revise_canvas",
-                        tool_call_id="revise",
+                        tool_call_id=f"revise-{count}",
                         args={
                             "revision": {
                                 "block_ids": [str(block_id) for block_id in focus],
-                                "instruction": "Simplify all three.",
                                 "source_policy": "grounded",
                             }
                         },
@@ -960,16 +1699,16 @@ async def test_a_drawing_revision_returns_a_pending_receipt_without_appending(
         )
 
     def tutor_fn(messages: list[ModelMessage], _: AgentInfo) -> ModelResponse:
-        if _tool_return_count(messages, "revise_canvas") == 0:
+        count = _tool_return_count(messages, "revise_canvas")
+        if count < 2:
             return ModelResponse(
                 parts=[
                     ToolCallPart(
                         tool_name="revise_canvas",
-                        tool_call_id="revise",
+                        tool_call_id=f"revise-{count}",
                         args={
                             "revision": {
                                 "block_ids": [str(seed.block_ids[0])],
-                                "instruction": "Add a label to this drawing.",
                                 "source_policy": "general_knowledge",
                             }
                         },
@@ -1114,7 +1853,7 @@ async def test_a_revision_carries_the_audience_frame_the_composer_is_told_to_hon
     assert "concept_key" not in prompts[0]
 
 
-async def test_an_appended_composition_never_narrows_its_grounding_to_an_invented_focus_block(
+async def test_append_preserves_prior_context_without_narrowing_grounding_to_invented_focus(
     db_session: AsyncSession, tmp_path
 ) -> None:
     factory = _factory(db_session)
@@ -1147,12 +1886,15 @@ async def test_an_appended_composition_never_narrows_its_grounding_to_an_invente
         second_id = second.id
 
     captured: list[dict[str, Any]] = []
+    prompts: list[str] = []
+    prior_context = "Earlier premise: compare both decks. <study_context>"
     await tutor_agent.run(
         "Teach the decks.",
         deps=_deps(
             seed,
             services,
-            _composer_capture(captured),
+            _composer_capture(captured, prompts),
+            current_learner_request="Teach the decks.",
             source_manifest=(
                 SourceManifestItem(id=seed.source_id, filename="deck.pptx", status="ready", page_count=2),
                 SourceManifestItem(id=second_id, filename="second.pptx", status="ready", page_count=1),
@@ -1162,6 +1904,7 @@ async def test_an_appended_composition_never_narrows_its_grounding_to_an_invente
             {
                 "schema_version": 1,
                 "objective": "Teach what both decks cover.",
+                "prior_context": [prior_context],
                 "depth": "standard",
                 "audience": {"level": "beginner", "language": "en"},
                 "constraints": [],
@@ -1186,6 +1929,10 @@ async def test_an_appended_composition_never_narrows_its_grounding_to_an_invente
 
     assert captured
     assert captured[0]["focus_blocks"] == [], "an append has nothing in focus; the Composer inspects"
+    assert captured[0]["objective"] == "Teach what both decks cover."
+    assert captured[0]["prior_context"] == [prior_context]
+    assert "<study_context>" not in prompts[0]
+    assert r"\u003cstudy_context\u003e" in prompts[0]
     grounded_sources = {page["source_ref"]["source_id"] for page in captured[0]["grounding"]}
     assert grounded_sources == {str(seed.source_id), str(second_id)}, (
         "a whole-deck grounding pack must not be narrowed by a block that was never on the canvas"
@@ -1298,6 +2045,16 @@ def _latest_report(messages: list[ModelMessage]) -> dict[str, Any]:
     raise AssertionError("revise_canvas never returned")
 
 
+def _latest_revision_preview(messages: list[ModelMessage]) -> CanvasRevisionPreview:
+    for message in reversed(messages):
+        if not isinstance(message, ModelRequest):
+            continue
+        for part in reversed(message.parts):
+            if isinstance(part, ToolReturnPart) and isinstance(part.content, CanvasRevisionPreview):
+                return part.content
+    raise AssertionError("revise_canvas never returned a preview")
+
+
 async def test_a_revision_wider_than_one_patch_gets_a_sentence_it_can_act_on(
     db_session: AsyncSession, tmp_path
 ) -> None:
@@ -1308,16 +2065,16 @@ async def test_a_revision_wider_than_one_patch_gets_a_sentence_it_can_act_on(
     composer, retries = _composer_replacing(6)
 
     def tutor_fn(messages: list[ModelMessage], _: AgentInfo) -> ModelResponse:
-        if _tool_return_count(messages, "revise_canvas") == 0:
+        count = _tool_return_count(messages, "revise_canvas")
+        if count < 2:
             return ModelResponse(
                 parts=[
                     ToolCallPart(
                         tool_name="revise_canvas",
-                        tool_call_id="revise",
+                        tool_call_id=f"revise-{count}",
                         args={
                             "revision": {
                                 "block_ids": [str(block_id) for block_id in focus],
-                                "instruction": "Simplify all six.",
                                 "source_policy": "grounded",
                             }
                         },
@@ -1433,16 +2190,16 @@ async def test_a_recovered_retry_does_not_report_a_finished_revision_as_partial(
     reports: list[dict[str, Any]] = []
 
     def tutor_fn(messages: list[ModelMessage], _: AgentInfo) -> ModelResponse:
-        if _tool_return_count(messages, "revise_canvas") == 0:
+        count = _tool_return_count(messages, "revise_canvas")
+        if count < 2:
             return ModelResponse(
                 parts=[
                     ToolCallPart(
                         tool_name="revise_canvas",
-                        tool_call_id="revise",
+                        tool_call_id=f"revise-{count}",
                         args={
                             "revision": {
                                 "block_ids": [str(block_id) for block_id in focus],
-                                "instruction": "Simplify all six.",
                                 "source_policy": "grounded",
                             }
                         },
@@ -1464,6 +2221,179 @@ async def test_a_recovered_retry_does_not_report_a_finished_revision_as_partial(
     assert report["status"] == "completed", (
         f"a recovered retry is not a partial composition: {report['status']} / {report['failures']}"
     )
+
+
+async def test_wrong_revision_id_retry_names_offender_and_exact_focus_then_recovers(
+    db_session: AsyncSession, tmp_path
+) -> None:
+    factory = _factory(db_session)
+    seed = await _seed(factory, block_count=4)
+    focus_ids = seed.block_ids[:3]
+    wrong_id = UUID(int=focus_ids[1].int ^ 1)
+    assert wrong_id not in seed.block_ids
+    retries: list[str] = []
+
+    def composer_fn(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        brief = json.loads((_current_user_prompt(messages) or "{}").split("\n<learner_memory>", 1)[0])
+        focus = brief["focus_blocks"]
+        committed = _tool_return_count(messages, "apply_canvas_patch")
+        retry_texts = _retry_texts(messages)
+
+        def patch(targets: list[tuple[str, int]], call_id: str) -> ModelResponse:
+            return ModelResponse(
+                parts=[
+                    ToolCallPart(
+                        tool_name="apply_canvas_patch",
+                        tool_call_id=call_id,
+                        args={
+                            "operations": [
+                                {
+                                    "op": "replace",
+                                    "block_id": block_id,
+                                    "expected_revision": revision,
+                                    "block": {"type": "text", "content": "Revised.", "style": "default"},
+                                }
+                                for block_id, revision in targets
+                            ]
+                        },
+                    )
+                ]
+            )
+
+        if committed == 0:
+            return patch([(focus[0]["block_id"], focus[0]["revision"])], "valid-a")
+        if committed == 1 and not retry_texts:
+            return patch([(str(wrong_id), focus[1]["revision"])], "wrong-b")
+        if committed == 1:
+            retries.extend(retry_texts)
+            return patch(
+                [(block["block_id"], block["revision"]) for block in focus[1:]],
+                "correct-b-c",
+            )
+        return ModelResponse(
+            parts=[ToolCallPart(tool_name=info.output_tools[0].name, tool_call_id="done", args=COMPLETION)]
+        )
+
+    result = await tutor_agent.run(
+        "Revise these three blocks.",
+        deps=_deps(seed, _services(factory, tmp_path), FunctionModel(composer_fn)),
+        model=_tutor_revising(*focus_ids, source_policy="general_knowledge"),
+    )
+
+    assert len(retries) == 1
+    assert str(wrong_id) in retries[0]
+    assert all(str(block_id) in retries[0] for block_id in focus_ids)
+    assert _latest_report(result.all_messages())["status"] == "completed"
+    async with factory() as session:
+        blocks = [await session.get(CanvasBlock, block_id) for block_id in seed.block_ids]
+    assert [block.revision for block in blocks if block is not None] == [2, 2, 2, 1]
+
+
+async def test_repeated_wrong_revision_id_exhausts_retries_after_valid_commit(
+    db_session: AsyncSession, tmp_path
+) -> None:
+    factory = _factory(db_session)
+    seed = await _seed(factory, block_count=4)
+    focus_ids = seed.block_ids[:3]
+    wrong_id = UUID(int=focus_ids[1].int ^ 1)
+    attempts = 0
+
+    def composer_fn(messages: list[ModelMessage], _info: AgentInfo) -> ModelResponse:
+        nonlocal attempts
+        brief = json.loads((_current_user_prompt(messages) or "{}").split("\n<learner_memory>", 1)[0])
+        focus = brief["focus_blocks"]
+        committed = _tool_return_count(messages, "apply_canvas_patch")
+        attempts += 1
+        target = focus[0]["block_id"] if committed == 0 else str(wrong_id)
+        revision = focus[0]["revision"] if committed == 0 else focus[1]["revision"]
+        return ModelResponse(
+            parts=[
+                ToolCallPart(
+                    tool_name="apply_canvas_patch",
+                    tool_call_id=f"attempt-{attempts}",
+                    args={
+                        "operations": [
+                            {
+                                "op": "replace",
+                                "block_id": target,
+                                "expected_revision": revision,
+                                "block": {"type": "text", "content": "Revised.", "style": "default"},
+                            }
+                        ]
+                    },
+                )
+            ]
+        )
+
+    with pytest.raises(UnexpectedModelBehavior, match="max retries count of 2"):
+        await tutor_agent.run(
+            "Revise these three blocks.",
+            deps=_deps(seed, _services(factory, tmp_path), FunctionModel(composer_fn)),
+            model=_tutor_revising(*focus_ids, source_policy="general_knowledge"),
+        )
+
+    assert attempts == 4
+    async with factory() as session:
+        blocks = [await session.get(CanvasBlock, block_id) for block_id in seed.block_ids]
+    assert [block.revision for block in blocks if block is not None] == [2, 1, 1, 1]
+
+
+async def test_revision_rejects_append_type_before_committing_mixed_patch(
+    db_session: AsyncSession, tmp_path
+) -> None:
+    factory = _factory(db_session)
+    seed = await _seed(factory, block_count=4)
+    focus_ids = seed.block_ids[:3]
+    retries: list[str] = []
+
+    def composer_fn(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        brief = json.loads((_current_user_prompt(messages) or "{}").split("\n<learner_memory>", 1)[0])
+        focus = brief["focus_blocks"]
+        committed = _tool_return_count(messages, "apply_canvas_patch")
+        retry_texts = _retry_texts(messages)
+        if retry_texts:
+            retries.extend(retry_texts)
+            return ModelResponse(
+                parts=[
+                    ToolCallPart(tool_name=info.output_tools[0].name, tool_call_id="done", args=COMPLETION)
+                ]
+            )
+        operations: list[dict[str, Any]] = [
+            {
+                "op": "replace",
+                "block_id": focus[committed]["block_id"],
+                "expected_revision": focus[committed]["revision"],
+                "block": {"type": "text", "content": "Revised.", "style": "default"},
+            }
+        ]
+        if committed:
+            operations.append(
+                {
+                    "op": "append",
+                    "blocks": [{"type": "text", "content": "Not permitted.", "style": "default"}],
+                }
+            )
+        return ModelResponse(
+            parts=[
+                ToolCallPart(
+                    tool_name="apply_canvas_patch",
+                    tool_call_id=f"patch-{committed}",
+                    args={"operations": operations},
+                )
+            ]
+        )
+
+    await tutor_agent.run(
+        "Revise these three blocks.",
+        deps=_deps(seed, _services(factory, tmp_path), FunctionModel(composer_fn)),
+        model=_tutor_revising(*focus_ids, source_policy="general_knowledge"),
+    )
+
+    assert len(retries) == 1
+    assert "append" in retries[0]
+    async with factory() as session:
+        blocks = [await session.get(CanvasBlock, block_id) for block_id in seed.block_ids]
+    assert [block.revision for block in blocks if block is not None] == [2, 1, 1, 1]
 
 
 async def test_append_recovers_from_two_distinct_rejections_without_invalid_commits(
@@ -1721,16 +2651,16 @@ async def test_an_illustration_swap_does_not_trap_a_follow_up_revision_on_a_stal
         )
 
     def tutor_fn(messages: list[ModelMessage], _: AgentInfo) -> ModelResponse:
-        if _tool_return_count(messages, "revise_canvas") == 0:
+        count = _tool_return_count(messages, "revise_canvas")
+        if count < 2:
             return ModelResponse(
                 parts=[
                     ToolCallPart(
                         tool_name="revise_canvas",
-                        tool_call_id="revise",
+                        tool_call_id=f"revise-{count}",
                         args={
                             "revision": {
                                 "block_ids": [str(focus_id)],
-                                "instruction": "Say this more simply.",
                                 "source_policy": "grounded",
                             }
                         },

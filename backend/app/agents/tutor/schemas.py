@@ -58,6 +58,13 @@ class CanvasInspection(TutorSchema):
     blocks: tuple[CanvasBlockView, ...]
 
 
+class CanvasRevisionPreview(TutorSchema):
+    kind: Literal["canvas_revision_preview"] = "canvas_revision_preview"
+    requested_block_ids: tuple[UUID, ...]
+    blocks: tuple[CanvasBlockView, ...]
+    mutation: Literal["none"] = "none"
+
+
 class CanvasInspectionError(TutorSchema):
     kind: Literal["tool_error"] = "tool_error"
     code: str
@@ -94,7 +101,17 @@ class MarkCoverageArgs(TutorSchema):
 
 class ReviseCanvasArgs(TutorSchema):
     block_ids: tuple[UUID, ...]
-    instruction: NonEmptyText
+    prior_context: tuple[NonEmptyText, ...] = Field(
+        default=(),
+        description=(
+            "Still-applicable earlier facts or resolved referents absent from the current learner "
+            "message and selected blocks. Not a rewrite of the request or instructions for the edit."
+        ),
+    )
+    fallback_task: NonEmptyText | None = Field(
+        default=None,
+        description="Revision task only for a turn without a learner message; ignored otherwise.",
+    )
     source_policy: Literal["general_knowledge", "grounded", "strict_sources"] = Field(
         description=(
             "Whether the learner's sources reach this rewrite: general_knowledge sends no pages, "

@@ -169,6 +169,10 @@ class CanvasPatchService(Protocol):
 class CanvasInspectionService(Protocol):
     async def inspect(self, *, study_id: UUID, block_ids: tuple[UUID, ...]) -> tuple[CanvasBlock, ...]: ...
 
+    async def revision_preview(
+        self, *, study_id: UUID, block_ids: tuple[UUID, ...]
+    ) -> tuple[CanvasBlock, ...]: ...
+
     async def neighborhood(
         self, *, study_id: UUID, anchor_ids: tuple[UUID, ...]
     ) -> tuple[CanvasBlock, ...]: ...
@@ -300,6 +304,8 @@ class PatchFailure:
 @dataclass
 class CanvasRunState:
     expected_canvas_version: int
+    revision_preview_ids: set[UUID] = field(default_factory=set)
+    revision_preview_version: int | None = None
     committed: list[CommittedPatch] = field(default_factory=list)
     failures: list[PatchFailure] = field(default_factory=list)
     queued_illustration_ids: list[UUID] = field(default_factory=list)
@@ -332,6 +338,7 @@ class AppDeps:
     planner_model: ModelBinding
     canvas: CanvasRunState
     tool_availability: ToolAvailability
+    current_learner_request: str | None = None
     composition_placement: Literal["append", "revise"] | None = None
     composition_scope: tuple[UUID, ...] = ()
     composition_citable_pages: frozenset[tuple[UUID, int]] | None = None

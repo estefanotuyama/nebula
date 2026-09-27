@@ -163,8 +163,8 @@ The 7.3k-word teaching doctrine is the **canonical policy source**, kept as vers
 
 **Tutor:**
 - `quick_block(block) -> BlockReceipt` — direct authoring, whitelist: `text`, `callout`, `formula`, `code`, `table`, `quiz`, `key_points`. **Hard cap ≤2 quick blocks per turn, validator-enforced** — anti-laziness is structural, not prompted: a lesson cannot be faked two blocks at a time, so teaching intent is forced through the Composer. Pedagogy arcs (`worked_example`, `misconception`, `analogy`, `predict_reveal`) and visuals are never quick. Prompt rule: "quick blocks are punctuation, not lessons." [LATER] eval metric: delegation rate on teaching intents. *(user call 2026-07-18)*
-- `compose_canvas(brief: TeachingBrief, placement=Append) -> CompositionReport` — delegates to Composer; blocks stream to client before the report returns. Brief: the current segment objective, depth, constraints, application-supplied full current assignment and accepted plan constraints, focus blocks, source policy. A completed report proves segment delivery, not whole-item coverage.
-- `revise_canvas(block_ids, instruction) -> CompositionReport` — id-preserving revision via Composer.
+- `compose_canvas(brief: TeachingBrief, placement=Append) -> CompositionReport` — delegates to Composer; blocks stream to client before the report returns. Brief: the current segment objective, depth, constraints, relevant earlier factual context, application-supplied full current assignment and accepted plan constraints, focus blocks, source policy. A completed report proves segment delivery, not whole-item coverage.
+- `revise_canvas(block_ids, prior_context?, fallback_task?, source_policy) -> CanvasRevisionPreview | CompositionReport` — an unpinned first call reads selected blocks and nearby candidates on both sides (≤10, no mutation); a second call explicitly selects visible ids for an id-preserving Composer revision. A pinned one-block revision proceeds directly. The application uses the current learner message verbatim as the revision objective; only message-free turns use fallback_task. Prior context carries missing earlier facts or resolved referents, not a second edit instruction.
 - `inspect_canvas(block_ids≤10) -> [CanvasBlockView]` — full payloads on demand when the digest isn't enough.
 - `draft_plan(goal, constraints, source_ids) / revise_plan(plan_id, expected_version, feedback) -> PlanDraftReceipt` — Planner delegation; plan block appears as `drafting` then swaps to the validated version; revisions preserve item identity, UI can diff.
 - `create_topic(...)` — the zero-Plan Topic case; explicit intent required.
@@ -526,7 +526,7 @@ Keep model configuration separate from agent logic. Provider compatibility tests
 
 | Role | Default | Settings | Fallback | Why |
 | --- | --- | --- | --- | --- |
-| Tutor | `openai:gpt-6-luna` | thinking `medium` | `google:gemini-3.8-flash` | lower-cost primary; cross-provider availability fallback |
+| Tutor | `openai:gpt-6-luna` | thinking `high` | `google:gemini-3.8-flash` | lower-cost primary; cross-provider availability fallback |
 | Composer | `openai:gpt-6-luna` | thinking `medium` | `google:gemini-3.8-flash` | lower-cost primary; cross-provider availability fallback |
 | Planner | `openai:gpt-6-luna` | thinking `high` | `google:gemini-3.8-flash` | reasoning-heavy, latency-tolerant, human-reviewed artifact |
 | Illustrator | `openai:gpt-6-luna` | thinking `high` | `google:gemini-3.8-flash` | async role contains the quality risk |
@@ -553,7 +553,7 @@ Across the cases, cover first explanations, prior knowledge, confusion, wrong an
 
 A passing fake smoke proves task/evaluator/report wiring and defined fake contracts, not real Luna teaching. The real-run behavioral bar is at least acceptable on each applicable dimension, no unresolved major factual/grounding/worked-example error, and relevant adaptation in confusion/wrong-answer cases. Inspect rendered visuals and use objective checks where available; successful tools or model self-ratings do not establish quality.
 
-Teaching refinement is limited to two evidence-backed batches using real development outputs, followed by held-out validation on a frozen candidate. Do not tune against held-out failures, edit prompts just to satisfy wording tests, or imply fake outputs demonstrate improvement. Preserve failed baselines and reruns. Finite scripted conversations provide limited behavioral evidence, not proof of human learning; ten new Estéfano sessions, a DeepSeek experiment and a paid different-family judge are not release requirements.
+Use evidence-backed teaching refinement within §6.2's shared budget; there is no automatic two-batch stop. Keep held-out and fresh final journeys for validation of frozen candidates, not tuning. Do not edit prompts just to satisfy wording tests or imply fake outputs demonstrate improvement. Preserve failed baselines and reruns. Finite scripted conversations provide limited behavioral evidence, not proof of human learning; ten new Estéfano sessions, a DeepSeek experiment and a paid different-family judge are not release requirements.
 
 Fix general teaching causes, not dataset-specific symptoms: no subject recipes, answer literals or case-name routing in production prompts/tools. Check refinements across subject families, preserve the original cases and ground truth, and report regressions outside the motivating example.
 
@@ -627,14 +627,14 @@ The diagram type follows what the learner is trying to do, not the subject:
 ### A2. Complexity budget (hard limits)
 
 - When the drawing uses boxes, box subtitles are ≤5 words. Detail goes in prose/conversation, not the box.
-- ≤2 color ramps per diagram (+ neutral). If colors encode meaning, add a one-line legend.
-- For box-based horizontal tiers: ≤4 boxes at full width (~140px each). Five or more → shrink to ≤110px, wrap to two rows, or split into overview + detail diagrams.
+- ≤2 color ramps per diagram (+ neutral). If colors encode meaning, use nearby labels or a one-line semantic legend; do not rely on color names.
+- For box-based horizontal tiers: ≤4 boxes. Wrap or split crowded tiers rather than shrinking their labels until they are unreadable.
 - If the diagram needs a paragraph to explain itself, it's overloaded — split it.
 
-### A3. Layout math (compute before placing)
+### A3. Layout before placing
 
-- **Box width from longest label:** when boxes are used, `width = max(title_chars × 8, subtitle_chars × 7) + 24`. A 100px box holds at most a 10-char subtitle.
-- **Box-tier packing:** compute total width BEFORE placing: `n×w + (n−1)×gap` must fit the safe width. Never eyeball it.
+- **Layout for displayed size:** leave room for the longest visible labels. The responsive canvas may scale the SVG into a study column roughly 400px wide, so authored units are not guaranteed display pixels; labels, strokes, and dividers must remain legible after scaling.
+- **Box-tier packing:** allow for boxes and gaps before placing a tier; wrap or split it if crowded.
 - **Trees are sized bottom-up:** when drawing a tree, size the leaf tier first; parent width ≥ sum of children.
 - **viewBox is sized after content**, never before. Nothing may extend past its edges.
 

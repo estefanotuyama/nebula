@@ -601,7 +601,7 @@ async def test_projection_caps_global_and_topic_memory(db_session: AsyncSession)
     assert len(projection.snapshot.topic_memory) == 12
 
 
-async def test_stale_inspect_and_source_reads_do_not_eat_the_recent_turn_tail(
+async def test_stale_canvas_previews_and_source_reads_do_not_eat_the_recent_turn_tail(
     db_session: AsyncSession,
 ) -> None:
     user = User()
@@ -618,13 +618,16 @@ async def test_stale_inspect_and_source_reads_do_not_eat_the_recent_turn_tail(
     await db_session.flush()
     earlier = _completed_chat_turn("EARLIER_LEARNER_TURN")
     inspect_marker = "STALE_INSPECT_PAYLOAD"
+    preview_marker = "STALE_REVISION_PREVIEW"
     source_marker = "STALE_SOURCE_PAGE"
     huge = _completed_stale_tool_turn(
         user_text="show me that block and page",
         inspect_text=inspect_marker * 3_000,
+        preview_text=preview_marker * 3_000,
         source_text=source_marker * 3_000,
     )
     assert len(inspect_marker * 3_000) > STALE_TOOL_RESULT_CHAR_LIMIT
+    assert len(preview_marker * 3_000) > STALE_TOOL_RESULT_CHAR_LIMIT
     assert len(source_marker * 3_000) > STALE_TOOL_RESULT_CHAR_LIMIT
 
     earlier_run = Run(
@@ -698,14 +701,17 @@ async def test_stale_inspect_and_source_reads_do_not_eat_the_recent_turn_tail(
     history = ModelMessagesTypeAdapter.dump_json(list(projection.message_history)).decode()
     assert "EARLIER_LEARNER_TURN" in history
     assert inspect_marker not in history
+    assert preview_marker not in history
     assert source_marker not in history
     assert history.count('"tool_name":"inspect_canvas"') % 2 == 0
+    assert history.count('"tool_name":"revise_canvas"') % 2 == 0
     assert history.count('"tool_name":"read_source_pages"') % 2 == 0
     async with factory() as session:
         stored = await session.get(Run, created.run_id)
     assert stored is not None
     stored_json = json.dumps(stored.model_messages)
     assert inspect_marker not in stored_json
+    assert preview_marker not in stored_json
     assert source_marker not in stored_json
 
 
@@ -1101,6 +1107,7 @@ def _completed_stale_tool_turn(
     *,
     user_text: str,
     inspect_text: str,
+    preview_text: str,
     source_text: str,
 ) -> list[dict[str, object]]:
     inspect_id = str(uuid4())
@@ -1137,6 +1144,29 @@ def _completed_stale_tool_turn(
                                         "source_refs": [],
                                     }
                                 ],
+                            },
+                        )
+                    ]
+                ),
+                ModelResponse(
+                    parts=[
+                        ToolCallPart(
+                            tool_name="revise_canvas",
+                            tool_call_id="preview",
+                            args={"revision": {"block_ids": [inspect_id]}},
+                        )
+                    ]
+                ),
+                ModelRequest(
+                    parts=[
+                        ToolReturnPart(
+                            tool_name="revise_canvas",
+                            tool_call_id="preview",
+                            content={
+                                "kind": "canvas_revision_preview",
+                                "requested_block_ids": [inspect_id],
+                                "blocks": [{"id": inspect_id, "payload": {"content": preview_text}}],
+                                "mutation": "none",
                             },
                         )
                     ]

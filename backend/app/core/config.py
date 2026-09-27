@@ -51,7 +51,7 @@ class Settings(BaseSettings):
     web_concurrency: int = 1
     tutor: RoleModelConfig = RoleModelConfig(
         model="openai:gpt-6-luna",
-        settings={"thinking": "medium"},
+        settings={"thinking": "high"},
         fallback=("google:gemini-3.8-flash",),
     )
     composer: RoleModelConfig = RoleModelConfig(

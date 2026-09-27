@@ -16,7 +16,7 @@ def test_default_model_configuration() -> None:
     expected = {
         ModelRole.TUTOR: (
             "openai:gpt-6-luna",
-            {"thinking": "medium"},
+            {"thinking": "high"},
             ("google:gemini-3.8-flash",),
         ),
         ModelRole.COMPOSER: (
@@ -91,7 +91,7 @@ def test_agent_roles_use_fallback_models_with_unified_settings() -> None:
         "gpt-6-luna",
         "gemini-3.8-flash",
     ]
-    assert bindings.tutor.settings == {"thinking": "medium"}
+    assert bindings.tutor.settings == {"thinking": "high"}
     assert bindings.composer.settings == {"thinking": "medium"}
     assert bindings.planner.settings == {"thinking": "high"}
     assert bindings.illustrator.settings == {"thinking": "high"}

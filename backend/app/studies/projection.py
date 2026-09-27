@@ -53,8 +53,8 @@ _HISTORICAL_MEMORY_RESULT: dict[str, object] = {
     "kind": "memory_mutation_receipt",
     "historical": True,
 }
-# The provider-visible Tutor tool surface must fit inside this projection reserve.
-ACTIVE_TOOL_SCHEMA_TOKEN_RESERVE = 5_400
+# Test budget for the provider-visible Tutor tools, including bounded per-step canvas ids.
+ACTIVE_TOOL_SCHEMA_TOKEN_RESERVE = 6_600
 _TERMINAL_RUN_STATUSES = ("completed", "cancelled", "failed")
 
 CanvasDigestRow = tuple[UUID, int, str, int, str, str]
@@ -428,7 +428,12 @@ def _bound_stale_tool_call(part: ToolCallPart) -> ToolCallPart:
 def _bound_stale_tool_return(part: ToolReturnPart) -> ToolReturnPart:
     if part.tool_name in _MEMORY_TOOL_NAMES:
         return replace(part, content=dict(_HISTORICAL_MEMORY_RESULT))
-    if part.tool_name not in _STALE_TOOL_RETURN_NAMES:
+    if part.tool_name == "revise_canvas":
+        content = part.content
+        kind = content.get("kind") if isinstance(content, dict) else getattr(content, "kind", None)
+        if kind != "canvas_revision_preview":
+            return part
+    elif part.tool_name not in _STALE_TOOL_RETURN_NAMES:
         return part
     if _tool_content_chars(part.content) <= STALE_TOOL_RESULT_CHAR_LIMIT:
         return part

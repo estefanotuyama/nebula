@@ -1,9 +1,12 @@
+import asyncio
 import contextlib
 import json
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any, cast
-from uuid import uuid4
+from uuid import UUID, uuid4
 
+from pydantic_ai.messages import ModelResponse, TextPart
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 from pydantic_ai.tools import ToolDefinition
 
@@ -11,7 +14,7 @@ from app.agents.compactor import COMPACTOR_SYSTEM_PROMPT, compactor_agent
 from app.agents.composer.agent import composer_agent
 from app.agents.composer.prompts import COMPOSER_SYSTEM_PROMPT
 from app.agents.composer.schemas import CompositionReport
-from app.agents.deps import AppDeps, CanvasSectionDigest, ToolAvailability
+from app.agents.deps import AppDeps, CanvasDigestItem, CanvasRunState, CanvasSectionDigest, ToolAvailability
 from app.agents.doctrine.projections import COMPOSER_SURVIVING_TAGS, TUTOR_SURVIVING_TAGS
 from app.agents.doctrine.rules import RULES_BY_TAG
 from app.agents.illustrator.agent import illustrator_agent
@@ -75,18 +78,8 @@ def test_the_one_owner_table_names_an_owner_for_the_behavioral_snapshot_fields()
 
 
 def test_tutor_tool_exposure_matches_study_state() -> None:
-    full_deps = cast(AppDeps, cast(Any, AppDeps).__new__(AppDeps))
-    object.__setattr__(
-        full_deps,
-        "tool_availability",
-        ToolAvailability(topic_id=uuid4(), has_source=True),
-    )
-    minimal_deps = cast(AppDeps, cast(Any, AppDeps).__new__(AppDeps))
-    object.__setattr__(
-        minimal_deps,
-        "tool_availability",
-        ToolAvailability(topic_id=None, has_source=False),
-    )
+    full_deps = _tutor_probe_deps(has_topic=True, has_source=True)
+    minimal_deps = _tutor_probe_deps(has_topic=False, has_source=False)
     full_surface = {tool.name for tool in _provider_tool_defs(tutor_agent, full_deps)}
     minimal_surface = {tool.name for tool in _provider_tool_defs(tutor_agent, minimal_deps)}
     conditional = {
@@ -105,6 +98,9 @@ def test_compose_canvas_cannot_express_a_revise_brief() -> None:
 
     assert "revise" not in json.dumps(compose.parameters_json_schema), (
         "offering a revise mode here offers a run the Composer's append gate can only end failed"
+    )
+    assert {"current_learner_request", "fallback_task"}.isdisjoint(
+        compose.parameters_json_schema["properties"]
     )
 
 
@@ -129,10 +125,17 @@ def test_the_brief_tells_the_model_what_its_evidence_and_shape_fields_mean() -> 
 
 
 def test_revise_canvas_offers_the_tutor_the_same_source_policies_as_a_composition() -> None:
-    schema = json.dumps(_tutor_tool("revise_canvas").parameters_json_schema)
+    tool_schema = _tutor_tool("revise_canvas").parameters_json_schema
+    schema = json.dumps(tool_schema)
 
     for policy in ("grounded", "strict_sources", "general_knowledge"):
         assert policy in schema
+    revision = tool_schema
+    assert set(revision["required"]) == {"block_ids", "source_policy"}
+    assert {"prior_context", "fallback_task"} <= set(revision["properties"])
+    assert {"requested_changes", "established_context", "current_learner_request"}.isdisjoint(
+        revision["properties"]
+    )
 
 
 def test_composer_patch_schema_exposes_authored_blocks_and_per_array_bounds() -> None:
@@ -149,6 +152,11 @@ def test_composer_patch_schema_exposes_authored_blocks_and_per_array_bounds() ->
     assert append_schema["maxItems"] == 3
 
 
+def test_comparison_column_label_is_described_in_composer_patch_schema() -> None:
+    schema = _composer_tool("apply_canvas_patch").parameters_json_schema
+    assert schema["$defs"]["ComparisonColumn"]["properties"]["label"].get("description")
+
+
 def test_the_illustration_fallback_cannot_be_a_block_its_own_swap_will_reject() -> None:
     schema = json.dumps(_composer_tool("queue_illustration").parameters_json_schema)
 
@@ -158,14 +166,25 @@ def test_the_illustration_fallback_cannot_be_a_block_its_own_swap_will_reject() 
 
 
 def _tutor_tool(name: str) -> ToolDefinition:
-    deps = cast(AppDeps, cast(Any, AppDeps).__new__(AppDeps))
-    object.__setattr__(deps, "tool_availability", ToolAvailability(topic_id=uuid4(), has_source=True))
+    deps = _tutor_probe_deps(has_topic=True, has_source=True)
     return next(tool for tool in _provider_tool_defs(tutor_agent, deps) if tool.name == name)
 
 
 def _composer_tool(name: str) -> ToolDefinition:
     deps = cast(AppDeps, cast(Any, AppDeps).__new__(AppDeps))
     return next(tool for tool in _provider_tool_defs(composer_agent, deps) if tool.name == name)
+
+
+def _tutor_probe_deps(*, has_topic: bool, has_source: bool) -> AppDeps:
+    deps = cast(AppDeps, cast(Any, AppDeps).__new__(AppDeps))
+    object.__setattr__(
+        deps,
+        "tool_availability",
+        ToolAvailability(topic_id=uuid4() if has_topic else None, has_source=has_source),
+    )
+    object.__setattr__(deps, "study", SimpleNamespace(canvas_digest=(), canvas_version=1))
+    object.__setattr__(deps, "canvas", CanvasRunState(expected_canvas_version=1))
+    return deps
 
 
 def test_doctrine_projections_preserve_their_tagged_rules() -> None:
@@ -206,8 +225,7 @@ def _typeless_union_members(schema: object) -> list[object]:
 
 
 def test_provider_tool_schemas_are_strict_safe() -> None:
-    tutor_deps = cast(AppDeps, cast(Any, AppDeps).__new__(AppDeps))
-    object.__setattr__(tutor_deps, "tool_availability", ToolAvailability(topic_id=uuid4(), has_source=True))
+    tutor_deps = _tutor_probe_deps(has_topic=True, has_source=True)
     composer_deps = cast(AppDeps, cast(Any, AppDeps).__new__(AppDeps))
 
     surfaces = {
@@ -323,14 +341,13 @@ def test_composer_illustration_audience_fields_are_described() -> None:
     assert audience["language"].get("description")
     assert audience["level"].get("description")
     assert request["properties"]["intuition"].get("description")
+    assert request["properties"]["alt_text"].get("description")
     assert request["properties"]["schema_version"]["const"] == 1
 
 
 def test_the_tool_schema_reserve_covers_the_tutors_real_tool_surface() -> None:
-    all_tools = cast(AppDeps, cast(Any, AppDeps).__new__(AppDeps))
-    object.__setattr__(all_tools, "tool_availability", ToolAvailability(topic_id=uuid4(), has_source=True))
-    fewest = cast(AppDeps, cast(Any, AppDeps).__new__(AppDeps))
-    object.__setattr__(fewest, "tool_availability", ToolAvailability(topic_id=None, has_source=False))
+    all_tools = _tutor_probe_deps(has_topic=True, has_source=True)
+    fewest = _tutor_probe_deps(has_topic=False, has_source=False)
 
     for label, deps in (("every tool", all_tools), ("no Topic and no Source", fewest)):
         measured = _tool_surface_tokens(_provider_tool_defs(tutor_agent, deps))
@@ -338,6 +355,139 @@ def test_the_tool_schema_reserve_covers_the_tutors_real_tool_surface() -> None:
             f"the Tutor's surface with {label} estimates {measured} tokens against a reserve of "
             f"{ACTIVE_TOOL_SCHEMA_TOKEN_RESERVE}"
         )
+
+    ids = tuple(uuid4() for _ in range(60))
+    object.__setattr__(
+        all_tools,
+        "study",
+        SimpleNamespace(
+            canvas_digest=tuple(
+                CanvasDigestItem(
+                    id=block_id,
+                    position=position,
+                    type="text",
+                    revision=1,
+                    status="active",
+                    section=None,
+                    semantic_label=f"Block {position}",
+                )
+                for position, block_id in enumerate(ids)
+            ),
+            canvas_version=60,
+            pinned_block=None,
+        ),
+    )
+    prepared = _provider_tool_defs(tutor_agent, all_tools)
+    assert _tool_surface_tokens(prepared) <= ACTIVE_TOOL_SCHEMA_TOKEN_RESERVE
+    for name in ("inspect_canvas", "revise_canvas"):
+        schema = next(tool.parameters_json_schema for tool in prepared if tool.name == name)
+        assert set(schema["properties"]["block_ids"]["items"]["enum"]) == {str(value) for value in ids}
+
+    all_tools.canvas.queued_illustration_ids.append(uuid4())
+    for name in ("inspect_canvas", "revise_canvas"):
+        schema = next(
+            tool.parameters_json_schema
+            for tool in _provider_tool_defs(tutor_agent, all_tools)
+            if tool.name == name
+        )
+        assert "enum" not in schema["properties"]["block_ids"]["items"]
+
+
+def test_collapsed_canvas_does_not_narrow_historical_id_access() -> None:
+    deps = _tutor_probe_deps(has_topic=False, has_source=False)
+    object.__setattr__(
+        deps,
+        "study",
+        SimpleNamespace(
+            canvas_digest=(
+                CanvasSectionDigest(
+                    start_position=0,
+                    end_position=59,
+                    section="Earlier lesson",
+                    block_count=60,
+                    block_types=("text",),
+                    semantic_labels=("Earlier material",),
+                ),
+                CanvasDigestItem(
+                    id=uuid4(),
+                    position=60,
+                    type="text",
+                    revision=1,
+                    status="active",
+                    section="Recent lesson",
+                    semantic_label="Recent material",
+                ),
+            ),
+            canvas_version=61,
+            pinned_block=None,
+        ),
+    )
+    for name in ("inspect_canvas", "revise_canvas"):
+        schema = next(
+            tool.parameters_json_schema
+            for tool in _provider_tool_defs(tutor_agent, deps)
+            if tool.name == name
+        )
+        assert "enum" not in schema["properties"]["block_ids"]["items"]
+
+
+async def test_canvas_id_schemas_are_isolated_between_concurrent_studies() -> None:
+    async def capture_for(block_id: UUID) -> set[str]:
+        deps = _tutor_probe_deps(has_topic=False, has_source=False)
+        object.__setattr__(
+            deps,
+            "study",
+            SimpleNamespace(
+                canvas_digest=(
+                    CanvasDigestItem(
+                        id=block_id,
+                        position=0,
+                        type="text",
+                        revision=1,
+                        status="active",
+                        section=None,
+                        semantic_label="Own block",
+                    ),
+                ),
+                canvas_version=1,
+                pinned_block=None,
+            ),
+        )
+        seen: list[set[str]] = []
+
+        def capture(_messages: Any, info: AgentInfo) -> ModelResponse:
+            seen.extend(
+                set(tool.parameters_json_schema["properties"]["block_ids"]["items"]["enum"])
+                for tool in info.function_tools
+                if tool.name in {"inspect_canvas", "revise_canvas"}
+            )
+            return ModelResponse(parts=[TextPart("Done.")])
+
+        await tutor_agent.run("probe", deps=deps, model=FunctionModel(capture))
+        assert len(seen) == 2 and seen[0] == seen[1]
+        return seen[0]
+
+    first_id, second_id = uuid4(), uuid4()
+    first, second = await asyncio.gather(capture_for(first_id), capture_for(second_id))
+    assert first == {str(first_id)}
+    assert second == {str(second_id)}
+    base_schemas: list[dict[str, Any]] = []
+
+    def capture_base(_messages: Any, info: AgentInfo) -> ModelResponse:
+        base_schemas.extend(
+            tool.parameters_json_schema
+            for tool in info.function_tools
+            if tool.name in {"inspect_canvas", "revise_canvas"}
+        )
+        return ModelResponse(parts=[TextPart("Done.")])
+
+    await tutor_agent.run(
+        "probe",
+        deps=_tutor_probe_deps(has_topic=False, has_source=False),
+        model=FunctionModel(capture_base),
+    )
+    assert len(base_schemas) == 2
+    assert all("enum" not in schema["properties"]["block_ids"]["items"] for schema in base_schemas)
 
 
 def test_a_collapsed_digest_section_does_not_carry_block_ids() -> None:
