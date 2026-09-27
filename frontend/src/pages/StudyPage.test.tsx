@@ -11,7 +11,7 @@ import type { StudyRestore } from "@/features/study/types";
 const restoredStudy: StudyRestore = {
   id: "study-1", title: "Recovered study", language: "en", canvas_version: 0,
   messages: [], blocks: [], interactions: [], active_run: null, queued_runs: [],
-  partial_chat: null, tool_activity: [], pending_jobs: [], action_chips: [],
+  run_error: null, partial_chat: null, tool_activity: [], pending_jobs: [], action_chips: [],
   topic: null, sources: [], stream_cursor: 0,
 };
 
@@ -104,4 +104,30 @@ test("a failed background restore does not replace an already open Study", async
   await waitFor(() => expect(client.getQueryState(["study", "study-1"])?.status).toBe("error"));
   expect(screen.getByText("Recovered study")).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Retry loading study" })).not.toBeInTheDocument();
+});
+
+test("a failed turn remains visible when its study is reopened", async () => {
+  server.use(
+    http.get("/studies/study-1", () => HttpResponse.json({
+      ...restoredStudy,
+      run_error: {
+        run_id: "run-1",
+        code: "interrupted",
+        message: "The run was interrupted by a process restart.",
+      },
+      tool_activity: [{
+        run_id: "run-1",
+        steps: [{ event_seq: 1, tool_name: "compose_canvas" }],
+      }],
+      stream_cursor: 2,
+    })),
+    http.get("/studies/study-1/events", () => new HttpResponse(null, { status: 204 })),
+  );
+  window.history.replaceState(null, "", "/studies/study-1");
+  renderPage();
+
+  const alert = await screen.findByRole("alert");
+  expect(alert).toHaveTextContent("This turn failed");
+  expect(alert).toHaveTextContent("Building the canvas");
+  expect(alert).toHaveTextContent("The run was interrupted by a process restart.");
 });

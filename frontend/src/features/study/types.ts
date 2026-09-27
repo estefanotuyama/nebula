@@ -174,6 +174,7 @@ export type StudyRestore = {
   interactions: InteractionProjection[];
   active_run: RunView | null;
   queued_runs: RunView[];
+  run_error: RunError | null;
   partial_chat: PartialChatView | null;
   tool_activity: RunToolActivity[];
   pending_jobs: PendingJobView[];

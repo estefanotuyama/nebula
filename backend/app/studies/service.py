@@ -26,6 +26,7 @@ from app.studies.schemas import (
     MessageAttachmentView,
     PartialChatView,
     PendingJobView,
+    RunErrorView,
     RunToolActivityView,
     RunView,
     SourceStatusView,
@@ -188,6 +189,18 @@ async def get_study_restore(
         )
         active_run = _run_view(active_row) if active_row is not None else None
         queued_runs = tuple(_run_view(row) for row in run_rows if row.status == "queued")
+        latest_run = await session.scalar(
+            select(Run).where(Run.study_id == study_id).order_by(Run.run_seq.desc()).limit(1)
+        )
+        run_error = (
+            RunErrorView(
+                run_id=latest_run.id,
+                code=latest_run.error_code or "run_execution_failed",
+                message=latest_run.error_detail or "The run could not be completed.",
+            )
+            if latest_run is not None and latest_run.status == "failed"
+            else None
+        )
         activity_rows = tuple(
             (
                 await session.scalars(
@@ -253,6 +266,7 @@ async def get_study_restore(
             interactions=interactions,
             active_run=active_run,
             queued_runs=queued_runs,
+            run_error=run_error,
             partial_chat=partial_chat,
             tool_activity=_tool_activity_views(activity_rows),
             pending_jobs=jobs,

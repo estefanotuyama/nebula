@@ -2,7 +2,6 @@ import type {
   CanvasBlock,
   InteractionProjection,
   JsonRecord,
-  RunError,
   RunPhase,
   RunToolActivity,
   RunView,
@@ -15,7 +14,6 @@ import type { StudyStreamEvent } from "./events.generated";
 
 export type StudyStreamState = Omit<StudyRestore, "stream_cursor"> & {
   cursor: number;
-  run_error: RunError | null;
   compaction_markers: CompactionMarker[];
 };
 
@@ -37,7 +35,6 @@ export function createStudyStreamState(restore: StudyRestore): StudyStreamState 
       steps: [...activity.steps],
     })),
     cursor: restore.stream_cursor,
-    run_error: null,
     compaction_markers: [],
   };
 }
