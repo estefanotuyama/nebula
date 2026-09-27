@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react";
 
-export type MarkMode = "still" | "thinking" | "tool" | "composing";
+// Looping run states, plus one-shot entrances (assemble, boot) and accents (settle, burst).
+export type MarkMode = "still" | "thinking" | "tool" | "composing" | "assemble" | "settle" | "burst" | "boot";
 
 type Dot = { cx: number; cy: number; r: number; style: CSSProperties };
 
@@ -13,6 +14,9 @@ function ring(count: number, radius: number, rStart: number, rStep: number): Dot
     const ux = Math.cos(angle);
     const uy = Math.sin(angle);
     const period = BREATH_SECONDS[index];
+    // Boot starts each dot on a wider swirl, a quarter turn ahead of its resting place.
+    const swirl = angle + (95 * Math.PI) / 180;
+    const swirlRadius = 30 + ((index * 7) % 20);
     return {
       cx: 24 + radius * ux,
       cy: 24 + radius * uy,
@@ -25,6 +29,9 @@ function ring(count: number, radius: number, rStart: number, rStep: number): Dot
         "--mark-delay": `${((index * 0.37) % period).toFixed(2)}s`,
         // The swell travels once around the ring per 1.8s cycle, whatever the dot count.
         "--mark-step": `${(1.8 / count).toFixed(3)}s`,
+        "--mark-sx": `${(swirlRadius * Math.cos(swirl) - radius * ux).toFixed(1)}px`,
+        "--mark-sy": `${(swirlRadius * Math.sin(swirl) - radius * uy).toFixed(1)}px`,
+        "--mark-w": (0.35 + (((index * 5) % 12) / 11) * 0.9).toFixed(2),
       } as CSSProperties,
     };
   });
@@ -38,10 +45,12 @@ export function NebulaMark({
   size = 16,
   mode = "still",
   className,
+  style,
 }: {
   size?: number;
   mode?: MarkMode;
   className?: string;
+  style?: CSSProperties;
 }) {
   const cut = size <= 24 ? SMALL : FULL;
   return (
@@ -50,6 +59,7 @@ export function NebulaMark({
       className={className ? `nebula-mark ${className}` : "nebula-mark"}
       data-mode={mode}
       height={size}
+      style={style}
       viewBox="0 0 48 48"
       width={size}
     >
