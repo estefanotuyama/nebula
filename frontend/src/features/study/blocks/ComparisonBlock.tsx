@@ -50,7 +50,7 @@ function ComparisonCard({ column }: { column: Record<string, unknown> }) {
 function ComparisonTable({ columns }: { columns: Record<string, unknown>[] }) {
   const dimensions = records(columns[0]?.items);
   return (
-    <table className="min-w-full border-collapse text-sm">
+    <table className="min-w-full wrap-normal border-collapse text-sm">
       <thead className="bg-surface-2 text-fg">
         <tr>
           <th className="px-4 py-3 text-left" />
@@ -64,7 +64,7 @@ function ComparisonTable({ columns }: { columns: Record<string, unknown>[] }) {
       <tbody className="text-fg-secondary">
         {dimensions.map((item, rowIndex) => (
           <tr className="border-t border-edge-faint" key={rowIndex}>
-            <th className="px-4 py-3 text-left font-medium text-fg-muted">
+            <th className="px-4 py-3 text-left font-medium text-fg-muted" scope="row">
               <PhraseMarkdown>{optionalString(item, "dimension")}</PhraseMarkdown>
             </th>
             {columns.map((column, columnIndex) => (
