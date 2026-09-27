@@ -1,4 +1,5 @@
-import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { motion } from "framer-motion";
 import { Check, PanelLeft, Pencil, Plus, Search, Trash2, X } from "lucide-react";
 
 import { NebulaMark } from "@/components/NebulaMark";
@@ -6,6 +7,7 @@ import type { LibraryResponse } from "@/features/study/types";
 import { navigate } from "@/lib/navigation";
 
 export const NEW_STUDY_EVENT = "nebula:new-study";
+const HIGHLIGHT_MS = 1800;
 
 // Must match the backend StudyTitle constraint.
 const STUDY_TITLE_MAX = 120;
@@ -34,14 +36,34 @@ export function Sidebar({
   const [query, setQuery] = useState("");
   const [renameError, setRenameError] = useState<string | null>(null);
   const newStudyRef = useRef<HTMLButtonElement>(null);
+  // Studies present when the library first loads are not new; later arrivals get a brief highlight.
+  const knownStudyIds = useRef<Set<string> | null>(null);
+  if (knownStudyIds.current === null && library !== undefined) {
+    knownStudyIds.current = new Set(library.studies.map((study) => study.id));
+  }
+  // Once a new row has had its highlight, it is known, so a later remount (search) does not replay it.
+  useEffect(() => {
+    if (library === undefined) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      for (const study of library.studies) {
+        knownStudyIds.current?.add(study.id);
+      }
+    }, HIGHLIGHT_MS);
+    return () => window.clearTimeout(timer);
+  }, [library]);
   const go = (to: string) => {
     navigate(to);
     onNavigate?.();
   };
   const startNewStudy = () => {
-    navigate("/");
-    // Home must subscribe before the focus request is emitted.
-    window.setTimeout(() => window.dispatchEvent(new CustomEvent(NEW_STUDY_EVENT)), 0);
+    const onHome = window.location.pathname === "/";
+    // A mounting Home reads the request from history state; a mounted one hears the event.
+    navigate("/", { focusComposer: true });
+    if (onHome) {
+      window.dispatchEvent(new CustomEvent(NEW_STUDY_EVENT));
+    }
     onNavigate?.();
   };
 
@@ -79,7 +101,7 @@ export function Sidebar({
         );
 
   return (
-    <nav aria-label="Library" className="flex h-full w-60 shrink-0 flex-col bg-bg-elev p-3">
+    <nav aria-label="Library" className="flex h-full w-60 shrink-0 flex-col bg-bg-elev p-3 [view-transition-name:sidebar]">
       <div className="flex items-center justify-between">
         <button
           className="serif flex items-center gap-2 px-1 text-[1.1875rem] tracking-tight text-fg"
@@ -164,6 +186,7 @@ export function Sidebar({
                 <SidebarRow
                   active={study.id === activeStudyId}
                   deleteLabel={`Delete study ${study.title}`}
+                  fresh={knownStudyIds.current?.has(study.id) === false}
                   key={study.id}
                   label={study.title}
                   onDelete={() => remove({ kind: "study", id: study.id, label: study.title })}
@@ -205,6 +228,7 @@ function SectionLabel({ children }: { children: ReactNode }) {
 
 type SidebarRowProps = {
   active: boolean;
+  fresh?: boolean;
   label: string;
   deleteLabel: string;
   onOpen: () => void;
@@ -215,6 +239,7 @@ type SidebarRowProps = {
 
 function SidebarRow({
   active,
+  fresh = false,
   label,
   deleteLabel,
   onOpen,
@@ -293,10 +318,12 @@ function SidebarRow({
   );
 
   return (
-    <li
+    <motion.li
       className={`contextual-row flex items-center rounded-[7px] pr-1 ${
         active ? "bg-surface ring-1 ring-edge-faint" : "hover:bg-surface"
-      }`}
+      } ${fresh ? "motion-highlight" : ""}`}
+      layout="position"
+      transition={{ duration: 0.46, ease: [0.2, 0, 0, 1] }}
       onKeyDown={(event) => {
         if (event.key === "Escape" && confirmingDelete) {
           event.preventDefault();
@@ -318,7 +345,7 @@ function SidebarRow({
         <span className="block truncate">{label}</span>
       </button>
       {actions}
-    </li>
+    </motion.li>
   );
 }
 

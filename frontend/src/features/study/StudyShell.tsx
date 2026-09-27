@@ -57,7 +57,7 @@ export function StudyLoadingShell() {
           </div>
         </aside>
         <div className="w-2 shrink-0" />
-        <div className="mb-2 mr-2 min-h-0 min-w-0 flex-1 space-y-6 rounded-sheet bg-bg py-8 pl-10 pr-6 ring-1 ring-edge-faint lg:pr-10">
+        <div className="mb-2 mr-2 min-h-0 min-w-0 flex-1 space-y-6 rounded-sheet bg-bg py-8 pl-10 pr-6 ring-1 ring-edge-faint [view-transition-name:sheet] lg:pr-10">
           <div className="mx-auto w-full max-w-2xl space-y-3">
             <div className="h-8 w-3/4 animate-pulse rounded-md bg-surface-2" />
             <div className="h-3.5 w-full animate-pulse rounded bg-surface-2" />
@@ -119,7 +119,7 @@ export function StudyRestoreError({ onRetry, retrying }: { onRetry: () => void; 
       <div className="flex min-h-0 flex-1">
         <aside className="min-w-[min(21.25rem,50%)] shrink-0" style={{ width: `${readStoredRailWidth()}%` }} />
         <div className="w-2 shrink-0" />
-        <div className="mb-2 mr-2 flex min-w-0 flex-1 flex-col items-center justify-center gap-4 rounded-sheet bg-bg px-6 text-center ring-1 ring-edge-faint">
+        <div className="mb-2 mr-2 flex min-w-0 flex-1 flex-col items-center justify-center gap-4 rounded-sheet bg-bg px-6 text-center ring-1 ring-edge-faint [view-transition-name:sheet]">
           <div className="space-y-1">
             <h1 className="serif text-3xl tracking-tight text-fg">The study could not be loaded</h1>
             <p className="text-sm text-fg-muted" role="alert">Check your connection and try again.</p>
@@ -239,6 +239,8 @@ export function StudyShell() {
     setRailWidth(clampRailWidth(next));
   };
 
+  // Blocks present at load render at rest; everything that arrives afterwards enters.
+  const [loadedBlocks] = useState(state.blocks);
   const parsingSource = state.sources.find(isParsing) ?? null;
   const groundedSourceCount = citedSourceCount(state.blocks);
 
@@ -292,7 +294,7 @@ export function StudyShell() {
             data-testid="rail-resize-grab-mark"
           />
         </div>
-        <div className="relative mb-2 mr-2 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-sheet bg-bg ring-1 ring-edge-faint">
+        <div className="relative mb-2 mr-2 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-sheet bg-bg ring-1 ring-edge-faint [view-transition-name:sheet]">
           {/* The canvas scroll region remains keyboard reachable. */}
           <div
             className="min-h-0 flex-1 overflow-y-auto focus-visible:-outline-offset-2"
@@ -312,6 +314,7 @@ export function StudyShell() {
             ) : (
               <Canvas
                 blocks={state.blocks}
+                loadedBlocks={loadedBlocks}
                 interactions={state.interactions}
                 onAcceptPlan={state.topic === null ? acceptVisiblePlan : undefined}
                 onPinBlock={pinBlockAndFocusComposer}
@@ -331,7 +334,11 @@ export function StudyShell() {
       )}
 
       {resyncError === null ? null : (
-        <p className="absolute inset-x-0 top-12 z-10 px-6 py-2 text-sm text-fg-muted" role="status">
+        <p
+          className="motion-jump-in absolute left-1/2 top-14 z-10 flex -translate-x-1/2 items-center gap-2 rounded-full bg-surface px-3 py-1.5 text-sm text-fg-muted shadow-lg ring-1 ring-edge"
+          role="status"
+        >
+          <NebulaMark mode="thinking" size={14} />
           {resyncError}
         </p>
       )}
@@ -386,7 +393,7 @@ function TopBar({
               </span>
             </>
           )}
-          <span className="truncate font-medium text-fg">{title}</span>
+          <span className="truncate font-medium text-fg [view-transition-name:study-title]">{title}</span>
         </nav>
       </div>
       <div className="flex shrink-0 items-center gap-3">
@@ -398,19 +405,12 @@ function TopBar({
           />
         ) : null}
         {topic === null ? null : topic.plan_item_count > 0 ? (
-          <button
-            className="flex h-7 items-center gap-2.5 rounded-full bg-bg px-3 text-[13px] text-fg-secondary ring-1 ring-edge-faint transition-colors hover:text-fg"
-            onClick={onOpenFlyout}
-            type="button"
-          >
-            <span aria-hidden="true" className="flex h-1 w-11 overflow-hidden rounded-full bg-surface-3">
-              <span
-                className="rounded-full bg-fg"
-                style={{ width: `${(100 * topic.covered_item_count) / topic.plan_item_count}%` }}
-              />
-            </span>
-            {topic.covered_item_count} of {topic.plan_item_count} covered
-          </button>
+          <CoveragePill
+            covered={topic.covered_item_count}
+            onOpen={onOpenFlyout}
+            topicId={topic.id}
+            total={topic.plan_item_count}
+          />
         ) : (
           <button
             aria-label="Open topic plan"
@@ -423,6 +423,68 @@ function TopBar({
         )}
       </div>
     </header>
+  );
+}
+
+const CELEBRATED_KEY = "nebula.topic-celebrated.";
+
+// Coverage that rises while the learner watches springs, rolls and pings; finishing a topic bursts once.
+function CoveragePill({
+  topicId,
+  covered,
+  total,
+  onOpen,
+}: {
+  topicId: string;
+  covered: number;
+  total: number;
+  onOpen: () => void;
+}) {
+  const previous = useRef(covered);
+  const [rises, setRises] = useState(0);
+  const [celebrating, setCelebrating] = useState(false);
+
+  useEffect(() => {
+    if (covered > previous.current) {
+      setRises((count) => count + 1);
+      const key = `${CELEBRATED_KEY}${topicId}`;
+      if (covered === total && window.localStorage.getItem(key) === null) {
+        window.localStorage.setItem(key, "1");
+        setCelebrating(true);
+      }
+    }
+    previous.current = covered;
+  }, [covered, topicId, total]);
+
+  const done = covered === total;
+  return (
+    <button
+      className={`relative flex h-7 items-center gap-2.5 rounded-full px-3 text-[13px] ring-1 transition-colors duration-500 ${
+        done ? "bg-fg text-bg-deep ring-transparent" : "bg-bg text-fg-secondary ring-edge-faint hover:text-fg"
+      }`}
+      onClick={onOpen}
+      type="button"
+    >
+      {rises > 0 ? (
+        <span aria-hidden="true" className="motion-ping pointer-events-none absolute inset-0 rounded-full" key={rises} />
+      ) : null}
+      {done ? <NebulaMark mode={celebrating ? "burst" : "still"} size={14} /> : null}
+      <span
+        aria-hidden="true"
+        className={`flex h-1 w-11 overflow-hidden rounded-full ${done ? "bg-bg-deep/20" : "bg-surface-3"}`}
+      >
+        <span
+          className={`rounded-full transition-[width] duration-[900ms] ease-spring ${done ? "bg-bg-deep" : "bg-fg"}`}
+          style={{ width: `${(100 * covered) / total}%` }}
+        />
+      </span>
+      <span>
+        <span className={`inline-block ${rises > 0 ? "motion-roll-in" : ""}`} key={covered}>
+          {covered}
+        </span>{" "}
+        of {total} covered
+      </span>
+    </button>
   );
 }
 

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { AnimatePresence, motion } from "framer-motion";
 import { PanelLeft } from "lucide-react";
 
 import {
@@ -19,6 +20,9 @@ export type AppRoute =
   | { name: "study"; studyId: string };
 
 const COLLAPSE_KEY = "nebula.sidebar.collapsed";
+// framer-motion takes easing as numbers; these match --motion-enter and --motion-exit.
+const ENTER_EASE = [0.22, 1, 0.36, 1] as const;
+const EXIT_EASE = [0.4, 0, 1, 1] as const;
 
 export function AppShell({ route, children }: { route: AppRoute; children: ReactNode }) {
   const isStudy = route.name === "study";
@@ -102,24 +106,34 @@ export function AppShell({ route, children }: { route: AppRoute; children: React
       {isStudy ? (
         <div className="h-dvh">
           <Content>{children}</Content>
-          {overlayOpen ? (
-            <div className="fixed inset-0 z-40">
-              <div
-                aria-hidden="true"
-                className="absolute inset-0 bg-bg-deep/70"
-                onClick={() => setOverlayOpen(false)}
-              />
-              <div
-                aria-label="Library"
-                aria-modal="true"
-                className="absolute inset-y-0 left-0 border-r border-edge-faint shadow-lg"
-                ref={overlayRef}
-                role="dialog"
-              >
-                {renderSidebar("overlay")}
-              </div>
-            </div>
-          ) : null}
+          <AnimatePresence>
+            {overlayOpen ? (
+              <motion.div className="fixed inset-0 z-40" exit={{ pointerEvents: "none" }} key="library-overlay">
+                <motion.div
+                  animate={{ opacity: 1 }}
+                  aria-hidden="true"
+                  className="absolute inset-0 bg-bg-deep/70"
+                  exit={{ opacity: 0, transition: { duration: 0.2, ease: EXIT_EASE } }}
+                  initial={{ opacity: 0 }}
+                  onClick={() => setOverlayOpen(false)}
+                  transition={{ duration: 0.24, ease: ENTER_EASE }}
+                />
+                <motion.div
+                  animate={{ opacity: 1, x: 0 }}
+                  aria-label="Library"
+                  aria-modal="true"
+                  className="absolute inset-y-0 left-0 border-r border-edge-faint shadow-lg"
+                  exit={{ opacity: 0, x: -20, transition: { duration: 0.22, ease: EXIT_EASE } }}
+                  initial={{ opacity: 0, x: -28 }}
+                  ref={overlayRef}
+                  role="dialog"
+                  transition={{ duration: 0.36, ease: ENTER_EASE }}
+                >
+                  {renderSidebar("overlay")}
+                </motion.div>
+              </motion.div>
+            ) : null}
+          </AnimatePresence>
         </div>
       ) : collapsed ? (
         <div className="flex h-dvh">
@@ -131,14 +145,14 @@ export function AppShell({ route, children }: { route: AppRoute; children: React
           >
             <PanelLeft aria-hidden="true" size={16} />
           </button>
-          <Content className="m-2 min-w-0 flex-1 overflow-y-auto rounded-sheet bg-bg ring-1 ring-edge-faint">{children}</Content>
+          <Content className="m-2 min-w-0 flex-1 overflow-y-auto rounded-sheet bg-bg ring-1 ring-edge-faint [view-transition-name:sheet]">{children}</Content>
         </div>
       ) : (
         <div className="flex h-dvh">
           {/* The docked library needs a bypass before its repeated navigation. */}
           <SkipToContent />
           {renderSidebar("docked")}
-          <Content className="my-2 mr-2 min-w-0 flex-1 overflow-y-auto rounded-sheet bg-bg ring-1 ring-edge-faint">{children}</Content>
+          <Content className="my-2 mr-2 min-w-0 flex-1 overflow-y-auto rounded-sheet bg-bg ring-1 ring-edge-faint [view-transition-name:sheet]">{children}</Content>
         </div>
       )}
     </AppShellContext.Provider>

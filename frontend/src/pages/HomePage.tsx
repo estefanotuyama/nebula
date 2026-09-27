@@ -1,13 +1,50 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { ChevronRight, FileText } from "lucide-react";
 
 import { Composer, type ComposerChip } from "@/components/Composer";
+import { NebulaMark, type MarkMode } from "@/components/NebulaMark";
 import { NEW_STUDY_EVENT } from "@/components/Sidebar";
 import { createStudy, getLibrary } from "@/lib/api";
 import { navigate } from "@/lib/navigation";
 
+const ARRIVAL_KEY = "nebula.arrival";
+const GREETING = "What would you like to learn?";
+const BOOT_MS = 1900;
+const HINTS = [
+  "How TCP opens a connection",
+  "Eigenvectors, visually",
+  "The Krebs cycle, simply",
+  "Why the sky is blue",
+];
+
+// The mark assembles on the first visit of the day; every other visit it is simply there.
+function claimArrival(): boolean {
+  const today = new Date().toDateString();
+  if (window.localStorage.getItem(ARRIVAL_KEY) === today) {
+    return false;
+  }
+  window.localStorage.setItem(ARRIVAL_KEY, today);
+  return true;
+}
+
+// The sidebar's New study asks for focus through history state, because Home may mount a frame later.
+function consumeFocusRequest(): boolean {
+  const state: unknown = window.history.state;
+  if (typeof state !== "object" || state === null || !("focusComposer" in state)) {
+    return false;
+  }
+  const rest: Record<string, unknown> = { ...state };
+  delete rest.focusComposer;
+  window.history.replaceState(Object.keys(rest).length === 0 ? null : rest, "");
+  return true;
+}
+
 export function HomePage() {
+  const [arrival] = useState(claimArrival);
+  const [booting, setBooting] = useState(arrival);
+  const [aboutToAsk, setAboutToAsk] = useState(false);
+  const markRef = useRef<HTMLDivElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const [focusSignal, setFocusSignal] = useState<number | undefined>(undefined);
   const library = useQuery({ queryKey: ["library"], queryFn: getLibrary });
@@ -19,9 +56,34 @@ export function HomePage() {
 
   useEffect(() => {
     const refocus = () => setFocusSignal((value) => (value ?? 0) + 1);
+    if (consumeFocusRequest()) {
+      refocus();
+    }
     window.addEventListener(NEW_STUDY_EVENT, refocus);
     return () => window.removeEventListener(NEW_STUDY_EVENT, refocus);
   }, []);
+
+  useEffect(() => {
+    if (!booting) {
+      return;
+    }
+    const timer = window.setTimeout(() => setBooting(false), BOOT_MS);
+    return () => window.clearTimeout(timer);
+  }, [booting]);
+
+  // Leaning is written straight to CSS variables so following the cursor never re-renders the page.
+  const lean = (event: PointerEvent<HTMLElement>) => {
+    const mark = markRef.current;
+    if (mark === null) {
+      return;
+    }
+    const box = mark.getBoundingClientRect();
+    const dx = (event.clientX - (box.left + box.width / 2)) / window.innerWidth;
+    const dy = (event.clientY - (box.top + box.height / 2)) / window.innerHeight;
+    mark.style.setProperty("--mark-mx", (dx * 12).toFixed(2));
+    mark.style.setProperty("--mark-my", (dy * 12).toFixed(2));
+  };
+  const markMode: MarkMode = booting ? "boot" : aboutToAsk ? "composing" : "still";
 
   const recentStudy = [...(library.data?.studies ?? [])].sort((left, right) =>
     left.last_activity_at < right.last_activity_at ? 1 : -1,
@@ -50,12 +112,29 @@ export function HomePage() {
   };
 
   return (
-    <main aria-label="Nebula" className="flex min-h-full flex-col px-6 text-fg">
+    <main aria-label="Nebula" className="flex min-h-full flex-col px-6 text-fg" onPointerMove={lean}>
       <div className="mx-auto flex w-full max-w-[37.5rem] flex-1 flex-col justify-center pb-[10dvh]">
+        <div className="mb-5 flex justify-center text-fg" ref={markRef}>
+          <NebulaMark mode={markMode} size={44} />
+        </div>
         <h1 className="serif text-center text-[2rem] leading-tight tracking-tight sm:text-[2.5rem]">
-          What would you like to learn?
+          {arrival
+            ? GREETING.split(" ").map((word, index) => (
+                <span
+                  className="motion-rise inline-block whitespace-pre"
+                  key={index}
+                  style={{ animationDelay: `${1150 + index * 70}ms` }}
+                >
+                  {index === 0 ? word : ` ${word}`}
+                </span>
+              ))
+            : GREETING}
         </h1>
-        <div className="mt-6">
+        <div
+          className="mt-6"
+          onPointerEnter={() => setAboutToAsk(true)}
+          onPointerLeave={() => setAboutToAsk(false)}
+        >
           <Composer
             busy={create.isPending}
             canSubmitEmpty={file !== null}
@@ -64,6 +143,7 @@ export function HomePage() {
             focusSignal={focusSignal}
             onAttach={setFile}
             onSubmit={submit}
+            hints={HINTS}
             placeholder="Ask a question or name a topic"
             variant="home"
           />
