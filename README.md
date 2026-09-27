@@ -88,7 +88,7 @@ FastAPI · Pydantic AI · PostgreSQL · SQLAlchemy/Alembic · React 19 · Vite �
 ## Documentation
 
 - [Architecture](docs/ARCHITECTURE.md): domain model, agents and tools, canvas patch engine, run loop and streaming, context and memory, persistence, and the standard for model-facing surfaces. The prompts themselves live in code.
-- [UX](docs/UX.md): experience rules and browser QA.
+- [Design system and UX](docs/ARCHITECTURE.md#12-design-system-and-ux): visual rules, motion and experience invariants.
 - [Repository instructions](AGENTS.md): conventions for humans and coding agents.
 
 ## License

@@ -1,6 +1,6 @@
 # Nebula architecture
 
-Nebula is a conversational tutor that teaches on a persistent canvas beside the chat. This document describes the system as implemented: components, contracts, invariants and where each one lives. The code is the source of truth. When this document and the code disagree, fix one of them in the same change. Repository conventions and commands are in [AGENTS.md](../AGENTS.md); experience rules and browser QA are in [UX.md](UX.md).
+Nebula is a conversational tutor that teaches on a persistent canvas beside the chat. This document describes the system as implemented: components, contracts, invariants and where each one lives. The code is the source of truth. When this document and the code disagree, fix one of them in the same change. Repository conventions, commands and browser QA are in [AGENTS.md](../AGENTS.md); the design system and UX contract is §12.
 
 ## 1. System overview
 
@@ -253,7 +253,83 @@ Queries use explicit read models with bounded counts; lazy loads and per-row que
 
 **Local-first tradeoffs, on purpose:** one worker process, in-process task registry and wake channel, Postgres as the only moving part, local disk assets served at `/assets`, no authentication. Scaling out means replacing the wake channel and task registry with cross-process equivalents and adding auth; the service-layer ownership scoping is already in place.
 
-## 12. Where to change what
+## 12. Design system and UX
+
+The frontend's visual and interaction contract, as implemented. Tokens live in [styles/globals.css](../frontend/src/styles/globals.css), the only CSS file, and are the only source of colour, radius, shadow and easing. [styles/tokens.test.ts](../frontend/src/styles/tokens.test.ts) enforces the contrast, focus and cursor contracts below. Change token values, not names.
+
+**Stance.** Restrained chrome in the manner of Linear: monochrome, hairlines, dense quiet lists, icons over text buttons, at most one filled primary per view. Serif is the editorial voice; sans is all chrome. An element must support learning, orientation, agency or trust. When in doubt, choose the quieter option. Desktop is the target, a normal tablet width must not break, and a mobile redesign is out of scope.
+
+### Color
+
+- One dark theme. Surfaces step `--bg-deep` (code wells, scrims) → `--bg-elev` (the chrome ground) → `--bg` (the inset sheet) → `--surface` (cards) → `--surface-2` (raised, hover) → `--surface-3` (tracks, disabled fills). Elevation comes from these steps. Shadows are for true overlays only (overlay sidebar, plan flyout, Jump to latest, the selection pill, the resync notice) plus the composer's `--shadow-composer` lift.
+- Text is `--fg` with the alpha ramp `--fg-secondary`, `--fg-muted`, `--fg-faint`, `--fg-ghost`. Edges `--edge-faint`, `--edge`, `--edge-strong` are white at low alpha.
+- **Chrome is monochrome.** `--nebula-accent` (Tailwind `brand`) is ink, equal to `--fg`, and `--color-ring` follows it. Interactive chrome rests at `fg-muted` or `fg-secondary`, turns `fg` on hover, and gains emphasis through a surface step or the ink primary, never through hue.
+- Hue appears in two places only: canvas content, through the study accent ramps (`study-mint`, `-apricot`, `-periwinkle`, `-lilac`, `-rose`, `-gold`, `-cyan`, each with `-soft` and `-line`), and the semantic states `correct`, `warning` and `info` (`info` is content-level only, never chrome).
+- **A semantic state belongs to the system, never to the lesson.** `warning` means the software did something the learner did not ask for, or an answer was wrong: a failed or degraded block, a failed run, an error line, a wrong quiz answer. Material that teaches a trap is content and takes `study-rose` (the callout's "Watch out" variant, misconceptions, an analogy's "Where it breaks"). A deleted study is an outcome, so its page is `fg-muted`, not `warning`.
+- Borders: `edge-faint` for dividers and the sheet ring, `edge` for interactive boundaries (the composer, secondary buttons). A card is drawn by its fill, not a border.
+- **The edge ramp draws boundaries, never marks.** Anything that carries meaning (an SVG stroke or fill, a selected-option dot, a plan status glyph) is painted from the fg ramp.
+
+### Typography
+
+- `--font-ui` (system sans) for all chrome: sidebar, buttons, chat, labels, captions. `--font-editorial` is Fraunces 400 and 500, bundled through `@fontsource/fraunces` with no external font request, and appears only at editorial moments: page titles, the sidebar wordmark, canvas headings and block titles, the plan flyout's topic name. `--font-mono` for code.
+- Two weights, 400 and 500. Body and UI 14px, captions 12–13px `fg-muted`, section labels 11px uppercase `tracking-[0.14em]` in chrome and on the canvas alike.
+- A page title is one treatment: serif, `tracking-tight`, 30–40px (Home 32/40, Topic 32/34, the study error pages 30). The scale lives in Tailwind sizes. `globals.css` declares no type ramp, and tokens.test.ts fails on an unused `--t-*`, `--ls-*` or `--lh-*` token.
+- Canvas tiers come from [blocks/typography.tsx](../frontend/src/features/study/blocks/typography.tsx), never a per-renderer class string. Document headings (`heading` blocks only) are serif `text-4xl`/`3xl`/`2xl` by level. `BLOCK_EYEBROW` is a fixed word naming the block kind, `brand` on the canvas. `BLOCK_TITLE` is serif `text-xl` and names this block, figure or prose alike. `BLOCK_SUBTITLE` names a part inside a block. Table headers and emphasized prose stay outside the tiers.
+- Prose measure is 45–75 characters: the canvas spine is `max-w-2xl` and prose-first blocks cap text at `75ch` inside it.
+- `font-variant-ligatures: none` on `code`, `kbd`, `pre`, `samp` and `.mono`, so code shows characters a learner can retype.
+
+### Layout
+
+- **Ground and sheet.** Chrome (sidebar, chat rail, study top bar) sits on one `bg-elev` ground with no dividers between its regions. Content (Home, Topic, the study canvas) is an inset sheet: `bg-bg`, an 8px gutter, `rounded-sheet` (`--r-sheet`, 14px) and a 1px `ring-edge-faint`, which is the only chrome/content boundary.
+- **App frame** ([AppShell.tsx](../frontend/src/components/AppShell.tsx)). A 240px sidebar is docked on Home and Topic; collapsing hides it and persists in `localStorage` `nebula.sidebar.collapsed`. The study route never docks it: its top-bar toggle opens it as an overlay.
+- **Study** ([StudyShell.tsx](../frontend/src/features/study/StudyShell.tsx)). A 48px top bar (breadcrumb, Citations toggle when blocks cite a Source, coverage pill only when `plan_item_count > 0`), then the chat rail on the left, the splitter, and the canvas sheet on the right. The split layout renders from the first paint, empty canvas included.
+- **Splitter.** The 8px gutter is an ARIA window splitter: a focusable `role="separator"` with `aria-orientation="vertical"`, `aria-valuenow`/`min`/`max` in whole percent (25–50) and `aria-valuetext`. Left/Right nudge 1%, Home/End jump to the ends, and pointer drag resizes. The width persists in `nebula.study.rail-width` (default 35%). The rail keeps a `min(21.25rem, 50%)` floor so the composer never clips, and a grab mark appears only on hover, focus or drag.
+- **Canvas.** The pane pads `py-8 pl-10 pr-6` (the left padding is the action gutter). Every block starts on one centered `max-w-2xl` document spine. Only a visual body may break out, up to the pane (`canvas-visual-breakout`, sized by `cqw`), and titles and actions never leave the spine. [Canvas.tsx](../frontend/src/features/study/canvas/Canvas.tsx) sets vertical rhythm from the block above: 12px under a `heading`, 48px above a `heading`, 24px otherwise. Multi-column blocks choose columns from the width they receive and stack before prose becomes a ribbon.
+- **Pictures never enlarge.** An illustration's width is capped at its SVG viewBox width, an `image` is `max-w-full`, and the flow frame is the size `planFlow` computed. The flow diagram disables zoom and pan and hands the wheel back to the page.
+
+### Components
+
+- **Buttons** ([ui/button.tsx](../frontend/src/components/ui/button.tsx)). The primary is a full ink pill (`bg-fg text-bg-deep`, h-8, weight 500): hover `bg-brand-strong`, pressed `bg-fg-secondary`, a 150ms colour transition. Disabled takes `surface-3`/`fg-faint` in chrome and `opacity-60` on the canvas. Secondary is a hairline `border-edge` pill with `text-fg-secondary`. Ghost and icon buttons have no border and no box: `text-fg-muted`, hover `bg-surface-2 text-fg`, 28px targets with 16px `lucide-react` icons. Destructive actions are ghost with `text-warning`, never a filled red button. Text buttons such as "Delete" or "×" do not appear in chrome; icon-only controls carry an `aria-label`.
+- **Radius.** Full pill for text buttons and send/stop, `rounded-md` (8px) for icon buttons and inputs, `rounded-xl` (12px) for cards, `rounded-sheet` (14px) for the sheet and user bubbles, `rounded-2xl` for the rail composer, 18px for the Home composer.
+- **Composer** ([Composer.tsx](../frontend/src/components/Composer.tsx)) is shared by Home and the rail: one bordered surface with chips, an auto-growing textarea (Enter sends, Shift+Enter breaks a line), a ghost attach button and a 30px ink send pill. Stop replaces send while a run is live. Errors are one `text-warning` `role="alert"` line below it.
+- **Block cards** ([blocks/containers.ts](../frontend/src/features/study/blocks/containers.ts)). `BLOCK_CARD` is `rounded-xl bg-surface px-5 py-4` with no border. A hairline appears only where the fill is at or below the canvas step (code on `bg-deep`, the flow frame on `bg-elev`) or where the border carries a tint (misconception, quiz verdict). Secondary emphasis inside a card uses spacing and type, not a nested card.
+- **Per-block actions** live in the left gutter as ghost icon buttons. On hover-capable pointers the gutter action is hidden until focus is visible inside the block or the block is pinned; coarse pointers always see it. Pointer users ask by selecting text, which raises the "Ask about this" pill ([SelectionAsk.tsx](../frontend/src/features/study/canvas/SelectionAsk.tsx)). The block itself is never a click target. Library row actions follow the same `contextual-row` rule, revealed by row hover or focus.
+- **Copy.** Sentence case, verb-first buttons, no terminal punctuation on labels, no "please" or exclamation marks. An error says what happened and what to do in one sentence.
+
+### Accessibility contracts
+
+- **Focus** is one rule in the `globals.css` base layer: `:focus-visible { outline: 1px solid var(--color-ring) }`. A filled ink button offsets it by 2px so it lands on the dark surround, and the canvas scroll region draws it inset. The composer replaces the textarea outline with a flush `fg-faint` border. `outline-none` is allowed only when a visible replacement is in the same rule. Never use `edge-strong` for focus: it falls below 3:1.
+- **Enforced by tokens.test.ts:** `--fg-faint` clears 4.5:1 on every surface step (it carries 11–12px text); `--fg-faint` and `--fg-muted` clear 3:1 as non-text marks on every surface; opaque `ill-fill-*` classes clear 3:1 on the panel; no `fill`/`stroke` resolves to an edge token in CSS or in `.tsx` utilities; the focus rule sets a 1px solid ring; enabled buttons get `cursor: pointer`; ligatures stay off in code; no unused type tokens.
+- **Keyboard.** Library row actions and canvas gutter pins are reached with Left/Right from their row or from the canvas pane, not as sequential Tab stops. The study route's first stop is Skip to canvas; the docked sidebar is preceded by Skip to content.
+- **Overlays** (overlay sidebar, plan flyout) use [lib/useModalFocus.ts](../frontend/src/lib/useModalFocus.ts): a `bg-bg-deep/70` scrim, `role="dialog"` with `aria-modal` and a name, focus moved in and trapped, focus restored to a still-connected opener, and Esc closes it.
+- **Non-visual readings.** A chart renders its points as an `sr-only` table and a multi-series chart shows a visible key. Jump to latest sits in a permanently mounted `aria-live="polite"` region. A failed run header and system failure notices carry `role="alert"`, and the study loading shell carries an `sr-only` `role="status"`.
+
+### Illustration theming
+
+Model SVG may colour only through the `ill-*` classes, which the server sanitizer allowlists and `globals.css` maps to tokens: `ill-text`, `ill-text-muted`, `ill-panel`, `ill-fill-a`/`-a-soft` (ink), `ill-fill-b`/`-b-soft` (apricot), `ill-stroke`, `ill-stroke-a`, `ill-stroke-b`. Strokes carry a 1px `bg-deep` drop-shadow edge so they stay legible across bright fills. Renaming or adding a class requires the same change in [canvas/sanitizer.py](../backend/app/canvas/sanitizer.py) and the Illustrator prompt.
+
+### Motion
+
+Motion makes a state change legible and never carries information on its own. **No animation gates visibility:** every entrance ends on the element's resting state with `animation-fill-mode: backwards`, so a hidden tab or a skipped frame still reads correctly.
+
+- **Easings** (`--motion-*`, exposed as Tailwind `ease-*`): `enter` (ease out) for arrivals, `exit` (ease in, shorter) for departures, `emph` for morphs, fills and height growth, `spring` for confirmations, `glide` for wipes. `--motion-morph` is 620ms. framer-motion code mirrors `enter` and `exit` as numeric arrays in AppShell and TopicStrip.
+- **Keyframe classes** in `globals.css`: `motion-rise` (520ms, blocks and first chips), `motion-lift` (the optimistic user bubble), `motion-roll-in`, `motion-slide-in` (moves without fading, for text that must read from its first frame), `motion-pop-in`, `motion-jump-in` (Jump to latest, selection pill), `motion-shake` and `motion-ping` (live quiz verdicts, coverage), `motion-reveal` (a finished illustration wipes in), `motion-highlight` (a new Recents row), `motion-fill` (the Topic progress bar), `motion-grow` (the run trace opening), `stream-word` (streamed tutor words fade through a blur) and `canvas-block-fresh` (a 3.4s bar at the spine marking a new or revised block).
+- **Route morphs.** `navigate()` in [lib/navigation.ts](../frontend/src/lib/navigation.ts) and `App`'s popstate handler wrap route changes in `document.startViewTransition`. Persistent elements share `view-transition-name`s: `sheet`, `composer`, `sidebar`, `first-message` (Home field ↔ first user bubble) and `study-title` (Topic row ↔ breadcrumb). A study not yet cached gets up to 350ms to load first. There is no morph without View Transitions support, under reduced motion, or in a hidden document.
+- **Arrivals.** Canvas blocks rise only on their first appearance after load, staggered 90ms within a batch; blocks present at load render at rest; revisions get the fresh bar but not the rise. Framer `layout="position"` glides canvas blocks and Recents rows when they reorder. Overlays slide in on `enter` and leave faster on `exit`. Restored quiz verdicts render at rest.
+- **The Nebula mark** ([NebulaMark.tsx](../frontend/src/components/NebulaMark.tsx)) is twelve dots around a core in `currentColor`, with an eight-dot cut at 24px and below. It is the run's motion: `still`, `thinking` (per-dot breathing), `tool` (a swell travels the ring), `composing` (the ring draws inward). One-shots are `assemble` (a live run header appears), `settle` (a turn finishes live), `burst` (a topic's last item is covered live, once per topic), `boot` (Home, first visit of the day) and `greet` (the pointer reaches the Home composer). Live labels use `.shimmer-text`, which stays readable at every frame.
+- **Reduced motion** is one switch: a global `prefers-reduced-motion` rule collapses every CSS animation and transition to an instant change, freezes the mark and turns shimmer into plain `fg-muted`; `MotionConfig reducedMotion="user"` covers framer-motion; route morphs are skipped. The run clock keeps ticking because it is a timer, not an animation.
+
+### Experience invariants
+
+- **No silent degradation.** A failed block says "This block could not be produced." A degraded illustration shows its structured fallback or previous drawing under a `warning` notice. A failed run keeps its trace expanded, marks the failing step and never auto-collapses. The page never blanks: errors are one quiet line near the failed thing, with a normal retry control.
+- **Loading is structure, not text.** Skeletons are `bg-surface-2` pulses at full resting opacity. The study route's loading shell is the split frame it is about to fill.
+- **Empty states are one-line invitations.** Canvas: "Your tutor is preparing the lesson…" with the composing mark while a run is live, "This lesson is covered, but the canvas is empty." for a covered item, "Send a message to begin. The canvas fills as the lesson unfolds." before the first message, and the second sentence alone after it. Rail: "Your conversation with the tutor appears here." with composer autofocus, or "Questions about this lesson appear here." when the canvas already has blocks. The coverage pill never reads "0 of 0 covered".
+- **Arrival never moves a reader.** Chat and canvas follow new content only when the reader is already at the bottom ([lib/useFollowLatest.ts](../frontend/src/lib/useFollowLatest.ts)), using assigned rather than smooth scrolling. Otherwise Jump to latest appears. A quiz answered in view holds the next canvas append behind Jump to latest so the verdict stays on screen.
+- **Quizzes select, then confirm.** Options form a radio group, a secondary Check button commits the one attempt, and the line "You get one attempt. The answer follows either way." is its description. The answered state shows the correct answer and the learner's answer. The answer key arrives only in the interaction projection, never in the block payload.
+- **Grounding is legible, never a confidence score.** The Citations lens gives every block one provenance line: its source page, "Made by the tutor to explain", or "From the tutor’s own knowledge".
+- **Deletion confirms inline.** Trash arms an in-row confirm/cancel pair and makes no request. No modal and no undo toast appear, and focus moves to New study after deletion.
+
+## 13. Where to change what
 
 For block types, SSE events, routes, settings, agent behavior and queries, follow **Placement** in [AGENTS.md](../AGENTS.md). Entry points:
 
@@ -270,5 +346,6 @@ For block types, SSE events, routes, settings, agent behavior and queries, follo
 | Plans, adoption, lessons | [plans/service.py](../backend/app/plans/service.py) |
 | Model roster | [core/config.py](../backend/app/core/config.py), [agents/models.py](../backend/app/agents/models.py) |
 | Block rendering | [features/study/blocks/](../frontend/src/features/study/blocks/), [BlockRenderer.tsx](../frontend/src/features/study/canvas/BlockRenderer.tsx) |
+| Tokens, focus, motion | [styles/globals.css](../frontend/src/styles/globals.css), [styles/tokens.test.ts](../frontend/src/styles/tokens.test.ts) |
 
 Contract tests: [tests/seam/](../backend/tests/seam/) (stream, replay, lifecycle), [test_patch_engine.py](../backend/tests/test_patch_engine.py), [test_revise_path.py](../backend/tests/test_revise_path.py), [test_svg_sanitizer.py](../backend/tests/test_svg_sanitizer.py), [test_agent_prompts.py](../backend/tests/test_agent_prompts.py).
