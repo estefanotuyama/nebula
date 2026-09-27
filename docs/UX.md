@@ -81,7 +81,7 @@ Rule of thumb after this change: if an element is interactive chrome, its restin
 - **The mark** (`components/NebulaMark.tsx`) is twelve dots growing in size around a core, drawn in `currentColor` so it stays ink monochrome. At 24px and below it switches to an eight-dot cut that stays legible. It appears in the sidebar wordmark (18px), above the Home greeting (44px, §4), the run header (14px, §7.3), the canvas preparing state and pending blocks (§7.4), busy send and quiz/plan controls, the reconnecting banner, the finished-topic coverage pill, and the favicon (`public/favicon.svg`, the eight-dot cut on the `bg-elev` ground).
 - **The mark is the run's motion.** `still` when nothing is live (settled, restored, the wordmark); `thinking` breathes each dot on its own period; `tool` sends a swell traveling around the ring; `composing` (a compose tool is running, and the canvas preparing state) draws the ring inward while the core swells. Every dot is visible at rest and the modes only modulate it.
 - **Live labels shimmer** (`.shimmer-text`): a highlight sweeps across `fg-muted` text, which stays readable at every frame.
-- **One-shot modes.** `assemble` gathers the dots when a live run header appears, then hands over to the phase mode; `settle` pulses once on the turn that just finished (never on restored history); `burst` fires once per topic when its last plan item is covered live; `boot` swirls the Home mark together on the first visit of the day.
+- **One-shot modes.** `assemble` gathers the dots when a live run header appears, then hands over to the phase mode; `settle` pulses once on the turn that just finished (never on restored history); `burst` fires once per topic when its last plan item is covered live; `boot` swirls the Home mark together on the first visit of the day; `greet` sends one spring wave around the ring that lands on the core when the pointer reaches the Home composer.
 - **Reduced motion freezes all of it** on the resting mark and a plain `fg-muted` label. No animation gates visibility.
 
 ### 1.7 Motion
@@ -146,7 +146,7 @@ Placeholders: Home "Ask a question or name a topic". Study "Ask a question or co
 Purpose: start a study or resume the most recent one.
 
 - **First run** — AppShell with docked sidebar. Main area contains the mark, the greeting and the composer, horizontally centered, vertically centered at ~45% viewport height.
-- Mark: 44px, centered above the greeting (§1.6). On the first visit of the day it assembles (`boot`) and the greeting's words rise in after it; otherwise it breathes in slowly (`composing`) and quickens into the travelling swell (`tool`) while the pointer is over the composer. It never follows the cursor.
+- Mark: 44px, centered above the greeting (§1.6). On the first visit of the day it assembles (`boot`) and the greeting's words rise in after it; otherwise it breathes in slowly (`composing`). When the pointer reaches the composer it greets once (`greet`) and holds still until the pointer leaves. It never follows the cursor.
 - Greeting: serif, 32px (40px from `sm`), `fg`, centered: **"What would you like to learn?"**
 - Composer below (max-width 600px, full-width within), 24px gap.
 - **Returning** — keep the same primary composition and add one quiet continuation row below the composer for the most recently active study. It is full width: a small ink dot, "Continue" in `fg-muted`, that study's title, and a chevron, with hover `bg-surface`; it opens the study. It is a link row, not a card, dashboard, or second library.

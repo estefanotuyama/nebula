@@ -1,14 +1,30 @@
 import type { CSSProperties } from "react";
 
-// Looping run states, plus one-shot entrances (assemble, boot) and accents (settle, burst).
-export type MarkMode = "still" | "thinking" | "tool" | "composing" | "assemble" | "settle" | "burst" | "boot";
+// Looping run states, plus one-shot entrances (assemble, boot) and accents (settle, burst, greet).
+export type MarkMode =
+  | "still"
+  | "thinking"
+  | "tool"
+  | "composing"
+  | "assemble"
+  | "settle"
+  | "burst"
+  | "boot"
+  | "greet";
 
 type Dot = { cx: number; cy: number; r: number; style: CSSProperties };
 
 // Organic, non-repeating breath: each dot keeps its own period.
-const BREATH_SECONDS = [1.7, 2.3, 1.9, 2.9, 2.1, 2.6, 1.8, 2.4, 3.1, 2.0, 2.7, 2.2];
+const BREATH_SECONDS = [
+  1.7, 2.3, 1.9, 2.9, 2.1, 2.6, 1.8, 2.4, 3.1, 2.0, 2.7, 2.2,
+];
 
-function ring(count: number, radius: number, rStart: number, rStep: number): Dot[] {
+function ring(
+  count: number,
+  radius: number,
+  rStart: number,
+  rStep: number,
+): Dot[] {
   return Array.from({ length: count }, (_, index) => {
     const angle = (index * 2 * Math.PI) / count;
     const ux = Math.cos(angle);
@@ -60,9 +76,23 @@ export function NebulaMark({
       width={size}
     >
       {cut.dots.map((dot, index) => (
-        <circle className="nebula-mark-dot" cx={dot.cx} cy={dot.cy} fill="currentColor" key={index} r={dot.r} style={dot.style} />
+        <circle
+          className="nebula-mark-dot"
+          cx={dot.cx}
+          cy={dot.cy}
+          fill="currentColor"
+          key={index}
+          r={dot.r}
+          style={dot.style}
+        />
       ))}
-      <circle className="nebula-mark-core" cx={24} cy={24} fill="currentColor" r={cut.core} />
+      <circle
+        className="nebula-mark-core"
+        cx={24}
+        cy={24}
+        fill="currentColor"
+        r={cut.core}
+      />
     </svg>
   );
 }

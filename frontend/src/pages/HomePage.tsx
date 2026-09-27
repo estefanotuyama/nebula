@@ -75,11 +75,11 @@ export function HomePage() {
     return () => window.clearTimeout(timer);
   }, [booting]);
 
-  // At rest the mark breathes in slowly; over the composer it quickens into a travelling swell.
+  // At rest the mark breathes in slowly; reaching the composer greets once, then holds still.
   const markMode: MarkMode = booting
     ? "boot"
     : aboutToAsk
-      ? "tool"
+      ? "greet"
       : "composing";
 
   const recentStudy = [...(library.data?.studies ?? [])].sort((left, right) =>
