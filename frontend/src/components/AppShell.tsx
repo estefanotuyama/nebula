@@ -131,14 +131,14 @@ export function AppShell({ route, children }: { route: AppRoute; children: React
           >
             <PanelLeft aria-hidden="true" size={16} />
           </button>
-          <Content className="h-dvh overflow-y-auto">{children}</Content>
+          <Content className="m-2 h-[calc(100dvh-1rem)] overflow-y-auto rounded-sheet bg-bg ring-1 ring-edge-faint">{children}</Content>
         </div>
       ) : (
         <div className="flex h-dvh">
           {/* The docked library needs a bypass before its repeated navigation. */}
           <SkipToContent />
           {renderSidebar("docked")}
-          <Content className="min-w-0 flex-1 overflow-y-auto">{children}</Content>
+          <Content className="my-2 mr-2 min-w-0 flex-1 overflow-y-auto rounded-sheet bg-bg ring-1 ring-edge-faint">{children}</Content>
         </div>
       )}
     </AppShellContext.Provider>

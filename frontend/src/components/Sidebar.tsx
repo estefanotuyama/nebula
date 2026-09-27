@@ -1,6 +1,7 @@
 import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Check, PanelLeft, Pencil, Plus, Search, Trash2, X } from "lucide-react";
 
+import { NebulaMark } from "@/components/NebulaMark";
 import type { LibraryResponse } from "@/features/study/types";
 import { navigate } from "@/lib/navigation";
 
@@ -78,9 +79,14 @@ export function Sidebar({
         );
 
   return (
-    <nav aria-label="Library" className="flex h-full w-60 shrink-0 flex-col border-r border-edge-faint bg-bg-elev p-3">
+    <nav aria-label="Library" className="flex h-full w-60 shrink-0 flex-col bg-bg-elev p-3">
       <div className="flex items-center justify-between">
-        <button className="serif text-base text-fg" onClick={() => go("/")} type="button">
+        <button
+          className="serif flex items-center gap-2 px-1 text-[1.1875rem] tracking-tight text-fg"
+          onClick={() => go("/")}
+          type="button"
+        >
+          <NebulaMark size={18} />
           Nebula
         </button>
         <button
@@ -112,7 +118,7 @@ export function Sidebar({
           />
           <input
             aria-label="Search the library"
-            className="w-full rounded-md border border-edge bg-bg py-1.5 pl-7 pr-2 text-[13px] text-fg outline-none placeholder:text-fg-muted focus-visible:ring-1 focus-visible:ring-ring"
+            className="w-full rounded-[9px] border border-edge bg-transparent py-1.5 pl-7 pr-2 text-[13px] text-fg outline-none placeholder:text-fg-muted focus-visible:ring-1 focus-visible:ring-ring"
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Search"
             type="text"
@@ -289,7 +295,7 @@ function SidebarRow({
   return (
     <li
       className={`contextual-row flex items-center rounded-[7px] pr-1 ${
-        active ? "bg-surface-2" : "hover:bg-surface-2"
+        active ? "bg-surface ring-1 ring-edge-faint" : "hover:bg-surface"
       }`}
       onKeyDown={(event) => {
         if (event.key === "Escape" && confirmingDelete) {

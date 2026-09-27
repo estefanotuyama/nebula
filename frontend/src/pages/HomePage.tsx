@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { ArrowRight, FileText } from "lucide-react";
+import { ChevronRight, FileText } from "lucide-react";
 
 import { Composer, type ComposerChip } from "@/components/Composer";
 import { NEW_STUDY_EVENT } from "@/components/Sidebar";
@@ -50,9 +50,9 @@ export function HomePage() {
   };
 
   return (
-    <main aria-label="Nebula" className="min-h-full px-6 text-fg">
-      <div className="mx-auto flex min-h-dvh max-w-xl flex-col justify-center pb-[10dvh]">
-        <h1 className="serif text-center text-[2rem] leading-tight tracking-tight sm:text-4xl">
+    <main aria-label="Nebula" className="flex min-h-full flex-col px-6 text-fg">
+      <div className="mx-auto flex w-full max-w-[37.5rem] flex-1 flex-col justify-center pb-[10dvh]">
+        <h1 className="serif text-center text-[2rem] leading-tight tracking-tight sm:text-[2.5rem]">
           What would you like to learn?
         </h1>
         <div className="mt-6">
@@ -65,17 +65,23 @@ export function HomePage() {
             onAttach={setFile}
             onSubmit={submit}
             placeholder="Ask a question or name a topic"
+            variant="home"
           />
           {recentStudy === undefined ? null : (
             <button
               aria-label={`Continue: ${recentStudy.title}`}
-              className="mx-auto mt-4 flex max-w-full items-center gap-2 text-[13px] text-fg-muted transition-colors hover:text-fg"
+              className="group mt-3 flex w-full items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-left text-[13px] text-fg transition-colors hover:bg-surface"
               onClick={() => navigate(`/studies/${recentStudy.id}`)}
               type="button"
             >
-              <span className="text-fg-faint">Continue</span>
-              <span className="truncate">{recentStudy.title}</span>
-              <ArrowRight aria-hidden="true" className="shrink-0" size={14} />
+              <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-fg" />
+              <span className="text-fg-muted">Continue</span>
+              <span className="min-w-0 flex-1 truncate">{recentStudy.title}</span>
+              <ChevronRight
+                aria-hidden="true"
+                className="shrink-0 text-fg-muted transition-transform group-hover:translate-x-0.5"
+                size={14}
+              />
             </button>
           )}
         </div>

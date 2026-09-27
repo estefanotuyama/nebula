@@ -10,6 +10,7 @@ import {
 import { FileQuestion, List, PanelLeft } from "lucide-react";
 
 import { useAppShell } from "@/components/appShellContext";
+import { NebulaMark } from "@/components/NebulaMark";
 import { startTopicLesson } from "@/lib/api";
 import { navigate } from "@/lib/navigation";
 import { useFollowLatest } from "@/lib/useFollowLatest";
@@ -32,18 +33,18 @@ const RAIL_KEY_STEP = 1;
 // Resting skeleton shapes remain visible when animation is suspended.
 export function StudyLoadingShell() {
   return (
-    <main aria-label="Study" className="flex h-dvh flex-col overflow-hidden bg-bg">
+    <main aria-label="Study" className="flex h-dvh flex-col overflow-hidden bg-bg-elev">
       <p className="sr-only" role="status">
         Loading study
       </p>
-      <header className="flex h-12 shrink-0 items-center gap-3 border-b border-edge-faint px-4">
+      <header className="flex h-12 shrink-0 items-center gap-3 px-4">
         <div className="size-7 shrink-0 animate-pulse rounded-md bg-surface-2" />
         <div className="h-3.5 w-40 max-w-[40%] animate-pulse rounded bg-surface-2" />
         <div className="ml-auto h-3.5 w-32 max-w-[30%] animate-pulse rounded bg-surface-2" />
       </header>
       <div className="flex min-h-0 flex-1">
         <aside
-          className="flex min-h-0 min-w-[min(21.25rem,50%)] shrink-0 flex-col bg-bg-elev"
+          className="flex min-h-0 min-w-[min(21.25rem,50%)] shrink-0 flex-col"
           style={{ width: `${readStoredRailWidth()}%` }}
         >
           <div className="min-h-0 flex-1 space-y-4 px-5 py-6">
@@ -55,10 +56,8 @@ export function StudyLoadingShell() {
             <div className="h-20 rounded-[14px] border border-edge bg-surface" />
           </div>
         </aside>
-        <div className="relative w-2 shrink-0">
-          <span className="absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-edge-faint" />
-        </div>
-        <div className="min-h-0 min-w-0 flex-1 space-y-6 py-8 pl-10 pr-6 lg:pr-10">
+        <div className="w-2 shrink-0" />
+        <div className="mb-2 mr-2 min-h-0 min-w-0 flex-1 space-y-6 rounded-sheet bg-bg py-8 pl-10 pr-6 ring-1 ring-edge-faint lg:pr-10">
           <div className="mx-auto w-full max-w-2xl space-y-3">
             <div className="h-8 w-3/4 animate-pulse rounded-md bg-surface-2" />
             <div className="h-3.5 w-full animate-pulse rounded bg-surface-2" />
@@ -74,8 +73,8 @@ export function StudyLoadingShell() {
 export function StudyUnavailable() {
   const { openSidebar } = useAppShell();
   return (
-    <main aria-label="Study" className="flex h-dvh flex-col overflow-hidden bg-bg">
-      <header className="flex h-12 shrink-0 items-center gap-3 border-b border-edge-faint px-4">
+    <main aria-label="Study" className="flex h-dvh flex-col overflow-hidden bg-bg-elev">
+      <header className="flex h-12 shrink-0 items-center gap-3 px-4">
         <button
           aria-label="Open sidebar"
           className="flex size-7 shrink-0 items-center justify-center rounded-md text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg"
@@ -92,7 +91,7 @@ export function StudyUnavailable() {
           <p className="text-sm text-fg-muted">It may have been deleted.</p>
         </div>
         <button
-          className="rounded-md border border-edge px-3 py-1.5 text-sm text-fg-secondary transition-colors hover:bg-surface hover:text-fg focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+          className="rounded-full border border-edge px-3.5 py-1.5 text-sm text-fg-secondary transition-colors hover:bg-surface hover:text-fg focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
           onClick={() => navigate("/")}
           type="button"
         >
@@ -106,8 +105,8 @@ export function StudyUnavailable() {
 export function StudyRestoreError({ onRetry, retrying }: { onRetry: () => void; retrying: boolean }) {
   const { openSidebar } = useAppShell();
   return (
-    <main aria-label="Study" className="flex h-dvh flex-col overflow-hidden bg-bg">
-      <header className="flex h-12 shrink-0 items-center gap-3 border-b border-edge-faint px-4">
+    <main aria-label="Study" className="flex h-dvh flex-col overflow-hidden bg-bg-elev">
+      <header className="flex h-12 shrink-0 items-center gap-3 px-4">
         <button
           aria-label="Open sidebar"
           className="flex size-7 shrink-0 items-center justify-center rounded-md text-fg-muted hover:bg-surface-2 hover:text-fg"
@@ -118,15 +117,15 @@ export function StudyRestoreError({ onRetry, retrying }: { onRetry: () => void; 
         </button>
       </header>
       <div className="flex min-h-0 flex-1">
-        <aside className="min-w-[min(21.25rem,50%)] shrink-0 bg-bg-elev" style={{ width: `${readStoredRailWidth()}%` }} />
-        <div className="w-2 shrink-0 border-l border-edge-faint" />
-        <div className="flex min-w-0 flex-1 flex-col items-center justify-center gap-4 px-6 text-center">
+        <aside className="min-w-[min(21.25rem,50%)] shrink-0" style={{ width: `${readStoredRailWidth()}%` }} />
+        <div className="w-2 shrink-0" />
+        <div className="mb-2 mr-2 flex min-w-0 flex-1 flex-col items-center justify-center gap-4 rounded-sheet bg-bg px-6 text-center ring-1 ring-edge-faint">
           <div className="space-y-1">
             <h1 className="serif text-3xl tracking-tight text-fg">The study could not be loaded</h1>
             <p className="text-sm text-fg-muted" role="alert">Check your connection and try again.</p>
           </div>
           <button
-            className="rounded-md border border-edge px-3 py-1.5 text-sm text-fg-secondary hover:bg-surface disabled:opacity-60"
+            className="rounded-full border border-edge px-3.5 py-1.5 text-sm text-fg-secondary hover:bg-surface disabled:opacity-60"
             disabled={retrying}
             onClick={onRetry}
             type="button"
@@ -244,7 +243,7 @@ export function StudyShell() {
   const groundedSourceCount = citedSourceCount(state.blocks);
 
   return (
-    <main aria-label="Study" className="flex h-dvh flex-col overflow-hidden bg-bg">
+    <main aria-label="Study" className="flex h-dvh flex-col overflow-hidden bg-bg-elev">
       <SkipToCanvas />
       <TopBar
         groundedSourceCount={groundedSourceCount}
@@ -284,13 +283,6 @@ export function StudyShell() {
           tabIndex={0}
         >
           <span
-            className={`absolute inset-y-0 left-1/2 w-px -translate-x-1/2 ${
-              isResizing
-                ? "bg-edge-strong"
-                : "bg-edge-faint group-hover:bg-edge-strong group-focus-visible:bg-edge-strong"
-            }`}
-          />
-          <span
             aria-hidden="true"
             className={`absolute left-1/2 top-1/2 h-5 w-[3px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-fg-faint ${
               isResizing
@@ -300,10 +292,10 @@ export function StudyShell() {
             data-testid="rail-resize-grab-mark"
           />
         </div>
-        <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+        <div className="relative mb-2 mr-2 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-sheet bg-bg ring-1 ring-edge-faint">
           {/* The canvas scroll region remains keyboard reachable. */}
           <div
-            className="min-h-0 flex-1 overflow-y-auto bg-bg"
+            className="min-h-0 flex-1 overflow-y-auto"
             id={CANVAS_ID}
             onKeyDown={moveAlongGutterPins}
             onScroll={canvasFollow.onScroll}
@@ -369,7 +361,7 @@ function TopBar({
   onToggleLens,
 }: TopBarProps) {
   return (
-    <header className="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-edge-faint px-4">
+    <header className="flex h-12 shrink-0 items-center justify-between gap-3 px-4">
       <div className="flex min-w-0 items-center gap-2">
         <button
           aria-label="Open sidebar"
@@ -407,11 +399,17 @@ function TopBar({
         ) : null}
         {topic === null ? null : topic.plan_item_count > 0 ? (
           <button
-            className="text-[13px] text-fg-muted transition-colors hover:text-fg"
+            className="flex h-7 items-center gap-2.5 rounded-full bg-bg px-3 text-[13px] text-fg-secondary ring-1 ring-edge-faint transition-colors hover:text-fg"
             onClick={onOpenFlyout}
             type="button"
           >
-            {topic.covered_item_count}/{topic.plan_item_count} covered
+            <span aria-hidden="true" className="flex h-1 w-11 overflow-hidden rounded-full bg-surface-3">
+              <span
+                className="rounded-full bg-fg"
+                style={{ width: `${(100 * topic.covered_item_count) / topic.plan_item_count}%` }}
+              />
+            </span>
+            {topic.covered_item_count} of {topic.plan_item_count} covered
           </button>
         ) : (
           <button
@@ -474,10 +472,15 @@ function CanvasEmptyState({
         ? "The canvas fills as the lesson unfolds."
         : "Send a message to begin. The canvas fills as the lesson unfolds.";
   return (
-    <div className="flex h-full flex-col items-center justify-center px-8 py-10 text-center">
-      <p className={`max-w-md text-sm text-fg-muted ${runActive ? "animate-pulse" : ""}`}>{caption}</p>
+    <div className="flex h-full flex-col items-center justify-center gap-4 px-8 py-10 text-center">
+      {runActive ? (
+        <span className="text-fg-secondary">
+          <NebulaMark mode="composing" size={40} />
+        </span>
+      ) : null}
+      <p className={`max-w-md text-sm text-fg-muted ${runActive ? "shimmer-text" : ""}`}>{caption}</p>
       {parsingSource === null ? null : (
-        <p className="mt-3 rounded-full bg-surface-2 px-3 py-1 text-xs text-fg-muted">
+        <p className="rounded-full bg-surface-2 px-3 py-1 text-xs text-fg-muted">
           Preparing {parsingSource.filename}…
         </p>
       )}
