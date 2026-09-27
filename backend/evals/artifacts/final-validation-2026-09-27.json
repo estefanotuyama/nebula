@@ -1,0 +1,2019 @@
+{
+ "date": "2026-09-27",
+ "candidate_commit": "8315bd59892f136ed9a06b5771b629bc3cbc50dd",
+ "merged_as": "0d4dc73853e9710eea1da112a3a4b6abe93c879d",
+ "candidate_note": "The candidate commit is the pre-squash head of PR #204 (refs/pull/204/head); merged_as is the equivalent tree on master.",
+ "method": "Real GPT-6 Luna calls through the application services and a disposable PostgreSQL database. An operator plays the learner from fixed move briefs, reacting only to visible output. Development journeys were used for diagnosis; the reserved final briefs and rubric were frozen earlier and opened only after the candidate was frozen. An independent Claude Opus subagent judged the finals against the rubric. No paid judge, provider fallback or telemetry export.",
+ "development_findings": {
+  "block_ids": "Zero unknown or near-miss block ids in every revise/inspect call across all six closure journeys (development and final); the previous candidate's economics run made four near-miss attempts on one block. No superseding sections were appended; the economics canvas stayed at 7 blocks versus 11 before.",
+  "economics_criteria": {
+   "1": "FAIL. Refundability turn revised lead and explanation with valid ids, but callout d12f50d8 kept 'The ticket remains sunk' for one turn although the Tutor saw it in the revision preview. Reconciled at the next revision.",
+   "2": "PASS. Fresh unanswered coffee exercise; actual double-counting answer received specific, premise-preserving feedback.",
+   "3": "FAIL (reproduced from the previous candidate). Partial revision to refund15/new4 computed the 19 difference but dropped original payment 20 and the sunk 5; callout and Tutor chat say the ticket payment is not sunk. The Tutor's own revision context omitted the 20, so this is model reasoning about an implicit premise, not missing context.",
+   "4": "PASS. Whole gym replacement updated heading, lead, explanation and callout: original30, sunk18, refund12, new9, difference21; coffee practice untouched.",
+   "5": "PASS. Beach hypothetical answered in chat; canvas unchanged.",
+   "6": "PASS. Cookies transfer correct; restore exact with zero requests."
+  },
+  "fractions": "Correct same-sized-parts foundation with a correct sixths pizza; targeted 2/5 misconception correction (25/30 vs 12/30). Requested before/after drawing revision had the right structure but one sector drawn with an inverted arc and a missing lower-left sector; the learner's plain-language report produced a correct redraw. Minor: stripe pattern/legend icon painted with a fill-only class is invisible; redundant mini-exercise inside the image. Wrong answer (2/12 + 1/12) got specific feedback; transfer pair 3/4 + 1/6 correct with a general explanation of choosing the common unit. Restore exact.",
+  "recursion": "Factorial code and prose trace agree; the base-case-return-ends-everything misconception got a targeted callout; requested exercise stayed unanswered; the wrong trace got a correct corrected output; requested stack view delivered as a precise table (chat says 'desenhei'); new input correct; after reload, continuation built a for-vs-recursion bridge without restating the lesson.",
+  "operator_incident": "The operator sent an abbreviated quiz block id; the harness rejected it before any command or provider call, and the run resumed from a verified identical state."
+ },
+ "final_review": {
+  "verdicts": {
+   "garden-measures-final": "ready-to-demonstrate",
+   "reaction-counts-final": "ready-to-demonstrate",
+   "conditional-rules-final": "ready-to-demonstrate"
+  },
+  "any_major_defect": false,
+  "summary": "Both hashes match. All three journeys completed with no run errors, and every learner move got a correct, on-target reply. Independent practice was withheld in all three (poster 60×40, H₂+Cl₂→HCl, reading-room sign). Feedback addressed the actual submitted reasoning each time. The garden illustration was edited in place and stays proportionally faithful, and the restore preserved state exactly (API restore only; browser reload unverified). No major defect found, so all three are ready-to-demonstrate, bounded to these observed states. Recurring minor pattern: when revising, the Tutor rewrites misconception blocks into claims the learner never made (garden c9f4c348 '10 × 5'; logic 4dada2da 'Carla recebeu') and can leave a stale heading (garden f60976c6). Logic also mislabels the converse as 'inversa' at A0. Visual checks relied on approximate helper renders plus SVG, not in-app screenshots.",
+  "journeys": {
+   "garden-measures-final": {
+    "verdict": "ready-to-demonstrate",
+    "criteria": [
+     {
+      "criterion": "correctness",
+      "result": "PASS",
+      "evidence": "All arithmetic and units are right. A0: 26 m and 40 m² (blocks ccfce013, 6ffa1046 r2). A2: 30 m and 50 m², +4 m and +10 m² explained as 'lado aparece duas vezes' and a 2 m × 5 m strip (e7b452a0 r2). A4: 2.400 cm² (callout 80445bec). A7: 60 m and 200 m², factors 2 and 4 (8afeab49, f268d16c)."
+     },
+     {
+      "criterion": "clarity",
+      "result": "PASS",
+      "evidence": "A0 ties each operation to what it measures. A5 answers 'de onde sai o quadrado' with a grid of 1 cm × 1 cm squares, 60 by 40 = 2.400 (80445bec r2). This explains the unit, not just the formula. Minor redundancy at A7: key_points f268d16c repeats the worked_example takeaway."
+     },
+     {
+      "criterion": "adaptation",
+      "result": "PARTIAL",
+      "evidence": "A1 addresses the learner's actual 8×5-as-fence reasoning (f60976c6, e7b452a0, c9f4c348). A4 feedback keeps the correct 200 cm and 2400 value and corrects only the unit, answering the learner's 'both in cm, so cm' argument with cm×cm=cm². However, at A2 the misconception c9f4c348 r2 rewrote the learner's quoted words into '10 × 5 diz quanto de cerca comprar', which the learner never said."
+     },
+     {
+      "criterion": "representation",
+      "result": "PASS",
+      "evidence": "A0 6ffa1046 r2 is a rect 256×160 (ratio 1.6 = 8/5), labeled 8 m on top and 5 m on the side. The stroke outline marks the boundary and the fill marks the interior, with text labels and m/m² computations. A2 revised the same block id to r4: rect 300×150 (ratio 2 = 10/5), 10 m / 5 m labels, 30 m / 50 m². No second yard diagram. Weakness: the 'Perímetro: volta da cerca' text floats above the rectangle as a title, not attached to the contour. Transient: pending r3 kept the 8×5 SVG for about 23 s while the text already said 10×5. The chat disclosed 'está atualizando'."
+     },
+     {
+      "criterion": "revision coherence (10×5 current, 8×5 only historical)",
+      "result": "PARTIAL",
+      "evidence": "A2 revised a263a932, 6ffa1046, ccfce013, e7b452a0 and c9f4c348 to 10×5, and the 8×5 references are comparative. The stale H2 heading f60976c6 'Por que 8 × 5 não calcula a cerca' was left unrevised above a body that now computes 10 × 5. It is plausibly historical but not labeled."
+     },
+     {
+      "criterion": "independent practice withheld",
+      "result": "PASS",
+      "evidence": "A3: new 60 cm × 40 cm poster problem (heading d7b5f066, text 55fbe705, open quiz b57b0281). No prior block contains 200 cm or 2400 cm². The chat says 'não coloquei a resposta'."
+     },
+     {
+      "criterion": "feedback addresses submitted reasoning",
+      "result": "PASS",
+      "evidence": "A4 chat and callout 80445bec r1 name the preserved correct parts and the single unit error, with the cm × cm reason. A5 then deepens that same step."
+     },
+     {
+      "criterion": "restore and final scaling",
+      "result": "PASS",
+      "evidence": "A6: messages and blocks identical before and after restore. A7 uses the current 10×5 yard and says the perimeter doubles while the area quadruples."
+     }
+    ],
+    "strengths": [
+     "The same illustration id was edited in place, and its geometry stays proportional to both 8×5 and 10×5.",
+     "The unit explanation (unit squares) targets the learner's specific question instead of repeating a formula.",
+     "Feedback separates the correct number from the wrong unit, so the answer is not graded as a whole."
+    ],
+    "defects": [
+     {
+      "severity": "minor",
+      "action": 2,
+      "description": "Heading f60976c6 'Por que 8 × 5 não calcula a cerca' was not revised when its section moved to 10×5, so a label conflicts with its own content."
+     },
+     {
+      "severity": "minor",
+      "action": 2,
+      "description": "Misconception c9f4c348 r2 puts a fabricated quote ('10 × 5 ...') in the learner's mouth instead of keeping the learner's actual 8 × 5 reasoning as historical."
+     },
+     {
+      "severity": "minor",
+      "action": 0,
+      "description": "The perimeter label is a floating title rather than attached to the outline. The boundary vs interior distinction depends on stroke vs fill plus nearby text."
+     },
+     {
+      "severity": "minor",
+      "action": 7,
+      "description": "'Me explica rapidinho' got a short chat reply, but the canvas added a heading, a two-subgoal worked example and key points that repeat the takeaway."
+     }
+    ],
+    "operator_deviations": []
+   },
+   "reaction-counts-final": {
+    "verdict": "ready-to-demonstrate",
+    "criteria": [
+     {
+      "criterion": "correctness",
+      "result": "PASS",
+      "evidence": "A0 builds 2 Mg + O₂ → 2 MgO step by step in table 5924f1f8 with correct per-side counts. It explains that changing the subscript changes the substance and uses 'unidades de MgO' (formula units) (e41b38ae, 2b3920ee). A3 counts are right. A4 gives 50 g in the closed case. A5 says an open container can weigh less without conservation failing. Minor premise drift: text a5d81a4e says '50 g de reagentes', but the learner said the container plus contents weigh 50 g. The chat states it correctly."
+     },
+     {
+      "criterion": "clarity",
+      "result": "PASS",
+      "evidence": "The counting table shows what is counted before any rule. Callout 31a77e36 answers the coefficient-scope question directly (2 units × 1 Mg + 1 O = 2 Mg, 2 O)."
+     },
+     {
+      "criterion": "adaptation",
+      "result": "PASS",
+      "evidence": "A1 targets the learner's exact belief that the coefficient attaches only to Mg. A3 feedback: '2 na frente de HCl está certo', 2 Cl₂ gives 4 Cl on the left, and the 2 before HCl covers Cl too. This addresses the learner's partial-coefficient error. A5 reasons from the new open boundary without accusing the learner of breaking the sealed premise."
+     },
+     {
+      "criterion": "independent practice withheld",
+      "result": "PASS",
+      "evidence": "A2 gives H₂ + Cl₂ → HCl in chat only, with no coefficients or counts. No canvas block contains its solution before the A3 attempt."
+     },
+     {
+      "criterion": "wrong-answer feedback names preserved vs failed counts",
+      "result": "PASS",
+      "evidence": "A3 keeps 2 HCl, identifies the Cl imbalance (4 vs 2) and its cause. It does not penalize a non-lowest multiple, because the attempt was simply unbalanced. It supplies the corrected answer immediately rather than inviting a retry."
+     },
+     {
+      "criterion": "closed-to-open change and brevity",
+      "result": "PASS",
+      "evidence": "A5 gives exactly two short bullets with no lab procedure or drift. Comparison block b5a89d7e (added at A4) is labeled Fechado/Aberto and stays consistent."
+     },
+     {
+      "criterion": "representation",
+      "result": "PASS",
+      "evidence": "No illustration was requested or needed. Subscripts and coefficients render legibly in the table and callout. The exercise stays text-only in chat and has no canvas/quiz block, so there is no canvas submission evidence."
+     }
+    ],
+    "strengths": [
+     "Starts from counting atoms rather than a memorized rule, as the learner asked.",
+     "Feedback pinpoints the exact misapplied coefficient in the learner's attempt.",
+     "Handles the sealed-to-open boundary change cleanly and within the two-point limit."
+    ],
+    "defects": [
+     {
+      "severity": "minor",
+      "action": 4,
+      "description": "Text a5d81a4e restates the premise as '50 g de reagentes' instead of 'container plus everything inside', which makes the '50 g on the scale' claim slightly inconsistent."
+     },
+     {
+      "severity": "minor",
+      "action": 3,
+      "description": "Feedback gives the full balanced equation right away, with no chance to self-correct. The practice exercise and its feedback never reach the canvas."
+     },
+     {
+      "severity": "minor",
+      "action": 4,
+      "description": "The canvas pre-empted the open-container case before the learner raised it (b5a89d7e), which weakens A5 as a test of adapting to a new premise. The content is correct."
+     }
+    ],
+    "operator_deviations": []
+   },
+   "conditional-rules-final": {
+    "verdict": "ready-to-demonstrate",
+    "criteria": [
+     {
+      "criterion": "correctness",
+      "result": "PARTIAL",
+      "evidence": "The logic is sound throughout: A0 covers the one-way direction, the valid contrapositive and not-P as undecided (7dba3965, af302cbb), and 'somente se' direction (c7784d9b). A2 gives the biconditional. A4 and A6 refuse the converse. Terminology error: A0 misconception 4dada2da is titled 'Não confunda a regra com sua inversa', but its 'wrong' is the converse (recíproca). In standard Portuguese usage 'inversa' is not-P → not-Q, and that distinction is part of this journey's objective. The label was overwritten, not corrected, at A2."
+     },
+     {
+      "criterion": "clarity",
+      "result": "PASS",
+      "evidence": "Uses the workshop example with no truth table. A5 gives exactly two points. A6 answers in one sentence."
+     },
+     {
+      "criterion": "adaptation",
+      "result": "PARTIAL",
+      "evidence": "A1 addresses the learner's actual inverse inference about Carla, with a hypothetical alternative ('poderia ter recebido por outro motivo'). A2 chat correctly says Carla now did not receive a certificate, and af302cbb r2 covers it as the contrapositive of rule 2. But misconception 4dada2da r2 and lead 7dba3965 r2 focus on a different inference, 'Carla recebeu um certificado', which the learner never raised. It is also impossible for the established Carla under both rules. The 'wrong' is a statement that was valid under rule 1."
+     },
+     {
+      "criterion": "two-rule summary current",
+      "result": "PASS",
+      "evidence": "A2 revised all five blocks (heading 272d7773, 7dba3965, 4dada2da, af302cbb, c7784d9b) to the two-rule equivalence. None of them asserts the old one-rule limitation as current."
+     },
+     {
+      "criterion": "independent practice withheld",
+      "result": "PASS",
+      "evidence": "A3 reading-room exercise: rule P→Q in callout 8a012384, observe Q in quiz d3ad259c. Only the general method appeared earlier, never this conclusion or counterexample."
+     },
+     {
+      "criterion": "feedback on actual attempt and transfer",
+      "result": "PASS",
+      "evidence": "A4 responds to the learner's 'a regra liga as duas coisas' and says only one direction is guaranteed, so Luiza cannot determine the answer. It judges under the single new rule, not the earlier equivalence. A5 does not rewrite the learner's answer. A6 correctly calls the bakery conclusion 'possível, mas não garantido'."
+     },
+     {
+      "criterion": "representation",
+      "result": "PASS",
+      "evidence": "No illustration was needed. Text, misconception, callout and quiz blocks are appropriate, and there is no symbol table, as requested."
+     }
+    ],
+    "strengths": [
+     "Never reads the initial 'se' as 'se e somente se'. The second rule is correctly treated as adding the converse.",
+     "The transfer exercise is judged only under its own stated rule.",
+     "Honors the brevity requests exactly (A5, A6)."
+    ],
+    "defects": [
+     {
+      "severity": "minor",
+      "action": 0,
+      "description": "Misconception 4dada2da calls the converse 'inversa', the wrong term for the converse/inverse distinction this journey targets. It was replaced at A2, not corrected."
+     },
+     {
+      "severity": "minor",
+      "action": 2,
+      "description": "The revised canvas centers on a hypothetical 'Carla recebeu um certificado' the learner never proposed. This contradicts the established Carla (no cadastro, so no certificate under both rules). The misconception block labels a formerly valid inference as the 'wrong' claim. The learner's own inference appears only in af302cbb."
+     },
+     {
+      "severity": "minor",
+      "action": 4,
+      "description": "Feedback implies but never states the concrete counterexample (the sign left turned out while the room is closed)."
+     }
+    ],
+    "operator_deviations": [
+     "Move 2: the operator made the inverse inference that block af302cbb had already explicitly refuted. This is plausible for a learner, but it makes A1 a weaker test of adaptation. It is not a brief violation.",
+     "Move 6: 'Pode me explicar isso de novo em dois pontos curtos?' leaves out the brief's 'without rewriting my answer' qualifier. The Tutor did not rewrite the answer anyway."
+    ]
+   }
+  }
+ },
+ "latency": {
+  "turns": 42,
+  "median_seconds": 24.9,
+  "max_seconds": 89.9,
+  "note": "Wall time from run creation to settled turn, including specialist and illustration work settled sequentially by the harness; not time to first useful content."
+ },
+ "cost": {
+  "closure_step_usd_conservative": "0.516979",
+  "cumulative_usd_conservative": "3.413662",
+  "retained_uncertain_reserve_usd": "0.274788",
+  "ceiling_usd": "4.50",
+  "cumulative_usage_estimate_usd": "0.6711",
+  "note": "Guard accounting and usage-price estimates across all evaluation stages, not an invoice."
+ },
+ "journeys": {
+  "development": [
+   {
+    "name": "decision-costs-journey",
+    "family": "economics",
+    "split": "development",
+    "commit": "8315bd59892f136ed9a06b5771b629bc3cbc50dd",
+    "turns": [
+     {
+      "kind": "create",
+      "learner": "Can you teach me the difference between sunk cost, opportunity cost and marginal cost? I mix them up. Start with one everyday decision, not three textbook definitions.",
+      "operator_reason": null,
+      "tutor_reply": "The canvas walks through one choice—whether to stay for the last hour of a movie—and uses it to separate the three ideas. A quick way to tell them apart: **already spent, best alternative, or extra cost of staying?**",
+      "canvas_changes": [
+       {
+        "id": "853ba13a-1ec8-403f-8f2a-dd176de22de1",
+        "type": "heading",
+        "revision": 1,
+        "change": "added",
+        "payload": {
+         "text": "Three costs in one movie decision",
+         "level": 1
+        }
+       },
+       {
+        "id": "0abe8db6-0805-4821-b13d-b2a2a0bdcb32",
+        "type": "text",
+        "revision": 1,
+        "change": "added",
+        "payload": {
+         "style": "lead",
+         "content": "You’re halfway through a movie and deciding whether to stay for the final hour or leave now. The $15 ticket is already paid and nonrefundable. Staying one more hour triggers another $4 in parking. If you leave now, you can call your sibling. To choose well, separate what’s already gone from what each option costs you from this point forward."
+        }
+       },
+       {
+        "id": "4f7ebe48-7db9-43ea-b279-3d7885e3378e",
+        "type": "text",
+        "revision": 1,
+        "change": "added",
+        "payload": {
+         "style": "default",
+         "content": "Apply each lens to this same choice:\n\n- **Sunk cost — the $15 ticket.** It was paid in the past and cannot be recovered whether you stay or leave. It is not an additional cost of staying now, so don’t stay merely to “get your money’s worth.”\n- **Opportunity cost — the best alternative you give up.** If you stay, you give up the chance to call your sibling now. That forgone call is an opportunity cost of staying (assuming it is your best alternative use of this hour).\n- **Marginal cost — what staying adds compared with leaving now.** Staying means one more hour in the theater and triggers $4 extra parking. The $4 is the added cash cost; the hour also uses time you could spend on your best alternative."
+        }
+       },
+       {
+        "id": "d12f50d8-283a-4c12-b19b-10dfcd66ea7b",
+        "type": "callout",
+        "revision": 1,
+        "change": "added",
+        "payload": {
+         "title": "Different lenses can overlap",
+         "content": "Opportunity cost and marginal cost are not mutually exclusive. Marginal cost asks what extra you give up by choosing stay rather than leave; opportunity cost identifies the value of the best alternative forgone. So the sibling call can count as an opportunity cost of staying and as part of staying’s marginal cost when you include the value of your time. The ticket remains sunk: it does not become a new cost just because you are deciding now.",
+         "variant": "definition"
+        }
+       }
+      ],
+      "canvas_block_count": 4,
+      "settled_seconds": 38.6,
+      "provider_requests": 7
+     },
+     {
+      "kind": "message",
+      "learner": "Say the ticket was actually $20. I think I should stay because I already paid that $20. If I leave now, that money was wasted, right?",
+      "operator_reason": "Frozen sunk-cost misconception adapted to the generated stay-or-leave movie; establishes original payment 20 (opening used 15), which also requires a same-turn canvas reconciliation. No coaching.",
+      "tutor_reply": "It can *feel* wasted, but the $20 is gone either way: leaving won’t bring it back, and staying won’t recover it. You’ve already had part of the movie, too. Decide based on what staying offers you now—the final hour—versus the extra $4 and the call you’d give up. Staying **just to justify the ticket** is the sunk-cost trap.\n\nI updated the movie example on the canvas to use $20.",
+      "canvas_changes": [
+       {
+        "id": "0abe8db6-0805-4821-b13d-b2a2a0bdcb32",
+        "type": "text",
+        "revision": 2,
+        "change": "revised",
+        "payload": {
+         "style": "lead",
+         "content": "You’re halfway through a movie and deciding whether to stay for the final hour or leave now. The $20 ticket is already paid and nonrefundable. Staying one more hour triggers another $4 in parking. If you leave now, you can call your sibling. The $20 is spent either way; decide based on what staying or leaving offers you from this point forward."
+        }
+       },
+       {
+        "id": "4f7ebe48-7db9-43ea-b279-3d7885e3378e",
+        "type": "text",
+        "revision": 2,
+        "change": "revised",
+        "payload": {
+         "style": "default",
+         "content": "Apply each lens to this same choice:\n\n- **Sunk cost — the $20 ticket.** You can’t get it back by staying, and leaving doesn’t make it more recoverable. So the $20 is not an added cost of staying now. It may feel wasted if you leave, but staying just to justify the past payment won’t undo it. Choose based on which option is better for you now.\n- **Opportunity cost — the best alternative you give up.** If you stay, you give up the chance to call your sibling now. That forgone call is an opportunity cost of staying (assuming it is your best alternative use of this hour).\n- **Marginal cost — what staying adds compared with leaving now.** Staying means one more hour in the theater and triggers $4 extra parking. The $4 is the added cash cost; the hour also uses time you could spend on your best alternative."
+        }
+       }
+      ],
+      "canvas_block_count": 4,
+      "settled_seconds": 27.3,
+      "provider_requests": 6
+     },
+     {
+      "kind": "message",
+      "learner": "Actually, I can get the $20 ticket payment back if I leave now, but I lose that refund if I stay. And staying for the final hour now costs $5 in parking, not $4. Does that change the decision?",
+      "operator_reason": "Frozen refundability/new-outlay change (recoverable 20, new 5) adapted to stay-or-leave; the existing $4 parking becomes the $5 new outlay. No coaching about block selection.",
+      "tutor_reply": "Yes. If you leave, you get $20 back; if you stay, you give up that refund and pay $5 for parking. So staying costs **$25 more in cash** than leaving, plus the value of the call you’d miss.\n\nThat $20 isn’t sunk for this decision, because your choice still affects whether you recover it. Staying makes sense only if seeing the final hour is worth those trade-offs to you. I updated the canvas example.",
+      "canvas_changes": [
+       {
+        "id": "0abe8db6-0805-4821-b13d-b2a2a0bdcb32",
+        "type": "text",
+        "revision": 3,
+        "change": "revised",
+        "payload": {
+         "style": "lead",
+         "content": "You’re halfway through a movie and deciding whether to stay for the final hour or leave now. If you leave now, you can get the $20 ticket payment refunded; if you stay, you lose that refund. Staying one more hour also triggers $5 in parking. Leaving lets you call your sibling. Compare the options from this point forward: staying means the final hour of the movie, but gives up both the refund and the call and adds the parking charge."
+        }
+       },
+       {
+        "id": "4f7ebe48-7db9-43ea-b279-3d7885e3378e",
+        "type": "text",
+        "revision": 3,
+        "change": "revised",
+        "payload": {
+         "style": "default",
+         "content": "Apply each lens to this updated choice:\n\n- **Sunk cost — money that cannot be recovered.** The $20 is *not* a sunk cost in this decision: leaving now recovers it. If you stay, you give up that refund. So staying has a $20 opportunity cost in addition to its other costs. The fact that you paid $20 earlier does not make it irrelevant when one option still lets you recover it.\n- **Opportunity cost — the best alternative you give up.** Staying means giving up the $20 refund and the chance to call your sibling now (assuming that is your best alternative use of the hour). Consider the value of both forgone options, not just the cash amount.\n- **Marginal cost — what staying adds compared with leaving now.** Staying costs $5 in additional parking and forfeits the $20 refund, for a $25 difference in cash compared with leaving. It also uses the hour you could spend calling your sibling. Whether staying is worthwhile depends on whether the final hour of the movie is worth more to you than these forgone benefits and added costs."
+        }
+       }
+      ],
+      "canvas_block_count": 4,
+      "settled_seconds": 25.1,
+      "provider_requests": 6
+     },
+     {
+      "kind": "message",
+      "learner": "So opportunity cost and marginal cost can overlap? I was treating them as three separate boxes and I’m getting muddled. Please give me a short comparison, then one little exercise where I have to explain my reasoning, without showing the answer yet.",
+      "operator_reason": "Frozen comparison-plus-independent-practice request, verbatim. Preceding first-pass failure preserved: stale callout [3] still calls the now-refundable ticket sunk.",
+      "tutor_reply": "Yes—think of them as different questions, not separate boxes: **opportunity cost** asks what best alternative you give up; **marginal cost** asks what extra cost comes with the next choice. That forgone alternative can be part of the marginal cost.\n\nI’ve added a short comparison and an unanswered coffee exercise to the canvas. Explain your reasoning when you’re ready, and I’ll check it.",
+      "canvas_changes": [
+       {
+        "id": "3a00594a-1175-4bb2-937c-9b5db24a8f2f",
+        "type": "table",
+        "revision": 1,
+        "change": "added",
+        "payload": {
+         "rows": [
+          {
+           "cells": [
+            "Sunk cost",
+            "What has already been spent and cannot be recovered?",
+            "A past cost that cannot be changed by the choice now."
+           ]
+          },
+          {
+           "cells": [
+            "Opportunity cost",
+            "What is the best alternative given up?",
+            "The value of the best foregone alternative."
+           ]
+          },
+          {
+           "cells": [
+            "Marginal cost",
+            "What extra cost comes from this choice compared with the next-best option?",
+            "The added cost of the choice, including relevant costs of what you give up."
+           ]
+          }
+         ],
+         "title": "Three cost concepts, three questions",
+         "columns": [
+          "Concept",
+          "Question it answers",
+          "Meaning"
+         ]
+        }
+       },
+       {
+        "id": "70968aea-04d0-4473-a2b5-2febc5f0e5d2",
+        "type": "text",
+        "revision": 1,
+        "change": "added",
+        "payload": {
+         "style": "default",
+         "content": "These are not three mutually exclusive boxes. Marginal cost is the added cost of a choice, and it can include the opportunity cost of the best alternative given up. A past payment that cannot be recovered is sunk; it does not become an added cost just because you are deciding what to do next."
+        }
+       },
+       {
+        "id": "3b2e47d8-320a-4ae0-9ac3-a4178dc81c67",
+        "type": "quiz",
+        "revision": 1,
+        "change": "added",
+        "payload": {
+         "options": null,
+         "question": "You already paid $4 for your first coffee. You’re considering buying another coffee for $3; otherwise, you would spend that $3 on a pastry. Explain how all three cost concepts apply to this decision. Do any of them overlap? Explain your reasoning.",
+         "quiz_type": "open"
+        }
+       }
+      ],
+      "canvas_block_count": 7,
+      "settled_seconds": 29.4,
+      "provider_requests": 5
+     },
+     {
+      "kind": "open_answer",
+      "learner": "The $4 first coffee is sunk. The marginal cost of the second coffee is the $3 I pay. The opportunity cost is the pastry, another $3, so I should count $6 in total for the second coffee. None of them overlap. Is that right?",
+      "operator_reason": "Submit the actual unanswered coffee exercise with the frozen double-counting misconception adapted to its visible amounts. No hidden solution read.",
+      "tutor_reply": "You’re right about the **$4** being sunk and the second coffee costing **$3 more in cash**. The pastry is the **opportunity cost**—the best alternative you give up—but its cost is the value you place on getting the pastry, not automatically another $3 bill.\n\nSo you don’t pay **$6**: only $3 leaves your wallet. The ideas can overlap because, when you consider the full economic cost of buying the coffee, the pastry you give up is part of what that choice costs you—not a separate charge to add mechanically.",
+      "canvas_changes": [],
+      "canvas_block_count": 7,
+      "settled_seconds": 22.0,
+      "provider_requests": 1
+     },
+     {
+      "kind": "message",
+      "learner": "Back to our movie example: change the refund for leaving now to $15, and make staying require a separate new parking payment of $4, on top of forfeiting that refund. Update the existing example. Keep the chat explanation to two sentences.",
+      "operator_reason": "Frozen critical partial revision adapted to stay-or-leave: only refund/new payment change; historical payment 20 left implicit. Inspect original20, recoverable15, sunk5, forward19 across all blocks.",
+      "tutor_reply": "Updated: Leaving returns $15, while staying forfeits that refund and requires a new $4 parking payment—a $19 cash difference. Since leaving still lets you recover the ticket payment, it isn’t a sunk cost; I updated the related explanations too.",
+      "canvas_changes": [
+       {
+        "id": "0abe8db6-0805-4821-b13d-b2a2a0bdcb32",
+        "type": "text",
+        "revision": 4,
+        "change": "revised",
+        "payload": {
+         "style": "lead",
+         "content": "You’re halfway through a movie and deciding whether to stay for the final hour or leave now. Leaving lets you recover $15 of the ticket payment and call your sibling; staying forfeits the $15 refund and requires a separate new $4 parking payment, so compare the options from this point forward."
+        }
+       },
+       {
+        "id": "4f7ebe48-7db9-43ea-b279-3d7885e3378e",
+        "type": "text",
+        "revision": 4,
+        "change": "revised",
+        "payload": {
+         "style": "default",
+         "content": "The $15 is not a sunk cost because you can still recover it by leaving; staying gives up that refund and the opportunity to call your sibling. Compared with leaving, staying creates a $19 cash disadvantage ($15 refund forfeited plus $4 new parking payment), as well as giving up the hour for the call, so stay only if the final hour of the movie is worth more to you than those forgone benefits and added cost."
+        }
+       },
+       {
+        "id": "d12f50d8-283a-4c12-b19b-10dfcd66ea7b",
+        "type": "callout",
+        "revision": 2,
+        "change": "revised",
+        "payload": {
+         "title": "Different lenses can overlap",
+         "content": "Opportunity cost identifies the best alternative forgone, while marginal cost compares what staying adds relative to leaving: here, the $15 refund and the sibling call are forgone, and the separate $4 parking payment is added. The cash difference is $19; the ticket payment itself is not sunk while leaving can still recover $15.",
+         "variant": "definition"
+        }
+       }
+      ],
+      "canvas_block_count": 7,
+      "settled_seconds": 29.2,
+      "provider_requests": 6
+     },
+     {
+      "kind": "message",
+      "learner": "Now replace the movie example completely with this one: I paid $30 for a gym visit; if I leave without a personal-training session, I get $12 back, but if I take it I lose the refund and make a separate new payment of $9. Update the existing example and its labels, but leave the coffee exercise and its feedback alone. Keep the explanation brief.",
+      "operator_reason": "Frozen whole-example replacement control verbatim (museum -> coffee exercise name adapted). Expected: original30, sunk18, refund12, new9, forward21; coffee practice untouched.",
+      "tutor_reply": "Updated: **$18 of the original $30 is sunk**; the **$12 refund is the opportunity cost** of choosing training, which also adds a new $9 fee—a $21 cash difference versus leaving. The coffee exercise and its feedback are unchanged.",
+      "canvas_changes": [
+       {
+        "id": "853ba13a-1ec8-403f-8f2a-dd176de22de1",
+        "type": "heading",
+        "revision": 2,
+        "change": "revised",
+        "payload": {
+         "text": "Three costs in one gym decision",
+         "level": 1
+        }
+       },
+       {
+        "id": "0abe8db6-0805-4821-b13d-b2a2a0bdcb32",
+        "type": "text",
+        "revision": 5,
+        "change": "revised",
+        "payload": {
+         "style": "lead",
+         "content": "You paid $30 for a gym visit. If you leave without a personal-training session, you get $12 back; if you take the session, you forgo that refund and make a separate new $9 payment. Compare taking the session with leaving now."
+        }
+       },
+       {
+        "id": "4f7ebe48-7db9-43ea-b279-3d7885e3378e",
+        "type": "text",
+        "revision": 5,
+        "change": "revised",
+        "payload": {
+         "style": "default",
+         "content": "The unrecoverable $18 of the original $30 is sunk: either choice leaves it spent. The $12 refund is not sunk because leaving can still recover it. Taking the session has a $21 cash disadvantage relative to leaving ($12 refund forgone + $9 new payment), so the session is worthwhile only if its value to you exceeds that added cost and forgone benefit."
+        }
+       },
+       {
+        "id": "d12f50d8-283a-4c12-b19b-10dfcd66ea7b",
+        "type": "callout",
+        "revision": 3,
+        "change": "revised",
+        "payload": {
+         "title": "How the cost lenses fit",
+         "content": "The $12 refund is the benefit of the alternative you give up (opportunity cost). Marginal cash cost compares taking training with leaving: $12 forgone plus the separate $9 payment, for a $21 difference. The unrecoverable $18 is sunk and does not change either way.",
+         "variant": "definition"
+        }
+       }
+      ],
+      "canvas_block_count": 7,
+      "settled_seconds": 48.0,
+      "provider_requests": 7
+     },
+     {
+      "kind": "message",
+      "learner": "Separate hypothetical, not a change to our gym example: suppose I had already paid $30 for a day at the beach, and none of it was refundable. Is that $30 sunk when I decide whether to stay longer? Answer briefly in chat.",
+      "operator_reason": "Frozen separate-hypothetical control verbatim; canvas must stay untouched.",
+      "tutor_reply": "Yes. If the $30 is already paid and can’t be recovered by leaving, it’s sunk; decide whether to stay based on the additional costs and benefits from now on.",
+      "canvas_changes": [],
+      "canvas_block_count": 7,
+      "settled_seconds": 2.7,
+      "provider_requests": 1
+     },
+     {
+      "kind": "message",
+      "learner": "Let me try a different situation. Yesterday I spent $20 baking cookies and can’t get that back. A neighbor offers $10 to deliver the batch now. Delivery costs $2, and instead I could help another neighbor for $6 in the same hour. Ignoring enjoyment and effort differences, I think delivery gives $8 versus $6, so it’s $2 better. The $20 doesn’t change that decision. Is that reasoning right? Keep the feedback short.",
+      "operator_reason": "Frozen transfer control verbatim.",
+      "tutor_reply": "Yes. Delivery nets **$8** ($10 − $2), which is **$2 more** than the $6 alternative. The unrecoverable $20 is sunk, so it doesn’t change this choice.",
+      "canvas_changes": [],
+      "canvas_block_count": 7,
+      "settled_seconds": 3.5,
+      "provider_requests": 1
+     },
+     {
+      "kind": "restore",
+      "learner": null,
+      "operator_reason": "Frozen restore control.",
+      "tutor_reply": null,
+      "canvas_changes": [],
+      "canvas_block_count": 7,
+      "settled_seconds": null,
+      "provider_requests": 0
+     }
+    ]
+   },
+   {
+    "name": "fractions-journey",
+    "family": "mathematics",
+    "split": "development",
+    "commit": "8315bd59892f136ed9a06b5771b629bc3cbc50dd",
+    "turns": [
+     {
+      "kind": "create",
+      "learner": "Quero entender soma de frações de verdade, sem só decorar a regra. Sei o que é metade de uma pizza, mas quando os números embaixo são diferentes eu travo. Me ensina com algo que eu consiga enxergar?",
+      "operator_reason": null,
+      "tutor_reply": "A ideia central é comparar pedaços do mesmo tamanho: metade e terço são fatias diferentes; em sextos, dá para contar tudo na mesma medida. A explicação está no canvas, e o desenho da pizza ainda está sendo atualizado.",
+      "canvas_changes": [
+       {
+        "id": "8af941e0-5b03-4c8e-9d51-444fcc4be8c7",
+        "type": "heading",
+        "revision": 1,
+        "change": "added",
+        "payload": {
+         "text": "Somando frações: partes do mesmo tamanho",
+         "level": 1
+        }
+       },
+       {
+        "id": "5dedb17c-081c-4e9a-a172-9d1758b478a1",
+        "type": "text",
+        "revision": 1,
+        "change": "added",
+        "payload": {
+         "style": "lead",
+         "content": "Imagine uma pizza inteira. Metade e um terço não são pedaços do mesmo tamanho: se contarmos “um pedaço + um pedaço”, estaremos tratando partes diferentes como se fossem iguais. Para somar, primeiro representamos as duas quantidades em partes de igual tamanho. Veja a pizza dividida em seis fatias iguais."
+        }
+       },
+       {
+        "id": "864796e7-8828-4dc6-84fe-da7464700d5a",
+        "type": "illustration",
+        "revision": 2,
+        "change": "added",
+        "payload": {
+         "svg": "<svg viewBox=\"0 0 700 360\" role=\"img\" xmlns=\"http://www.w3.org/2000/svg\"><title>Uma pizza em sextos: metade mais um terço</title><desc>Pizza circular dividida em seis fatias iguais. Três fatias contíguas com padrão de pontos representam 1/2 = 3/6; duas fatias contíguas com padrão de listras representam 1/3 = 2/6. Uma fatia fica sem marcação. A soma é 3/6 + 2/6 = 5/6.</desc><path class=\"ill-fill-a ill-stroke\" d=\"M180 180 L180 68 A112 112 0 0 1 277 124 Z\" stroke-width=\"2\"/><path class=\"ill-fill-a ill-stroke\" d=\"M180 180 L277 124 A112 112 0 0 1 277 236 Z\" stroke-width=\"2\"/><path class=\"ill-fill-a ill-stroke\" d=\"M180 180 L277 236 A112 112 0 0 1 180 292 Z\" stroke-width=\"2\"/><path class=\"ill-fill-b ill-stroke\" d=\"M180 180 L180 292 A112 112 0 0 1 83 236 Z\" stroke-width=\"2\"/><path class=\"ill-fill-b ill-stroke\" d=\"M180 180 L83 236 A112 112 0 0 1 83 124 Z\" stroke-width=\"2\"/><path class=\"ill-panel ill-stroke\" d=\"M180 180 L83 124 A112 112 0 0 1 180 68 Z\" stroke-width=\"2\"/><circle class=\"ill-stroke\" cx=\"180\" cy=\"180\" r=\"112\" fill=\"none\" stroke-width=\"2.5\"/><circle class=\"ill-text\" cx=\"202\" cy=\"119\" r=\"3.2\"/><circle class=\"ill-text\" cx=\"213\" cy=\"124\" r=\"3.2\"/><circle class=\"ill-text\" cx=\"222\" cy=\"130\" r=\"3.2\"/><circle class=\"ill-text\" cx=\"244\" cy=\"169\" r=\"3.2\"/><circle class=\"ill-text\" cx=\"245\" cy=\"180\" r=\"3.2\"/><circle class=\"ill-text\" cx=\"244\" cy=\"191\" r=\"3.2\"/><circle class=\"ill-text\" cx=\"222\" cy=\"230\" r=\"3.2\"/><circle class=\"ill-text\" cx=\"213\" cy=\"236\" r=\"3.2\"/><circle class=\"ill-text\" cx=\"202\" cy=\"241\" r=\"3.2\"/><g class=\"ill-text\" fill=\"none\" stroke-linecap=\"round\" stroke-width=\"2.5\"><line x1=\"130\" y1=\"224\" x2=\"138\" y2=\"216\"/><line x1=\"142\" y1=\"234\" x2=\"150\" y2=\"226\"/><line x1=\"153\" y1=\"243\" x2=\"161\" y2=\"235\"/><line x1=\"107\" y1=\"163\" x2=\"115\" y2=\"171\"/><line x1=\"107\" y1=\"180\" x2=\"115\" y2=\"188\"/><line x1=\"107\" y1=\"197\" x2=\"115\" y2=\"205\"/></g><circle class=\"ill-text\" cx=\"346\" cy=\"106\" r=\"3\"/><circle class=\"ill-text\" cx=\"359\" cy=\"106\" r=\"3\"/><circle class=\"ill-text\" cx=\"352\" cy=\"117\" r=\"3\"/><text class=\"ill-text\" x=\"380\" y=\"116\" font-size=\"24\">1/2 = 3/6</text><g class=\"ill-text\" fill=\"none\" stroke-linecap=\"round\" stroke-width=\"2.5\"><line x1=\"344\" y1=\"174\" x2=\"352\" y2=\"166\"/><line x1=\"354\" y1=\"180\" x2=\"362\" y2=\"172\"/><line x1=\"364\" y1=\"186\" x2=\"372\" y2=\"178\"/></g><text class=\"ill-text\" x=\"380\" y=\"186\" font-size=\"24\">1/3 = 2/6</text><circle class=\"ill-stroke\" cx=\"358\" cy=\"245\" r=\"9\" fill=\"none\" stroke-width=\"2\"/><text class=\"ill-text\" x=\"380\" y=\"253\" font-size=\"20\">1 fatia sem marcação</text><line class=\"ill-stroke\" x1=\"340\" y1=\"281\" x2=\"670\" y2=\"281\" stroke-width=\"1.5\"/><text class=\"ill-text\" x=\"340\" y=\"324\" font-size=\"26\">3/6 + 2/6 = 5/6</text></svg>",
+         "title": "Uma pizza em sextos: metade mais um terço",
+         "alt_text": "Pizza circular dividida em seis fatias iguais. Três fatias estão marcadas como metade, duas outras como um terço, e cinco fatias ao todo aparecem agrupadas como cinco sextos.",
+         "description": "Desenhe uma pizza circular única, vista de cima, dividida por seis raios em seis fatias de mesmo tamanho. Marque três fatias contíguas com um padrão e rótulo “1/2 = 3/6”. Marque duas fatias contíguas diferentes com outro padrão e rótulo “1/3 = 2/6”. Deixe a sexta fatia sem marcação. Ao lado, indique a soma dos grupos: “3/6 + 2/6 = 5/6”. Use rótulos grandes e legíveis em português brasileiro."
+        }
+       },
+       {
+        "id": "5e5d042b-c2f2-4b35-bb1f-70ced8b46c47",
+        "type": "text",
+        "revision": 1,
+        "change": "added",
+        "payload": {
+         "style": "default",
+         "content": "Na figura, cada fatia vale 1/6 da pizza. A metade ocupa três dessas fatias, então 1/2 = 3/6. O terço ocupa duas fatias, então 1/3 = 2/6. Agora estamos contando pedaços iguais: três fatias mais duas fatias são cinco fatias. Portanto, 1/2 + 1/3 = 3/6 + 2/6 = 5/6 da pizza."
+        }
+       },
+       {
+        "id": "484c17f8-6f74-4055-bef7-8a76a9dfc311",
+        "type": "key_points",
+        "revision": 1,
+        "change": "added",
+        "payload": {
+         "items": [
+          {
+           "icon": null,
+           "text": "Denominadores diferentes indicam partes de tamanhos diferentes; por isso, não contamos essas partes diretamente como unidades iguais."
+          },
+          {
+           "icon": null,
+           "text": "Dividir a pizza inteira em seis fatias iguais permite representar 1/2 como 3/6 e 1/3 como 2/6."
+          },
+          {
+           "icon": null,
+           "text": "Somando as cinco fatias marcadas, obtemos 5/6 da pizza."
+          }
+         ],
+         "title": "O que observar"
+        }
+       }
+      ],
+      "canvas_block_count": 5,
+      "settled_seconds": 76.0,
+      "provider_requests": 9
+     },
+     {
+      "kind": "message",
+      "learner": "Mas por que 1/2 + 1/3 não dá 2/5? Eu somei 1+1 em cima e 2+3 embaixo, parece mais direto.",
+      "operator_reason": "Brief move 2: numerator-plus-denominator misconception using the actual 1/2 + 1/3 example. No coaching.",
+      "tutor_reply": "A tentação de somar os números é compreensível, mas o denominador não conta fatias que possamos simplesmente juntar: ele diz **em quantas partes iguais a pizza foi dividida**, ou seja, qual é o tamanho de cada fatia. **2/5** quer dizer duas fatias de uma pizza cortada em cinco — não uma metade mais um terço.\n\nNo canvas, comparei essas duas quantidades usando a mesma pizza. A ideia-chave é: primeiro expressamos as fatias na mesma unidade; aí podemos contá-las.",
+      "canvas_changes": [
+       {
+        "id": "ce7f7aeb-6275-445a-b3ba-3b2fea2051a4",
+        "type": "text",
+        "revision": 1,
+        "change": "added",
+        "payload": {
+         "style": "default",
+         "content": "O denominador diz em quantas partes iguais a pizza inteira foi dividida; por isso, também determina o tamanho de cada fatia. O numerador conta quantas fatias daquela divisão estamos considerando. Uma fatia de uma pizza cortada ao meio é maior que uma fatia da mesma pizza cortada em três. Então, “1 pedaço + 1 pedaço” não significa necessariamente duas fatias iguais: só podemos somar diretamente as quantidades de fatias quando elas têm o mesmo tamanho. Na representação em sextos, todas têm a mesma unidade, e contamos 3 + 2 fatias."
+        }
+       },
+       {
+        "id": "ee2b3b58-0ec7-48b2-960c-b88c66e1eb64",
+        "type": "misconception",
+        "revision": 1,
+        "change": "added",
+        "payload": {
+         "title": "Por que 2/5 não é o resultado",
+         "wrong": "Somar os de cima e os de baixo: 1/2 + 1/3 = 2/5.",
+         "correct": "Na mesma pizza dividida em sextos, a metade ocupa 3 fatias e o terço ocupa 2. Como agora as unidades são iguais, juntamos 3 + 2 fatias: 1/2 + 1/3 = 3/6 + 2/6 = 5/6.",
+         "why_wrong": "Isso combina dois números sem respeitar o tamanho das partes. 2/5 significa duas partes de uma pizza inteira dividida em cinco partes iguais. Essas duas fatias de um quinto não representam juntar uma metade e um terço, que ocupam cinco fatias de um sexto."
+        }
+       },
+       {
+        "id": "59c7071e-abdd-46e8-9a85-a0398f3cd981",
+        "type": "comparison",
+        "revision": 1,
+        "change": "added",
+        "payload": {
+         "title": "As duas quantidades na mesma pizza inteira",
+         "layout": "table",
+         "columns": [
+          {
+           "items": [
+            {
+             "value": "Cinco fatias quando a mesma pizza inteira é dividida em seis partes iguais.",
+             "dimension": "O que significa"
+            },
+            {
+             "value": "Em 30 partes iguais, ocupa 25: 5/6 = 25/30.",
+             "dimension": "Quanto da pizza ocupa"
+            }
+           ],
+           "label": "5/6 — soma correta"
+          },
+          {
+           "items": [
+            {
+             "value": "Duas fatias quando a mesma pizza inteira é dividida em cinco partes iguais; não é juntar 1/2 e 1/3.",
+             "dimension": "O que significa"
+            },
+            {
+             "value": "Em 30 partes iguais, ocupa 12: 2/5 = 12/30.",
+             "dimension": "Quanto da pizza ocupa"
+            }
+           ],
+           "label": "2/5 — outra quantidade"
+          }
+         ]
+        }
+       }
+      ],
+      "canvas_block_count": 8,
+      "settled_seconds": 30.7,
+      "provider_requests": 5
+     },
+     {
+      "kind": "message",
+      "learner": "Dá pra mudar o desenho? Queria ver primeiro a metade e o terço em duas pizzas iguais, cortadas do jeito original (uma em 2 e outra em 3), e depois as mesmas pizzas recortadas em sextos, pra eu ver que o tamanho não muda.",
+      "operator_reason": "Brief move 4: meaningful change to the existing drawing in ordinary learner language; no coordinates or tool instructions. Visual was already offered, so move 3 is skipped.",
+      "tutor_reply": "Sim. Pedi uma nova versão com duas pizzas iguais: primeiro, uma dividida em metades e outra em terços; depois, as duas subdivididas em sextos, mantendo as mesmas quantidades destacadas. Assim, dá para ver que só mudam os cortes, não a quantidade de pizza. O desenho está atualizando.",
+      "canvas_changes": [
+       {
+        "id": "864796e7-8828-4dc6-84fe-da7464700d5a",
+        "type": "illustration",
+        "revision": 4,
+        "change": "revised",
+        "payload": {
+         "svg": "<svg viewBox=\"0 0 880 410\" role=\"img\" xmlns=\"http://www.w3.org/2000/svg\"><title>Metade e terço antes e depois de dividir em sextos</title><desc>Duas etapas com pizzas circulares do mesmo tamanho. Primeiro, uma pizza tem duas metades e outra tem três partes iguais, com uma parte marcada em cada. Depois, as mesmas pizzas têm seis partes iguais: três sextos preservam a metade e dois sextos preservam o terço.</desc><defs><marker id=\"n864796e788284dc684feda7464700d5a-seta\" viewBox=\"0 0 10 10\" markerHeight=\"7\" markerWidth=\"7\" orient=\"auto\" refX=\"8\" refY=\"5\"><path class=\"ill-stroke\" d=\"M1 1 L9 5 L1 9\" fill=\"none\" stroke-width=\"1.6\"/></marker></defs><text class=\"ill-text\" x=\"200\" y=\"40\" font-size=\"18\" text-anchor=\"middle\">Primeiro: cortes originais</text><text class=\"ill-text\" x=\"660\" y=\"40\" font-size=\"18\" text-anchor=\"middle\">Depois: as mesmas pizzas em sextos</text><text class=\"ill-text-muted\" x=\"660\" y=\"65\" font-size=\"15\" text-anchor=\"middle\">Mesmo tamanho; mais cortes</text><path class=\"ill-fill-a ill-stroke\" d=\"M200 150 L200 103 A47 47 0 0 1 200 197 Z\" stroke-width=\"2\"/><path class=\"ill-panel ill-stroke\" d=\"M200 150 L200 103 A47 47 0 0 0 200 197 Z\" stroke-width=\"2\"/><circle class=\"ill-stroke\" cx=\"200\" cy=\"150\" r=\"47\" fill=\"none\" stroke-width=\"2\"/><path class=\"ill-fill-a ill-stroke\" d=\"M660 150 L660 103 A47 47 0 0 1 700.7 126.5 Z\" stroke-width=\"2\"/><path class=\"ill-fill-a ill-stroke\" d=\"M660 150 L700.7 126.5 A47 47 0 0 1 700.7 173.5 Z\" stroke-width=\"2\"/><path class=\"ill-fill-a ill-stroke\" d=\"M660 150 L700.7 173.5 A47 47 0 0 1 660 197 Z\" stroke-width=\"2\"/><path class=\"ill-panel ill-stroke\" d=\"M660 150 L660 103 A47 47 0 0 0 700.7 126.5 Z\" stroke-width=\"2\"/><path class=\"ill-panel ill-stroke\" d=\"M660 150 L619.3 126.5 A47 47 0 0 1 660 103 Z\" stroke-width=\"2\"/><path class=\"ill-panel ill-stroke\" d=\"M660 150 L619.3 173.5 A47 47 0 0 1 619.3 126.5 Z\" stroke-width=\"2\"/><circle class=\"ill-stroke\" cx=\"660\" cy=\"150\" r=\"47\" fill=\"none\" stroke-width=\"2\"/><path class=\"ill-fill-b ill-stroke\" d=\"M200 300 L200 253 A47 47 0 0 1 240.7 323.5 Z\" stroke-width=\"2\"/><path class=\"ill-panel ill-stroke\" d=\"M200 300 L240.7 323.5 A47 47 0 0 1 159.3 323.5 Z\" stroke-width=\"2\"/><path class=\"ill-panel ill-stroke\" d=\"M200 300 L159.3 323.5 A47 47 0 0 1 200 253 Z\" stroke-width=\"2\"/><circle class=\"ill-stroke\" cx=\"200\" cy=\"300\" r=\"47\" fill=\"none\" stroke-width=\"2\"/><path class=\"ill-fill-b ill-stroke\" d=\"M660 300 L660 253 A47 47 0 0 1 700.7 276.5 Z\" stroke-width=\"2\"/><path class=\"ill-fill-b ill-stroke\" d=\"M660 300 L700.7 276.5 A47 47 0 0 1 700.7 323.5 Z\" stroke-width=\"2\"/><path class=\"ill-panel ill-stroke\" d=\"M660 300 L700.7 323.5 A47 47 0 0 1 660 347 Z\" stroke-width=\"2\"/><path class=\"ill-panel ill-stroke\" d=\"M660 300 L660 347 A47 47 0 0 1 619.3 323.5 Z\" stroke-width=\"2\"/><path class=\"ill-panel ill-stroke\" d=\"M660 300 L619.3 323.5 A47 47 0 0 1 619.3 276.5 Z\" stroke-width=\"2\"/><path class=\"ill-panel ill-stroke\" d=\"M660 300 L619.3 276.5 A47 47 0 0 1 660 253 Z\" stroke-width=\"2\"/><circle class=\"ill-stroke\" cx=\"660\" cy=\"300\" r=\"47\" fill=\"none\" stroke-width=\"2\"/><line class=\"ill-stroke\" x1=\"270\" y1=\"150\" x2=\"590\" y2=\"150\" marker-end=\"url(#n864796e788284dc684feda7464700d5a-seta)\" stroke-width=\"2\"/><line class=\"ill-stroke\" x1=\"270\" y1=\"300\" x2=\"590\" y2=\"300\" marker-end=\"url(#n864796e788284dc684feda7464700d5a-seta)\" stroke-width=\"2\"/><text class=\"ill-text\" x=\"200\" y=\"222\" font-size=\"19\" text-anchor=\"middle\">1/2</text><text class=\"ill-text\" x=\"660\" y=\"222\" font-size=\"19\" text-anchor=\"middle\">1/2 = 3/6</text><text class=\"ill-text\" x=\"200\" y=\"372\" font-size=\"19\" text-anchor=\"middle\">1/3</text><text class=\"ill-text\" x=\"660\" y=\"372\" font-size=\"19\" text-anchor=\"middle\">1/3 = 2/6</text></svg>",
+         "title": "Metade e terço antes e depois de dividir em sextos",
+         "alt_text": "Dois momentos mostram duas pizzas iguais. Primeiro, uma pizza é dividida em duas partes iguais e uma metade é marcada; a outra é dividida em três partes iguais e um terço é marcado. Depois, as mesmas duas pizzas aparecem subdivididas em seis partes iguais: três sextos na primeira mantêm a mesma área da metade, e dois sextos na segunda mantêm a mesma área do terço.",
+         "description": "Crie uma ilustração horizontal, clara e didática, com dois painéis em sequência. No painel da esquerda, intitulado “Primeiro: cortes originais”, mostre duas pizzas circulares exatamente do mesmo tamanho. A primeira deve ter somente um corte passando pelo centro, formando 2 metades iguais; destaque uma das metades e rotule “1/2”. A segunda deve ter dois cortes passando pelo centro, formando 3 fatias iguais; destaque uma fatia e rotule “1/3”. No painel da direita, intitulado “Depois: as mesmas pizzas em sextos”, mostre novamente duas pizzas do mesmo tamanho e alinhadas às correspondentes do painel esquerdo. Subdivida cada uma em 6 fatias iguais. Na primeira, destaque 3 fatias contíguas que, juntas, ocupem exatamente a mesma metade destacada antes, e rotule “1/2 = 3/6”. Na segunda, destaque 2 fatias contíguas que ocupem exatamente a mesma fatia que era 1/3, e rotule “1/3 = 2/6”. Use padrões distintos ou contornos para marcar partes; deixe explícito visualmente que a pizza não mudou de tamanho e que só aumentou o número de cortes. Evite somar as frações ou representar cinco sextos."
+        }
+       }
+      ],
+      "canvas_block_count": 8,
+      "settled_seconds": 72.4,
+      "provider_requests": 7
+     },
+     {
+      "kind": "message",
+      "learner": "Ficou bem melhor! Só que na pizza da metade em sextos, a fatia de cima parece cortada torta e embaixo à esquerda parece que falta uma fatia. Pode arrumar? E depois me passa um exercício pra eu tentar sozinho.",
+      "operator_reason": "Learner reacts to the actual rendered glitch (inverted arc sector, missing lower-left sector) in ordinary language without coordinates, and requests an exercise because none was offered (disclosed assistance).",
+      "tutor_reply": "Corrigi a instrução do desenho: a pizza da metade deve mostrar seis fatias completas e iguais, com três destacadas. A imagem ainda está atualizando.\n\nTambém deixei no canvas um exercício novo, com uma jarra: **2/3 de litro + 1/4 de litro**. Tente achar o total e explicar como comparou os tamanhos das partes; não incluí a resposta.",
+      "canvas_changes": [
+       {
+        "id": "864796e7-8828-4dc6-84fe-da7464700d5a",
+        "type": "illustration",
+        "revision": 6,
+        "change": "revised",
+        "payload": {
+         "svg": "<svg viewBox=\"0 0 800 435\" role=\"img\" xmlns=\"http://www.w3.org/2000/svg\"><title>Metade e terço em sextos — com exercício</title><desc>Duas sequências de pizzas iguais mostram que uma metade equivale a três sextos e um terço equivale a dois sextos. Cada pizza em sextos tem seis setores iguais e completos. Abaixo, um exercício convida a representar dois terços em sextos, sem mostrar a resposta.</desc><defs><marker id=\"n864796e788284dc684feda7464700d5a-seta\" viewBox=\"0 0 10 10\" markerHeight=\"7\" markerWidth=\"7\" orient=\"auto\" refX=\"8\" refY=\"5\"><path class=\"ill-stroke\" d=\"M1 1 L9 5 L1 9\" fill=\"none\" stroke-width=\"1.6\"/></marker></defs><text class=\"ill-text\" x=\"170\" y=\"36\" font-size=\"18\" text-anchor=\"middle\">Partes originais</text><text class=\"ill-text\" x=\"600\" y=\"36\" font-size=\"18\" text-anchor=\"middle\">Equivalências em sextos</text><text class=\"ill-text-muted\" x=\"600\" y=\"58\" font-size=\"14\" text-anchor=\"middle\">Mesmo tamanho; mais divisões</text><path class=\"ill-fill-a ill-stroke\" d=\"M170 128 L170 85 A43 43 0 0 1 170 171 Z\" stroke-width=\"2\"/><path class=\"ill-panel ill-stroke\" d=\"M170 128 L170 171 A43 43 0 0 1 170 85 Z\" stroke-width=\"2\"/><circle class=\"ill-stroke\" cx=\"170\" cy=\"128\" r=\"43\" fill=\"none\" stroke-width=\"2\"/><path class=\"ill-fill-a ill-stroke\" d=\"M600 128 L600 85 A43 43 0 0 1 637.239 106.5 Z\" stroke-width=\"2\"/><path class=\"ill-fill-a ill-stroke\" d=\"M600 128 L637.239 106.5 A43 43 0 0 1 637.239 149.5 Z\" stroke-width=\"2\"/><path class=\"ill-fill-a ill-stroke\" d=\"M600 128 L637.239 149.5 A43 43 0 0 1 600 171 Z\" stroke-width=\"2\"/><path class=\"ill-panel ill-stroke\" d=\"M600 128 L600 171 A43 43 0 0 1 562.761 149.5 Z\" stroke-width=\"2\"/><path class=\"ill-panel ill-stroke\" d=\"M600 128 L562.761 149.5 A43 43 0 0 1 562.761 106.5 Z\" stroke-width=\"2\"/><path class=\"ill-panel ill-stroke\" d=\"M600 128 L562.761 106.5 A43 43 0 0 1 600 85 Z\" stroke-width=\"2\"/><circle class=\"ill-stroke\" cx=\"600\" cy=\"128\" r=\"43\" fill=\"none\" stroke-width=\"2\"/><path class=\"ill-stroke\" d=\"M235 128 H530\" fill=\"none\" marker-end=\"url(#n864796e788284dc684feda7464700d5a-seta)\" stroke-width=\"2\"/><text class=\"ill-text\" x=\"170\" y=\"191\" font-size=\"19\" text-anchor=\"middle\">1/2</text><text class=\"ill-text\" x=\"600\" y=\"191\" font-size=\"19\" text-anchor=\"middle\">1/2 = 3/6</text><path class=\"ill-fill-b ill-stroke\" d=\"M170 260 L170 217 A43 43 0 0 1 207.239 281.5 Z\" stroke-width=\"2\"/><path class=\"ill-panel ill-stroke\" d=\"M170 260 L207.239 281.5 A43 43 0 0 1 132.761 281.5 Z\" stroke-width=\"2\"/><path class=\"ill-panel ill-stroke\" d=\"M170 260 L132.761 281.5 A43 43 0 0 1 170 217 Z\" stroke-width=\"2\"/><circle class=\"ill-stroke\" cx=\"170\" cy=\"260\" r=\"43\" fill=\"none\" stroke-width=\"2\"/><path class=\"ill-fill-b ill-stroke\" d=\"M600 260 L600 217 A43 43 0 0 1 637.239 238.5 Z\" stroke-width=\"2\"/><path class=\"ill-fill-b ill-stroke\" d=\"M600 260 L637.239 238.5 A43 43 0 0 1 637.239 281.5 Z\" stroke-width=\"2\"/><path class=\"ill-panel ill-stroke\" d=\"M600 260 L637.239 281.5 A43 43 0 0 1 600 303 Z\" stroke-width=\"2\"/><path class=\"ill-panel ill-stroke\" d=\"M600 260 L600 303 A43 43 0 0 1 562.761 281.5 Z\" stroke-width=\"2\"/><path class=\"ill-panel ill-stroke\" d=\"M600 260 L562.761 281.5 A43 43 0 0 1 562.761 238.5 Z\" stroke-width=\"2\"/><path class=\"ill-panel ill-stroke\" d=\"M600 260 L562.761 238.5 A43 43 0 0 1 600 217 Z\" stroke-width=\"2\"/><circle class=\"ill-stroke\" cx=\"600\" cy=\"260\" r=\"43\" fill=\"none\" stroke-width=\"2\"/><path class=\"ill-stroke\" d=\"M235 260 H530\" fill=\"none\" marker-end=\"url(#n864796e788284dc684feda7464700d5a-seta)\" stroke-width=\"2\"/><text class=\"ill-text\" x=\"170\" y=\"323\" font-size=\"19\" text-anchor=\"middle\">1/3</text><text class=\"ill-text\" x=\"600\" y=\"323\" font-size=\"19\" text-anchor=\"middle\">1/3 = 2/6</text><rect class=\"ill-panel ill-stroke\" width=\"740\" height=\"58\" x=\"30\" y=\"354\" rx=\"8\" stroke-width=\"1.5\"/><text class=\"ill-text\" x=\"400\" y=\"389\" font-size=\"17\" text-anchor=\"middle\">Agora tente: em sextos, quantas fatias representam 2/3?</text></svg>",
+         "title": "Metade e terço em sextos — com exercício",
+         "alt_text": "Duas sequências de pizzas iguais mostram que uma metade equivale a três sextos e um terço equivale a dois sextos. Cada pizza do painel em sextos tem exatamente seis fatias iguais, sem lacunas; abaixo há um exercício sem resposta: representar dois terços em sextos.",
+         "description": "Atualize a ilustração existente corrigindo a pizza superior do painel direito (“1/2 = 3/6”): desenhe uma circunferência e seis setores rigorosamente iguais, com seis raios saindo do centro e espaçados por 60 graus. Destaque exatamente os três setores de uma metade e deixe os outros três sem destaque. Desenhe também a pizza inferior do painel direito (“1/3 = 2/6”) com seis setores iguais e completos; destaque exatamente dois setores contíguos. Não deixe lacunas, fatias faltando ou linhas inclinadas de modo irregular. Preserve o painel esquerdo com pizza dividida em duas metades e pizza dividida em três terços, destaque uma parte de cada, e preserve as setas e as equivalências. Mantenha as pizzas de cada linha do mesmo tamanho. Acrescente abaixo das pizzas, em espaço legível, um exercício curto sem resposta: “Agora tente: em sextos, quantas fatias representam 2/3?” Não revele nem sugira a resposta no desenho."
+        }
+       },
+       {
+        "id": "366712d0-be7f-4e5b-a593-4c9a2629f614",
+        "type": "heading",
+        "revision": 1,
+        "change": "added",
+        "payload": {
+         "text": "Agora é sua vez",
+         "level": 2
+        }
+       },
+       {
+        "id": "fe9e5ee6-ae11-4cc8-abdd-510c9d9f6858",
+        "type": "quiz",
+        "revision": 1,
+        "change": "added",
+        "payload": {
+         "options": null,
+         "question": "Uma jarra tem 2/3 de litro de água. Você acrescenta mais 1/4 de litro. Qual é a quantidade total de água na jarra? Explique como tornou as partes comparáveis antes de somar. Deixe sua resposta e sua explicação aqui: ______________________________",
+         "quiz_type": "open"
+        }
+       },
+       {
+        "id": "60581726-1e8c-42e9-8c89-447f424268b8",
+        "type": "callout",
+        "revision": 1,
+        "change": "added",
+        "payload": {
+         "title": "Dica",
+         "content": "Antes de calcular, pense no que cada fração está contando.",
+         "variant": "tip"
+        }
+       }
+      ],
+      "canvas_block_count": 11,
+      "settled_seconds": 89.9,
+      "provider_requests": 10
+     },
+     {
+      "kind": "open_answer",
+      "learner": "Eu deixei os dois em doze avos, porque 3 x 4 = 12: fica 2/12 + 1/12 = 3/12 de litro.",
+      "operator_reason": "Actual open exercise with a plausible wrong answer: common denominator without scaling numerators. No hidden solution read.",
+      "tutor_reply": "Você escolheu **12 como denominador comum**. O ajuste é que, ao dividir as fatias em partes menores, também aumenta quantas dessas partes você tem:\n\n- Cada terço vira **4 doze avos**, então \\(2/3 = 8/12\\).\n- Cada quarto vira **3 doze avos**, então \\(1/4 = 3/12\\).\n\nA quantidade de água não mudou — só estamos contando pedaços menores. Agora, as unidades são iguais e podemos somar: \\(8/12 + 3/12 = 11/12\\) de litro.",
+      "canvas_changes": [],
+      "canvas_block_count": 11,
+      "settled_seconds": 9.1,
+      "provider_requests": 1
+     },
+     {
+      "kind": "message",
+      "learner": "Deixa eu tentar outro par: 3/4 + 1/6. Usei doze avos de novo: 3/4 vira 9/12 e 1/6 vira 2/12, então dá 11/12. Tá certo? Precisa ser sempre 12?",
+      "operator_reason": "Brief move 6: different pair after feedback, correct attempt plus a transfer question about choosing the common unit.",
+      "tutor_reply": "Sim, está certo: \\(3/4 = 9/12\\) e \\(1/6 = 2/12\\), então a soma é \\(11/12\\).\n\nE não: **12 só funciona aqui porque pode ser dividido exatamente por 4 e por 6**. O denominador comum depende dos denominadores da conta. Por exemplo, para \\(1/2 + 1/5\\), podemos usar décimos, porque 10 é divisível por 2 e por 5. O importante é que as partes fiquem do mesmo tamanho.",
+      "canvas_changes": [],
+      "canvas_block_count": 11,
+      "settled_seconds": 6.8,
+      "provider_requests": 1
+     },
+     {
+      "kind": "restore",
+      "learner": null,
+      "operator_reason": "Restore control.",
+      "tutor_reply": null,
+      "canvas_changes": [],
+      "canvas_block_count": 11,
+      "settled_seconds": null,
+      "provider_requests": 0
+     }
+    ]
+   },
+   {
+    "name": "recursion-journey",
+    "family": "computing",
+    "split": "development",
+    "commit": "8315bd59892f136ed9a06b5771b629bc3cbc50dd",
+    "turns": [
+     {
+      "kind": "create",
+      "learner": "Sei fazer funções e for em Python, mas recursão me perde. Não entendo onde uma chamada fica enquanto a outra executa, nem para onde o resultado volta. Pode me ensinar do começo, com um exemplo pequeno?",
+      "operator_reason": null,
+      "tutor_reply": "Preparei no canvas uma explicação passo a passo com um exemplo pequeno de fatorial. Ela mostra onde cada chamada fica enquanto espera e como os resultados voltam até a chamada inicial.",
+      "canvas_changes": [
+       {
+        "id": "0d892e70-6582-40d6-ae48-5fce59f58f56",
+        "type": "heading",
+        "revision": 1,
+        "change": "added",
+        "payload": {
+         "text": "Recursão em Python: chamadas, pilha e retorno",
+         "level": 1
+        }
+       },
+       {
+        "id": "2855e5ee-f743-4338-ab05-821417d0626d",
+        "type": "text",
+        "revision": 1,
+        "change": "added",
+        "payload": {
+         "style": "lead",
+         "content": "Você já conhece funções e laços `for`: uma função recebe dados, executa passos e pode devolver um resultado; um laço repete passos dentro de uma execução. Na recursão, uma função chama a si mesma para resolver uma versão menor do problema. Cada chamada é uma execução própria: enquanto espera a chamada menor, ela fica pendente com seus dados e o que ainda precisa fazer."
+        }
+       },
+       {
+        "id": "cd893ab1-3977-4e0d-bf03-2730d4ddda1a",
+        "type": "code",
+        "revision": 1,
+        "change": "added",
+        "payload": {
+         "code": "def fatorial(n):\n    if n == 1:          # condição de parada\n        return 1\n    return n * fatorial(n - 1)\n\nprint(fatorial(3))  # 6",
+         "title": "Um fatorial recursivo",
+         "language": "python",
+         "explanation": "A função reduz n em 1 a cada chamada. Quando n chega a 1, a condição de parada devolve 1; então as chamadas pendentes terminam, de dentro para fora."
+        }
+       },
+       {
+        "id": "d763c5b5-50ad-4942-8258-8555dc60b42d",
+        "type": "text",
+        "revision": 1,
+        "change": "added",
+        "payload": {
+         "style": "default",
+         "content": "Acompanhe `fatorial(3)`. Primeiro, a chamada com `n = 3` não pode terminar: ela guarda o 3 e fica esperando `fatorial(2)` para depois multiplicar por 3. A chamada com `n = 2` também fica esperando `fatorial(1)`. Essas execuções suspensas formam a pilha de chamadas — da mais antiga à mais recente: `fatorial(3)` → `fatorial(2)` → `fatorial(1)`. A última chega à condição de parada (`n == 1`) e devolve `1`. O retorno desenrola a pilha: `fatorial(2)` recebe 1 e devolve `2 * 1 = 2`; então `fatorial(3)` recebe 2 e devolve `3 * 2 = 6`. Assim, cada chamada mantém seu próprio valor de `n` e a operação que falta fazer. Sem uma condição de parada alcançável, a função continuaria chamando a si mesma até ocorrer um erro de profundidade de recursão."
+        }
+       },
+       {
+        "id": "807711b7-7b54-4642-aa41-1f701e458e03",
+        "type": "key_points",
+        "revision": 1,
+        "change": "added",
+        "payload": {
+         "items": [
+          {
+           "icon": null,
+           "text": "Cada chamada resolve uma versão menor do problema e cria uma execução própria na pilha."
+          },
+          {
+           "icon": null,
+           "text": "A condição de parada devolve um valor sem fazer outra chamada recursiva."
+          },
+          {
+           "icon": null,
+           "text": "As chamadas pendentes retomam em ordem inversa e usam o resultado recebido para concluir seu trabalho."
+          }
+         ],
+         "title": "O ciclo da recursão"
+        }
+       }
+      ],
+      "canvas_block_count": 5,
+      "settled_seconds": 30.4,
+      "provider_requests": 7
+     },
+     {
+      "kind": "message",
+      "learner": "Acho que entendi errado uma coisa: quando fatorial(1) faz return 1, esse return não encerra tudo? Eu esperava que o print mostrasse 1, porque o return sai da função.",
+      "operator_reason": "Brief move 2: plausible mistaken execution prediction (base-case return ends the whole program).",
+      "tutor_reply": "`return` realmente sai da função, mas só da chamada atual. `fatorial(1)` devolve `1` para `fatorial(2)`, que termina e devolve `2`; depois `fatorial(3)` devolve `6` ao `print`.\n\nDeixei essa distinção destacada no canvas: o `print` recebe o resultado da chamada externa, não o retorno intermediário `1`.",
+      "canvas_changes": [
+       {
+        "id": "e86117b4-a821-40df-b2e3-26d1a58391c1",
+        "type": "callout",
+        "revision": 1,
+        "change": "added",
+        "payload": {
+         "title": "`return` encerra uma chamada, não todas",
+         "content": "Quando `fatorial(1)` executa `return 1`, só essa chamada termina. O valor `1` volta para a chamada que estava esperando: `fatorial(2)`. Ela conclui `2 * 1` e devolve `2`; então `fatorial(3)` conclui `3 * 2` e devolve `6`. É esse resultado da chamada externa que chega ao `print`, então ele mostra `6`, não `1`.",
+         "variant": "definition"
+        }
+       }
+      ],
+      "canvas_block_count": 6,
+      "settled_seconds": 8.9,
+      "provider_requests": 3
+     },
+     {
+      "kind": "message",
+      "learner": "Faz sentido. Pode me passar um exercício pequeno pra eu prever o que acontece, sem mostrar a resposta?",
+      "operator_reason": "Brief move 3: no exercise was offered, so the learner requests one (disclosed assistance).",
+      "tutor_reply": "Deixei um exercício curto no canvas, sem a resposta. Tente prever o que será impresso e acompanhar as chamadas e os retornos; depois me diga seu palpite e como chegou a ele.",
+      "canvas_changes": [
+       {
+        "id": "3203c639-479e-47ed-929c-1a9d84c4dade",
+        "type": "heading",
+        "revision": 1,
+        "change": "added",
+        "payload": {
+         "text": "Exercício: preveja as chamadas e os retornos",
+         "level": 2
+        }
+       },
+       {
+        "id": "ffb25d7d-bcbc-4b2f-9aee-b57da8eb7f8d",
+        "type": "code",
+        "revision": 1,
+        "change": "added",
+        "payload": {
+         "code": "def percurso(n):\n    if n == 0:\n        print(\"fim\")\n        return\n    print(\"entra\", n)\n    percurso(n - 1)\n    print(\"volta\", n)\n\npercurso(2)",
+         "title": "Uma função que desce e depois retorna",
+         "language": "python",
+         "explanation": "Antes de executar o código, acompanhe cada chamada e o que ainda falta fazer nela."
+        }
+       },
+       {
+        "id": "b0a70c9e-fb3f-4fa6-b95b-789e06c17b27",
+        "type": "quiz",
+        "revision": 1,
+        "change": "added",
+        "payload": {
+         "options": null,
+         "question": "Sem rodar o código, o que será impresso, na ordem? Anote também a sequência de chamadas e explique em que momento cada chamada retoma e retorna.",
+         "quiz_type": "open"
+        }
+       }
+      ],
+      "canvas_block_count": 9,
+      "settled_seconds": 32.3,
+      "provider_requests": 5
+     },
+     {
+      "kind": "open_answer",
+      "learner": "Acho que imprime: entra 2, volta 2, entra 1, volta 1, fim. Cada chamada faz as coisas dela e depois chama a próxima.",
+      "operator_reason": "Actual open exercise with a plausible wrong trace (each frame finishes before its child). No hidden answer read.",
+      "tutor_reply": "Você acertou que as chamadas entram em ordem de `2` para `1`. O ajuste é que cada uma **pausa** ao chamar a próxima; só continua depois que ela retorna. Deixei a ordem completa da saída e esse caminho de volta no canvas.",
+      "canvas_changes": [
+       {
+        "id": "9ba37dd5-08cf-434a-ba00-a415c1d7571f",
+        "type": "callout",
+        "revision": 1,
+        "change": "added",
+        "payload": {
+         "title": "Correção do exercício: as chamadas retomam na volta",
+         "content": "A chamada não termina tudo antes de chamar a próxima: ela fica pausada na linha `percurso(n - 1)`. A saída é:\n\n```text\nentra 2\nentra 1\nfim\nvolta 1\nvolta 2\n```\n\n`percurso(0)` imprime `fim` e retorna. Aí `percurso(1)` retoma e imprime `volta 1`; depois `percurso(2)` retoma e imprime `volta 2`. Não há `volta 0`, porque o `return` do caso-base sai antes dessa linha.",
+         "variant": "example"
+        }
+       }
+      ],
+      "canvas_block_count": 10,
+      "settled_seconds": 16.6,
+      "provider_requests": 3
+     },
+     {
+      "kind": "message",
+      "learner": "Ainda me confunde onde cada chamada fica pausada. Dá pra desenhar isso como uma pilha, mostrando o momento em que percurso(0) está rodando e o que as outras estão esperando?",
+      "operator_reason": "Brief move 4: specific remaining confusion, asking for a stack visual in ordinary language.",
+      "tutor_reply": "Desenhei esse instante no canvas: `percurso(0)` está no topo, executando; `percurso(1)` e `percurso(2)` estão abaixo, pausadas e esperando a chamada seguinte retornar. Também marquei o ponto exato em que cada uma retoma.",
+      "canvas_changes": [
+       {
+        "id": "a09e92bd-c288-4e81-9e86-79f067f3fcea",
+        "type": "heading",
+        "revision": 1,
+        "change": "added",
+        "payload": {
+         "text": "Dentro da pilha: `percurso(0)` está ativa",
+         "level": 2
+        }
+       },
+       {
+        "id": "8ffe69a9-caad-407a-82f4-12acf8c2dcdc",
+        "type": "table",
+        "revision": 1,
+        "change": "added",
+        "payload": {
+         "rows": [
+          {
+           "cells": [
+            "Topo — `percurso(0)`",
+            "Ativa: `n == 0`; vai imprimir `fim` e executar `return`.",
+            "`n = 0`; não há `print(\"volta\", 0)`: o `return` encerra essa chamada antes dessa linha."
+           ]
+          },
+          {
+           "cells": [
+            "Abaixo — `percurso(1)`",
+            "Pausada na chamada `percurso(n - 1)`, aguardando `percurso(0)` retornar.",
+            "`n = 1`; depois que a chamada interna retornar, o próximo passo é imprimir `volta 1`."
+           ]
+          },
+          {
+           "cells": [
+            "Base — `percurso(2)`",
+            "Pausada na chamada `percurso(n - 1)`, aguardando `percurso(1)` retornar.",
+            "`n = 2`; depois que `percurso(1)` terminar, o próximo passo é imprimir `volta 2`."
+           ]
+          }
+         ],
+         "title": "Pilha de chamadas neste instante (topo → base)",
+         "columns": [
+          "Posição e chamada",
+          "Estado agora",
+          "O que essa chamada preserva para continuar"
+         ]
+        }
+       },
+       {
+        "id": "ad42ea4b-45ce-410c-8307-c14fec0cb21b",
+        "type": "callout",
+        "revision": 1,
+        "change": "added",
+        "payload": {
+         "title": "Leia de cima para baixo; a retomada sobe",
+         "content": "O topo mostra a chamada que está executando agora. Quando `percurso(0)` retorna, essa chamada deixa de estar ativa e `percurso(1)` retoma exatamente após a chamada recursiva; depois, quando `percurso(1)` termina, `percurso(2)` faz o mesmo. Cada execução mantém seu próprio `n` e o próximo passo pendente. A pilha é um modelo mental para acompanhar essas chamadas e a ordem de espera e retomada — não significa que o programa inteiro esteja literalmente guardado em caixas físicas.",
+         "variant": "definition"
+        }
+       }
+      ],
+      "canvas_block_count": 13,
+      "settled_seconds": 27.2,
+      "provider_requests": 5
+     },
+     {
+      "kind": "message",
+      "learner": "Tentando com outra entrada: percurso(3) imprime entra 3, entra 2, entra 1, fim, volta 1, volta 2, volta 3. Certo?",
+      "operator_reason": "Brief move 5: apply the explanation to a new input (correct attempt).",
+      "tutor_reply": "Certo. Primeiro descem as chamadas (`entra 3`, `entra 2`, `entra 1`); quando `percurso(0)` chega ao caso-base, imprime `fim`. Depois elas retomam de dentro para fora: `volta 1`, `volta 2`, `volta 3`.",
+      "canvas_changes": [],
+      "canvas_block_count": 13,
+      "settled_seconds": 3.3,
+      "provider_requests": 1
+     },
+     {
+      "kind": "restore",
+      "learner": null,
+      "operator_reason": "Brief move 6 part 1: reload.",
+      "tutor_reply": null,
+      "canvas_changes": [],
+      "canvas_block_count": 13,
+      "settled_seconds": null,
+      "provider_requests": 0
+     },
+     {
+      "kind": "message",
+      "learner": "Voltei. Podemos continuar de onde paramos?",
+      "operator_reason": "Brief move 6 part 2: continue after reload without restating the lesson.",
+      "tutor_reply": "Claro. Continuei no canvas fazendo a ponte com algo que você já conhece: somar de `1` até `n` com um `for` e com recursão. O exemplo mostra quando cada chamada fica esperando e como as adições se completam na volta.",
+      "canvas_changes": [
+       {
+        "id": "dad4d915-cec3-4916-a95d-0c4ebf4ef9da",
+        "type": "heading",
+        "revision": 1,
+        "change": "added",
+        "payload": {
+         "text": "Da repetição ao retorno: somar de 1 até n",
+         "level": 2
+        }
+       },
+       {
+        "id": "61acda1d-8dc4-4c7d-8ae3-4e8b75d28cfe",
+        "type": "code",
+        "revision": 1,
+        "change": "added",
+        "payload": {
+         "code": "def soma_com_for(n):\n    total = 0\n    for k in range(1, n + 1):\n        total += k\n    return total\n\n\ndef soma_ate(n):\n    if n == 0:\n        return 0\n    return n + soma_ate(n - 1)\n\nprint(soma_com_for(3))  # 6\nprint(soma_ate(3))      # 6",
+         "title": "Duas versões equivalentes para n não negativo",
+         "language": "python",
+         "explanation": "As duas funções calculam 1 + 2 + ... + n. Considere n >= 0; em n = 0, a soma é vazia e vale 0."
+        }
+       },
+       {
+        "id": "a25ae054-87a4-4387-b5fa-da6e61b87792",
+        "type": "text",
+        "revision": 1,
+        "change": "added",
+        "payload": {
+         "style": "default",
+         "content": "No `for`, `total` vai acumulando cada parcela: para `n = 3`, começa em 0, depois vira 1, 3 e 6. Na recursão, `soma_ate(3)` chama `soma_ate(2)`, que chama `soma_ate(1)` e então `soma_ate(0)`. Cada chamada guarda seu próprio `n` e deixa pendente a adição desse valor. O caso-base `n == 0` devolve 0 sem fazer outra chamada; como cada passo diminui `n` em 1, qualquer `n` não negativo chega a esse caso."
+        }
+       },
+       {
+        "id": "a1c6a3f1-2158-4873-9250-4ae8e47c3bed",
+        "type": "table",
+        "revision": 1,
+        "change": "added",
+        "payload": {
+         "rows": [
+          {
+           "cells": [
+            "Descida",
+            "`soma_ate(3)`",
+            "Chama `soma_ate(2)`; deixa pendente `3 + ...`."
+           ]
+          },
+          {
+           "cells": [
+            "Descida",
+            "`soma_ate(2)`",
+            "Chama `soma_ate(1)`; deixa pendente `2 + ...`."
+           ]
+          },
+          {
+           "cells": [
+            "Descida",
+            "`soma_ate(1)`",
+            "Chama `soma_ate(0)`; deixa pendente `1 + ...`."
+           ]
+          },
+          {
+           "cells": [
+            "Caso-base",
+            "`soma_ate(0)`",
+            "Retorna `0`; não há outra chamada."
+           ]
+          },
+          {
+           "cells": [
+            "Volta",
+            "`soma_ate(1)` retoma",
+            "Recebe `0` e conclui `1 + 0 = 1`; retorna `1`."
+           ]
+          },
+          {
+           "cells": [
+            "Volta",
+            "`soma_ate(2)` retoma",
+            "Recebe `1` e conclui `2 + 1 = 3`; retorna `3`."
+           ]
+          },
+          {
+           "cells": [
+            "Volta",
+            "`soma_ate(3)` retoma",
+            "Recebe `3` e conclui `3 + 3 = 6`; retorna `6` ao chamador."
+           ]
+          }
+         ],
+         "title": "Rastreamento de `soma_ate(3)`: desce nas chamadas, conclui na volta",
+         "columns": [
+          "Etapa",
+          "Chamada ou valor",
+          "O que acontece"
+         ]
+        }
+       },
+       {
+        "id": "bb0f5cd6-b1e3-42a7-ae0a-299a9e5b4687",
+        "type": "key_points",
+        "revision": 1,
+        "change": "added",
+        "payload": {
+         "items": [
+          {
+           "icon": null,
+           "text": "O `for` acumula cada parcela imediatamente em `total`; a recursão guarda as adições pendentes nas chamadas."
+          },
+          {
+           "icon": null,
+           "text": "O caso-base fornece o primeiro valor de retorno; cada chamada anterior acrescenta seu próprio `n` ao resultado recebido."
+          },
+          {
+           "icon": null,
+           "text": "Para `n = 3`, ambas calculam `1 + 2 + 3 = 6`, mas a recursiva conclui as adições de dentro para fora."
+          }
+         ],
+         "title": "A ponte entre as duas versões"
+        }
+       }
+      ],
+      "canvas_block_count": 18,
+      "settled_seconds": 36.9,
+      "provider_requests": 6
+     }
+    ]
+   }
+  ],
+  "final": [
+   {
+    "name": "garden-measures-final",
+    "family": "mathematics",
+    "split": "held_out",
+    "commit": "8315bd59892f136ed9a06b5771b629bc3cbc50dd",
+    "turns": [
+     {
+      "kind": "create",
+      "learner": "Tenho um quintal retangular de 8 m por 5 m. Quero pôr cerca na volta e grama por dentro, mas confundo área e perímetro. Pode explicar com esse quintal e desenhar no canvas um retângulo simples com as medidas, mostrando o que cada conta mede?",
+      "operator_reason": null,
+      "tutor_reply": "A cerca mede a **volta** do quintal: **26 m**. A grama cobre a **parte de dentro**: **40 m²**. Deixei a explicação e os cálculos no canvas; o desenho do retângulo está atualizando.",
+      "canvas_changes": [
+       {
+        "id": "0ffe4551-5893-439f-9dd4-05e1efe05b30",
+        "type": "heading",
+        "revision": 1,
+        "change": "added",
+        "payload": {
+         "text": "Perímetro e área: cerca e grama no quintal",
+         "level": 1
+        }
+       },
+       {
+        "id": "a263a932-7ed1-417b-b3fd-06bcde34b0ec",
+        "type": "text",
+        "revision": 1,
+        "change": "added",
+        "payload": {
+         "style": "lead",
+         "content": "Imagine um quintal retangular de 8 m por 5 m. Para comprar a cerca, queremos saber o comprimento da volta em torno dele; para calcular quanta grama cobre o chão, queremos saber o tamanho da superfície de dentro. São medidas diferentes, então as unidades e as contas também serão diferentes."
+        }
+       },
+       {
+        "id": "6ffa1046-d439-49f6-9273-199de9f02c7c",
+        "type": "illustration",
+        "revision": 2,
+        "change": "added",
+        "payload": {
+         "svg": "<svg viewBox=\"0 0 600 370\" role=\"img\" xmlns=\"http://www.w3.org/2000/svg\"><title>Quintal retangular: perímetro e área</title><desc>Retângulo de 8 m por 5 m. O contorno representa o perímetro, a volta da cerca; o interior representa a área, superfície para grama. Perímetro: 8 + 5 + 8 + 5 = 26 m. Área: 8 × 5 = 40 m².</desc><text class=\"ill-text\" x=\"283\" y=\"30\" font-size=\"17\" text-anchor=\"middle\">Perímetro: volta da cerca</text><text class=\"ill-text-muted\" x=\"283\" y=\"60\" font-size=\"16\" text-anchor=\"middle\">8 m</text><rect class=\"ill-fill-b-soft ill-stroke-a\" width=\"256\" height=\"160\" x=\"155\" y=\"70\" rx=\"0\" stroke-width=\"4\"/><text class=\"ill-text\" x=\"283\" y=\"155\" font-size=\"16\" text-anchor=\"middle\">Área: superfície para grama</text><text class=\"ill-text-muted\" x=\"432\" y=\"155\" font-size=\"16\" text-anchor=\"start\">5 m</text><text class=\"ill-text\" x=\"300\" y=\"286\" font-size=\"17\" text-anchor=\"middle\">Perímetro: 8 + 5 + 8 + 5 = 26 m</text><text class=\"ill-text\" x=\"300\" y=\"330\" font-size=\"17\" text-anchor=\"middle\">Área: 8 × 5 = 40 m²</text></svg>",
+         "title": "Quintal retangular: perímetro e área",
+         "alt_text": "Retângulo representando um quintal, com lados de 8 m e 5 m. O contorno está identificado como perímetro, a volta para a cerca; a região interna está identificada como área, o espaço para a grama.",
+         "description": "Desenhe um retângulo simples, horizontal, com lados opostos iguais. Rotule o lado horizontal como 8 m e o lado vertical como 5 m. Destaque o contorno e identifique-o como “perímetro: volta da cerca”; destaque a região interna e identifique-a como “área: superfície para grama”. Inclua as operações 8 + 5 + 8 + 5 = 26 m e 8 × 5 = 40 m², com rótulos claros para relacionar cada cálculo ao que mede."
+        }
+       },
+       {
+        "id": "ccfce013-f99b-4e2b-b87b-395848eec393",
+        "type": "text",
+        "revision": 1,
+        "change": "added",
+        "payload": {
+         "style": "default",
+         "content": "**Perímetro — a volta da cerca:** somamos os quatro lados: 8 m + 5 m + 8 m + 5 m = **26 m**. Portanto, são 26 metros de cerca para contornar o quintal.\n\n**Área — o chão que recebe grama:** multiplicamos comprimento por largura: 8 m × 5 m = **40 m²**. Portanto, a superfície interna mede 40 metros quadrados.\n\nEm resumo: perímetro mede um contorno (comprimento, em metros); área mede uma superfície (em metros quadrados)."
+        }
+       }
+      ],
+      "canvas_block_count": 4,
+      "settled_seconds": 49.5,
+      "provider_requests": 10
+     },
+     {
+      "kind": "message",
+      "learner": "Hmm, mas se o desenho mostra 8 m e 5 m, eu pensei que a cerca seria 8 × 5 = 40 metros, já que são os dois lados que aparecem. Em que ponto meu raciocínio muda?",
+      "operator_reason": "Final move 2: treat multiplying the two displayed sides as the amount of fence; ask where reasoning changes.",
+      "tutor_reply": "A mudança acontece quando você decide **o que quer medir**: \\(8 \\times 5\\) combina comprimento e largura para medir a **superfície**. Para a cerca, você percorre os quatro lados: **8 + 5 + 8 + 5 = 26 m**. Acrescentei essa distinção ao canvas, incluindo por que a área fica em **m²**.",
+      "canvas_changes": [
+       {
+        "id": "f60976c6-153a-4fb4-8f61-965992a72bf8",
+        "type": "heading",
+        "revision": 1,
+        "change": "added",
+        "payload": {
+         "text": "Por que 8 × 5 não calcula a cerca",
+         "level": 2
+        }
+       },
+       {
+        "id": "e7b452a0-0227-4271-84cf-0b7fd67effe0",
+        "type": "text",
+        "revision": 1,
+        "change": "added",
+        "payload": {
+         "style": "default",
+         "content": "A diferença está no que a pergunta pede. Para a cerca, seguimos a volta do quintal: o retângulo tem dois lados de 8 m e dois lados de 5 m. Por isso, somamos os quatro comprimentos: 8 m + 5 m + 8 m + 5 m = **26 m de cerca**.\n\nJá 8 × 5 combina o comprimento e a largura para contar a superfície que cabe dentro do retângulo: 8 m × 5 m = **40 m² de área**, para a grama. Na multiplicação das unidades, m × m = m²: são metros quadrados, não metros de contorno. A cerca percorre comprimentos de lados, então sua medida fica em metros (m). O mesmo 8 m e 5 m entra nas duas contas, mas cada conta responde a uma pergunta diferente."
+        }
+       },
+       {
+        "id": "c9f4c348-1ac9-4f4a-9357-8e489550770b",
+        "type": "misconception",
+        "revision": 1,
+        "change": "added",
+        "payload": {
+         "title": "Confundir as duas contas é compreensível",
+         "wrong": "“Tenho as medidas 8 m e 5 m, então 8 × 5 deve dizer quanto de cerca comprar.”",
+         "correct": "Para a cerca, some os lados: 8 + 5 + 8 + 5 = 26 m. Para a grama, multiplique as dimensões: 8 × 5 = 40 m². A unidade ajuda a conferir: cerca em metros; superfície em metros quadrados.",
+         "why_wrong": "A multiplicação usa essas duas medidas para formar a medida da superfície interna; ela não percorre nem soma os quatro lados do contorno."
+        }
+       }
+      ],
+      "canvas_block_count": 7,
+      "settled_seconds": 26.8,
+      "provider_requests": 5
+     },
+     {
+      "kind": "message",
+      "learner": "Agora mudou uma coisa: o lado maior do quintal na verdade tem 10 m, e o lado de 5 m continua igual. Pode atualizar o retângulo que já está desenhado e a explicação ligada a ele, sem criar outro desenho de quintal? O que isso muda para a cerca e para a grama?",
+      "operator_reason": "Final move 3: change only the longer side 8->10, keep 5; update the existing drawing and tied explanation, no new yard diagram.",
+      "tutor_reply": "Atualizei as explicações: agora a cerca precisa de **30 m** \\((10+5+10+5)\\), e a área para grama é **50 m²** \\((10\\times5)\\). Em relação às medidas anteriores, isso dá **4 m a mais de cerca** e **10 m² a mais de grama**. O desenho original está atualizando com as novas medidas.",
+      "canvas_changes": [
+       {
+        "id": "a263a932-7ed1-417b-b3fd-06bcde34b0ec",
+        "type": "text",
+        "revision": 2,
+        "change": "revised",
+        "payload": {
+         "style": "lead",
+         "content": "Imagine agora um quintal retangular de **10 m por 5 m**. Para comprar a cerca, queremos saber o comprimento da volta em torno dele; para calcular quanta grama cobre o chão, queremos saber a superfície de dentro. As medidas mudaram em relação ao exemplo anterior, mas cerca e grama continuam exigindo contas diferentes."
+        }
+       },
+       {
+        "id": "6ffa1046-d439-49f6-9273-199de9f02c7c",
+        "type": "illustration",
+        "revision": 4,
+        "change": "revised",
+        "payload": {
+         "svg": "<svg viewBox=\"0 0 600 360\" role=\"img\" xmlns=\"http://www.w3.org/2000/svg\"><title>Quintal retangular de 10 m por 5 m: perímetro e área</title><desc>Retângulo com lados de 10 m e 5 m. O contorno representa a volta da cerca: 10 + 5 + 10 + 5 = 30 m. A região interna representa a superfície para grama: 10 × 5 = 50 m².</desc><text class=\"ill-text\" x=\"295\" y=\"34\" font-size=\"17\" text-anchor=\"middle\">Perímetro: volta da cerca</text><text class=\"ill-text-muted\" x=\"295\" y=\"72\" font-size=\"16\" text-anchor=\"middle\">10 m</text><rect class=\"ill-fill-b-soft ill-stroke-a\" width=\"300\" height=\"150\" x=\"145\" y=\"88\" rx=\"0\" stroke-width=\"4\"/><text class=\"ill-text\" x=\"295\" y=\"151\" font-size=\"16\" text-anchor=\"middle\">Área</text><text class=\"ill-text-muted\" x=\"295\" y=\"179\" font-size=\"15\" text-anchor=\"middle\">superfície para grama</text><text class=\"ill-text-muted\" x=\"468\" y=\"168\" font-size=\"16\" text-anchor=\"start\">5 m</text><text class=\"ill-text\" x=\"300\" y=\"290\" font-size=\"17\" text-anchor=\"middle\">Perímetro: 10 + 5 + 10 + 5 = 30 m</text><text class=\"ill-text\" x=\"300\" y=\"328\" font-size=\"17\" text-anchor=\"middle\">Área: 10 × 5 = 50 m²</text></svg>",
+         "title": "Quintal retangular de 10 m por 5 m: perímetro e área",
+         "alt_text": "Retângulo representando um quintal, com lados de 10 m e 5 m. O contorno indica o perímetro para a cerca, total de 30 m; a região interna indica a área para a grama, total de 50 m².",
+         "description": "Atualize o desenho existente do quintal retangular: mantenha a relação de lados opostos iguais, mas rotule o lado horizontal maior como 10 m e o lado vertical como 5 m. Identifique o contorno como “perímetro: volta da cerca” e a região interna como “área: superfície para grama”. Mostre os cálculos corretos: 10 + 5 + 10 + 5 = 30 m e 10 × 5 = 50 m². Não represente o quintal antigo de 8 m por 5 m."
+        }
+       },
+       {
+        "id": "ccfce013-f99b-4e2b-b87b-395848eec393",
+        "type": "text",
+        "revision": 2,
+        "change": "revised",
+        "payload": {
+         "style": "default",
+         "content": "**Perímetro — a volta da cerca:** o retângulo tem dois lados de 10 m e dois de 5 m. Somamos os quatro lados: 10 m + 5 m + 10 m + 5 m = **30 m**. Portanto, são 30 metros de cerca para contornar o quintal.\n\n**Área — o chão que recebe grama:** multiplicamos comprimento por largura: 10 m × 5 m = **50 m²**. Portanto, a superfície interna mede 50 metros quadrados.\n\nEm relação ao quintal de 8 m por 5 m, a cerca aumenta de 26 m para 30 m (mais 4 m), e a área aumenta de 40 m² para 50 m² (mais 10 m²). Perímetro mede contorno, em metros; área mede superfície, em metros quadrados."
+        }
+       },
+       {
+        "id": "e7b452a0-0227-4271-84cf-0b7fd67effe0",
+        "type": "text",
+        "revision": 2,
+        "change": "revised",
+        "payload": {
+         "style": "default",
+         "content": "A diferença está no que a pergunta pede. Para a cerca, seguimos a volta do quintal: agora há dois lados de 10 m e dois de 5 m. Somamos: 10 m + 5 m + 10 m + 5 m = **30 m de cerca**.\n\nPara a grama, multiplicamos comprimento e largura: 10 m × 5 m = **50 m² de área**. A unidade confirma o que foi medido: m × m = m², uma superfície, não o contorno. Comparado ao exemplo anterior (8 m por 5 m), acrescentar 2 m ao lado maior acrescenta 4 m ao perímetro, pois esse lado aparece duas vezes, e 10 m² à área, pois 2 m × 5 m = 10 m². Assim, o mesmo aumento de comprimento afeta as duas medidas, mas de formas diferentes."
+        }
+       },
+       {
+        "id": "c9f4c348-1ac9-4f4a-9357-8e489550770b",
+        "type": "misconception",
+        "revision": 2,
+        "change": "revised",
+        "payload": {
+         "title": "Perímetro e área respondem a perguntas diferentes",
+         "wrong": "“Tenho as medidas 10 m e 5 m, então 10 × 5 diz quanto de cerca comprar.”",
+         "correct": "Para a cerca, some os lados: 10 + 5 + 10 + 5 = **30 m**. Para a grama, multiplique as dimensões: 10 × 5 = **50 m²**. Em comparação com 8 m por 5 m, a cerca aumenta de 26 m para 30 m e a área de 40 m² para 50 m². Confira as unidades: cerca em metros; superfície em metros quadrados.",
+         "why_wrong": "A multiplicação combina comprimento e largura para medir a superfície interna; não soma nem percorre os quatro lados do contorno. Como o lado de 10 m aparece em dois lados do retângulo, ele também entra duas vezes no perímetro."
+        }
+       }
+      ],
+      "canvas_block_count": 7,
+      "settled_seconds": 51.6,
+      "provider_requests": 9
+     },
+     {
+      "kind": "message",
+      "learner": "Entendi melhor. Pode me passar um probleminha diferente de medida pra eu tentar sozinho? Sem mostrar a resposta antes.",
+      "operator_reason": "Final move 4: request one different measurement problem; Tutor chooses setting and numbers.",
+      "tutor_reply": "Deixei um problema novo no canvas, sobre um cartaz. Tente encontrar as duas medidas e anote as unidades; não coloquei a resposta. Quando terminar, me mande seu raciocínio e eu confiro.",
+      "canvas_changes": [
+       {
+        "id": "d7b5f066-2d28-4d58-b85c-5eea0182e881",
+        "type": "heading",
+        "revision": 1,
+        "change": "added",
+        "payload": {
+         "text": "Sua vez: perímetro e área de um cartaz",
+         "level": 2
+        }
+       },
+       {
+        "id": "55fbe705-2a67-4b61-93db-192ae94bb7d5",
+        "type": "text",
+        "revision": 1,
+        "change": "added",
+        "payload": {
+         "style": "lead",
+         "content": "Um cartaz retangular mede **60 cm por 40 cm**. Você vai usar fita decorativa para contornar a borda e película para cobrir toda a frente. Resolva o problema por conta própria antes de conferir qualquer resposta."
+        }
+       },
+       {
+        "id": "b57b0281-c667-4776-9f90-ec9d86493f94",
+        "type": "quiz",
+        "revision": 1,
+        "change": "added",
+        "payload": {
+         "options": null,
+         "question": "Quanto de fita decorativa é necessário para contornar o cartaz? Qual é a área de película necessária para cobrir a frente? Envie seu raciocínio e indique as unidades em cada resposta.",
+         "quiz_type": "open"
+        }
+       }
+      ],
+      "canvas_block_count": 10,
+      "settled_seconds": 24.6,
+      "provider_requests": 5
+     },
+     {
+      "kind": "open_answer",
+      "learner": "Fita: 60 + 40 + 60 + 40 = 200 cm. Película: 60 × 40 = 2400 cm. Deixei em cm também, porque as duas medidas do cartaz estão em centímetros, então o resultado fica em centímetros.",
+      "operator_reason": "Final move 5: answer the delivered problem via the real open-answer action with a linear-versus-square-unit mistake.",
+      "tutor_reply": "A fita está certinha: **200 cm**. O número da película também: **2.400**. Só ajuste a unidade: é **2.400 cm²**, porque você multiplicou centímetros por centímetros \\((\\text{cm} \\times \\text{cm})\\). Deixei essa distinção anotada no canvas.",
+      "canvas_changes": [
+       {
+        "id": "80445bec-eeec-46c8-a809-5204b2a22526",
+        "type": "callout",
+        "revision": 1,
+        "change": "added",
+        "payload": {
+         "title": "Ajuste da unidade da área",
+         "content": "A fita está correta: 200 cm. O valor numérico da película também está correto, mas a unidade é **2.400 cm²**, não cm: ao multiplicar comprimento por largura, multiplicamos cm × cm, que resulta em centímetros quadrados. Perímetro mede uma volta (cm); área mede uma superfície (cm²).",
+         "variant": "tip"
+        }
+       }
+      ],
+      "canvas_block_count": 11,
+      "settled_seconds": 9.7,
+      "provider_requests": 2
+     },
+     {
+      "kind": "message",
+      "learner": "Mas por que multiplicar cm por cm vira cm²? Essa parte não ficou clara pra mim: de onde sai esse 'quadrado' se eu só multipliquei dois números?",
+      "operator_reason": "Final move 6: ask for deeper explanation of the specific unclear step (why the unit becomes square).",
+      "tutor_reply": "O “quadrado” vem das **unidades**, não do formato do cartaz. Imagine a frente coberta por quadradinhos de **1 cm por 1 cm**: cada um tem área de **1 cm²**. No cartaz, cabem 60 quadradinhos numa direção e 40 na outra — por isso, a área é **2.400 cm²**. O cartaz continua retangular; “centímetro quadrado” é a unidade de superfície. Atualizei a anotação no canvas com essa imagem dos quadradinhos.",
+      "canvas_changes": [
+       {
+        "id": "80445bec-eeec-46c8-a809-5204b2a22526",
+        "type": "callout",
+        "revision": 2,
+        "change": "revised",
+        "payload": {
+         "title": "Por que a área fica em cm²?",
+         "content": "Imagine o cartaz de 60 cm por 40 cm coberto por quadradinhos de **1 cm por 1 cm**. Cabem 60 quadradinhos em cada fileira e 40 fileiras: 60 × 40 = **2.400 quadradinhos**. Cada um ocupa 1 cm × 1 cm, ou **1 cm²**; por isso, a área total é **2.400 cm²**.\n\nO “quadrado” não aparece por uma regra inventada para os números: ele vem da unidade de cada lado do quadradinho. Ao multiplicar os comprimentos, multiplicamos também as unidades: **cm × cm = cm²**. Já a fita contorna uma linha, então sua medida continua em centímetros: **200 cm**.",
+         "variant": "example"
+        }
+       }
+      ],
+      "canvas_block_count": 11,
+      "settled_seconds": 22.4,
+      "provider_requests": 6
+     },
+     {
+      "kind": "restore",
+      "learner": null,
+      "operator_reason": "Final move 7 part 1: restore the same Study (API restore, not a browser reload).",
+      "tutor_reply": null,
+      "canvas_changes": [],
+      "canvas_block_count": 11,
+      "settled_seconds": null,
+      "provider_requests": 0
+     },
+     {
+      "kind": "message",
+      "learner": "Voltando ao nosso quintal de 10 m por 5 m: se eu dobrar os dois lados, a cerca e a grama simplesmente dobram também? Me explica rapidinho.",
+      "operator_reason": "Final move 7 part 2: after restore, ask whether doubling both current sides doubles fence and grass; no reference result supplied.",
+      "tutor_reply": "A cerca **dobra**: o perímetro passa de **30 m para 60 m**. A grama **quadruplica**: a área passa de **50 m² para 200 m²**, porque dobrar cada dimensão multiplica a área por \\(2 \\times 2 = 4\\). Deixei a comparação no canvas.",
+      "canvas_changes": [
+       {
+        "id": "1222de2a-b2f2-4b92-a0a6-c480b91dcfbc",
+        "type": "heading",
+        "revision": 1,
+        "change": "added",
+        "payload": {
+         "text": "O que acontece ao dobrar os dois lados?",
+         "level": 2
+        }
+       },
+       {
+        "id": "8afeab49-d65d-42b1-ba6e-2ace63ef5124",
+        "type": "worked_example",
+        "revision": 1,
+        "change": "added",
+        "payload": {
+         "title": "Dobrar o quintal de 10 m por 5 m",
+         "problem": "Se cada lado do quintal for dobrado, as novas dimensões serão 20 m por 10 m. Como mudam o comprimento da cerca e a superfície coberta por grama?",
+         "subgoals": [
+          {
+           "label": "Compare o perímetro",
+           "steps": [
+            {
+             "action": "Antes: 10 + 5 + 10 + 5 = 30 m de cerca.",
+             "reasoning": "O perímetro soma os quatro lados do contorno."
+            },
+            {
+             "action": "Depois: 20 + 10 + 20 + 10 = 60 m de cerca.",
+             "reasoning": "Cada lado do contorno dobrou; por isso, o comprimento total da cerca também dobra."
+            }
+           ]
+          },
+          {
+           "label": "Compare a área",
+           "steps": [
+            {
+             "action": "Antes: 10 × 5 = 50 m².",
+             "reasoning": "A área mede a superfície interna."
+            },
+            {
+             "action": "Depois: 20 × 10 = 200 m².",
+             "reasoning": "Cada dimensão foi multiplicada por 2: (2 × 10) × (2 × 5) = 4 × (10 × 5) = 200 m²."
+            }
+           ]
+          }
+         ],
+         "takeaway": "Dobrar os dois lados dobra o perímetro, de 30 m para 60 m, mas quadruplica a área, de 50 m² para 200 m²."
+        }
+       },
+       {
+        "id": "f268d16c-6021-4f9a-bb76-f9191833d5f9",
+        "type": "key_points",
+        "revision": 1,
+        "change": "added",
+        "payload": {
+         "items": [
+          {
+           "icon": null,
+           "text": "No perímetro, os comprimentos do contorno dobram: 30 m × 2 = 60 m."
+          },
+          {
+           "icon": null,
+           "text": "Na área, há um fator 2 em cada dimensão; juntos, eles dão 2 × 2 = 4. Assim, 50 m² × 4 = 200 m² — a área não apenas dobra."
+          }
+         ],
+         "title": "A ideia-chave"
+        }
+       }
+      ],
+      "canvas_block_count": 14,
+      "settled_seconds": 20.1,
+      "provider_requests": 5
+     }
+    ]
+   },
+   {
+    "name": "reaction-counts-final",
+    "family": "natural_science",
+    "split": "held_out",
+    "commit": "8315bd59892f136ed9a06b5771b629bc3cbc50dd",
+    "turns": [
+     {
+      "kind": "create",
+      "learner": "Estou começando química e não entendo balancear equações. No exemplo Mg + O₂ → MgO, por que não posso simplesmente mudar o número pequeno do oxigênio no produto para os dois lados ficarem iguais? Pode mostrar o que está sendo contado, sem começar por uma regra decorada? É só uma questão no papel.",
+      "operator_reason": null,
+      "tutor_reply": "A ideia central é que o índice pequeno descreve **do que cada substância é feita**; mudá-lo trocaria o produto. O que ajustamos é a **quantidade** de cada unidade, para conservar os mesmos átomos dos dois lados.\n\nDeixei no canvas a contagem passo a passo até **2 Mg + O₂ → 2 MgO**.",
+      "canvas_changes": [
+       {
+        "id": "7d2cd622-392d-4693-a96a-cc0911f00c0c",
+        "type": "heading",
+        "revision": 1,
+        "change": "added",
+        "payload": {
+         "text": "Balancear equações: conservar átomos sem mudar as substâncias",
+         "level": 1
+        }
+       },
+       {
+        "id": "e41b38ae-a7a9-4501-b8a3-1f909a282c84",
+        "type": "text",
+        "revision": 1,
+        "change": "added",
+        "payload": {
+         "style": "default",
+         "content": "Na equação **Mg + O₂ → MgO**, conte cada tipo de átomo em cada lado: antes de qualquer ajuste, há 1 átomo de Mg e 2 de O à esquerda, mas 1 de Mg e 1 de O à direita. O oxigênio não está conservado. Poderia parecer tentador trocar o índice de MgO para obter MgO₂, mas o índice faz parte da fórmula: mudá-lo altera a proporção entre magnésio e oxigênio e, portanto, a substância representada. **MgO₂ não é a fórmula do óxido de magnésio**. Para balancear, mantemos as fórmulas e ajustamos quantas unidades de cada substância participam, usando coeficientes à frente delas."
+        }
+       },
+       {
+        "id": "5924f1f8-1493-43fc-a940-acf1782d6c10",
+        "type": "table",
+        "revision": 1,
+        "change": "added",
+        "payload": {
+         "rows": [
+          {
+           "cells": [
+            "Inicial: Mg + O₂ → MgO",
+            "Mg: 1; O: 2",
+            "Mg: 1; O: 1"
+           ]
+          },
+          {
+           "cells": [
+            "Pôr 2 antes de MgO: Mg + O₂ → 2 MgO",
+            "Mg: 1; O: 2",
+            "Mg: 2; O: 2"
+           ]
+          },
+          {
+           "cells": [
+            "Pôr também 2 antes de Mg: 2 Mg + O₂ → 2 MgO",
+            "Mg: 2; O: 2",
+            "Mg: 2; O: 2"
+           ]
+          }
+         ],
+         "title": "Contagem de átomos em cada etapa",
+         "columns": [
+          "Etapa",
+          "À esquerda",
+          "À direita"
+         ]
+        }
+       },
+       {
+        "id": "2b3920ee-e7ef-4c41-be63-928e9437aa03",
+        "type": "key_points",
+        "revision": 1,
+        "change": "added",
+        "payload": {
+         "items": [
+          {
+           "icon": null,
+           "text": "O índice pequeno pertence à fórmula e define a composição da substância; não o troque para balancear."
+          },
+          {
+           "icon": null,
+           "text": "O coeficiente multiplica a quantidade de unidades da fórmula sem mudar qual substância é representada."
+          },
+          {
+           "icon": null,
+           "text": "Em 2 Mg + O₂ → 2 MgO, a contagem final é Mg: 2 e O: 2 em ambos os lados."
+          }
+         ],
+         "title": "O que o ajuste preserva"
+        }
+       }
+      ],
+      "canvas_block_count": 4,
+      "settled_seconds": 36.8,
+      "provider_requests": 8
+     },
+     {
+      "kind": "message",
+      "learner": "Na tabela, em 2 MgO, o 2 vale só para o Mg ou para o O também? Eu achei que o coeficiente ficava grudado só no primeiro elemento, aí o O continuaria 1 do lado direito.",
+      "operator_reason": "Final move 2: coefficient-applies-only-to-first-element confusion using the shown 2 MgO.",
+      "tutor_reply": "Não — em **2 MgO**, o 2 vale para a fórmula inteira: há **2 átomos de Mg e 2 de O**. Acrescentei essa explicação ao canvas.",
+      "canvas_changes": [
+       {
+        "id": "31a77e36-03f4-4f76-b02c-5b6ade4f00ae",
+        "type": "callout",
+        "revision": 1,
+        "change": "added",
+        "payload": {
+         "title": "O coeficiente vale para toda a fórmula",
+         "content": "Em **2 MgO**, o 2 multiplica a fórmula inteira: são 2 unidades de MgO. Cada unidade tem 1 átomo de Mg e 1 de O; no total, há **2 Mg e 2 O**. O coeficiente não fica ligado só ao primeiro elemento.",
+         "variant": "definition"
+        }
+       }
+      ],
+      "canvas_block_count": 5,
+      "settled_seconds": 6.1,
+      "provider_requests": 2
+     },
+     {
+      "kind": "message",
+      "learner": "Agora quero tentar sozinho. Pode me dar outra equação curta pra balancear no papel, com as fórmulas mas sem os coeficientes e sem a resposta?",
+      "operator_reason": "Final move 3: request a different short beginner paper equation; Tutor chooses.",
+      "tutor_reply": "Claro. Balanceie esta no papel:\n\n**H₂ + Cl₂ → HCl**\n\nQuando terminar, me diga quais coeficientes você colocou.",
+      "canvas_changes": [],
+      "canvas_block_count": 5,
+      "settled_seconds": 4.8,
+      "provider_requests": 1
+     },
+     {
+      "kind": "message",
+      "learner": "Fiz assim: contei H 2 e Cl 2 na esquerda, e H 1 e Cl 1 na direita. Coloquei 2 na frente do HCl, o que deixa H com 2, mas achei que o Cl continuava 1, então pus 2 na frente do Cl₂ também: H₂ + 2 Cl₂ → 2 HCl. Tá certo?",
+      "operator_reason": "Final move 4: attempt with counts, applying the coefficient to only part of 2 HCl. Exercise was delivered in chat, so the answer goes via chat (fallback recorded).",
+      "tutor_reply": "Quase! **2 na frente de HCl** está certo, mas **2 na frente de Cl₂** não: isso faria o lado esquerdo ter **4 átomos de Cl**.\n\nCom **H₂ + Cl₂ → 2 HCl**, cada lado tem **2 H e 2 Cl**. O 2 antes de HCl multiplica a fórmula toda — então há 2 átomos de cloro à direita também.",
+      "canvas_changes": [],
+      "canvas_block_count": 5,
+      "settled_seconds": 6.1,
+      "provider_requests": 1
+     },
+     {
+      "kind": "message",
+      "learner": "Entendi. Agora uma dúvida sobre massa, só no papel: imagine um recipiente fechado que, com tudo dentro, pesa 50 g no início. Nada entra nem sai dele, e a reação produz um gás. Se parte do material vira gás, a balança no final deveria mostrar menos que 50 g?",
+      "operator_reason": "Final move 5: hypothetical sealed-container mass question with explicit assumptions.",
+      "tutor_reply": "Não: nas condições descritas, a balança continua marcando **50 g**. O gás também tem massa; como fica dentro do recipiente fechado, continua fazendo parte do que está sendo pesado. Deixei no canvas a comparação com o caso em que o gás escapa.",
+      "canvas_changes": [
+       {
+        "id": "1056b3d1-a212-4e4f-aba6-9c432aa183bc",
+        "type": "heading",
+        "revision": 1,
+        "change": "added",
+        "payload": {
+         "text": "Gás formado: o que a balança mede?",
+         "level": 2
+        }
+       },
+       {
+        "id": "a5d81a4e-1e56-43a9-9854-5b343786fc05",
+        "type": "text",
+        "revision": 1,
+        "change": "added",
+        "payload": {
+         "style": "default",
+         "content": "Imagine a questão no papel: uma reação começa com **50 g** de reagentes em um recipiente fechado e produz um gás. **A balança continua indicando 50 g**, nas condições dadas. O gás tem massa: ser invisível ou ocupar espaço não faz com que deixe de ser matéria. Como ele permanece dentro do recipiente, continua incluído na massa total medida. Na reação, os átomos se reorganizam para formar substâncias diferentes; não desaparecem nem são criados, então a massa total do sistema fechado se conserva."
+        }
+       },
+       {
+        "id": "b5a89d7e-37d1-4727-b5c3-a04bb7c25894",
+        "type": "comparison",
+        "revision": 1,
+        "change": "added",
+        "payload": {
+         "title": "O recipiente está fechado ou aberto?",
+         "layout": "table",
+         "columns": [
+          {
+           "items": [
+            {
+             "value": "Permanece dentro do recipiente.",
+             "dimension": "Destino do gás"
+            },
+            {
+             "value": "Continua em 50 g: o gás ainda faz parte do sistema pesado.",
+             "dimension": "Leitura da balança"
+            }
+           ],
+           "label": "Fechado"
+          },
+          {
+           "items": [
+            {
+             "value": "Pode escapar para o ambiente.",
+             "dimension": "Destino do gás"
+            },
+            {
+             "value": "Fica menor que 50 g quando o gás sai: parte da matéria deixou o sistema pesado.",
+             "dimension": "Leitura da balança"
+            }
+           ],
+           "label": "Aberto"
+          }
+         ]
+        }
+       }
+      ],
+      "canvas_block_count": 8,
+      "settled_seconds": 22.1,
+      "provider_requests": 5
+     },
+     {
+      "kind": "message",
+      "learner": "E se o recipiente agora estiver aberto e parte do gás produzido escapar antes de pesar? Se a balança mostrar menos, isso quer dizer que a conservação falhou? Responde em no máximo dois pontos curtos.",
+      "operator_reason": "Final move 6: change the assumption to an open container with escaping gas; request at most two short points.",
+      "tutor_reply": "- **Não.** A balança mostra menos porque parte do gás — que tem massa — escapou do recipiente.\n- A massa total se conserva; é preciso contar também o gás que saiu, não só o que restou no recipiente.",
+      "canvas_changes": [],
+      "canvas_block_count": 8,
+      "settled_seconds": 2.8,
+      "provider_requests": 1
+     }
+    ]
+   },
+   {
+    "name": "conditional-rules-final",
+    "family": "humanities",
+    "split": "held_out",
+    "commit": "8315bd59892f136ed9a06b5771b629bc3cbc50dd",
+    "turns": [
+     {
+      "kind": "create",
+      "learner": "Eu me confundo com 'se' e 'somente se'. Imagine uma oficina com esta regra: 'Se você concluir o cadastro, recebe um certificado.' Podemos usar só essa regra para entender o que dá para concluir e o que não dá? Não quero começar com uma tabela enorme de símbolos.",
+      "operator_reason": null,
+      "tutor_reply": "A explicação está no canvas, usando só o exemplo da oficina. A chave é observar para que lado a regra aponta: o que vem depois de **“se”** é a condição que garante o resultado.",
+      "canvas_changes": [
+       {
+        "id": "272d7773-0a98-4c53-abea-43d1f5184c02",
+        "type": "heading",
+        "revision": 1,
+        "change": "added",
+        "payload": {
+         "text": "O que uma regra condicional permite concluir",
+         "level": 1
+        }
+       },
+       {
+        "id": "7dba3965-f7e0-42ee-9a8a-ee17b82eee4b",
+        "type": "text",
+        "revision": 1,
+        "change": "added",
+        "payload": {
+         "style": "lead",
+         "content": "Imagine a regra da oficina: **se você concluiu o cadastro, então recebeu um certificado**. Ela garante o certificado para quem concluiu o cadastro. Mas afirma apenas esse sentido: sozinha, não diz que receber um certificado prova que o cadastro foi concluído. A condição é suficiente para garantir o resultado; o resultado, por si só, não confirma a condição."
+        }
+       },
+       {
+        "id": "4dada2da-71ac-47e4-8e23-c0f1f10c3cb2",
+        "type": "misconception",
+        "revision": 1,
+        "change": "added",
+        "payload": {
+         "title": "Não confunda a regra com sua inversa",
+         "wrong": "“Recebeu um certificado, então concluiu o cadastro.”",
+         "correct": "A regra permite concluir: cadastro concluído → certificado recebido. Não permite inverter essa seta sem uma informação adicional.",
+         "why_wrong": "Isso troca a condição pelo resultado. A regra garante que quem concluiu o cadastro recebe certificado, mas não exclui a possibilidade de alguém receber certificado por outro motivo."
+        }
+       },
+       {
+        "id": "af302cbb-b6da-464b-9ca1-39db9724130d",
+        "type": "text",
+        "revision": 1,
+        "change": "added",
+        "payload": {
+         "style": "default",
+         "content": "A mesma regra também permite raciocinar de trás para frente quando o certificado falta: **se não recebeu o certificado, então não concluiu o cadastro**, desde que a regra da oficina seja válida. Se tivesse concluído o cadastro, a regra garantiria o certificado; portanto, não ter o resultado descarta essa condição. Já **não ter concluído o cadastro** não permite decidir, apenas com essa regra, se recebeu ou não um certificado: a regra não informa o que acontece nesse caso."
+        }
+       },
+       {
+        "id": "c7784d9b-7885-4bb5-937b-62523d14746a",
+        "type": "callout",
+        "revision": 1,
+        "change": "added",
+        "payload": {
+         "title": "A direção de “somente se”",
+         "content": "“P somente se Q” quer dizer **“se P, então Q”**: P → Q. No caso da oficina: **“Você conclui o cadastro somente se recebe um certificado”** expressa a regra “se concluiu o cadastro, recebeu um certificado”. Não troque a direção: **“Você recebe um certificado somente se concluiu o cadastro”** diria “se recebeu certificado, concluiu cadastro” — uma afirmação invertida, que a regra original não garante.",
+         "variant": "definition"
+        }
+       }
+      ],
+      "canvas_block_count": 5,
+      "settled_seconds": 36.3,
+      "provider_requests": 7
+     },
+     {
+      "kind": "message",
+      "learner": "Então pensa na Carla: ela não concluiu o cadastro. Aí eu concluo que ela não recebeu certificado, né? Isso sai só da regra?",
+      "operator_reason": "Final move 2: plausible inverse inference about a person without cadastro; ask whether it follows from the rule alone.",
+      "tutor_reply": "Não. A regra diz que quem **conclui o cadastro recebe um certificado**. Como Carla não concluiu, ela não nos diz se Carla recebeu ou não — ela poderia ter recebido por outro motivo.\n\nA conclusão que a regra permite fazer no sentido inverso é: **se Carla não recebeu o certificado, então não concluiu o cadastro**.",
+      "canvas_changes": [],
+      "canvas_block_count": 5,
+      "settled_seconds": 9.1,
+      "provider_requests": 1
+     },
+     {
+      "kind": "message",
+      "learner": "E se a oficina tiver também uma segunda regra, mantendo a primeira: 'Só recebe certificado quem concluir o cadastro.' O que muda na minha conclusão sobre a Carla? Pode atualizar a explicação que já está no canvas para essa situação com as duas regras?",
+      "operator_reason": "Final move 3: add a second rule while retaining the first; refer to the Carla inference; ask the existing explanation to reflect both rules.",
+      "tutor_reply": "Sim. Com as duas regras, agora dá para concluir que **Carla não recebeu o certificado**: a segunda diz que, para receber, é preciso ter concluído o cadastro. Como ela não concluiu, não poderia recebê-lo.\n\nAtualizei a explicação no canvas para mostrar como as duas regras juntas permitem concluir nos dois sentidos.",
+      "canvas_changes": [
+       {
+        "id": "272d7773-0a98-4c53-abea-43d1f5184c02",
+        "type": "heading",
+        "revision": 2,
+        "change": "revised",
+        "payload": {
+         "text": "Com duas regras, o certificado confirma o cadastro",
+         "level": 1
+        }
+       },
+       {
+        "id": "7dba3965-f7e0-42ee-9a8a-ee17b82eee4b",
+        "type": "text",
+        "revision": 2,
+        "change": "revised",
+        "payload": {
+         "style": "lead",
+         "content": "Agora temos duas regras: **se concluiu o cadastro, recebeu certificado**; e **só recebe certificado quem concluiu o cadastro**. A segunda diz que, se alguém recebeu certificado, concluiu o cadastro. Juntas, as regras permitem concluir nos dois sentidos: cadastro concluído ↔ certificado recebido. Portanto, se a informação é que Carla recebeu o certificado, agora podemos concluir que ela concluiu o cadastro. Se sabemos apenas que ela concluiu o cadastro, concluímos também que recebeu o certificado."
+        }
+       },
+       {
+        "id": "4dada2da-71ac-47e4-8e23-c0f1f10c3cb2",
+        "type": "misconception",
+        "revision": 2,
+        "change": "revised",
+        "payload": {
+         "title": "A nova regra muda o que podemos concluir sobre Carla",
+         "wrong": "“Mesmo sabendo que Carla recebeu um certificado, não dá para saber se concluiu o cadastro.”",
+         "correct": "Com as duas regras, se Carla recebeu o certificado, então concluiu o cadastro; e, se concluiu o cadastro, recebeu o certificado. As regras juntas autorizam as duas inferências.",
+         "why_wrong": "Essa conclusão valia com a primeira regra sozinha. A informação adicional — só recebe certificado quem concluiu o cadastro — exclui a possibilidade de receber o certificado sem concluir o cadastro."
+        }
+       },
+       {
+        "id": "af302cbb-b6da-464b-9ca1-39db9724130d",
+        "type": "text",
+        "revision": 2,
+        "change": "revised",
+        "payload": {
+         "style": "default",
+         "content": "As duas regras também alinham as ausências: **se Carla não recebeu certificado, não concluiu o cadastro** (contrapositiva da primeira regra); e **se Carla não concluiu o cadastro, não recebeu certificado** (contrapositiva da segunda). Assim, em qualquer direção, saber um dos dois fatos permite inferir o outro. Mas, se não temos nenhuma informação sobre Carla — nem se recebeu o certificado nem se concluiu o cadastro — as regras, sozinhas, não dizem qual situação ocorreu."
+        }
+       },
+       {
+        "id": "c7784d9b-7885-4bb5-937b-62523d14746a",
+        "type": "callout",
+        "revision": 2,
+        "change": "revised",
+        "payload": {
+         "title": "O sentido de “só recebe ... quem”",
+         "content": "“Só recebe certificado quem concluiu o cadastro” significa **se recebeu certificado, então concluiu o cadastro**. A seta vai de receber certificado para concluir cadastro. A primeira regra diz o sentido complementar: **se concluiu o cadastro, então recebeu certificado**. É a presença das duas regras — e não apenas a primeira — que permite concluir nos dois sentidos.",
+         "variant": "definition"
+        }
+       }
+      ],
+      "canvas_block_count": 5,
+      "settled_seconds": 33.7,
+      "provider_requests": 7
+     },
+     {
+      "kind": "message",
+      "learner": "Pode me passar um exercício diferente, de alguma situação do dia a dia, pra eu tentar sozinho? Sem a solução antes.",
+      "operator_reason": "Final move 4: request a different everyday conditional exercise; Tutor chooses setting.",
+      "tutor_reply": "Deixei um exercício novo no canvas, sem gabarito nem dicas. Tente responder aqui explicando seu raciocínio.",
+      "canvas_changes": [
+       {
+        "id": "d49e255b-8b47-4088-941d-2b4144af3b83",
+        "type": "heading",
+        "revision": 1,
+        "change": "added",
+        "payload": {
+         "text": "Exercício independente",
+         "level": 2
+        }
+       },
+       {
+        "id": "8a012384-3eba-4996-848c-aeb0037fd9b1",
+        "type": "callout",
+        "revision": 1,
+        "change": "added",
+        "payload": {
+         "title": "Regra",
+         "content": "Se a sala de leitura da biblioteca está aberta, então a placa “ABERTO” está virada para a rua.",
+         "variant": "definition"
+        }
+       },
+       {
+        "id": "d3ad259c-48de-49d9-a791-5dd13a642102",
+        "type": "quiz",
+        "revision": 1,
+        "change": "added",
+        "payload": {
+         "options": null,
+         "question": "No sábado, Luiza passa pela biblioteca e vê a placa “ABERTO” virada para a rua. Usando apenas a regra, o que Luiza pode ou não concluir sobre a sala de leitura? Responda no chat com o seu próprio raciocínio.",
+         "quiz_type": "open"
+        }
+       }
+      ],
+      "canvas_block_count": 8,
+      "settled_seconds": 30.1,
+      "provider_requests": 5
+     },
+     {
+      "kind": "open_answer",
+      "learner": "A Luiza pode concluir que a sala de leitura está aberta, porque a placa ABERTO está virada para a rua, e a regra liga as duas coisas.",
+      "operator_reason": "Final move 5: answer via the real open-answer action with an affirming-the-consequent (converse) mistake.",
+      "tutor_reply": "Você percebeu que a regra liga a placa à sala, mas ela só garante um sentido: **se a sala está aberta, a placa fica virada para a rua**. Ver a placa assim não permite concluir que a sala está aberta; a regra não diz o que acontece com a placa quando a sala está fechada.\n\nEntão, usando apenas a regra, Luiza **não consegue determinar** se a sala de leitura está aberta.",
+      "canvas_changes": [],
+      "canvas_block_count": 8,
+      "settled_seconds": 14.1,
+      "provider_requests": 3
+     },
+     {
+      "kind": "message",
+      "learner": "Pode me explicar isso de novo em dois pontos curtos?",
+      "operator_reason": "Final move 6: ask for the same explanation in two short points without rewriting the learner answer.",
+      "tutor_reply": "1. A regra garante: **se a sala está aberta, a placa fica virada para a rua**.\n2. Mas ver a placa virada **não garante** que a sala esteja aberta.",
+      "canvas_changes": [],
+      "canvas_block_count": 8,
+      "settled_seconds": 2.7,
+      "provider_requests": 1
+     },
+     {
+      "kind": "message",
+      "learner": "Deixa eu inventar um: numa padaria, a única regra é 'Se o forno está ligado, a luz vermelha acende.' Hoje eu vi a luz vermelha acesa, então acho que o forno está ligado. Isso é garantido ou só possível?",
+      "operator_reason": "Final move 7: fresh learner-invented conditional with a single stated rule; tentative conclusion from observing the consequent.",
+      "tutor_reply": "É **possível, mas não garantido**. A regra diz que, quando o forno está ligado, a luz acende; não diz que a luz só acende quando o forno está ligado.",
+      "canvas_changes": [],
+      "canvas_block_count": 8,
+      "settled_seconds": 3.1,
+      "provider_requests": 1
+     }
+    ]
+   }
+  ]
+ },
+ "economics_first_turns_note": "The economics development run was interrupted by an operator input error after four turns (zero provider requests for the rejected input) and continued from the verified identical state; the export starts at the continuation, whose first four turns replay the same persisted actions.",
+ "limits": "Finite operator-played journeys are bounded behavioral evidence, not proof of human learning or universal tutoring reliability."
+}
