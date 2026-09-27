@@ -34,6 +34,7 @@ function restore(cursor: number): StudyRestore {
     interactions: [],
     active_run: null,
     queued_runs: [],
+    run_error: null,
     partial_chat: null,
     tool_activity: [],
     pending_jobs: [],
@@ -169,6 +170,40 @@ test("surfaces a failed run and clears the error when the next run starts", () =
   expect(restarted.status).toBe("applied");
   expect(restarted.state.run_error).toBeNull();
   expect(restarted.state.active_run?.id).toBe("run-2");
+});
+
+test("restored failure matches the live failed event at the same cursor", () => {
+  const initial = restore(1);
+  initial.active_run = {
+    id: "run-1",
+    run_seq: 1,
+    trigger: "message",
+    status: "running",
+    started_at: null,
+  };
+  const failed = applyEvent(createStudyStreamState(initial), {
+    protocol_version: 2,
+    event_seq: 2,
+    kind: "run.failed",
+    payload: {
+      run_id: "run-1",
+      run_seq: 1,
+      trigger: "message",
+      status: "failed",
+      error: {
+        code: "interrupted",
+        message: "The run was interrupted by a process restart.",
+        retryable: true,
+      },
+    },
+  } as StudyStreamEvent).state;
+  const snapshot = restore(2);
+  snapshot.run_error = failed.run_error;
+
+  const restored = createStudyStreamState(snapshot);
+  expect(restored.run_error).toEqual(failed.run_error);
+  expect(restored.active_run).toEqual(failed.active_run);
+  expect(restored.cursor).toBe(failed.cursor);
 });
 
 test("drops the golden duplicate event before applying the next event", () => {

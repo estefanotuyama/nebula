@@ -3,7 +3,7 @@ import gc
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import anyio
 import pytest
@@ -14,6 +14,8 @@ from sqlalchemy.pool import QueuePool
 from starlette.responses import StreamingResponse
 from starlette.types import Message, Scope
 
+from app.canvas.models import CanvasBlock
+from app.core.exceptions import NotFoundError
 from app.core.models import User
 from app.core.wake_channel import InMemoryStudyEventBus, StudyWakeSubscription
 from app.main import app
@@ -22,6 +24,7 @@ from app.runs.events import ChatDeltaEvent, ChatSyncEvent, DurableEvent, RunPhas
 from app.runs.live_chat import LiveChatHub
 from app.runs.models import Run, RunEvent
 from app.runs.stream import StudyEventStreamer
+from app.runs.support import run_terminal_payload
 from app.studies.models import Study, StudyMessage
 from app.studies.service import get_study_restore
 from app.topics.models import Topic
@@ -433,6 +436,135 @@ async def test_restore_groups_persisted_tool_activity_by_run(
         "mark_coverage",
     ]
     assert [step.event_seq for step in restore.tool_activity[0].steps] == [2, 3]
+
+
+async def test_restore_retains_latest_failed_run_and_committed_work(
+    db_session: AsyncSession,
+) -> None:
+    user_id, study_id, run_id = await seed_study(db_session)
+    factory = session_factory(db_session)
+    async with factory() as session, session.begin():
+        run = await session.get(Run, run_id)
+        assert run is not None
+        run.status = "failed"
+        run.error_code = "interrupted"
+        run.error_detail = "The run was interrupted by a process restart."
+        session.add(
+            StudyMessage(
+                study_id=study_id,
+                seq=2,
+                run_id=run_id,
+                role="assistant",
+                content="A partial committed answer",
+            )
+        )
+        session.add(
+            CanvasBlock(
+                study_id=study_id,
+                position=0,
+                type="text",
+                revision=1,
+                status="active",
+                semantic_label="Partial explanation",
+                payload={"style": "body", "content": "Durable canvas content"},
+                source_refs=[],
+            )
+        )
+        session.add(
+            RunEvent(
+                study_id=study_id,
+                event_seq=2,
+                run_id=run_id,
+                kind="run.failed",
+                payload=run_terminal_payload(run, status="failed"),
+            )
+        )
+
+    restore = await get_study_restore(
+        session_factory=factory,
+        live_chat=LiveChatHub(),
+        user_id=user_id,
+        study_id=study_id,
+    )
+
+    assert restore.run_error is not None
+    assert restore.run_error.model_dump(mode="json") == {
+        "run_id": str(run_id),
+        "code": "interrupted",
+        "message": "The run was interrupted by a process restart.",
+    }
+    assert restore.stream_cursor == 2
+    assert [message.content for message in restore.messages] == [
+        "Teach me streaming",
+        "A partial committed answer",
+    ]
+    assert [block.payload for block in restore.blocks] == [
+        {"style": "body", "content": "Durable canvas content"}
+    ]
+    with pytest.raises(NotFoundError):
+        await get_study_restore(
+            session_factory=factory,
+            live_chat=LiveChatHub(),
+            user_id=uuid4(),
+            study_id=study_id,
+        )
+
+
+async def test_restore_http_exposes_public_failure_fields(
+    client: AsyncClient,
+    db_session: AsyncSession,
+) -> None:
+    user = (await db_session.scalars(select(User))).one()
+    _, study_id, run_id = await seed_study(db_session, user=user)
+    run = await db_session.get(Run, run_id)
+    assert run is not None
+    run.status = "failed"
+    run.error_code = "interrupted"
+    run.error_detail = "The run was interrupted by a process restart."
+    await db_session.commit()
+
+    response = await client.get(f"/studies/{study_id}")
+
+    assert response.status_code == 200
+    assert response.json()["run_error"] == {
+        "run_id": str(run_id),
+        "code": "interrupted",
+        "message": "The run was interrupted by a process restart.",
+    }
+
+
+@pytest.mark.parametrize("newer_status", ["queued", "running", "completed", "cancelled"])
+async def test_restore_does_not_resurrect_older_run_failure(
+    db_session: AsyncSession,
+    newer_status: str,
+) -> None:
+    user_id, study_id, run_id = await seed_study(db_session)
+    factory = session_factory(db_session)
+    async with factory() as session, session.begin():
+        failed_run = await session.get(Run, run_id)
+        assert failed_run is not None
+        failed_run.status = "failed"
+        failed_run.error_code = "interrupted"
+        failed_run.error_detail = "The run was interrupted."
+        session.add(
+            Run(
+                study_id=study_id,
+                run_seq=2,
+                trigger="message",
+                status=newer_status,
+                model_messages=[],
+                schema_version=1,
+            )
+        )
+
+    restore = await get_study_restore(
+        session_factory=factory,
+        live_chat=LiveChatHub(),
+        user_id=user_id,
+        study_id=study_id,
+    )
+
+    assert restore.run_error is None
 
 
 async def test_commit_without_wake_is_healed_by_reconnect(db_session: AsyncSession) -> None:
