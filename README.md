@@ -4,6 +4,10 @@
 
 **An AI tutor that teaches on a live canvas.** You talk to a tutor; it builds the lesson beside the conversation: explanations, worked examples, practice, tables and generated diagrams that persist and revise in place.
 
+[![Nebula demo: a question typed on Home becomes a live lesson on the canvas](docs/assets/nebula-demo.gif)](docs/assets/nebula-demo.mp4)
+
+<sub>Recorded from real GPT-6 Luna sessions in the current app; waits are sped up and marked on screen. [Watch the full 78-second demo](docs/assets/nebula-demo.mp4): a live lesson, a corrected mistake, an in-place revision, the architecture and the evaluation.</sub>
+
 ## What it does
 
 - **Teaches, then adapts.** Tell it `1/2 + 1/3 = 2/5?` and it repairs that specific misconception, not the textbook definition. Practice stays unanswered until you try; feedback addresses the reasoning you submitted.

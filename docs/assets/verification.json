@@ -116,5 +116,19 @@
     "candidate_development_turn_max_seconds": 95.03761479098466,
     "held_out_turn_max_seconds": 58.97407629102236,
     "limit": "Turn completion, not first useful content. First canvas commit may be a heading. Harness settles illustration jobs sequentially; production is asynchronous. Slowest development turn spent 74.3 seconds in its first provider request; network/provider attribution is unavailable. No causal latency comparison is claimed."
+  },
+  "demo_recording": {
+    "date": "2026-09-27",
+    "commit": "fec76ce",
+    "runs": 5,
+    "completed": 4,
+    "cancelled": 1,
+    "recorded_usage_usd": 0.0100175,
+    "estimated_total_usd": 0.02,
+    "note": "Live GPT-6 Luna turns recorded for docs/assets/nebula-demo.mp4 against a disposable database with provider fallbacks off. Illustrator job usage is not recorded per job, hence the estimate. Not part of the evaluation ledger; together they stay within the US$4.50 total."
+  },
+  "browser_final": {
+    "commit": "fec76ce",
+    "evidence": "Integrated desktop pass with FAKE_MODEL=1 on disposable data: send-to-canvas, exact reload, stop mid-stream (run cancelled, no partial reply), Topic dashboard at 1024, no overflow at 800, closed-quiz reveal persisted across reload, visible keyboard focus, no console errors; KaTeX checked on #209 with a real Study."
   }
 }
