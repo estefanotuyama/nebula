@@ -214,3 +214,24 @@ test("a hold does not announce the in-place growth that armed it", () => {
   expect(pane.scrollTop).toBe(5029);
   expect(result.current.hasNewBelow).toBe(true);
 });
+
+test("a drawing landing above the tail is neither followed nor announced", () => {
+  const pane = { scrollHeight: 1300, scrollTop: 600, clientHeight: 700, offsetWidth: 995 };
+  const formula = { top: 500, height: 300, id: "formula" };
+  const callout = { top: 1000, height: 300, id: "callout" };
+  const ref = { current: stubPane(pane, [formula, callout]) };
+  const { result, rerender } = renderHook(() => useFollowLatest(ref, false));
+
+  const drawing = document.createElement("div");
+  drawing.setAttribute("data-block-id", "drawing");
+  Object.defineProperty(drawing, "offsetTop", { configurable: true, get: () => 820 });
+  Object.defineProperty(drawing, "offsetHeight", { configurable: true, get: () => 450 });
+  Object.defineProperty(drawing, "offsetParent", { configurable: true, get: () => ref.current });
+  ref.current.insertBefore(drawing, ref.current.lastChild);
+  callout.top = 1290;
+  pane.scrollHeight = 1590;
+  rerender();
+
+  expect(pane.scrollTop).toBe(600);
+  expect(result.current.hasNewBelow).toBe(false);
+});
