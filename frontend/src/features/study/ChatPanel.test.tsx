@@ -444,7 +444,7 @@ test("a running turn locks the composer instead of queuing another message", () 
 
   const textarea = screen.getByRole("textbox", { name: "Wait for the tutor to finish this turn" });
   expect(textarea).toBeDisabled();
-  expect(screen.getByRole("button", { name: "Send message" })).toBeDisabled();
+  expect(screen.queryByRole("button", { name: "Send message" })).not.toBeInTheDocument();
 
   fireEvent.keyDown(textarea, { key: "Enter" });
   fireEvent.submit(textarea.closest("form")!);

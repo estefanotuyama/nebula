@@ -1,5 +1,5 @@
-import { Fragment, useEffect, useRef, useState } from "react";
-import { FileText, Link2 } from "lucide-react";
+import { Fragment, useEffect, useId, useRef, useState } from "react";
+import { ChevronRight, CornerDownRight, FileText, Link2 } from "lucide-react";
 
 import { Composer, type ComposerChip } from "@/components/Composer";
 import { ChatMarkdown } from "@/components/Markdown";
@@ -91,6 +91,7 @@ export function ChatPanel({
   const activeRunId = state.active_run?.id ?? null;
   const transcriptRef = useRef<HTMLDivElement>(null);
   const follow = useFollowLatest(transcriptRef, true);
+  const nextLabelId = useId();
 
   const updatePending = (
     update: (items: PendingAttachment[]) => PendingAttachment[],
@@ -312,7 +313,7 @@ export function ChatPanel({
           {state.messages.map((message) => (
             <Fragment key={message.id}>
               {message.role === "user" ? (
-                <article className="ml-auto w-fit max-w-[85%] rounded-xl bg-surface-2 px-4 py-2.5 text-fg">
+                <article className="ml-auto w-fit max-w-[85%] rounded-sheet bg-surface px-3.5 py-2.5 leading-normal text-fg ring-1 ring-edge-faint">
                   <ChatMarkdown>{message.content}</ChatMarkdown>
                   {(message.attachments ?? []).length === 0 ? null : (
                     <ul
@@ -347,7 +348,7 @@ export function ChatPanel({
             </Fragment>
           ))}
           {!showActiveTurn ? null : (
-            <div className="max-w-[92%] space-y-2 text-fg-secondary">
+            <div className="max-w-[92%] space-y-2 leading-relaxed text-fg-secondary">
               <RunTrace
                 endedMs={activeClock?.ended ?? null}
                 failure={null}
@@ -371,21 +372,39 @@ export function ChatPanel({
               />
             </div>
           )}
-          {state.action_chips.map((chip) => {
-            const starting = pendingChip === `${chip.kind}-${chip.target_id}`;
-            return (
-              <button
-                aria-busy={starting}
-                className="rounded-lg border border-edge bg-surface px-3 py-2 text-sm text-fg transition-colors hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-60"
-                disabled={pendingChip !== null}
-                key={`${chip.kind}-${chip.target_id}`}
-                onClick={() => void activateChip(chip)}
-                type="button"
+          {state.action_chips.length === 0 ? null : (
+            <div aria-labelledby={nextLabelId} className="border-t border-edge pt-3" role="group">
+              <p
+                className="mb-1 text-[11px] font-medium tracking-[0.14em] text-fg-faint uppercase"
+                id={nextLabelId}
               >
-                {starting && chip.kind === "start_first_lesson" ? "Starting…" : chip.label}
-              </button>
-            );
-          })}
+                Next
+              </p>
+              {state.action_chips.map((chip) => {
+                const starting = pendingChip === `${chip.kind}-${chip.target_id}`;
+                return (
+                  <button
+                    aria-busy={starting}
+                    className="group flex h-10 w-full items-center gap-2.5 rounded-md bg-transparent px-2 text-left text-sm text-fg transition-colors hover:bg-surface disabled:cursor-not-allowed disabled:opacity-60"
+                    disabled={pendingChip !== null}
+                    key={`${chip.kind}-${chip.target_id}`}
+                    onClick={() => void activateChip(chip)}
+                    type="button"
+                  >
+                    <CornerDownRight aria-hidden="true" className="shrink-0 text-fg-muted" size={16} />
+                    <span className="min-w-0 flex-1 truncate">
+                      {starting && chip.kind === "start_first_lesson" ? "Starting…" : chip.label}
+                    </span>
+                    <ChevronRight
+                      aria-hidden="true"
+                      className="shrink-0 text-fg-muted transition-transform group-hover:translate-x-0.5"
+                      size={14}
+                    />
+                  </button>
+                );
+              })}
+            </div>
+          )}
           {chipError === null ? null : <p className="text-sm text-warning" role="alert">{chipError}</p>}
         </div>
         <JumpToLatest onClick={follow.jumpToLatest} show={follow.hasNewBelow} />
@@ -494,7 +513,7 @@ function TutorTurn({
   steps: ToolActivityStep[];
 }) {
   return (
-    <article className="max-w-[92%] space-y-2 text-fg-secondary">
+    <article className="max-w-[92%] space-y-2 leading-relaxed text-fg-secondary">
       <RunTrace
         endedMs={clock?.ended ?? null}
         failure={null}

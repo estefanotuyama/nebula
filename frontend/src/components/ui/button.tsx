@@ -4,7 +4,7 @@ import type { ButtonHTMLAttributes } from "react";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors duration-150 ease-out disabled:cursor-not-allowed",
+  "inline-flex items-center justify-center rounded-full text-sm font-medium transition-colors duration-150 ease-out disabled:cursor-not-allowed",
   {
     variants: {
       variant: {
@@ -19,7 +19,7 @@ const buttonVariants = cva(
         canvas: "disabled:opacity-60 disabled:hover:bg-fg",
       },
       busy: {
-        true: "animate-pulse",
+        true: "motion-safe:animate-pulse",
       },
     },
     defaultVariants: {
