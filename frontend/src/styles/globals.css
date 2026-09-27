@@ -684,9 +684,12 @@ code, kbd, pre, samp, .mono { font-variant-ligatures: none; }
   }
   .contextual-row:hover .contextual-row-action,
   .contextual-row:focus-within .contextual-row-action,
-  .contextual-block:hover .contextual-block-action,
-  .contextual-block:focus-within .contextual-block-action,
   .contextual-block[data-pinned="true"] .contextual-block-action {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  /* Pointer users ask by selecting text (SelectionAsk); the gutter action is for the keyboard. */
+  .contextual-block:has(:focus-visible) .contextual-block-action {
     opacity: 1;
     pointer-events: auto;
   }

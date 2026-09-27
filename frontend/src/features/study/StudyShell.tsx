@@ -16,6 +16,7 @@ import { navigate } from "@/lib/navigation";
 import { useFollowLatest } from "@/lib/useFollowLatest";
 
 import { Canvas } from "./canvas/Canvas";
+import { SelectionAsk } from "./canvas/SelectionAsk";
 import { ChatPanel } from "./ChatPanel";
 import { JumpToLatest } from "./JumpToLatest";
 import { citedSourceCount } from "./provenance";
@@ -325,6 +326,7 @@ export function StudyShell() {
               />
             )}
           </div>
+          <SelectionAsk onAsk={pinBlockAndFocusComposer} paneRef={canvasRef} />
           <JumpToLatest onClick={canvasFollow.jumpToLatest} show={canvasFollow.hasNewBelow} />
         </div>
       </div>
