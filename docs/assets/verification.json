@@ -1,104 +1,118 @@
 {
-  "verified_on": "2026-09-26",
-  "scope": "Initial technical verification plus bounded real Luna teaching evidence; later teaching-quality gate unmet",
-  "suite": {
-    "commit": "b16ab96e6ceb7028ad536625d71806c7bffbc527",
-    "ci": "https://github.com/estefanotuyama/nebula/actions/runs/36271115612",
-    "backend_passed": 404,
-    "backend_skipped": 1,
-    "skip_reason": "Dedicated fake-eval smoke is opt-in, outside ordinary CI",
-    "frontend_passed": 249,
-    "production_build": "passed",
-    "lint_types_generated_contracts": "passed"
+ "verified_on": "2026-09-27",
+ "scope": "Technical verification plus bounded real Luna teaching evidence through the 2026-09-27 closure",
+ "suite": {
+  "commit": "b16ab96e6ceb7028ad536625d71806c7bffbc527",
+  "ci": "https://github.com/estefanotuyama/nebula/actions/runs/36271115612",
+  "backend_passed": 404,
+  "backend_skipped": 1,
+  "skip_reason": "Dedicated fake-eval smoke is opt-in, outside ordinary CI",
+  "frontend_passed": 249,
+  "production_build": "passed",
+  "lint_types_generated_contracts": "passed"
+ },
+ "setup": {
+  "base": "0d1f5fbdbd74b309d0a4cb6c81b9411d812a00bf",
+  "checks": [
+   "Locked Python 3.12 installation and fresh npm ci",
+   "Empty PostgreSQL database upgraded to the single 0005 head",
+   "Seeded 0003 upgraded to 0005: old Study/source/message and command identity preserved",
+   "New message-source association and lesson receipt usable after upgrade",
+   "Alembic check reports no schema drift for fresh and upgraded databases",
+   "Documented migration and seed targets create one Topic, one Study and a three-page synthetic source"
+  ],
+  "user_database_modified": false
+ },
+ "browser": {
+  "base": "3baeda9587f95f2d41929fd058e6ff5bbae0a35d",
+  "environment": "Safari, Vite, FastAPI and disposable PostgreSQL; FAKE_MODEL=1",
+  "viewport_widths": [
+   800,
+   1024,
+   1440
+  ],
+  "observed": [
+   "Free Study, continuation and reload preserve committed content",
+   "Accepted plan, first lesson, Topic return and reload",
+   "Two synthetic PDF/PPTX uploads, historical attachments, citation and source removal",
+   "Stop during a slow fake stream and reload",
+   "Backend outage preserves draft; retry creates one message"
+  ],
+  "not_proved_by_this_journey": [
+   "Pedagogical adaptation, meaningful practice or generated-visual correctness",
+   "Meaningful multi-source comparison",
+   "Keyboard-only splitter resizing"
+  ],
+  "separate_deterministic_coverage": [
+   "Topic source promotion and inheritance",
+   "Mid-composition restore/replay",
+   "Compaction threshold and lifecycle",
+   "SVG sanitization and context/ownership boundaries"
+  ],
+  "follow_up": {
+   "pr": "https://github.com/estefanotuyama/nebula/pull/196",
+   "result": "Connection leak reproduced after normal Starlette disconnect, independently reviewed and fixed by shielding only the two short database read/close scopes. Three real-Postgres regressions pass with the development DATABASE_URL deliberately unreachable; no checked-out connection or termination warning remains in those cases.",
+   "limit": "Post-fix coverage is the deterministic ASGI disconnect regression, not a repeat of the complete browser journey. Disconnect latency during a blocked SQL query was not separately measured."
+  }
+ },
+ "dependencies": {
+  "python_audit": "Zero known findings in 119 runtime / 126 all pinned packages at preflight",
+  "frontend_audit": "PR #194: fresh npm ci and full/production audits report zero known findings",
+  "limit": "Point-in-time advisories, not a comprehensive security proof"
+ },
+ "evals": {
+  "initial_short_case_scope": "The 12 development, 6 held-out, 325-request result below belongs to b16ab96, not the later open PR #204 candidate or a portfolio-complete result.",
+  "fake_smoke": "Two cases proved persistence/evaluator wiring; independent subagent judged generic fake teaching unacceptable. backend/evals/artifacts/fake-smoke-2026-09-26.json is not a Luna quality result.",
+  "real_evidence": "backend/evals/artifacts/real-teaching-2026-09-26.json",
+  "candidate_commit": "b16ab96e6ceb7028ad536625d71806c7bffbc527",
+  "baseline": "12 attempted, 11 completed, 9 teaching passes",
+  "candidate": "12 development and 6 held-out completed and judged at least acceptable across applicable correctness, clarity, adaptation and representation dimensions",
+  "generalization": "Six subject families, one general refinement batch, no held-out tuning or subject-specific production rules. One sample per case/version is not proof of broad reliability or human learning.",
+  "criterion_miss": "The off-by-one held-out case used three items, not the two-item illustration specified in metadata; correct explanation but not exact compliance with that property.",
+  "visuals": "Two initial generated SVG probes rendered correctly using the production Canvas. At b16ab96 the triangle follow-up annotation failed because in-place SVG editing was unsupported. Revision support subsequently landed; later retained probes include an incorrect automaton SVG and a failed triangle revision, so tool completion alone is not a visual-quality pass.",
+  "rendering_limits": "Historical b16ab96 short-case captures showed dense paragraphs, a flattened Markdown table in a callout, redundant blocks, generation-brief captions and wide-table scrolling; keyboard horizontal scrolling was not verified then. Later renderer/content fixes addressed Markdown rendering, captions and table wrapping. Later journeys still show some repetition or occasional density; constrained-width scrolling remains a layout tradeoff, not a demonstrated current table defect.",
+  "rendering_scope": "Actual saved canvas payloads were displayed using production Canvas components/styles in a temporary review page; its plaintext transcript aside was not the production ChatPanel. This complements, not replaces, the earlier integrated fake browser journey.",
+  "quality_continuation": {
+   "evidence": "backend/evals/artifacts/real-teaching-2026-09-26.json#quality_continuation",
+   "candidate_commit": "de733ea2c379f5b73affac148e84906f49e143e3",
+   "candidate_pr": "https://github.com/estefanotuyama/nebula/pull/204",
+   "candidate_status": "Superseded: PR #204 merged as 0d4dc73 after the closure validation below",
+   "development": "Six longer operator-driven journeys; four first-refinement journeys; one second-refinement economics journey. Earlier failed visual-repair attempts are retained separately.",
+   "final": "Three fresh frozen-candidate journeys: SQL joins, osmosis, poetry evidence. SQL and poetry reviews judge their bounded sessions ready to demonstrate; the osmosis review finds the lesson and revised visual coherent. These are not proof of global teaching quality or human learning.",
+   "gate": "Historical at de733ea. Closed at 8315bd5 by backend/evals/artifacts/final-validation-2026-09-27.json: reserved final set with no major defect; residual economics limits disclosed there.",
+   "proof_boundary": "Real application-service and PostgreSQL interactions; saved learner-visible deltas and production Canvas replays where recorded. No claim that the replay itself proves live browser quiz submission."
   },
-  "setup": {
-    "base": "0d1f5fbdbd74b309d0a4cb6c81b9411d812a00bf",
-    "checks": [
-      "Locked Python 3.12 installation and fresh npm ci",
-      "Empty PostgreSQL database upgraded to the single 0005 head",
-      "Seeded 0003 upgraded to 0005: old Study/source/message and command identity preserved",
-      "New message-source association and lesson receipt usable after upgrade",
-      "Alembic check reports no schema drift for fresh and upgraded databases",
-      "Documented migration and seed targets create one Topic, one Study and a three-page synthetic source"
-    ],
-    "user_database_modified": false
-  },
-  "browser": {
-    "base": "3baeda9587f95f2d41929fd058e6ff5bbae0a35d",
-    "environment": "Safari, Vite, FastAPI and disposable PostgreSQL; FAKE_MODEL=1",
-    "viewport_widths": [800, 1024, 1440],
-    "observed": [
-      "Free Study, continuation and reload preserve committed content",
-      "Accepted plan, first lesson, Topic return and reload",
-      "Two synthetic PDF/PPTX uploads, historical attachments, citation and source removal",
-      "Stop during a slow fake stream and reload",
-      "Backend outage preserves draft; retry creates one message"
-    ],
-    "not_proved_by_this_journey": [
-      "Pedagogical adaptation, meaningful practice or generated-visual correctness",
-      "Meaningful multi-source comparison",
-      "Keyboard-only splitter resizing"
-    ],
-    "separate_deterministic_coverage": [
-      "Topic source promotion and inheritance",
-      "Mid-composition restore/replay",
-      "Compaction threshold and lifecycle",
-      "SVG sanitization and context/ownership boundaries"
-    ],
-    "follow_up": {
-      "pr": "https://github.com/estefanotuyama/nebula/pull/196",
-      "result": "Connection leak reproduced after normal Starlette disconnect, independently reviewed and fixed by shielding only the two short database read/close scopes. Three real-Postgres regressions pass with the development DATABASE_URL deliberately unreachable; no checked-out connection or termination warning remains in those cases.",
-      "limit": "Post-fix coverage is the deterministic ASGI disconnect regression, not a repeat of the complete browser journey. Disconnect latency during a blocked SQL query was not separately measured."
-    }
-  },
-  "dependencies": {
-    "python_audit": "Zero known findings in 119 runtime / 126 all pinned packages at preflight",
-    "frontend_audit": "PR #194: fresh npm ci and full/production audits report zero known findings",
-    "limit": "Point-in-time advisories, not a comprehensive security proof"
-  },
-  "evals": {
-    "initial_short_case_scope": "The 12 development, 6 held-out, 325-request result below belongs to b16ab96, not the later open PR #204 candidate or a portfolio-complete result.",
-    "fake_smoke": "Two cases proved persistence/evaluator wiring; independent subagent judged generic fake teaching unacceptable. backend/evals/artifacts/fake-smoke-2026-09-26.json is not a Luna quality result.",
-    "real_evidence": "backend/evals/artifacts/real-teaching-2026-09-26.json",
-    "candidate_commit": "b16ab96e6ceb7028ad536625d71806c7bffbc527",
-    "baseline": "12 attempted, 11 completed, 9 teaching passes",
-    "candidate": "12 development and 6 held-out completed and judged at least acceptable across applicable correctness, clarity, adaptation and representation dimensions",
-    "generalization": "Six subject families, one general refinement batch, no held-out tuning or subject-specific production rules. One sample per case/version is not proof of broad reliability or human learning.",
-    "criterion_miss": "The off-by-one held-out case used three items, not the two-item illustration specified in metadata; correct explanation but not exact compliance with that property.",
-    "visuals": "Two initial generated SVG probes rendered correctly using the production Canvas. At b16ab96 the triangle follow-up annotation failed because in-place SVG editing was unsupported. Revision support subsequently landed; later retained probes include an incorrect automaton SVG and a failed triangle revision, so tool completion alone is not a visual-quality pass.",
-    "rendering_limits": "Historical b16ab96 short-case captures showed dense paragraphs, a flattened Markdown table in a callout, redundant blocks, generation-brief captions and wide-table scrolling; keyboard horizontal scrolling was not verified then. Later renderer/content fixes addressed Markdown rendering, captions and table wrapping. Later journeys still show some repetition or occasional density; constrained-width scrolling remains a layout tradeoff, not a demonstrated current table defect.",
-    "rendering_scope": "Actual saved canvas payloads were displayed using production Canvas components/styles in a temporary review page; its plaintext transcript aside was not the production ChatPanel. This complements, not replaces, the earlier integrated fake browser journey.",
-    "quality_continuation": {
-      "evidence": "backend/evals/artifacts/real-teaching-2026-09-26.json#quality_continuation",
-      "candidate_commit": "de733ea2c379f5b73affac148e84906f49e143e3",
-      "candidate_pr": "https://github.com/estefanotuyama/nebula/pull/204",
-      "candidate_status": "Open and unmerged; not canonical master behavior",
-      "development": "Six longer operator-driven journeys; four first-refinement journeys; one second-refinement economics journey. Earlier failed visual-repair attempts are retained separately.",
-      "final": "Three fresh frozen-candidate journeys: SQL joins, osmosis, poetry evidence. SQL and poetry reviews judge their bounded sessions ready to demonstrate; the osmosis review finds the lesson and revised visual coherent. These are not proof of global teaching quality or human learning.",
-      "gate": "UNMET: economics still carries an outdated premise for one completed turn, reuses already-explained reasoning as an ostensibly unanswered exercise, and later contradicts a stated best-alternative premise.",
-      "proof_boundary": "Real application-service and PostgreSQL interactions; saved learner-visible deltas and production Canvas replays where recorded. No claim that the replay itself proves live browser quiz submission."
-    }
-  },
-  "provider_cost": {
-    "requests": 738,
-    "usage_estimate_usd": 0.305467995,
-    "conservatively_accounted_usd": 1.655169,
-    "approved_ceiling_usd": 4.5,
-    "unknown_requests": 0,
-    "invoice_verified": false,
-    "paid_judge": false,
-    "fallback_provider_used": false
-  },
-  "real_model_latency": {
-    "candidate_development_turn_median_seconds": 19.012355229002424,
-    "held_out_turn_median_seconds": 19.403797187493183,
-    "candidate_development_turn_max_seconds": 95.03761479098466,
-    "held_out_turn_max_seconds": 58.97407629102236,
-    "limit": "Turn completion, not first useful content. First canvas commit may be a heading. Harness settles illustration jobs sequentially; production is asynchronous. Slowest development turn spent 74.3 seconds in its first provider request; network/provider attribution is unavailable. No causal latency comparison is claimed."
-  },
-  "telemetry_export": false,
-  "verification_corrections": [
-    "The first local SSE-fix full suite disabled the telemetry SDK and failed 13 capture assertions. With local capture enabled but no token, saved credentials or OTLP endpoints, all 394 tests passed. Both runs were retained; final exact-head CI also passed.",
-    "The initial request-dependency teardown hypothesis did not fix the leak and was rejected; no route or authentication dependency changes shipped."
-  ]
+  "closure": {
+   "evidence": "backend/evals/artifacts/final-validation-2026-09-27.json",
+   "candidate_commit": "8315bd59892f136ed9a06b5771b629bc3cbc50dd",
+   "merged_as": "https://github.com/estefanotuyama/nebula/pull/204",
+   "development": "Economics, fractions and recursion journeys: zero invalid block ids; economics partial-refund and one-turn stale-callout failures retained as disclosed limits.",
+   "final": "Reserved geometry, chemistry and conditional-logic journeys, frozen before the candidate and reviewed independently against the pre-registered rubric: all ready to demonstrate, no major defect.",
+   "ci": "Exact-head CI green on 8315bd5 (445 backend passed + 1 intentional skip, 259 frontend) and on merged master."
+  }
+ },
+ "provider_cost": {
+  "requests": 1329,
+  "usage_estimate_usd": 0.6711,
+  "settled_conservative_usd": 3.413662,
+  "retained_unknown_reserve_usd": 0.274788,
+  "conservatively_accounted_usd": 3.68845,
+  "approved_ceiling_usd": 4.5,
+  "unknown_requests": 1,
+  "invoice_verified": false,
+  "paid_judge": false,
+  "fallback_provider_used": false
+ },
+ "real_model_latency": {
+  "candidate_development_turn_median_seconds": 19.012355229002424,
+  "held_out_turn_median_seconds": 19.403797187493183,
+  "candidate_development_turn_max_seconds": 95.03761479098466,
+  "held_out_turn_max_seconds": 58.97407629102236,
+  "limit": "Turn completion, not first useful content. First canvas commit may be a heading. Harness settles illustration jobs sequentially; production is asynchronous. Slowest development turn spent 74.3 seconds in its first provider request; network/provider attribution is unavailable. No causal latency comparison is claimed."
+ },
+ "telemetry_export": false,
+ "verification_corrections": [
+  "The first local SSE-fix full suite disabled the telemetry SDK and failed 13 capture assertions. With local capture enabled but no token, saved credentials or OTLP endpoints, all 394 tests passed. Both runs were retained; final exact-head CI also passed.",
+  "The initial request-dependency teardown hypothesis did not fix the leak and was rejected; no route or authentication dependency changes shipped."
+ ]
 }
