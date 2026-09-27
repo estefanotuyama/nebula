@@ -156,9 +156,8 @@ class ComposeBrief(Schema):
     )
     constraints: tuple[NonEmptyText, ...] = Field(
         description=(
-            "Requirements from the current learner request or relevant accepted plan. Carry new or "
-            "changed facts supplied by the learner; do not promote canvas recap, unverified inferences, "
-            "or a proposed teaching solution to segment-wide requirements. The Composer honors each exactly."
+            "Requirements the segment must satisfy: what to cover or leave out, and scope the "
+            "learner already settled. The Composer honors each exactly, so write only what must hold."
         )
     )
     plan_constraints: tuple[NonEmptyText, ...] = Field(
