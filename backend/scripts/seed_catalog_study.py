@@ -328,7 +328,7 @@ async def _create_study() -> UUID:
 BLOCK_ORIGINS: dict[str, PatchOrigin] = {"plan": "plan_projection"}
 DEFAULT_ORIGIN: PatchOrigin = "composer"
 
-# image is authorable by nobody: the block type is in the spec's canvas enum, but no path routes a
+# image is authorable by nobody: the block type is in the canvas_blocks type CHECK, but no path routes a
 # stored source asset into a brief, so the service refuses it from every origin rather than let a
 # model invent a url. It leaves the catalog until an asset id can be cited.
 #

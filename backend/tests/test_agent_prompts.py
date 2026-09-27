@@ -25,7 +25,7 @@ from app.agents.tutor.agent import tutor_agent
 from app.agents.tutor.prompts import TUTOR_SYSTEM_PROMPT
 from app.studies.projection import ACTIVE_TOOL_SCHEMA_TOKEN_RESERVE
 
-PROMPTING_STANDARD = (Path(__file__).parents[2] / "docs" / "PROMPTING.md").read_text()
+ARCHITECTURE = (Path(__file__).parents[2] / "docs" / "ARCHITECTURE.md").read_text()
 
 REQUIRED_SECTIONS = (
     "role",
@@ -69,7 +69,7 @@ def test_compactor_prompt_structure() -> None:
 
 
 def test_the_one_owner_table_names_an_owner_for_the_behavioral_snapshot_fields() -> None:
-    table = PROMPTING_STANDARD.split("## 2. ")[1].split("\n## ")[0]
+    table = ARCHITECTURE.split("\n### Every behavior has exactly one owner\n")[1].split("\n#")[0]
     owning_rows = [row for row in table.splitlines() if row.startswith("|") and "interaction_signals" in row]
 
     assert len(owning_rows) == 1

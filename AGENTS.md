@@ -4,9 +4,9 @@ Nebula is a conversational learning product: the Tutor teaches on a live canvas 
 
 ## Authority
 
-1. The current work order and `docs/NEBULA_V2_SPEC.md` own product behavior.
+1. The current work order and `docs/ARCHITECTURE.md` own product behavior, system invariants and runtime contracts.
 2. This file owns repository work, comments, docstrings, test interpretation, and verification.
-3. `docs/PROMPTING.md` owns the standard for model-facing surfaces. System prompt literals stay in `backend/app/agents/<role>/prompts.py`; tool docstrings stay beside their tools.
+3. The model-facing surfaces section of `docs/ARCHITECTURE.md` owns the standard for system prompts, tool docstrings and schemas, tool returns, and inter-agent briefs. System prompt literals stay in `backend/app/agents/<role>/prompts.py`; tool docstrings stay beside their tools.
 4. `docs/UX.md` owns user-facing experience and browser QA.
 5. Code, tests, Make targets, CI, and configuration show what the checkout currently enforces. They do not silently redefine product intent.
 
@@ -75,7 +75,7 @@ Never violate the governing runtime rules:
 - New route: domain `router.py` for HTTP, `service.py` for logic and schemas, then mount in `main.py`. Mutations carry a client idempotency key.
 - New setting: update `core/config.py` and `.env.example` together.
 - New agent behavior: tools call services through `deps`; prompt literals stay under `agents/<role>/`, and doctrine-derived content stays in `agents/doctrine/`.
-- New database query: use an explicit read model with a named owner; review the spec index plan before adding an index.
+- New database query: use an explicit read model with a named owner; tie any new index to a named query, as in the `docs/ARCHITECTURE.md` persistence section.
 
 ## Runtime conventions
 
@@ -83,7 +83,7 @@ Never violate the governing runtime rules:
 - `get_db` auto-commits only plain HTTP routes. The run loop owns short transactions.
 - Per-row queries and lazy ORM loads are forbidden; an N+1 is review-blocking.
 - Agents are stateless module-level singletons. Per-run services, ids, cancellation, and event emission arrive through the Pydantic AI deps dataclass and `RunContext`. Tools do not import services directly.
-- Follow `docs/PROMPTING.md` for system prompts, tool descriptions and schemas, tool returns, and inter-agent messages.
+- Follow the model-facing surfaces section of `docs/ARCHITECTURE.md` for system prompts, tool descriptions and schemas, tool returns, and inter-agent messages.
 - Use Logfire, never `print()`. Attach `study_id`, `run_id`, and `role` where owned.
 - Dependencies are uv-managed and locked. Justify a new dependency in the commit body.
 - Autogenerate and hand-review migrations; never edit a committed migration. Keep one head.
@@ -98,7 +98,7 @@ Default to no comment or docstring. Keep prose only for a non-obvious invariant,
 
 Delete narration, dated history, hypotheses, risk registers, obsolete measurements, dead references, commented-out code, and TODOs without a tracked issue. Ordinary Python docstrings are optional when typed names and signatures suffice; otherwise state the shortest complete caller contract without repeating typed Args, Returns, or Raises. TypeScript types are the default documentation; use JSDoc only for a non-obvious consumer contract.
 
-Pydantic AI tool docstrings and model-visible field descriptions are prompt contracts governed by `docs/PROMPTING.md`. They may be structured and multiline.
+Pydantic AI tool docstrings and model-visible field descriptions are prompt contracts governed by the model-facing surfaces section of `docs/ARCHITECTURE.md`. They may be structured and multiline.
 
 ## Testing and proof
 
@@ -110,10 +110,10 @@ Every test names the contract it proves. Prefer public behavior and typed bounda
 - Shared SSE fixtures are protocol examples. They do not prove that the live backend serializer emitted those bytes.
 - RTL and MSW prove accessible interaction and HTTP wiring. They do not prove geometry.
 - Manual browser QA is the current visual merge check for UI changes. Green CI is not visual proof.
-- Approved real-provider evals measure named behaviors and quality dimensions over failure-seeded and clearly labeled authored coverage cases with explicit rubrics. They do not replace deterministic application contracts, require explicit spend approval, and stay outside deterministic CI; specification §6.3 owns the release suite.
+- Approved real-provider evals measure named behaviors and quality dimensions over failure-seeded and clearly labeled authored coverage cases with explicit rubrics. They do not replace deterministic application contracts, require explicit spend approval, and stay outside deterministic CI; `backend/evals/` owns the cases and recorded results.
 
 A removed test must map to an equal or stronger deterministic contract, a named deferred behavioral eval, or an explicit obsolete reason.
 
 ## Maintenance
 
-Keep this file present-tense and lean. A change to commands, architecture, placement, or conventions updates it in the same commit. Do not add changelog entries, inventories, evidence tables, or duplicated spec text.
+Keep this file present-tense and lean. A change to commands, architecture, placement, or conventions updates it in the same commit, and a change to a documented runtime contract updates `docs/ARCHITECTURE.md`. Do not add changelog entries, inventories, evidence tables, or text duplicated from `docs/ARCHITECTURE.md`.
