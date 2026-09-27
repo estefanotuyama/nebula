@@ -1827,6 +1827,179 @@ async def test_a_recovered_retry_does_not_report_a_finished_revision_as_partial(
     )
 
 
+async def test_wrong_revision_id_retry_names_offender_and_exact_focus_then_recovers(
+    db_session: AsyncSession, tmp_path
+) -> None:
+    factory = _factory(db_session)
+    seed = await _seed(factory, block_count=4)
+    focus_ids = seed.block_ids[:3]
+    wrong_id = UUID(int=focus_ids[1].int ^ 1)
+    assert wrong_id not in seed.block_ids
+    retries: list[str] = []
+
+    def composer_fn(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        brief = json.loads((_current_user_prompt(messages) or "{}").split("\n<learner_memory>", 1)[0])
+        focus = brief["focus_blocks"]
+        committed = _tool_return_count(messages, "apply_canvas_patch")
+        retry_texts = _retry_texts(messages)
+
+        def patch(targets: list[tuple[str, int]], call_id: str) -> ModelResponse:
+            return ModelResponse(
+                parts=[
+                    ToolCallPart(
+                        tool_name="apply_canvas_patch",
+                        tool_call_id=call_id,
+                        args={
+                            "operations": [
+                                {
+                                    "op": "replace",
+                                    "block_id": block_id,
+                                    "expected_revision": revision,
+                                    "block": {"type": "text", "content": "Revised.", "style": "default"},
+                                }
+                                for block_id, revision in targets
+                            ]
+                        },
+                    )
+                ]
+            )
+
+        if committed == 0:
+            return patch([(focus[0]["block_id"], focus[0]["revision"])], "valid-a")
+        if committed == 1 and not retry_texts:
+            return patch([(str(wrong_id), focus[1]["revision"])], "wrong-b")
+        if committed == 1:
+            retries.extend(retry_texts)
+            return patch(
+                [(block["block_id"], block["revision"]) for block in focus[1:]],
+                "correct-b-c",
+            )
+        return ModelResponse(
+            parts=[ToolCallPart(tool_name=info.output_tools[0].name, tool_call_id="done", args=COMPLETION)]
+        )
+
+    result = await tutor_agent.run(
+        "Revise these three blocks.",
+        deps=_deps(seed, _services(factory, tmp_path), FunctionModel(composer_fn)),
+        model=_tutor_revising(*focus_ids, source_policy="general_knowledge"),
+    )
+
+    assert len(retries) == 1
+    assert str(wrong_id) in retries[0]
+    assert all(str(block_id) in retries[0] for block_id in focus_ids)
+    assert _latest_report(result.all_messages())["status"] == "completed"
+    async with factory() as session:
+        blocks = [await session.get(CanvasBlock, block_id) for block_id in seed.block_ids]
+    assert [block.revision for block in blocks if block is not None] == [2, 2, 2, 1]
+
+
+async def test_repeated_wrong_revision_id_exhausts_retries_after_valid_commit(
+    db_session: AsyncSession, tmp_path
+) -> None:
+    factory = _factory(db_session)
+    seed = await _seed(factory, block_count=4)
+    focus_ids = seed.block_ids[:3]
+    wrong_id = UUID(int=focus_ids[1].int ^ 1)
+    attempts = 0
+
+    def composer_fn(messages: list[ModelMessage], _info: AgentInfo) -> ModelResponse:
+        nonlocal attempts
+        brief = json.loads((_current_user_prompt(messages) or "{}").split("\n<learner_memory>", 1)[0])
+        focus = brief["focus_blocks"]
+        committed = _tool_return_count(messages, "apply_canvas_patch")
+        attempts += 1
+        target = focus[0]["block_id"] if committed == 0 else str(wrong_id)
+        revision = focus[0]["revision"] if committed == 0 else focus[1]["revision"]
+        return ModelResponse(
+            parts=[
+                ToolCallPart(
+                    tool_name="apply_canvas_patch",
+                    tool_call_id=f"attempt-{attempts}",
+                    args={
+                        "operations": [
+                            {
+                                "op": "replace",
+                                "block_id": target,
+                                "expected_revision": revision,
+                                "block": {"type": "text", "content": "Revised.", "style": "default"},
+                            }
+                        ]
+                    },
+                )
+            ]
+        )
+
+    with pytest.raises(UnexpectedModelBehavior, match="max retries count of 2"):
+        await tutor_agent.run(
+            "Revise these three blocks.",
+            deps=_deps(seed, _services(factory, tmp_path), FunctionModel(composer_fn)),
+            model=_tutor_revising(*focus_ids, source_policy="general_knowledge"),
+        )
+
+    assert attempts == 4
+    async with factory() as session:
+        blocks = [await session.get(CanvasBlock, block_id) for block_id in seed.block_ids]
+    assert [block.revision for block in blocks if block is not None] == [2, 1, 1, 1]
+
+
+async def test_revision_rejects_append_type_before_committing_mixed_patch(
+    db_session: AsyncSession, tmp_path
+) -> None:
+    factory = _factory(db_session)
+    seed = await _seed(factory, block_count=4)
+    focus_ids = seed.block_ids[:3]
+    retries: list[str] = []
+
+    def composer_fn(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        brief = json.loads((_current_user_prompt(messages) or "{}").split("\n<learner_memory>", 1)[0])
+        focus = brief["focus_blocks"]
+        committed = _tool_return_count(messages, "apply_canvas_patch")
+        retry_texts = _retry_texts(messages)
+        if retry_texts:
+            retries.extend(retry_texts)
+            return ModelResponse(
+                parts=[
+                    ToolCallPart(tool_name=info.output_tools[0].name, tool_call_id="done", args=COMPLETION)
+                ]
+            )
+        operations: list[dict[str, Any]] = [
+            {
+                "op": "replace",
+                "block_id": focus[committed]["block_id"],
+                "expected_revision": focus[committed]["revision"],
+                "block": {"type": "text", "content": "Revised.", "style": "default"},
+            }
+        ]
+        if committed:
+            operations.append(
+                {
+                    "op": "append",
+                    "blocks": [{"type": "text", "content": "Not permitted.", "style": "default"}],
+                }
+            )
+        return ModelResponse(
+            parts=[
+                ToolCallPart(
+                    tool_name="apply_canvas_patch",
+                    tool_call_id=f"patch-{committed}",
+                    args={"operations": operations},
+                )
+            ]
+        )
+
+    await tutor_agent.run(
+        "Revise these three blocks.",
+        deps=_deps(seed, _services(factory, tmp_path), FunctionModel(composer_fn)),
+        model=_tutor_revising(*focus_ids, source_policy="general_knowledge"),
+    )
+
+    assert len(retries) == 1
+    assert "append" in retries[0]
+    async with factory() as session:
+        blocks = [await session.get(CanvasBlock, block_id) for block_id in seed.block_ids]
+    assert [block.revision for block in blocks if block is not None] == [2, 1, 1, 1]
+
+
 async def test_append_recovers_from_two_distinct_rejections_without_invalid_commits(
     db_session: AsyncSession, tmp_path
 ) -> None:

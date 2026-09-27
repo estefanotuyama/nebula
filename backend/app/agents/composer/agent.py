@@ -69,11 +69,27 @@ async def apply_canvas_patch(
         not isinstance(operation, AppendOperation) for operation in operations
     ):
         raise ModelRetry("This composition is append-only; replace the proposed operation with append.")
-    if ctx.deps.composition_placement == "revise" and any(
-        not isinstance(operation, ReplaceOperation) or operation.block_id not in ctx.deps.composition_scope
-        for operation in operations
-    ):
-        raise ModelRetry("This revision may replace only the requested canvas blocks.")
+    if ctx.deps.composition_placement == "revise":
+        wrong_types = {
+            operation.op for operation in operations if not isinstance(operation, ReplaceOperation)
+        }
+        if wrong_types:
+            raise ModelRetry(
+                "This revision accepts replace operations only; rejected operation type(s): "
+                f"{', '.join(sorted(wrong_types))}."
+            )
+        rejected_ids = {
+            operation.block_id
+            for operation in operations
+            if isinstance(operation, ReplaceOperation)
+            and operation.block_id not in ctx.deps.composition_scope
+        }
+        if rejected_ids:
+            allowed_ids = ", ".join(str(block_id) for block_id in ctx.deps.composition_scope[:8])
+            raise ModelRetry(
+                f"Out-of-scope block_id(s): {', '.join(sorted(map(str, rejected_ids)))}. "
+                f"Exact permitted focus block_id(s): {allowed_ids}."
+            )
     try:
         result = await ctx.deps.commit_patch(
             operations,
