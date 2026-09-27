@@ -338,6 +338,7 @@ class AppDeps:
     planner_model: ModelBinding
     canvas: CanvasRunState
     tool_availability: ToolAvailability
+    current_learner_request: str | None = None
     composition_placement: Literal["append", "revise"] | None = None
     composition_scope: tuple[UUID, ...] = ()
     composition_citable_pages: frozenset[tuple[UUID, int]] | None = None

@@ -144,6 +144,7 @@ async def compose_canvas(
         brief.model_copy(
             update={
                 "focus_blocks": (),
+                "current_learner_request": None,
                 "audience": _audience_frame(ctx),
                 "plan_item": plan_item,
                 "plan_constraints": plan_constraints,
@@ -222,7 +223,7 @@ async def revise_canvas(
             # without them is a rewrite licensed to undo them. Same live snapshot as compose_canvas.
             "audience": _audience_frame(ctx),
             "constraints": ("Preserve the requested block identities.",),
-            "established_context": revision.established_context,
+            "current_learner_request": ctx.deps.current_learner_request,
             "style_contract": (),
             # Every focus block is rewritten: the ids the Tutor passed are the revision. An envelope
             # narrower than the focus set would ask the Composer for a rewrite and then forbid it.

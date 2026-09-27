@@ -124,6 +124,7 @@ class PydanticRunExecutor:
             composer_model=bindings.composer,
             planner_model=bindings.planner,
             canvas=CanvasRunState(expected_canvas_version=context.projection.snapshot.canvas_version),
+            current_learner_request=context.projection.user_prompt,
             tool_availability=ToolAvailability(
                 topic_id=context.projection.snapshot.topic_id,
                 has_source=any(

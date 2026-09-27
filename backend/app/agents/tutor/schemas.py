@@ -102,12 +102,9 @@ class MarkCoverageArgs(TutorSchema):
 class ReviseCanvasArgs(TutorSchema):
     block_ids: tuple[UUID, ...]
     requested_changes: NonEmptyText = Field(
-        description="Changes and consequences to reflect in selected blocks."
-    )
-    established_context: tuple[NonEmptyText, ...] = Field(
         description=(
-            "Still-applicable conversation premises absent from selected blocks; empty if none. "
-            "Requested changes supersede older facts."
+            "Changes and consequences to reflect in selected blocks, including any still-applicable "
+            "earlier conversation facts missing from those blocks and the current learner request."
         )
     )
     source_policy: Literal["general_knowledge", "grounded", "strict_sources"] = Field(
