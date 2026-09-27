@@ -76,7 +76,7 @@ def _binding(settings: Settings, role: str) -> ModelBinding:
 @pytest.mark.parametrize(
     ("role", "effort", "fallback_id"),
     [
-        ("tutor", "medium", "gemini-3.8-flash"),
+        ("tutor", "high", "gemini-3.8-flash"),
         ("composer", "medium", "gemini-3.8-flash"),
         ("planner", "high", "gemini-3.8-flash"),
         ("illustrator", "high", "gemini-3.8-flash"),

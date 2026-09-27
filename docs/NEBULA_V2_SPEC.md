@@ -526,7 +526,7 @@ Keep model configuration separate from agent logic. Provider compatibility tests
 
 | Role | Default | Settings | Fallback | Why |
 | --- | --- | --- | --- | --- |
-| Tutor | `openai:gpt-6-luna` | thinking `medium` | `google:gemini-3.8-flash` | lower-cost primary; cross-provider availability fallback |
+| Tutor | `openai:gpt-6-luna` | thinking `high` | `google:gemini-3.8-flash` | lower-cost primary; cross-provider availability fallback |
 | Composer | `openai:gpt-6-luna` | thinking `medium` | `google:gemini-3.8-flash` | lower-cost primary; cross-provider availability fallback |
 | Planner | `openai:gpt-6-luna` | thinking `high` | `google:gemini-3.8-flash` | reasoning-heavy, latency-tolerant, human-reviewed artifact |
 | Illustrator | `openai:gpt-6-luna` | thinking `high` | `google:gemini-3.8-flash` | async role contains the quality risk |
