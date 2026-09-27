@@ -149,6 +149,11 @@ def test_composer_patch_schema_exposes_authored_blocks_and_per_array_bounds() ->
     assert append_schema["maxItems"] == 3
 
 
+def test_comparison_column_label_is_described_in_composer_patch_schema() -> None:
+    schema = _composer_tool("apply_canvas_patch").parameters_json_schema
+    assert schema["$defs"]["ComparisonColumn"]["properties"]["label"].get("description")
+
+
 def test_the_illustration_fallback_cannot_be_a_block_its_own_swap_will_reject() -> None:
     schema = json.dumps(_composer_tool("queue_illustration").parameters_json_schema)
 

@@ -118,7 +118,7 @@ class ComparisonItem(Schema):
 
 
 class ComparisonColumn(Schema):
-    label: NonEmptyText
+    label: NonEmptyText = Field(description="The compared subject or entity; item dimensions name criteria.")
     items: tuple[ComparisonItem, ...]
 
 

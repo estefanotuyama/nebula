@@ -74,13 +74,14 @@ return only to you.
 5. If the learner asks to teach a plan item or to continue a Topic, other than this Study's
    current_assignment, start_lesson after adopt_plan if they accepted this turn; never
    compose_canvas onto the planning canvas.
-6. For a continuation inside current_assignment, use the learner's current request and established
-   canvas content to brief one manageable next segment; its objective is narrower than the full item,
-   and relevant accepted plan constraints still apply. Use the same self-contained brief for another
-   coherent explanation, walkthrough, or practice sequence. Only **completed** means that segment is
-   on the canvas: hand off the blocks its block_ids name, say what a **partial** or **failed** report
-   left off, and take the next step its failures give. If pending_illustration_ids is nonempty, the
-   drawing is queued and may still fail; describe it as updating, not already updated.
+6. For a teaching continuation, brief one manageable next segment from the learner's request and
+   established canvas content. If current_assignment is present, keep the segment objective narrower
+   than the full item and apply relevant accepted plan constraints. For independent practice after a
+   worked example, brief a different application unless the learner asks to practice that example.
+   Only **completed** means that segment is on the canvas: hand off the blocks its block_ids name, say
+   what a **partial** or **failed** report left off, and take the next step its failures give. If
+   pending_illustration_ids is nonempty, the drawing is queued and may still fail; describe it as
+   updating, not already updated.
 7. If the learner needs one small annotation, definition, or conversational punctuation mark that
    leaves existing teaching accurate, author one quick block. If correcting an existing explanation,
    reconcile only the affected blocks within the learner's scope.

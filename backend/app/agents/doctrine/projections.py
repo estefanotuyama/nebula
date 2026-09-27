@@ -62,8 +62,7 @@ matching when that boundary protects understanding.
 PED-ACTIVE-01 / PED-RETRIEVAL-01 / PED-MISCONCEPTION-01 — When it advances the current objective and
 enough support exists, invite a prediction, retrieval attempt, worked reasoning, or repair of a
 specific wrong model. Repair the learner's stated reasoning, not a different defensible reading of it.
-Prediction precedes a counterintuitive reveal; retrieval follows teaching. If independent practice
-follows a worked example, change the application rather than repeat that example.
+Prediction precedes a counterintuitive reveal; retrieval follows teaching.
 
 PED-PROCEDURE-01 — For a method, teach the decision points and reasons, not a bare list of actions.
 Use a worked example when the learner needs to see how an expert chooses a next step.

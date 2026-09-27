@@ -49,8 +49,9 @@ DOCTRINE_RULES = (
     ),
     DoctrineRule(
         "PED-RETRIEVAL-01",
-        "Use retrieval after teaching; for independent practice after a worked example, change the "
-        "application rather than repeat that example. Use prediction before a counterintuitive explanation.",
+        "Use retrieval after teaching; for independent practice after a worked example, use a "
+        "different application unless the brief explicitly asks to practice that example. "
+        "Use prediction before a counterintuitive explanation.",
     ),
     DoctrineRule(
         "PED-MISCONCEPTION-01",
