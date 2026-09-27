@@ -15,6 +15,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
+import { NebulaMark, type MarkMode } from "@/components/NebulaMark";
 import type { RunError, RunPhase, ToolActivityStep } from "@/features/study/types";
 import { cn } from "@/lib/utils";
 
@@ -64,10 +65,6 @@ const FALLBACK_ACTIVITY = {
 // Reduce clock updates once sub-second precision stops helping the learner.
 const PRECISE_ELAPSED_MS = 5_000;
 
-const LOADER_DELAYS = [0, 1, 2, 3, 4, 5, 6, 7, 8].map(
-  (index) => (Math.floor(index / 3) + (index % 3)) * 110,
-);
-
 type StepState = "done" | "running" | "failed";
 
 export type RunTraceProps = {
@@ -108,15 +105,20 @@ export function RunTrace({ steps, phase, failure, startedMs, endedMs }: RunTrace
 
   const header = (
     <>
-      {live ? <RunLoader /> : null}
       {failed ? (
         <TriangleAlert aria-hidden="true" className="size-3.5 shrink-0 text-warning" />
-      ) : null}
+      ) : (
+        <NebulaMark
+          className="shrink-0 text-fg-secondary"
+          mode={markMode(phase, lastStep, live)}
+          size={14}
+        />
+      )}
       <span
         className={cn(
           "truncate",
           live && "text-fg",
-          live && phase !== "responding" && "run-label-live",
+          live && phase !== "responding" && "shimmer-text",
         )}
       >
         {label}
@@ -211,19 +213,19 @@ function Separator() {
   );
 }
 
-// Resting cells remain visible when animation is suspended or disabled.
-function RunLoader() {
-  return (
-    <span aria-hidden="true" className="grid shrink-0 grid-cols-3 gap-px">
-      {LOADER_DELAYS.map((delay, index) => (
-        <span
-          className="run-loader-cell size-1 rounded-[1px] bg-fg-secondary"
-          key={index}
-          style={{ animationDelay: `${delay}ms` }}
-        />
-      ))}
-    </span>
-  );
+function markMode(
+  phase: RunPhase | null,
+  lastStep: ToolActivityStep | null,
+  live: boolean,
+): MarkMode {
+  if (!live) {
+    return "still";
+  }
+  if (phase !== "tool") {
+    return "thinking";
+  }
+  const kind = lastStep === null ? undefined : TOOL_ACTIVITY[lastStep.tool_name]?.kind;
+  return kind === "compose" ? "composing" : "tool";
 }
 
 function ActivityStep({ step, state }: { step: ToolActivityStep; state: StepState }) {
