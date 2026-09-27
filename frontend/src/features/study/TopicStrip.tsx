@@ -99,7 +99,7 @@ export function TopicStrip({ topic, open, onClose }: TopicStripProps) {
             <div className="mt-5">
               <p className="text-sm text-warning" role="alert">The plan could not be loaded.</p>
               <button
-                className="mt-3 rounded-md border border-edge px-3 py-1.5 text-sm text-fg-secondary disabled:opacity-60"
+                className="mt-3 rounded-full border border-edge px-3.5 py-1.5 text-sm text-fg-secondary disabled:opacity-60"
                 disabled={dashboard.isFetching}
                 onClick={() => void dashboard.refetch()}
                 type="button"

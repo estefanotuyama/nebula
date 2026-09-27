@@ -90,7 +90,7 @@ export function QuizBlock({
         />
       ) : quizType === "open" ? (
         <button
-          className="mt-4 rounded-md border border-edge px-3 py-1.5 text-sm font-medium text-fg-secondary transition-colors hover:bg-surface hover:text-fg focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+          className="mt-4 rounded-full border border-edge px-3.5 py-1.5 text-sm font-medium text-fg-secondary transition-colors hover:bg-surface hover:text-fg focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
           onClick={() => onPinBlock?.(block.id)}
           type="button"
         >
@@ -149,7 +149,7 @@ export function QuizBlock({
           <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5">
             <button
               aria-describedby={`quiz-stake-${block.id}`}
-              className="rounded-md border border-edge px-3 py-1.5 text-sm font-medium text-fg-secondary transition-colors hover:bg-surface hover:text-fg focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:border-edge-faint disabled:text-fg-faint disabled:hover:bg-transparent"
+              className="rounded-full border border-edge px-3.5 py-1.5 text-sm font-medium text-fg-secondary transition-colors hover:bg-surface hover:text-fg focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:border-edge-faint disabled:text-fg-faint disabled:hover:bg-transparent"
               disabled={!canSubmit}
               type="submit"
             >

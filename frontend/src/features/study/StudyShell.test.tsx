@@ -557,7 +557,7 @@ test("coverage caption opens the plan flyout", async () => {
   );
   render(shell(streamState([textBlock()], { topic: topicStrip() })));
 
-  fireEvent.click(screen.getByRole("button", { name: "0/2 covered" }));
+  fireEvent.click(screen.getByRole("button", { name: "0 of 2 covered" }));
   expect(await screen.findByRole("dialog", { name: "Topic plan" })).toBeInTheDocument();
   expect(await screen.findByRole("button", { name: /Open study.*Foundation/ })).toBeInTheDocument();
 });
@@ -674,7 +674,7 @@ test("the plan flyout is modal, keeps focus, and gives it back", async () => {
   );
   render(shell(streamState([textBlock()], { topic: topicStrip() })));
 
-  const opener = screen.getByRole("button", { name: "0/2 covered" });
+  const opener = screen.getByRole("button", { name: "0 of 2 covered" });
   // jsdom does not apply the browser's click-to-focus behavior.
   opener.focus();
   fireEvent.click(opener);

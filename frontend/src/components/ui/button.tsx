@@ -4,7 +4,7 @@ import type { ButtonHTMLAttributes } from "react";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors duration-150 ease-out disabled:cursor-not-allowed",
+  "inline-flex items-center justify-center rounded-full text-sm font-medium transition-colors duration-150 ease-out disabled:cursor-not-allowed",
   {
     variants: {
       variant: {
@@ -17,9 +17,6 @@ const buttonVariants = cva(
       surface: {
         chrome: "disabled:bg-surface-3 disabled:text-fg-faint disabled:hover:bg-surface-3",
         canvas: "disabled:opacity-60 disabled:hover:bg-fg",
-      },
-      busy: {
-        true: "animate-pulse",
       },
     },
     defaultVariants: {
@@ -38,15 +35,14 @@ export function Button({
   variant,
   size,
   surface,
-  busy,
   disabled,
   type = "button",
   ...props
 }: ButtonProps) {
   return (
     <button
-      className={cn(buttonVariants({ variant, size, surface, busy }), className)}
-      disabled={disabled || busy === true}
+      className={cn(buttonVariants({ variant, size, surface }), className)}
+      disabled={disabled}
       type={type}
       {...props}
     />

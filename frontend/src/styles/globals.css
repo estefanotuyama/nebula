@@ -1,12 +1,12 @@
 @import "tailwindcss";
 @import "tw-animate-css";
-@import "@fontsource/newsreader/400.css";
-@import "@fontsource/newsreader/500.css";
+@import "@fontsource/fraunces/400.css";
+@import "@fontsource/fraunces/500.css";
 
 @theme inline {
   /* Typography */
   --font-ui: -apple-system, "SF Pro Text", BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
-  --font-editorial: "Newsreader", "Source Serif 4", Georgia, serif;
+  --font-editorial: "Fraunces", Georgia, serif;
   --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
   --font-sans: var(--font-ui);
   --font-heading: var(--font-editorial);
@@ -117,38 +117,39 @@
   --radius-md: var(--r-2);
   --radius-lg: var(--r-3);
   --radius-xl: var(--r-4);
+  --radius-sheet: var(--r-sheet);
   --radius-2xl: calc(var(--r-4) * 1.4);
   --radius-3xl: calc(var(--r-4) * 1.8);
   --radius-4xl: calc(var(--r-4) * 2.2);
 }
 
 :root {
-  /* Surfaces */
-  --bg-deep:        #060608;
-  --bg:             #0a0a0c;
-  --bg-elev:        #0f0f12;
-  --surface:        #17171b;
-  --surface-2:      #202024;
-  --surface-3:      #28282e;
+  /* Surfaces: chrome sits on --bg-elev, the canvas and Home are an inset --bg sheet. */
+  --bg-deep:        #141415;
+  --bg:             #212122;
+  --bg-elev:        #19191a;
+  --surface:        #2a2a2b;
+  --surface-2:      #333335;
+  --surface-3:      #3c3c3f;
 
   /* Edges are for dividers and inputs, not card outlines. */
-  --edge-faint:     rgba(255, 255, 255, 0.05);
-  --edge:           rgba(255, 255, 255, 0.09);
-  --edge-strong:    rgba(255, 255, 255, 0.15);
+  --edge-faint:     rgba(255, 255, 255, 0.06);
+  --edge:           rgba(255, 255, 255, 0.10);
+  --edge-strong:    rgba(255, 255, 255, 0.18);
 
   /* Text */
-  --fg:             #f6f7f9;
-  --fg-secondary:   rgba(246, 247, 249, 0.84);
-  --fg-muted:       rgba(246, 247, 249, 0.62);
+  --fg:             #ededef;
+  --fg-secondary:   rgba(237, 237, 239, 0.86);
+  --fg-muted:       rgba(237, 237, 239, 0.72);
   /* Small text using --fg-faint must remain at least 4.5:1 on every surface. */
-  --fg-faint:       rgba(246, 247, 249, 0.50);
-  --fg-ghost:       rgba(246, 247, 249, 0.18);
+  --fg-faint:       rgba(237, 237, 239, 0.62);
+  --fg-ghost:       rgba(237, 237, 239, 0.22);
 
   /* Chrome is monochrome; hue is reserved for canvas content and semantic states. */
-  --nebula-accent:        #f6f7f9;
+  --nebula-accent:        #ededef;
   --nebula-accent-strong: #ffffff;
-  --nebula-accent-soft:   rgba(246, 247, 249, 0.08);
-  --nebula-accent-glow:   rgba(246, 247, 249, 0.22);
+  --nebula-accent-soft:   rgba(237, 237, 239, 0.08);
+  --nebula-accent-glow:   rgba(237, 237, 239, 0.24);
 
   /* === Study card accents ===
      Solid = labels/icons, soft = quiet washes/chips, line = left rails. */
@@ -187,11 +188,14 @@
   --r-2: 8px;
   --r-3: 10px;
   --r-4: 12px;
+  /* The inset sheet that holds the canvas and Home. */
+  --r-sheet: 14px;
   --radius: var(--r-2);
 
   /* Popover and modal shadows */
   --shadow-card:    0 18px 50px -32px rgba(0, 0, 0, 0.7);
   --shadow-lift:    0 30px 80px -42px rgba(0, 0, 0, 0.8);
+  --shadow-composer: 0 8px 24px -12px rgba(0, 0, 0, 0.6);
 
   /* Legacy aliases still referenced by components. */
   --background: var(--bg);
@@ -313,7 +317,7 @@
 
 * { box-sizing: border-box; }
 
-html, body { background: var(--bg-deep); }
+html, body { background: var(--bg-elev); }
 
 ::-webkit-scrollbar { width: 5px; height: 5px; }
 ::-webkit-scrollbar-track { background: transparent; }
@@ -350,29 +354,58 @@ html, body { background: var(--bg-deep); }
   animation: neb-skeleton-pulse 2s ease-in-out infinite;
 }
 
-/* Run indicators remain visible when animation is disabled or suspended. */
-.run-loader-cell {
-  opacity: 0.22;
-  animation: run-loader-wave 1.4s ease-in-out infinite;
+/* The Nebula mark: every dot stays visible at rest; run states only modulate it. */
+.nebula-mark { display: block; flex-shrink: 0; overflow: visible; }
+.nebula-mark circle { transform-box: fill-box; transform-origin: center; }
+.nebula-mark[data-mode="thinking"] .nebula-mark-dot {
+  animation: mark-breathe var(--mark-period) ease-in-out var(--mark-delay) infinite;
 }
-.run-label-live {
-  animation: run-label-breathe 1.9s ease-in-out infinite;
+.nebula-mark[data-mode="tool"] .nebula-mark-dot {
+  animation: mark-swell 1.8s ease-in-out calc(var(--mark-i) * var(--mark-step)) infinite;
+}
+.nebula-mark[data-mode="composing"] .nebula-mark-dot {
+  animation: mark-inhale 4s ease-in-out calc(var(--mark-i) * 0.04s) infinite;
+}
+.nebula-mark[data-mode="composing"] .nebula-mark-core {
+  animation: mark-inhale-core 4s ease-in-out infinite;
+}
+@keyframes mark-breathe {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50%      { transform: scale(0.62); opacity: 0.55; }
+}
+@keyframes mark-swell {
+  0%, 100% { transform: scale(1); opacity: 0.6; }
+  50%      { transform: scale(1.4); opacity: 1; }
+}
+@keyframes mark-inhale {
+  0%, 100% { transform: translate(0, 0); opacity: 1; }
+  50%      { transform: translate(calc(var(--mark-ux) * -5px), calc(var(--mark-uy) * -5px)); opacity: 0.7; }
+}
+@keyframes mark-inhale-core {
+  0%, 100% { transform: scale(1); }
+  50%      { transform: scale(1.3); }
 }
 
-@keyframes run-loader-wave {
-  0%, 62%, 100% { opacity: 0.22; }
-  28%           { opacity: 1; }
+/* Live labels shimmer; the text stays readable at every frame. */
+.shimmer-text {
+  background: linear-gradient(90deg, var(--fg-muted) 0%, var(--fg-muted) 40%, var(--fg) 50%, var(--fg-muted) 60%, var(--fg-muted) 100%);
+  background-size: 250% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: shimmer-text 2.2s linear infinite;
 }
-@keyframes run-label-breathe {
-  0%, 100% { opacity: 1; }
-  50%      { opacity: 0.58; }
+@keyframes shimmer-text {
+  0%   { background-position: 100% 0; }
+  100% { background-position: 0% 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .run-loader-cell,
-  .run-label-live {
+  .nebula-mark[data-mode] circle,
+  .shimmer-text {
     animation: none;
   }
+  .shimmer-text { color: var(--fg-muted); background: none; }
 }
 
 /* React Flow theme */
@@ -393,16 +426,16 @@ html, body { background: var(--bg-deep); }
     @apply border-border;
   }
   body {
-    @apply bg-background text-foreground font-sans;
+    @apply bg-bg-elev text-foreground font-sans;
   }
   /* All focusable controls share one visible focus indicator. */
   :focus-visible {
     outline: 1px solid var(--color-ring);
     outline-offset: 0;
   }
-  /* Filled primary controls need an inverted outline against their matching fill. */
+  /* A filled control's ring stands off its fill so it lands on the dark surround. */
   button.bg-fg:focus-visible {
-    outline-color: var(--bg-deep);
+    outline-offset: 2px;
   }
   /* Tailwind Preflight resets buttons to the default cursor. */
   button:not(:disabled) {

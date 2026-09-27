@@ -2,10 +2,12 @@ import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type 
 import { ArrowUp, Check, Plus, Square, X, type LucideIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 const ATTACH_ACCEPT =
   ".pdf,.pptx,application/pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation";
 const MAX_TEXTAREA_HEIGHT = 176;
+const STOP_ARM_MS = 400;
 
 type ComposerChipBase = {
   id: string;
@@ -42,6 +44,7 @@ type ComposerProps = {
   focusSignal?: number;
   onStop?: () => void;
   stopping?: boolean;
+  variant?: "rail" | "home";
 };
 
 export function Composer({
@@ -58,6 +61,7 @@ export function Composer({
   focusSignal,
   onStop,
   stopping = false,
+  variant = "rail",
 }: ComposerProps) {
   const [content, setContent] = useState("");
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -87,6 +91,15 @@ export function Composer({
     }
     textareaRef.current?.focus();
   }, [focusSignal]);
+
+  // Stop takes Send's place, so a double-click on Send must not cancel the turn it just started.
+  const stopAvailable = onStop !== undefined;
+  const stopArmedAt = useRef(0);
+  useEffect(() => {
+    if (stopAvailable) {
+      stopArmedAt.current = Date.now() + STOP_ARM_MS;
+    }
+  }, [stopAvailable]);
 
   const canSubmit = !busy && !disabled && (content.trim() !== "" || canSubmitEmpty);
 
@@ -124,7 +137,10 @@ export function Composer({
   return (
     <form
       aria-busy={busy || disabled}
-      className="rounded-[14px] border border-edge bg-surface p-3 has-[textarea:focus-visible]:border-fg-faint"
+      className={cn(
+        "border border-edge p-3 shadow-[var(--shadow-composer)] transition-[border-color,box-shadow] duration-200 has-[textarea:focus-visible]:border-fg-faint",
+        variant === "home" ? "rounded-[18px] bg-surface text-[15px]" : "rounded-2xl bg-bg",
+      )}
       onSubmit={(event) => {
         event.preventDefault();
         void submit();
@@ -198,7 +214,7 @@ export function Composer({
       </label>
       <textarea
         autoFocus={autoFocus}
-        className="block max-h-44 w-full resize-none overflow-y-auto bg-transparent text-fg outline-none placeholder:text-fg-muted disabled:cursor-not-allowed disabled:text-fg-muted"
+        className="block max-h-44 w-full resize-none overflow-y-auto bg-transparent text-fg outline-none placeholder:text-fg-faint disabled:cursor-not-allowed disabled:text-fg-muted"
         disabled={disabled}
         id={inputId}
         onChange={(event) => setContent(event.target.value)}
@@ -222,7 +238,7 @@ export function Composer({
             />
             <button
               aria-label="Attach a source"
-              className="flex size-7 items-center justify-center rounded-md text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg"
+              className="flex size-7.5 items-center justify-center rounded-md text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg"
               onClick={() => fileInput.current?.click()}
               disabled={busy}
               type="button"
@@ -233,28 +249,31 @@ export function Composer({
         ) : (
           <span />
         )}
-        <div className="flex items-center gap-2">
-          {onStop === undefined ? null : (
-            <button
-              aria-label={stopping ? "Stopping the tutor" : "Stop the tutor"}
-              className="flex size-7 items-center justify-center rounded-md border border-edge text-fg-secondary transition-colors hover:bg-surface-2 hover:text-fg disabled:cursor-not-allowed disabled:text-fg-faint"
-              disabled={stopping}
-              onClick={onStop}
-              type="button"
-            >
-              <Square aria-hidden="true" className="fill-current" size={12} />
-            </button>
-          )}
+        {onStop === undefined ? (
           <Button
             aria-label="Send message"
-            busy={busy || disabled}
+            className="size-7.5 rounded-full"
             disabled={!canSubmit}
             size="icon"
             type="submit"
           >
             <ArrowUp aria-hidden="true" size={16} />
           </Button>
-        </div>
+        ) : (
+          <Button
+            aria-label={stopping ? "Stopping the tutor" : "Stop the tutor"}
+            className="size-7.5 rounded-full"
+            disabled={stopping}
+            onClick={() => {
+              if (Date.now() >= stopArmedAt.current) {
+                onStop();
+              }
+            }}
+            size="icon"
+          >
+            <Square aria-hidden="true" className="fill-current" size={10} />
+          </Button>
+        )}
       </div>
       {error === null ? null : (
         <p className="mt-2 text-sm text-warning" role="alert">

@@ -112,7 +112,7 @@ export function AppShell({ route, children }: { route: AppRoute; children: React
               <div
                 aria-label="Library"
                 aria-modal="true"
-                className="absolute inset-y-0 left-0 shadow-lg"
+                className="absolute inset-y-0 left-0 border-r border-edge-faint shadow-lg"
                 ref={overlayRef}
                 role="dialog"
               >
@@ -122,7 +122,7 @@ export function AppShell({ route, children }: { route: AppRoute; children: React
           ) : null}
         </div>
       ) : collapsed ? (
-        <div className="h-dvh">
+        <div className="flex h-dvh">
           <button
             aria-label="Expand sidebar"
             className="fixed left-3 top-3 z-30 flex size-7 items-center justify-center rounded-md text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg"
@@ -131,14 +131,14 @@ export function AppShell({ route, children }: { route: AppRoute; children: React
           >
             <PanelLeft aria-hidden="true" size={16} />
           </button>
-          <Content className="h-dvh overflow-y-auto">{children}</Content>
+          <Content className="m-2 min-w-0 flex-1 overflow-y-auto rounded-sheet bg-bg ring-1 ring-edge-faint">{children}</Content>
         </div>
       ) : (
         <div className="flex h-dvh">
           {/* The docked library needs a bypass before its repeated navigation. */}
           <SkipToContent />
           {renderSidebar("docked")}
-          <Content className="min-w-0 flex-1 overflow-y-auto">{children}</Content>
+          <Content className="my-2 mr-2 min-w-0 flex-1 overflow-y-auto rounded-sheet bg-bg ring-1 ring-edge-faint">{children}</Content>
         </div>
       )}
     </AppShellContext.Provider>

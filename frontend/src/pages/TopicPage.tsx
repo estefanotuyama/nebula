@@ -55,7 +55,7 @@ export function TopicPage({ topicId }: TopicPageProps) {
         <div className="mx-auto w-full min-w-0 max-w-5xl wrap-anywhere">
           <p className="text-sm text-warning" role="alert">This topic could not be loaded.</p>
           <button
-            className="mt-3 rounded-md border border-edge px-3 py-1.5 text-sm text-fg-secondary disabled:opacity-60"
+            className="mt-3 rounded-full border border-edge px-3.5 py-1.5 text-sm text-fg-secondary disabled:opacity-60"
             disabled={topic.isFetching}
             onClick={() => void topic.refetch()}
             type="button"
@@ -100,7 +100,7 @@ export function TopicPage({ topicId }: TopicPageProps) {
           </div>
           <div className="flex max-w-full shrink-0 flex-wrap items-center gap-2">
             <button
-              className="rounded-lg border border-edge px-3 py-1.5 text-sm text-fg-secondary transition-colors hover:bg-surface hover:text-fg disabled:cursor-not-allowed disabled:opacity-60"
+              className="rounded-full border border-edge px-3.5 py-1.5 text-sm text-fg-secondary transition-colors hover:bg-surface hover:text-fg disabled:cursor-not-allowed disabled:opacity-60"
               disabled={createStudy.isPending}
               onClick={() => createStudy.mutate()}
               type="button"
@@ -126,7 +126,7 @@ export function TopicPage({ topicId }: TopicPageProps) {
 
         {plan === null ? null : (
           <div className="mt-8">
-            <div className="h-0.5 w-full overflow-hidden rounded-full bg-surface-3">
+            <div className="h-1 w-full overflow-hidden rounded-full bg-surface-3">
               <div className="h-full bg-fg" style={{ width: `${total === 0 ? 0 : (covered / total) * 100}%` }} />
             </div>
             <p className="mt-2 text-right text-[13px] text-fg-muted">
@@ -144,7 +144,7 @@ export function TopicPage({ topicId }: TopicPageProps) {
                   Start a study to shape this topic&rsquo;s learning path.
                 </p>
                 <button
-                  className="mt-4 rounded-lg border border-edge px-3 py-1.5 text-sm text-fg-secondary transition-colors hover:bg-surface-2 hover:text-fg disabled:cursor-not-allowed disabled:opacity-60"
+                  className="mt-4 rounded-full border border-edge px-3.5 py-1.5 text-sm text-fg-secondary transition-colors hover:bg-surface-2 hover:text-fg disabled:cursor-not-allowed disabled:opacity-60"
                   disabled={createStudy.isPending}
                   onClick={() => createStudy.mutate()}
                   type="button"
