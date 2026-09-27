@@ -53,8 +53,8 @@ _HISTORICAL_MEMORY_RESULT: dict[str, object] = {
     "kind": "memory_mutation_receipt",
     "historical": True,
 }
-# The provider-visible Tutor tool surface must fit inside this projection reserve.
-ACTIVE_TOOL_SCHEMA_TOKEN_RESERVE = 5_400
+# Test budget for the provider-visible Tutor tools, including bounded per-step canvas ids.
+ACTIVE_TOOL_SCHEMA_TOKEN_RESERVE = 6_600
 _TERMINAL_RUN_STATUSES = ("completed", "cancelled", "failed")
 
 CanvasDigestRow = tuple[UUID, int, str, int, str, str]

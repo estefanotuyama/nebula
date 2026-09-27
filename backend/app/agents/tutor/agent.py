@@ -1,3 +1,4 @@
+from copy import deepcopy
 from dataclasses import replace
 from typing import Literal, cast
 from uuid import NAMESPACE_URL, UUID, uuid5
@@ -18,7 +19,13 @@ from app.agents.composer.schemas import (
     PatchConflict,
     PlanItemContext,
 )
-from app.agents.deps import AppDeps, CanvasDigestEntry, MemoryProjection
+from app.agents.deps import (
+    AppDeps,
+    CanvasDigestEntry,
+    CanvasDigestItem,
+    CanvasSectionDigest,
+    MemoryProjection,
+)
 from app.agents.planner.agent import planner_agent
 from app.agents.planner.schemas import (
     PlanBrief,
@@ -73,6 +80,7 @@ from app.plans.schemas import (
     TopicReceipt,
 )
 from app.sources.schemas import SourceAttachReceipt, SourceReadError, SourceReadResult
+from app.studies.projection import CANVAS_COLLAPSE_THRESHOLD
 
 ACCEPTANCE_NEXT_STEP: dict[MissingConsent, str] = {
     "no_learner_message": (
@@ -111,6 +119,34 @@ async def _filter_tutor_tools(ctx: RunContext[AppDeps], tool: ToolDefinition) ->
     if tool.name in TOPIC_TOOL_NAMES and not ctx.deps.tool_availability.has_topic:
         return False
     return tool.name not in SOURCE_TOOL_NAMES or ctx.deps.tool_availability.has_source
+
+
+def _prepare_canvas_block_ids(ctx: RunContext[AppDeps], tool: ToolDefinition) -> ToolDefinition:
+    digest = ctx.deps.study.canvas_digest
+    if any(isinstance(entry, CanvasSectionDigest) for entry in digest):
+        return tool
+    if not digest and ctx.deps.study.canvas_version > 0:
+        return tool
+
+    ids = list(
+        dict.fromkeys(
+            [entry.id for entry in digest if isinstance(entry, CanvasDigestItem)]
+            + [block.id for patch in ctx.deps.canvas.committed for block in patch.result.blocks]
+            + ctx.deps.canvas.queued_illustration_ids
+            + (
+                sorted(ctx.deps.canvas.revision_preview_ids, key=str)
+                if ctx.deps.canvas.revision_preview_version == ctx.deps.canvas.expected_canvas_version
+                else []
+            )
+            + ([ctx.deps.study.pinned_block.id] if ctx.deps.study.pinned_block else [])
+        )
+    )
+    if not ids or len(ids) > CANVAS_COLLAPSE_THRESHOLD:
+        return tool
+
+    schema = deepcopy(tool.parameters_json_schema)
+    schema["properties"]["block_ids"]["items"]["enum"] = [str(block_id) for block_id in ids]
+    return replace(tool, parameters_json_schema=schema)
 
 
 tutor_agent = Agent[AppDeps, str](
@@ -154,7 +190,7 @@ async def compose_canvas(
     )
 
 
-@tutor_toolset.tool(strict=True, sequential=True)
+@tutor_toolset.tool(strict=True, sequential=True, prepare=_prepare_canvas_block_ids)
 async def revise_canvas(
     ctx: RunContext[AppDeps],
     revision: ReviseCanvasArgs,
@@ -426,7 +462,7 @@ async def quick_block(
     )
 
 
-@tutor_toolset.tool(strict=True)
+@tutor_toolset.tool(strict=True, prepare=_prepare_canvas_block_ids)
 async def inspect_canvas(
     ctx: RunContext[AppDeps],
     request: InspectCanvasArgs,

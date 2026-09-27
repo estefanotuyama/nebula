@@ -26,7 +26,9 @@ from app.agents.deps import (
     AgentServices,
     AppDeps,
     CancellationToken,
+    CanvasDigestItem,
     CanvasRunState,
+    CanvasSectionDigest,
     MemoryProjection,
     PinnedBlockPayload,
     SourceManifestItem,
@@ -95,6 +97,21 @@ def _factory(db_session: AsyncSession) -> async_sessionmaker[AsyncSession]:
     return async_sessionmaker(bind, expire_on_commit=False)
 
 
+def _digest_for(seed: Seed) -> tuple[CanvasDigestItem, ...]:
+    return tuple(
+        CanvasDigestItem(
+            id=block_id,
+            position=position,
+            type="text",
+            revision=1,
+            status="active",
+            section=None,
+            semantic_label=f"Block {position}",
+        )
+        for position, block_id in enumerate(seed.block_ids)
+    )
+
+
 def _services(
     factory: async_sessionmaker[AsyncSession],
     tmp_path: Any,
@@ -129,6 +146,7 @@ def _deps(
     has_source: bool = True,
     pinned_block: PinnedBlockPayload | None = None,
     current_learner_request: str | None = "Revise the selected blocks.",
+    canvas_digest: tuple[CanvasDigestItem | CanvasSectionDigest, ...] = (),
 ) -> AppDeps:
     return AppDeps(
         study=StudySnapshot(
@@ -150,7 +168,7 @@ def _deps(
             user_memory=user_memory,
             topic_memory=(),
             topic=topic,
-            canvas_digest=(),
+            canvas_digest=canvas_digest,
             interaction_signals=(),
             pinned_block=pinned_block,
         ),
@@ -283,6 +301,157 @@ def _tutor_revising(
     return FunctionModel(tutor_fn)
 
 
+async def test_small_study_canvas_tools_offer_only_exact_current_ids(
+    db_session: AsyncSession, tmp_path
+) -> None:
+    factory = _factory(db_session)
+    seed = await _seed(factory, block_count=3)
+    digest = _digest_for(seed)
+    schemas: dict[str, dict[str, Any]] = {}
+
+    def tutor_fn(_messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        schemas.update(
+            (tool.name, tool.parameters_json_schema)
+            for tool in info.function_tools
+            if tool.name in {"inspect_canvas", "revise_canvas"}
+        )
+        return ModelResponse(parts=[TextPart("I will inspect before editing.")])
+
+    await tutor_agent.run(
+        "Clarify the middle block.",
+        deps=_deps(
+            seed,
+            _services(factory, tmp_path),
+            _composer_replacing(1)[0],
+            canvas_digest=digest,
+        ),
+        model=FunctionModel(tutor_fn),
+    )
+
+    exact_ids = [str(block_id) for block_id in seed.block_ids]
+    hybrid_id = f"{str(seed.block_ids[0])[:14]}{str(seed.block_ids[1])[14:]}"
+    assert hybrid_id not in exact_ids
+    for schema in schemas.values():
+        choices = schema["properties"]["block_ids"]["items"]["enum"]
+        assert choices == exact_ids
+        assert hybrid_id not in choices
+
+
+async def test_empty_canvas_exposes_newly_appended_id_on_next_model_step(
+    db_session: AsyncSession, tmp_path
+) -> None:
+    factory = _factory(db_session)
+    seed = await _seed(factory, block_count=0)
+    deps = _deps(seed, _services(factory, tmp_path), _composer_replacing(1)[0])
+    schemas: list[dict[str, dict[str, Any]]] = []
+
+    def tutor_fn(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        schemas.append(
+            {
+                tool.name: tool.parameters_json_schema
+                for tool in info.function_tools
+                if tool.name in {"inspect_canvas", "revise_canvas"}
+            }
+        )
+        if _tool_return_count(messages, "quick_block") == 0:
+            return ModelResponse(
+                parts=[
+                    ToolCallPart(
+                        tool_name="quick_block",
+                        tool_call_id="new-block",
+                        args={"block": {"type": "text", "content": "A brief note."}},
+                    )
+                ]
+            )
+        return ModelResponse(parts=[TextPart("The note is on the canvas.")])
+
+    await tutor_agent.run("Add a brief note.", deps=deps, model=FunctionModel(tutor_fn))
+
+    assert len(schemas) == 2
+    assert len(deps.canvas.committed) == 1
+    new_id = str(deps.canvas.committed[0].result.blocks[0].id)
+    for name in ("inspect_canvas", "revise_canvas"):
+        assert "enum" not in schemas[0][name]["properties"]["block_ids"]["items"]
+        assert schemas[1][name]["properties"]["block_ids"]["items"]["enum"] == [new_id]
+
+
+async def test_queued_illustration_id_enters_next_canvas_tool_schema(
+    db_session: AsyncSession, tmp_path
+) -> None:
+    factory = _factory(db_session)
+    seed = await _seed(factory, block_count=3)
+    digest = _digest_for(seed)
+    schemas: list[dict[str, dict[str, Any]]] = []
+
+    def composer_fn(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        if _tool_return_count(messages, "queue_illustration") == 0:
+            return ModelResponse(
+                parts=[
+                    ToolCallPart(
+                        tool_name="queue_illustration",
+                        tool_call_id="new-drawing",
+                        args={
+                            "request": {
+                                "schema_version": 1,
+                                "title": "Concept drawing",
+                                "alt_text": "A drawing of the concept.",
+                                "description": "Show the relationship.",
+                                "intuition": "Two connected shapes.",
+                                "audience": {"level": "mixed", "language": "en"},
+                                "constraints": [],
+                            },
+                            "fallback": {"type": "text", "content": "The shapes are connected."},
+                        },
+                    )
+                ]
+            )
+        return ModelResponse(
+            parts=[ToolCallPart(tool_name=info.output_tools[0].name, tool_call_id="done", args=COMPLETION)]
+        )
+
+    def tutor_fn(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        schemas.append(
+            {
+                tool.name: tool.parameters_json_schema
+                for tool in info.function_tools
+                if tool.name in {"inspect_canvas", "revise_canvas"}
+            }
+        )
+        if _tool_return_count(messages, "compose_canvas") == 0:
+            return ModelResponse(
+                parts=[
+                    ToolCallPart(
+                        tool_name="compose_canvas",
+                        tool_call_id="drawing",
+                        args={
+                            "brief": {
+                                "schema_version": 1,
+                                "objective": "Add a concept drawing.",
+                                "depth": "standard",
+                                "audience": {"level": "mixed", "language": "en"},
+                                "constraints": [],
+                                "style_contract": [],
+                                "block_count": {"minimum": 3, "maximum": 3},
+                                "plan_item": None,
+                                "focus_blocks": [],
+                                "source_policy": "general_knowledge",
+                            }
+                        },
+                    )
+                ]
+            )
+        return ModelResponse(parts=[TextPart("The drawing is queued.")])
+
+    deps = _deps(seed, _services(factory, tmp_path), FunctionModel(composer_fn), canvas_digest=digest)
+    await tutor_agent.run("Add a concept drawing.", deps=deps, model=FunctionModel(tutor_fn))
+
+    assert len(schemas) == 2
+    assert len(deps.canvas.queued_illustration_ids) == 1
+    expected = {str(block_id) for block_id in (*seed.block_ids, *deps.canvas.queued_illustration_ids)}
+    for name in ("inspect_canvas", "revise_canvas"):
+        assert set(schemas[1][name]["properties"]["block_ids"]["items"]["enum"]) == expected
+
+
 async def test_unpinned_revision_previews_old_targets_and_both_neighbors_without_mutation(
     db_session: AsyncSession, tmp_path
 ) -> None:
@@ -340,6 +509,95 @@ async def test_unpinned_revision_previews_old_targets_and_both_neighbors_without
     assert study is not None and study.canvas_version == 72
 
 
+async def test_collapsed_canvas_keeps_older_block_read_and_revision_access(
+    db_session: AsyncSession, tmp_path
+) -> None:
+    factory = _factory(db_session)
+    seed = await _seed(factory, block_count=72)
+    older_id = seed.block_ids[19]
+    digest: tuple[CanvasDigestItem | CanvasSectionDigest, ...] = (
+        CanvasSectionDigest(
+            start_position=0,
+            end_position=59,
+            section="Earlier lesson",
+            block_count=60,
+            block_types=("text",),
+            semantic_labels=("Earlier material",),
+        ),
+        *(
+            CanvasDigestItem(
+                id=block_id,
+                position=position,
+                type="text",
+                revision=1,
+                status="active",
+                section="Recent lesson",
+                semantic_label=f"Block {position}",
+            )
+            for position, block_id in enumerate(seed.block_ids[60:], start=60)
+        ),
+    )
+    schemas: list[dict[str, dict[str, Any]]] = []
+    inspections: list[Any] = []
+    reports: list[dict[str, Any]] = []
+
+    def tutor_fn(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        schemas.append(
+            {
+                tool.name: tool.parameters_json_schema
+                for tool in info.function_tools
+                if tool.name in {"inspect_canvas", "revise_canvas"}
+            }
+        )
+        if _tool_return_count(messages, "inspect_canvas") == 0:
+            return ModelResponse(
+                parts=[
+                    ToolCallPart(
+                        tool_name="inspect_canvas",
+                        tool_call_id="older-read",
+                        args={"request": {"block_ids": [str(older_id)]}},
+                    )
+                ]
+            )
+        if _tool_return_count(messages, "revise_canvas") < 2:
+            return ModelResponse(
+                parts=[
+                    ToolCallPart(
+                        tool_name="revise_canvas",
+                        tool_call_id=f"older-revise-{_tool_return_count(messages, 'revise_canvas')}",
+                        args={
+                            "revision": {
+                                "block_ids": [str(older_id)],
+                                "source_policy": "general_knowledge",
+                            }
+                        },
+                    )
+                ]
+            )
+        inspections.extend(
+            part.content
+            for message in messages
+            if isinstance(message, ModelRequest)
+            for part in message.parts
+            if isinstance(part, ToolReturnPart) and part.tool_name == "inspect_canvas"
+        )
+        reports.append(_latest_report(messages))
+        return ModelResponse(parts=[TextPart("The older block was revised.")])
+
+    await tutor_agent.run(
+        "Clarify that earlier block.",
+        deps=_deps(seed, _services(factory, tmp_path), _composer_replacing(1)[0], canvas_digest=digest),
+        model=FunctionModel(tutor_fn),
+    )
+
+    assert inspections and inspections[0].blocks[0].id == older_id
+    assert reports[0]["status"] == "completed"
+    assert reports[0]["block_ids"] == [str(older_id)]
+    for step in schemas:
+        for name in ("inspect_canvas", "revise_canvas"):
+            assert "enum" not in step[name]["properties"]["block_ids"]["items"]
+
+
 async def test_previewed_neighbor_can_be_selected_without_rewriting_unrelated_quiz(
     db_session: AsyncSession, tmp_path
 ) -> None:
@@ -353,8 +611,11 @@ async def test_previewed_neighbor_can_be_selected_without_rewriting_unrelated_qu
         await session.commit()
     previewed: list[CanvasRevisionPreview] = []
     reports: list[dict[str, Any]] = []
+    choices: list[set[str]] = []
 
-    def tutor_fn(messages: list[ModelMessage], _: AgentInfo) -> ModelResponse:
+    def tutor_fn(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        revision_tool = next(tool for tool in info.function_tools if tool.name == "revise_canvas")
+        choices.append(set(revision_tool.parameters_json_schema["properties"]["block_ids"]["items"]["enum"]))
         count = _tool_return_count(messages, "revise_canvas")
         if count == 1:
             previewed.append(_latest_revision_preview(messages))
@@ -379,7 +640,12 @@ async def test_previewed_neighbor_can_be_selected_without_rewriting_unrelated_qu
 
     await tutor_agent.run(
         "Clarify these steps.",
-        deps=_deps(seed, _services(factory, tmp_path), _composer_replacing(2)[0]),
+        deps=_deps(
+            seed,
+            _services(factory, tmp_path),
+            _composer_replacing(2)[0],
+            canvas_digest=_digest_for(seed),
+        ),
         model=FunctionModel(tutor_fn),
     )
 
@@ -388,6 +654,7 @@ async def test_previewed_neighbor_can_be_selected_without_rewriting_unrelated_qu
     }
     assert reports[0]["status"] == "completed"
     assert set(reports[0]["block_ids"]) == {str(seed.block_ids[1]), str(seed.block_ids[2])}
+    assert all({str(seed.block_ids[1]), str(seed.block_ids[2])} <= step for step in choices)
     async with factory() as session:
         rows = [await session.get(CanvasBlock, block_id) for block_id in seed.block_ids]
     assert [row.revision for row in rows if row is not None] == [1, 2, 2, 1, 1]
@@ -728,7 +995,13 @@ async def test_pinned_revision_is_exactly_one_block_and_needs_no_preview(
 
     await tutor_agent.run(
         "Clarify this pinned block.",
-        deps=_deps(seed, _services(factory, tmp_path), _composer_replacing(1)[0], pinned_block=pinned),
+        deps=_deps(
+            seed,
+            _services(factory, tmp_path),
+            _composer_replacing(1)[0],
+            pinned_block=pinned,
+            canvas_digest=_digest_for(seed),
+        ),
         model=FunctionModel(tutor_fn),
     )
 

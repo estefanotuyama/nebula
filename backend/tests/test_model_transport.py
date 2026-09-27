@@ -1,5 +1,7 @@
 import json
+from types import SimpleNamespace
 from typing import Any, cast
+from uuid import uuid4
 
 import pytest
 from httpx2 import AsyncClient, MockTransport, Request, Response
@@ -23,8 +25,9 @@ from pytest import MonkeyPatch
 
 from app.agents import models as model_bindings
 from app.agents.composer.agent import composer_agent
-from app.agents.deps import AppDeps
+from app.agents.deps import AppDeps, CanvasDigestItem, CanvasRunState, ToolAvailability
 from app.agents.models import ModelBinding, build_agent_model_bindings, build_compactor_binding
+from app.agents.tutor.agent import tutor_agent
 from app.core.config import Settings
 
 
@@ -198,6 +201,93 @@ async def test_composer_patch_bounds_reach_primary_and_fallback_tool_requests(
         blocks = schema["$defs"]["ComposerAppendOperation"]["properties"]["blocks"]
         assert (operations["minItems"], operations["maxItems"]) == (1, 3)
         assert (blocks["minItems"], blocks["maxItems"]) == (1, 3)
+
+
+async def test_exact_canvas_choices_reach_strict_primary_and_fallback_tool_requests(
+    monkeypatch: MonkeyPatch,
+) -> None:
+    class StopCapture(Exception):
+        pass
+
+    ids = (uuid4(), uuid4(), uuid4())
+    deps = cast(AppDeps, cast(Any, AppDeps).__new__(AppDeps))
+    object.__setattr__(deps, "tool_availability", ToolAvailability(topic_id=None, has_source=False))
+    object.__setattr__(deps, "canvas", CanvasRunState(expected_canvas_version=3))
+    object.__setattr__(
+        deps,
+        "study",
+        SimpleNamespace(
+            canvas_digest=tuple(
+                CanvasDigestItem(
+                    id=block_id,
+                    position=position,
+                    type="text",
+                    revision=1,
+                    status="active",
+                    section=None,
+                    semantic_label=f"Block {position}",
+                )
+                for position, block_id in enumerate(ids)
+            ),
+            canvas_version=3,
+            pinned_block=None,
+        ),
+    )
+    captured: list[AgentInfo] = []
+
+    def capture(_messages: Any, info: AgentInfo) -> Any:
+        captured.append(info)
+        raise StopCapture
+
+    with pytest.raises(StopCapture):
+        await tutor_agent.run("probe", deps=deps, model=FunctionModel(capture))
+    canvas_tools = [
+        tool for tool in captured[0].function_tools if tool.name in {"inspect_canvas", "revise_canvas"}
+    ]
+    openai_requests: list[dict[str, Any]] = []
+    google_requests: list[dict[str, Any]] = []
+
+    def respond_openai(request: Request) -> Response:
+        openai_requests.append(json.loads(request.content))
+        return _openai_response()
+
+    def respond_google(request: Request) -> Response:
+        google_requests.append(json.loads(request.content))
+        return _google_response()
+
+    async with (
+        AsyncClient(transport=MockTransport(respond_openai)) as openai_client,
+        AsyncClient(transport=MockTransport(respond_google)) as google_client,
+    ):
+        monkeypatch.setattr(
+            model_bindings,
+            "OpenAIProvider",
+            lambda **_: OpenAIProvider(
+                api_key="test", base_url="https://mock.invalid/v1", http_client=openai_client
+            ),
+        )
+        monkeypatch.setattr(
+            model_bindings,
+            "GoogleProvider",
+            lambda **_: GoogleProvider(
+                api_key="test", base_url="https://mock.invalid", http_client=google_client
+            ),
+        )
+        settings = NoEnvSettings(openai_api_key="test", google_api_key="test")
+        binding = build_agent_model_bindings(settings).tutor
+        assert isinstance(binding.model, FallbackModel)
+        request: list[ModelMessage] = [ModelRequest(parts=[UserPromptPart(content="offline")])]
+        params = ModelRequestParameters(function_tools=canvas_tools)
+        with override_allow_model_requests(True):
+            await binding.model.models[0].request(request, binding.settings, params)
+            await binding.model.models[1].request(request, binding.settings, params)
+
+    expected = {str(block_id) for block_id in ids}
+    for tool in openai_requests[0]["tools"]:
+        assert tool["strict"] is True
+        assert set(tool["parameters"]["properties"]["block_ids"]["items"]["enum"]) == expected
+    for tool in google_requests[0]["tools"][0]["functionDeclarations"]:
+        assert set(tool["parameters_json_schema"]["properties"]["block_ids"]["items"]["enum"]) == expected
 
 
 async def test_luna_replays_reasoning_phase_and_tool_history(monkeypatch: MonkeyPatch) -> None:
