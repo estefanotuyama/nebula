@@ -32,6 +32,7 @@ const bootstrap: StudyRestore = {
     started_at: "2026-07-19T12:00:00+00:00",
   },
   queued_runs: [],
+  run_error: null,
   partial_chat: null,
   tool_activity: [],
   pending_jobs: [],

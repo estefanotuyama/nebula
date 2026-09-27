@@ -58,6 +58,12 @@ class RunView(Schema):
     started_at: datetime | None
 
 
+class RunErrorView(Schema):
+    run_id: UUID
+    code: str
+    message: str
+
+
 class PartialChatView(Schema):
     run_id: UUID
     text: str
@@ -118,6 +124,7 @@ class StudyRestore(Schema):
     interactions: tuple[InteractionProjection, ...]
     active_run: RunView | None
     queued_runs: tuple[RunView, ...]
+    run_error: RunErrorView | None
     partial_chat: PartialChatView | None
     tool_activity: tuple[RunToolActivityView, ...]
     pending_jobs: tuple[PendingJobView, ...]
