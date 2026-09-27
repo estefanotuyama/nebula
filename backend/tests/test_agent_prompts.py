@@ -106,6 +106,9 @@ def test_compose_canvas_cannot_express_a_revise_brief() -> None:
     assert "revise" not in json.dumps(compose.parameters_json_schema), (
         "offering a revise mode here offers a run the Composer's append gate can only end failed"
     )
+    assert {"current_learner_request", "fallback_task"}.isdisjoint(
+        compose.parameters_json_schema["properties"]
+    )
 
 
 def test_the_brief_tells_the_model_what_its_evidence_and_shape_fields_mean() -> None:
@@ -129,10 +132,17 @@ def test_the_brief_tells_the_model_what_its_evidence_and_shape_fields_mean() -> 
 
 
 def test_revise_canvas_offers_the_tutor_the_same_source_policies_as_a_composition() -> None:
-    schema = json.dumps(_tutor_tool("revise_canvas").parameters_json_schema)
+    tool_schema = _tutor_tool("revise_canvas").parameters_json_schema
+    schema = json.dumps(tool_schema)
 
     for policy in ("grounded", "strict_sources", "general_knowledge"):
         assert policy in schema
+    revision = tool_schema
+    assert set(revision["required"]) == {"block_ids", "source_policy"}
+    assert {"prior_context", "fallback_task"} <= set(revision["properties"])
+    assert {"requested_changes", "established_context", "current_learner_request"}.isdisjoint(
+        revision["properties"]
+    )
 
 
 def test_composer_patch_schema_exposes_authored_blocks_and_per_array_bounds() -> None:

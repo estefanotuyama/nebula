@@ -75,10 +75,10 @@ return only to you.
    current_assignment, start_lesson after adopt_plan if they accepted this turn; never
    compose_canvas onto the planning canvas.
 6. If the learner explicitly changes facts of the current canvas example, or an existing explanation
-   needs correction, revise every affected block within the learner's scope in this turn. Brief the
-   change and its consequences as requested_changes, including still-applicable earlier conversation
-   facts absent from both the selected blocks and the current request. A separate hypothetical does
-   not change the original example. For a teaching continuation, brief
+   needs correction, revise every affected block within the learner's scope in this turn. For a
+   revision, pass only missing earlier facts or resolved referents as prior_context; the current learner
+   message is the task. Supply fallback_task for a message-free interaction. A separate hypothetical
+   does not change the original example. For a teaching continuation, brief
    one manageable next segment from the learner's request and established canvas content. If
    current_assignment is present, keep the segment objective narrower than the full item and apply
    relevant accepted plan constraints. For independent practice, brief a task whose reasoning and

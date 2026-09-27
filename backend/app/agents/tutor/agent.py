@@ -144,7 +144,6 @@ async def compose_canvas(
         brief.model_copy(
             update={
                 "focus_blocks": (),
-                "current_learner_request": None,
                 "audience": _audience_frame(ctx),
                 "plan_item": plan_item,
                 "plan_constraints": plan_constraints,
@@ -166,6 +165,15 @@ async def revise_canvas(
     Retry with explicit preview ids to commit; neighbors change only if selected. A pin permits its
     one id directly. Unknown ids error; a partial report names unchanged ids.
     """
+    objective = ctx.deps.current_learner_request
+    if objective is None:
+        objective = revision.fallback_task
+    if objective is None:
+        return CanvasInspectionError(
+            code="missing_revision_task",
+            message="A message-free revision needs a fallback_task before it can change the canvas.",
+            detail=None,
+        )
     pinned = ctx.deps.study.pinned_block
     if pinned is not None and revision.block_ids != (pinned.id,):
         return CanvasInspectionError(
@@ -216,14 +224,14 @@ async def revise_canvas(
         {
             "schema_version": 1,
             "mode": "revise",
-            "objective": revision.requested_changes,
+            "objective": objective,
             "depth": "standard",
             # Constraints and memory are commitments already made to the learner, so a rewrite
             # that arrives
             # without them is a rewrite licensed to undo them. Same live snapshot as compose_canvas.
             "audience": _audience_frame(ctx),
             "constraints": ("Preserve the requested block identities.",),
-            "current_learner_request": ctx.deps.current_learner_request,
+            "prior_context": revision.prior_context,
             "style_contract": (),
             # Every focus block is rewritten: the ids the Tutor passed are the revision. An envelope
             # narrower than the focus set would ask the Composer for a rewrite and then forbid it.

@@ -160,11 +160,11 @@ class ComposeBrief(Schema):
             "learner already settled. The Composer honors each exactly, so write only what must hold."
         )
     )
-    current_learner_request: str | None = Field(
-        default=None,
+    prior_context: tuple[NonEmptyText, ...] = Field(
+        default=(),
         description=(
-            "Application-supplied current learner message for a revision; null for a message-free "
-            "interaction or a new composition. Leave null: model input is ignored."
+            "Earlier facts or resolved referents missing from the objective and available canvas. "
+            "Fallible context, not requirements or a second task; the objective supersedes conflicts."
         ),
     )
     plan_constraints: tuple[NonEmptyText, ...] = Field(

@@ -101,11 +101,16 @@ class MarkCoverageArgs(TutorSchema):
 
 class ReviseCanvasArgs(TutorSchema):
     block_ids: tuple[UUID, ...]
-    requested_changes: NonEmptyText = Field(
+    prior_context: tuple[NonEmptyText, ...] = Field(
+        default=(),
         description=(
-            "Changes and consequences to reflect in selected blocks, including any still-applicable "
-            "earlier conversation facts missing from those blocks and the current learner request."
-        )
+            "Still-applicable earlier facts or resolved referents absent from the current learner "
+            "message and selected blocks. Not a rewrite of the request or instructions for the edit."
+        ),
+    )
+    fallback_task: NonEmptyText | None = Field(
+        default=None,
+        description="Revision task only for a turn without a learner message; ignored otherwise.",
     )
     source_policy: Literal["general_knowledge", "grounded", "strict_sources"] = Field(
         description=(
