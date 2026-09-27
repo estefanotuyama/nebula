@@ -7,7 +7,7 @@ Nebula is a conversational learning product: the Tutor teaches on a live canvas 
 1. The current work order and `docs/ARCHITECTURE.md` own product behavior, system invariants and runtime contracts.
 2. This file owns repository work, comments, docstrings, test interpretation, and verification.
 3. The model-facing surfaces section of `docs/ARCHITECTURE.md` owns the standard for system prompts, tool docstrings and schemas, tool returns, and inter-agent briefs. System prompt literals stay in `backend/app/agents/<role>/prompts.py`; tool docstrings stay beside their tools.
-4. `docs/UX.md` owns user-facing experience and browser QA.
+4. The design system and UX section of `docs/ARCHITECTURE.md` owns visual rules, motion and experience invariants.
 5. Code, tests, Make targets, CI, and configuration show what the checkout currently enforces. They do not silently redefine product intent.
 
 On conflict, follow the higher authority and report the conflict rather than improvising. Git history preserves retired plans and audits; they are not active instructions.
@@ -109,10 +109,20 @@ Every test names the contract it proves. Prefer public behavior and typed bounda
 - Prompt tests may prove sections, ordering, static-prefix rules, tool exposure, schemas, doctrine tags, and one-owner structure. They do not prove that a production model follows prose.
 - Shared SSE fixtures are protocol examples. They do not prove that the live backend serializer emitted those bytes.
 - RTL and MSW prove accessible interaction and HTTP wiring. They do not prove geometry.
-- Manual browser QA is the current visual merge check for UI changes. Green CI is not visual proof.
+- Manual browser QA, below, is the current visual merge check for UI changes. Green CI is not visual proof.
 - Approved real-provider evals measure named behaviors and quality dimensions over failure-seeded and clearly labeled authored coverage cases with explicit rubrics. They do not replace deterministic application contracts, require explicit spend approval, and stay outside deterministic CI; `backend/evals/` owns the cases and recorded results.
 
 A removed test must map to an equal or stronger deterministic contract, a named deferred behavioral eval, or an explicit obsolete reason.
+
+### Browser QA
+
+Before merging a UI change, run the app with `FAKE_MODEL=1` (`make seed-review` for populated states) and check every surface the change touches:
+
+- Widths 800, 1024 and 1440: no horizontal overflow, clipped controls or prose squeezed into a narrow column; the chat rail and canvas keep their floors.
+- Keyboard: every control is reachable with a visible focus ring; row actions and gutter pins answer Left/Right; overlays trap focus, close on Esc and return focus to their opener; the splitter moves on Left/Right/Home/End.
+- Reduced motion: every animation is instant, route morphs are skipped, and nothing is missing at rest.
+- States: loading, empty, error and failed states render as the design section describes; restored content renders at rest, and reload restores the same place.
+- The browser console shows no errors or React warnings.
 
 ## Maintenance
 
