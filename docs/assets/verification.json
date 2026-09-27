@@ -119,13 +119,13 @@
   },
   "demo_recording": {
     "date": "2026-09-27",
-    "commit": "fec76ce",
-    "runs": 5,
-    "completed": 4,
+    "commit": "c6c6656 with #216 and #217",
+    "runs": 30,
+    "completed": 29,
     "cancelled": 1,
-    "recorded_usage_usd": 0.0100175,
-    "estimated_total_usd": 0.02,
-    "note": "Live GPT-6 Luna turns recorded for docs/assets/nebula-demo.mp4 against a disposable database with provider fallbacks off. Illustrator job usage is not recorded per job, hence the estimate. Not part of the evaluation ledger; together they stay within the US$4.50 total."
+    "recorded_usage_usd": 0.0858215,
+    "estimated_total_usd": 0.17,
+    "note": "Live GPT-6 Luna turns against disposable databases; no provider fallback fired. The first 5 produced the earlier MP4, since removed. The other 25 were prompt trials, library seeding and takes for docs/assets/nebula-demo.gif, which is one continuous take with the waits cut. Illustrator job usage is not recorded per job, hence the estimate. Not part of the evaluation ledger; together they stay within the US$4.50 total."
   },
   "browser_final": {
     "commit": "fec76ce",
