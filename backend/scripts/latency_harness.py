@@ -148,7 +148,7 @@ async def _run(samples: int) -> None:
     _report("free-form", free_form)
     _report("source", source)
     sys.stdout.write(
-        "Warm free-form targets (§4.8): first token < 1s, first block 2-4s. "
+        "Warm free-form targets: first token < 1s, first block 2-4s. "
         "Fake numbers reflect the harness path, not model latency; real numbers land at Checkpoint C.\n"
     )
 

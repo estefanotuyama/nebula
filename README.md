@@ -87,9 +87,8 @@ FastAPI · Pydantic AI · PostgreSQL · SQLAlchemy/Alembic · React 19 · Vite �
 
 ## Documentation
 
-- [Product and architecture specification](docs/NEBULA_V2_SPEC.md): behavior, persistence, streaming protocol, model roster and release criteria.
+- [Architecture](docs/ARCHITECTURE.md): domain model, agents and tools, canvas patch engine, run loop and streaming, context and memory, persistence, and the standard for model-facing surfaces. The prompts themselves live in code.
 - [UX](docs/UX.md): experience rules and browser QA.
-- [Prompting standard](docs/PROMPTING.md): how model-facing instructions are owned. The prompts themselves live in code.
 - [Repository instructions](AGENTS.md): conventions for humans and coding agents.
 
 ## License
