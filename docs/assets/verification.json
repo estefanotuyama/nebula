@@ -1,6 +1,6 @@
 {
   "verified_on": "2026-09-26",
-  "scope": "Portfolio closure; deterministic contracts, synthetic integrated browser journeys, and bounded real Luna teaching evidence",
+  "scope": "Initial technical verification plus bounded real Luna teaching evidence; later teaching-quality gate unmet",
   "suite": {
     "commit": "b16ab96e6ceb7028ad536625d71806c7bffbc527",
     "ci": "https://github.com/estefanotuyama/nebula/actions/runs/36271115612",
@@ -57,6 +57,7 @@
     "limit": "Point-in-time advisories, not a comprehensive security proof"
   },
   "evals": {
+    "initial_short_case_scope": "The 12 development, 6 held-out, 325-request result below belongs to b16ab96, not the later open PR #204 candidate or a portfolio-complete result.",
     "fake_smoke": "Two cases proved persistence/evaluator wiring; independent subagent judged generic fake teaching unacceptable. backend/evals/artifacts/fake-smoke-2026-09-26.json is not a Luna quality result.",
     "real_evidence": "backend/evals/artifacts/real-teaching-2026-09-26.json",
     "candidate_commit": "b16ab96e6ceb7028ad536625d71806c7bffbc527",
@@ -64,14 +65,24 @@
     "candidate": "12 development and 6 held-out completed and judged at least acceptable across applicable correctness, clarity, adaptation and representation dimensions",
     "generalization": "Six subject families, one general refinement batch, no held-out tuning or subject-specific production rules. One sample per case/version is not proof of broad reliability or human learning.",
     "criterion_miss": "The off-by-one held-out case used three items, not the two-item illustration specified in metadata; correct explanation but not exact compliance with that property.",
-    "visuals": "Two additional actual generated SVG probes rendered correctly using the production Canvas. Triangle follow-up annotation failed twice: in-place SVG editing is unsupported; Tutor acknowledged it and explained in text.",
+    "visuals": "Two initial generated SVG probes rendered correctly using the production Canvas. At b16ab96 the triangle follow-up annotation failed because in-place SVG editing was unsupported. Revision support subsequently landed; later retained probes include an incorrect automaton SVG and a failed triangle revision, so tool completion alone is not a visual-quality pass.",
     "rendering_limits": "Dense paragraphs, flattened Markdown table in a callout, redundant blocks, generation-brief captions and wide-table horizontal scrolling remain minor weaknesses; keyboard horizontal scrolling was not verified.",
-    "rendering_scope": "Actual saved canvas payloads were displayed using production Canvas components/styles in a temporary review page; its plaintext transcript aside was not the production ChatPanel. This complements, not replaces, the earlier integrated fake browser journey."
+    "rendering_scope": "Actual saved canvas payloads were displayed using production Canvas components/styles in a temporary review page; its plaintext transcript aside was not the production ChatPanel. This complements, not replaces, the earlier integrated fake browser journey.",
+    "quality_continuation": {
+      "evidence": "backend/evals/artifacts/real-teaching-2026-09-26.json#quality_continuation",
+      "candidate_commit": "de733ea2c379f5b73affac148e84906f49e143e3",
+      "candidate_pr": "https://github.com/estefanotuyama/nebula/pull/204",
+      "candidate_status": "Open and unmerged; not canonical master behavior",
+      "development": "Six longer operator-driven journeys; four first-refinement journeys; one second-refinement economics journey. Earlier failed visual-repair attempts are retained separately.",
+      "final": "Three fresh frozen-candidate journeys: SQL joins, osmosis, poetry evidence. SQL and poetry reviews judge their bounded sessions ready to demonstrate; the osmosis review finds the lesson and revised visual coherent. These are not proof of global teaching quality or human learning.",
+      "gate": "UNMET: economics still carries an outdated premise for one completed turn, reuses already-explained reasoning as an ostensibly unanswered exercise, and later contradicts a stated best-alternative premise.",
+      "proof_boundary": "Real application-service and PostgreSQL interactions; saved learner-visible deltas and production Canvas replays where recorded. No claim that the replay itself proves live browser quiz submission."
+    }
   },
   "provider_cost": {
-    "requests": 325,
-    "usage_estimate_usd": 0.100230595,
-    "conservatively_accounted_usd": 0.649766,
+    "requests": 738,
+    "usage_estimate_usd": 0.305467995,
+    "conservatively_accounted_usd": 1.655169,
     "approved_ceiling_usd": 4.5,
     "unknown_requests": 0,
     "invoice_verified": false,
