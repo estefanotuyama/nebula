@@ -2,6 +2,7 @@ import { useState, type MouseEvent } from "react";
 
 import { PhraseMarkdown } from "@/components/Markdown";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 import type {
   CanvasBlock,
@@ -29,6 +30,7 @@ export function PredictRevealBlock({
   const hint = optionalString(block.payload, "hint");
   const answer = optionalString(block.payload, "answer") ?? "";
   const revealed = interaction?.kind === "predict_reveal_flip" && interaction.state.revealed === true;
+  const [revealedOnMount] = useState(revealed);
 
   const reveal = async (event: MouseEvent<HTMLButtonElement>) => {
     event.stopPropagation();
@@ -62,7 +64,12 @@ export function PredictRevealBlock({
         </p>
       )}
       {revealed ? (
-        <div className="mt-4 border-t border-edge-faint pt-4 text-sm leading-relaxed text-fg-secondary">
+        <div
+          className={cn(
+            "mt-4 border-t border-edge-faint pt-4 text-sm leading-relaxed text-fg-secondary",
+            !revealedOnMount && "motion-rise",
+          )}
+        >
           <span className="font-medium text-fg">Answer: </span>
           <PhraseMarkdown>{answer}</PhraseMarkdown>
         </div>

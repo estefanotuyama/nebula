@@ -197,6 +197,40 @@ test("a wrong answer shows the correct answer next to the one that was picked", 
   expect(answerRow("Semaphore")).toHaveTextContent("Your answer");
 });
 
+test("a verdict restored with the study renders at rest; one that lands live animates", () => {
+  const answered = (
+    <QuizBlock
+      block={quizBlock}
+      interaction={quizInteraction({ correct: false, answer: "Semaphore" })}
+      onSubmitInteraction={submit}
+    />
+  );
+  const restored = render(answered);
+  expect(screen.getByRole("status")).not.toHaveAttribute("data-verdict-arrival");
+  restored.unmount();
+
+  const { rerender } = render(<QuizBlock block={quizBlock} onSubmitInteraction={submit} />);
+  rerender(answered);
+  expect(screen.getByRole("status")).toHaveAttribute("data-verdict-arrival", "live");
+});
+
+test("a live miss names the correct answer at once, without waiting on an animation", () => {
+  const { rerender } = render(<QuizBlock block={quizBlock} onSubmitInteraction={submit} />);
+  rerender(
+    <QuizBlock
+      block={quizBlock}
+      interaction={quizInteraction({ correct: false, answer: "Semaphore" })}
+      onSubmitInteraction={submit}
+    />,
+  );
+
+  const verdict = screen.getByRole("status");
+  expect(verdict).toHaveAttribute("data-verdict-arrival", "live");
+  expect(answerRow("Mutex")).toHaveTextContent("Correct answer");
+  // No inline delay or opacity may hold the answer key back.
+  expect(verdict.querySelector("[style]")).toBeNull();
+});
+
 test("a fill-blank miss still names the answer that was wanted", () => {
   const fillBlank = {
     ...quizBlock,

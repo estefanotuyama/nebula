@@ -1,4 +1,6 @@
+import { NebulaMark } from "@/components/NebulaMark";
 import { illustrationCeiling, sanitizeIllustrationSvg } from "@/lib/svg";
+import { cn } from "@/lib/utils";
 
 import type { CanvasBlock } from "../types";
 import { BLOCK_CARD_BLEED, VISUAL_BREAKOUT_INTRINSIC } from "./containers";
@@ -7,9 +9,10 @@ import { BlockTitle } from "./typography";
 
 type IllustrationBlockProps = {
   block: CanvasBlock;
+  arrived?: boolean;
 };
 
-export function IllustrationBlock({ block }: IllustrationBlockProps) {
+export function IllustrationBlock({ block, arrived = false }: IllustrationBlockProps) {
   const svg = optionalString(block.payload, "svg");
   const altText = optionalString(block.payload, "alt_text");
   const drawing =
@@ -21,9 +24,11 @@ export function IllustrationBlock({ block }: IllustrationBlockProps) {
         className={`${BLOCK_CARD_BLEED} overflow-hidden`}
         role="status"
       >
-        <div className="h-44 animate-pulse bg-surface-2" />
-        <p className="px-4 py-3 text-sm text-fg-muted">
-          Preparing an illustration…
+        <div className="flex h-44 items-center justify-center bg-surface-2 text-fg-muted">
+          <NebulaMark mode="composing" size={28} />
+        </div>
+        <p className="px-4 py-3 text-sm">
+          <span className="shimmer-text">Preparing an illustration…</span>
         </p>
       </section>
     );
@@ -43,7 +48,12 @@ export function IllustrationBlock({ block }: IllustrationBlockProps) {
         <div
           role="img"
           aria-label={altText}
-          className={`${VISUAL_BREAKOUT_INTRINSIC} [&_svg]:h-auto [&_svg]:w-full flex justify-center overflow-hidden rounded-md bg-bg-elev`}
+          className={cn(
+            VISUAL_BREAKOUT_INTRINSIC,
+            "[&_svg]:h-auto [&_svg]:w-full flex justify-center overflow-hidden rounded-md bg-bg-elev",
+            // A newly finished drawing sketches in; a pending revision keeps its previous drawing still.
+            arrived && block.status !== "pending" && "motion-reveal",
+          )}
           dangerouslySetInnerHTML={{ __html: drawing }}
           style={ceiling === null ? undefined : { width: `${ceiling}px` }}
         />

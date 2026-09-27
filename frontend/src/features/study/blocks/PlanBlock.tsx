@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import { PhraseMarkdown } from "@/components/Markdown";
+import { NebulaMark } from "@/components/NebulaMark";
 import { Button } from "@/components/ui/button";
 
 import type { CanvasBlock } from "../types";
@@ -43,8 +44,15 @@ export function PlanBlock({ block, onAcceptPlan }: PlanBlockProps) {
           <BlockTitle className="mt-2">{optionalString(block.payload, "title")}</BlockTitle>
         </div>
         {canAccept && onAcceptPlan !== undefined ? (
-          <Button disabled={isAccepting} onClick={() => void accept()} surface="canvas">
-            {isAccepting ? "Accepting…" : "Accept plan"}
+          <Button className="gap-2" disabled={isAccepting} onClick={() => void accept()} surface="canvas">
+            {isAccepting ? (
+              <>
+                <NebulaMark mode="thinking" size={14} />
+                Accepting…
+              </>
+            ) : (
+              "Accept plan"
+            )}
           </Button>
         ) : null}
       </div>
