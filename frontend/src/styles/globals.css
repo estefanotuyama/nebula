@@ -473,6 +473,8 @@ html, body { background: var(--bg-elev); }
 
 /* Motion vocabulary. Every entrance ends on the element's resting state, so nothing waits on a frame. */
 .motion-rise    { animation: motion-rise 520ms var(--motion-enter) backwards; }
+/* A canvas block is larger than a chip or a word, so it travels further and longer. */
+.motion-arrive  { animation: motion-arrive 600ms var(--motion-enter) backwards; }
 .motion-fade-in { animation: motion-fade-in 320ms var(--motion-enter) backwards; }
 .motion-roll-in { animation: motion-roll-in 380ms var(--motion-enter) backwards; }
 /* Moves without fading, for text that must be readable from its first frame. */
@@ -512,6 +514,10 @@ html, body { background: var(--bg-elev); }
 
 @keyframes motion-rise {
   from { opacity: 0; transform: translateY(12px); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes motion-arrive {
+  from { opacity: 0; transform: translateY(18px); }
   to   { opacity: 1; transform: none; }
 }
 @keyframes motion-fade-in {
