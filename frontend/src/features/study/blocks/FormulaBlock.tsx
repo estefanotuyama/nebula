@@ -33,9 +33,12 @@ export function FormulaBlock({ block }: FormulaBlockProps) {
         <dl className="mt-4 flex flex-wrap justify-center gap-x-5 gap-y-2 text-sm">
           {variables.map((variable, index) => (
             <div className="flex gap-2" key={index}>
-              <dt className="font-medium text-fg">
-                {optionalString(variable, "symbol")}
-              </dt>
+              <dt
+                className="font-medium text-fg"
+                dangerouslySetInnerHTML={{
+                  __html: renderLatex(optionalString(variable, "symbol") ?? "", false),
+                }}
+              />
               <dd className="text-fg-muted">
                 <PhraseMarkdown>{optionalString(variable, "meaning")}</PhraseMarkdown>
               </dd>

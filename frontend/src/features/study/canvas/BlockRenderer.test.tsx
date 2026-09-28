@@ -580,3 +580,16 @@ test("the catalog renders inline emphasis rather than its asterisks", () => {
   expect(screen.getByText("stdout").tagName).toBe("EM");
   expect(screen.getByText("print('**not bold**')")).toBeInTheDocument();
 });
+
+test("formula legend symbols are typeset rather than shown as LaTeX source", () => {
+  render(
+    <BlockRenderer
+      block={block("formula", {
+        latex: "\\theta_{t+1} = \\theta_t - \\eta \\nabla L(\\theta_t)",
+        variables: [{ symbol: "\\eta", meaning: "the learning rate" }],
+      })}
+    />,
+  );
+  expect(screen.queryByText("\\eta", { ignore: "annotation, script, style" })).toBeNull();
+  expect(screen.getAllByText("η").length).toBeGreaterThan(0);
+});
