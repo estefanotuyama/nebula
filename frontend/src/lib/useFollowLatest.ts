@@ -31,10 +31,10 @@ function layoutY(node: HTMLElement, pane: HTMLElement): number {
   return y;
 }
 
-function lastBlockId(pane: HTMLElement): string | null {
+function lastBlock(pane: HTMLElement): HTMLElement | null {
   const blocks = pane.querySelectorAll("[data-block-id]");
   const last = blocks.item(blocks.length - 1);
-  return last instanceof HTMLElement ? last.getAttribute("data-block-id") : null;
+  return last instanceof HTMLElement ? last : null;
 }
 
 function nodeAtFold(pane: HTMLElement): HTMLElement | null {
@@ -79,6 +79,7 @@ export function useFollowLatest(
   const prevHoldToken = useRef(holdToken);
   const holdFollow = useRef(false);
   const lastBlockIdRef = useRef<string | null>(null);
+  const lastBlockTop = useRef(0);
 
   const jumpToLatest = useCallback(() => {
     const element = ref.current;
@@ -135,6 +136,15 @@ export function useFollowLatest(
         }
         return;
       }
+      // Growth above an unchanged tail, such as a drawing replacing its placeholder, appended nothing.
+      const tail = lastBlock(element);
+      if (
+        tail !== null &&
+        tail.getAttribute("data-block-id") === lastBlockIdRef.current &&
+        layoutY(tail, element) - lastBlockTop.current >= height - previous
+      ) {
+        return;
+      }
       const atBottom = previous - element.scrollTop - element.clientHeight <= BOTTOM_SLACK_PX;
       if (atBottom && !holdFollow.current) {
         element.scrollTop = height;
@@ -152,7 +162,7 @@ export function useFollowLatest(
         }
       }
       if (holdFollow.current) {
-        const tailId = lastBlockId(element);
+        const tailId = lastBlock(element)?.getAttribute("data-block-id") ?? null;
         // Preserve the hold while the current tail grows in place.
         if (tailId !== null && tailId === lastBlockIdRef.current) {
           return;
@@ -166,7 +176,9 @@ export function useFollowLatest(
       const node = nodeAtFold(element);
       foldNode.current = node;
       foldTop.current = node === null ? 0 : layoutY(node, element);
-      lastBlockIdRef.current = lastBlockId(element);
+      const tail = lastBlock(element);
+      lastBlockIdRef.current = tail?.getAttribute("data-block-id") ?? null;
+      lastBlockTop.current = tail === null ? 0 : layoutY(tail, element);
     }
   });
 
