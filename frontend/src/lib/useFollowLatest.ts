@@ -1,7 +1,39 @@
-import { useCallback, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 
 // Browser scroll positions can settle fractionally short of the exact maximum.
 const BOTTOM_SLACK_PX = 24;
+const GLIDE_MS = 500;
+
+// Ease-out quint is --motion-enter, cubic-bezier(0.22, 1, 0.36, 1).
+const easeOutQuint = (t: number) => 1 - (1 - t) ** 5;
+
+/** Glide to the bottom as it stands now; a reader who scrolls mid-glide takes over. */
+function glideToBottom(element: HTMLElement, frame: { current: number | null }) {
+  if (frame.current !== null) {
+    cancelAnimationFrame(frame.current);
+    frame.current = null;
+  }
+  const to = element.scrollHeight - element.clientHeight;
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    element.scrollTop = to;
+    return;
+  }
+  const from = element.scrollTop;
+  let set = from;
+  let start: number | null = null;
+  const step = (now: number) => {
+    if (Math.abs(element.scrollTop - set) > 2) {
+      frame.current = null;
+      return;
+    }
+    start ??= now;
+    const t = Math.min((now - start) / GLIDE_MS, 1);
+    element.scrollTop = from + (to - from) * easeOutQuint(t);
+    set = element.scrollTop;
+    frame.current = t < 1 ? requestAnimationFrame(step) : null;
+  };
+  frame.current = requestAnimationFrame(step);
+}
 
 function layoutY(node: HTMLElement, pane: HTMLElement): number {
   let y = 0;
@@ -80,6 +112,16 @@ export function useFollowLatest(
   const holdFollow = useRef(false);
   const lastBlockIdRef = useRef<string | null>(null);
   const lastBlockTop = useRef(0);
+  const glideFrame = useRef<number | null>(null);
+
+  useEffect(
+    () => () => {
+      if (glideFrame.current !== null) {
+        cancelAnimationFrame(glideFrame.current);
+      }
+    },
+    [],
+  );
 
   const jumpToLatest = useCallback(() => {
     const element = ref.current;
@@ -145,9 +187,17 @@ export function useFollowLatest(
       ) {
         return;
       }
-      const atBottom = previous - element.scrollTop - element.clientHeight <= BOTTOM_SLACK_PX;
+      // A reader mid-glide is still following, so a burst of appends keeps gliding.
+      const atBottom =
+        glideFrame.current !== null ||
+        previous - element.scrollTop - element.clientHeight <= BOTTOM_SLACK_PX;
       if (atBottom && !holdFollow.current) {
-        element.scrollTop = height;
+        // Appended content glides into view; a reflow keeps the reader pinned at once.
+        if (reflowed) {
+          element.scrollTop = height;
+        } else {
+          glideToBottom(element, glideFrame);
+        }
         return;
       }
       // Width reflow is not new content and must not trigger the live announcement.
