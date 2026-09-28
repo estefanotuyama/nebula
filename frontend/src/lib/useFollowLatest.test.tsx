@@ -1,4 +1,4 @@
-import { act, renderHook } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 
 import { useFollowLatest } from "./useFollowLatest";
 
@@ -137,17 +137,44 @@ test("a pane that grew below the fold still announces it", () => {
   expect(result.current.hasNewBelow).toBe(true);
 });
 
-test("a reader standing at the bottom is followed onto new content", () => {
+test("a reader standing at the bottom is followed onto new content", async () => {
   const pane = { scrollHeight: 5881, scrollTop: 5029, clientHeight: 852, offsetWidth: 995 };
   const { rerender } = openPane(pane);
 
   pane.scrollHeight = 6487;
   rerender();
 
-  expect(pane.scrollTop).toBe(6487);
+  await waitFor(() => expect(pane.scrollTop).toBe(5635));
 });
 
-test("a new hold token does not follow the next growth from the bottom", () => {
+test("an append that lands mid-glide is followed too", async () => {
+  const pane = { scrollHeight: 5881, scrollTop: 5029, clientHeight: 852, offsetWidth: 995 };
+  const { result, rerender } = openPane(pane);
+
+  pane.scrollHeight = 6487;
+  rerender();
+  await waitFor(() => expect(pane.scrollTop).toBeGreaterThan(5029));
+  pane.scrollHeight = 7200;
+  rerender();
+
+  await waitFor(() => expect(pane.scrollTop).toBe(6348));
+  expect(result.current.hasNewBelow).toBe(false);
+});
+
+test("a reader who scrolls mid-glide takes over", async () => {
+  const pane = { scrollHeight: 5881, scrollTop: 5029, clientHeight: 852, offsetWidth: 995 };
+  const { rerender } = openPane(pane);
+
+  pane.scrollHeight = 6487;
+  rerender();
+  await waitFor(() => expect(pane.scrollTop).toBeGreaterThan(5029));
+  pane.scrollTop = 1000;
+  await new Promise((resolve) => setTimeout(resolve, 600));
+
+  expect(pane.scrollTop).toBe(1000);
+});
+
+test("a new hold token does not follow the next growth from the bottom", async () => {
   const pane = { scrollHeight: 5881, scrollTop: 5029, clientHeight: 852, offsetWidth: 995 };
   const ref = { current: stubPane(pane) };
   const { result, rerender } = renderHook(
@@ -168,7 +195,7 @@ test("a new hold token does not follow the next growth from the bottom", () => {
   pane.scrollHeight = 7200;
   rerender({ token: "event-quiz-1" });
 
-  expect(pane.scrollTop).toBe(7200);
+  await waitFor(() => expect(pane.scrollTop).toBe(6348));
 });
 
 test("a hold token that arrives with the growth does not follow it", () => {

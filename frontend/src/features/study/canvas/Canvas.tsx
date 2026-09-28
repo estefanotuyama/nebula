@@ -17,7 +17,7 @@ const DOCUMENT_SPINE = "mx-auto w-full max-w-2xl";
 const SIBLING_GAP = "mt-6";
 const SECTION_GAP = "mt-12";
 const HEADING_GAP = "mt-3";
-const ARRIVAL_STAGGER_MS = 90;
+const ARRIVAL_STAGGER_MS = 130;
 
 function revisionKey(block: CanvasBlock): string {
   return `${block.id}-${block.revision}`;
@@ -136,7 +136,7 @@ function BlockEntrance({
   }
   return (
     <div
-      className={cn(mounted.entrance === "new" && "motion-rise", "canvas-block-fresh")}
+      className={cn(mounted.entrance === "new" && "motion-arrive", "canvas-block-fresh")}
       data-arrival={mounted.entrance}
       style={mounted.entrance === "new" ? { animationDelay: `${mounted.delayMs}ms` } : undefined}
     >

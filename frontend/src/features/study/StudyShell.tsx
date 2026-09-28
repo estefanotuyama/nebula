@@ -7,6 +7,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type RefObject,
 } from "react";
+import { motion } from "framer-motion";
 import { FileQuestion, List, PanelLeft } from "lucide-react";
 
 import { useAppShell } from "@/components/appShellContext";
@@ -296,13 +297,15 @@ export function StudyShell() {
           />
         </div>
         <div className="relative mb-2 mr-2 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-sheet bg-bg ring-1 ring-edge-faint [view-transition-name:sheet]">
-          {/* The canvas scroll region remains keyboard reachable. */}
-          <div
+          {/* The canvas scroll region remains keyboard reachable; layoutScroll keeps block
+              layout animations from mistaking the follow-scroll for movement. */}
+          <motion.div
             className="min-h-0 flex-1 overflow-y-auto focus-visible:-outline-offset-2"
             id={CANVAS_ID}
             onKeyDown={moveAlongGutterPins}
             onScroll={canvasFollow.onScroll}
             ref={canvasRef}
+            layoutScroll
             tabIndex={0}
           >
             {state.blocks.length === 0 ? (
@@ -325,7 +328,7 @@ export function StudyShell() {
                 sources={state.sources}
               />
             )}
-          </div>
+          </motion.div>
           <SelectionAsk onAsk={pinBlockAndFocusComposer} paneRef={canvasRef} />
           <JumpToLatest onClick={canvasFollow.jumpToLatest} show={canvasFollow.hasNewBelow} />
         </div>

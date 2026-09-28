@@ -723,7 +723,7 @@ test("the resize separator reports its width and moves on the arrow keys", async
   }
 });
 
-test("the canvas opens at the top of the lesson and then follows from its own bottom edge", () => {
+test("the canvas opens at the top of the lesson and then follows from its own bottom edge", async () => {
   const { rerender } = render(shell(streamState([textBlock()])));
   const canvas = stubScroller(canvasScroller(), 852, 5881);
   rerender(shell(streamState([textBlock()])));
@@ -734,7 +734,7 @@ test("the canvas opens at the top of the lesson and then follows from its own bo
   canvas.height = 6487;
   rerender(shell(streamState([textBlock(), groundedBlock()])));
 
-  expect(canvas.top).toBe(5635);
+  await waitFor(() => expect(canvas.top).toBe(5635));
   expect(screen.queryByRole("button", { name: "Jump to latest" })).not.toBeInTheDocument();
 });
 

@@ -368,7 +368,7 @@ const answered = streamState({
   messages: [message("user", "Teach me locks"), message("assistant", "A lock is a claim.")],
 });
 
-test("a turn that lands while the rail is at its bottom is followed there", () => {
+test("a turn that lands while the rail is at its bottom is followed there", async () => {
   const { rerender } = render(panel(asked));
   const rail = stubScroller(railScroller(), 600, 900);
   rerender(panel(asked));
@@ -377,7 +377,7 @@ test("a turn that lands while the rail is at its bottom is followed there", () =
   rail.height = 1400;
   rerender(panel(answered));
 
-  expect(rail.top).toBe(800);
+  await waitFor(() => expect(rail.top).toBe(800));
   expect(screen.queryByRole("button", { name: "Jump to latest" })).not.toBeInTheDocument();
 });
 
@@ -710,7 +710,7 @@ function sentBubbles(text: string): HTMLElement[] {
   return screen.queryAllByRole("article").filter((article) => article.textContent === text);
 }
 
-test("a sent message shows in the transcript before the server confirms it, and the rail follows it", () => {
+test("a sent message shows in the transcript before the server confirms it, and the rail follows it", async () => {
   const { rerender } = render(panel(asked, () => new Promise<void>(() => undefined)));
   const rail = stubScroller(railScroller(), 600, 900);
   rerender(panel(asked, () => new Promise<void>(() => undefined)));
@@ -720,7 +720,7 @@ test("a sent message shows in the transcript before the server confirms it, and 
 
   expect(sentBubbles("And deadlocks?")).toHaveLength(1);
   expect(composer()).toHaveValue("");
-  expect(rail.top).toBe(400);
+  await waitFor(() => expect(rail.top).toBe(400));
 });
 
 test("a send that fails takes back its pending message and restores the draft", async () => {
