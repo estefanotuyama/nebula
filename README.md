@@ -4,9 +4,9 @@
 
 **An AI tutor that teaches on a live canvas.** You talk to a tutor; it builds the lesson beside the conversation: explanations, worked examples, practice, tables and generated diagrams that persist and revise in place.
 
-![Nebula demo: a question typed on Home becomes a live lesson on the canvas, with typeset math and a generated drawing](docs/assets/nebula-demo.gif)
+![Nebula demo: a question typed on Home becomes a live lesson on the canvas, with a misconception repair, a generated drawing, typeset math, a worked example and a graded check](docs/assets/nebula-demo.gif)
 
-<sub>One continuous take of a real GPT-6 Luna session in the current app. Waiting for the model is cut; nothing is sped up.</sub>
+<sub>One continuous take in real time ([MP4](docs/assets/nebula-demo.mp4)). A scripted model stands in for the LLM so the take is reproducible; the services, canvas patches, event stream, illustration job and SVG sanitizer are the app's real code paths.</sub>
 
 ## What it does
 
