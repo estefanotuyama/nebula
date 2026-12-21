@@ -38,6 +38,8 @@ type CanvasProps = {
   /** Blocks present when the study loaded; they render at rest. Defaults to the blocks at mount. */
   loadedBlocks?: readonly CanvasBlock[];
   interactions: InteractionProjection[];
+  /** Blocks a learner's message has already been about. */
+  discussedBlockIds?: ReadonlySet<string | null>;
   sources: SourceStatusView[];
   showProvenance: boolean;
   onPinBlock: (blockId: string) => void;
@@ -50,6 +52,7 @@ export function Canvas({
   blocks,
   loadedBlocks,
   interactions,
+  discussedBlockIds,
   sources,
   showProvenance,
   onPinBlock,
@@ -86,7 +89,11 @@ export function Canvas({
         // Blocks first rendered together enter as a staggered batch.
         const delayMs = entrance === "new" ? arrivals++ * ARRIVAL_STAGGER_MS : 0;
         return (
-          <div className={cn(gapAbove(block, blocks[index - 1]), DOCUMENT_SPINE)} key={block.id}>
+          <div
+            className={cn(gapAbove(block, blocks[index - 1]), DOCUMENT_SPINE)}
+            data-segment-block=""
+            key={block.id}
+          >
             {/* A revision remounts the block to replay its wash; an illustration stays mounted so its
                 frame can ease from the placeholder to the drawing. */}
             <BlockEntrance
@@ -97,6 +104,7 @@ export function Canvas({
               <BlockRenderer
                 arrived={arrived}
                 block={block}
+                discussed={discussedBlockIds?.has(block.id) ?? false}
                 provenance={showProvenance ? blockProvenance(block, sources) : null}
                 interaction={interactions.find(
                   (candidate) =>

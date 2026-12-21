@@ -58,6 +58,7 @@ type PendingAttachment = {
 
 type PendingMessage = {
   content: string;
+  reference: CanvasBlock | null;
   afterCount: number;
   // The lift finished, so the confirmed copy can take over without a snap.
   landed: boolean;
@@ -69,6 +70,7 @@ type ChatPanelProps = {
   onClearPinnedBlock: () => void;
   onSendMessage: (command: SendMessageCommand) => Promise<void>;
   onActionChip: (chip: ActionChipView) => Promise<void>;
+  onRevealBlock: (blockId: string) => void;
   composerFocusSignal?: number;
 };
 
@@ -78,6 +80,7 @@ export function ChatPanel({
   onClearPinnedBlock,
   onSendMessage,
   onActionChip,
+  onRevealBlock,
   composerFocusSignal,
 }: ChatPanelProps) {
   const [isSending, setIsSending] = useState(false);
@@ -192,7 +195,9 @@ export function ChatPanel({
     sendingRef.current = true;
     setIsSending(true);
     setSendError(null);
-    setPendingMessage({ content, afterCount: state.messages.length, landed: false });
+    // Sending always returns the learner to the live end of the conversation.
+    follow.jumpToLatest();
+    setPendingMessage({ content, reference: pinnedBlock, afterCount: state.messages.length, landed: false });
     const selectedKeys = new Set(pendingRef.current.map((item) => item.key));
     const queuedUploads = attachmentQueue.current;
     let uploadFailed = false;
@@ -365,6 +370,10 @@ export function ChatPanel({
                     message.id === firstUserMessageId && "[view-transition-name:first-message]",
                   )}
                 >
+                  <MessageReference
+                    block={state.blocks.find((block) => block.id === message.pinned_block_id)}
+                    onReveal={onRevealBlock}
+                  />
                   <ChatMarkdown>{message.content}</ChatMarkdown>
                   {(message.attachments ?? []).length === 0 ? null : (
                     <ul
@@ -408,6 +417,7 @@ export function ChatPanel({
                 }
               }}
             >
+              <MessageReference block={pendingMessage.reference} onReveal={onRevealBlock} />
               <ChatMarkdown>{pendingMessage.content}</ChatMarkdown>
             </article>
           )}
@@ -421,7 +431,10 @@ export function ChatPanel({
                 steps={activeSteps}
               />
               {partialText === "" ? null : (
-                <ChatMarkdown streaming>{partialText}</ChatMarkdown>
+                // The first words wait out the steps folding above them, so they never move.
+                <div className="motion-fade-in" style={{ animationDelay: activeSteps.length > 1 ? "240ms" : "0ms" }}>
+                  <ChatMarkdown streaming>{partialText}</ChatMarkdown>
+                </div>
               )}
             </div>
           )}
@@ -559,6 +572,38 @@ export function ChatPanel({
         />
       </div>
     </section>
+  );
+}
+
+function referenceText(block: CanvasBlock): string {
+  // A label is cut to length on the server, and a formula's label is its LaTeX source.
+  if (typeof block.payload.question === "string") {
+    return block.payload.question;
+  }
+  return block.type === "formula" ? "Formula" : block.semantic_label;
+}
+
+/** The canvas block a learner's message is about, quoted above it. */
+function MessageReference({
+  block,
+  onReveal,
+}: {
+  block: CanvasBlock | null | undefined;
+  onReveal: (blockId: string) => void;
+}) {
+  if (block === null || block === undefined) {
+    return null;
+  }
+  const text = referenceText(block);
+  return (
+    <button
+      aria-label={`Show on canvas: ${text}`}
+      className="mb-2 flex w-full items-start gap-2 border-l-2 border-edge-strong bg-transparent pl-2.5 text-left text-[13px] leading-snug text-fg-muted transition-colors hover:text-fg focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+      onClick={() => onReveal(block.id)}
+      type="button"
+    >
+      <span className="line-clamp-2 min-w-0">{text}</span>
+    </button>
   );
 }
 

@@ -106,6 +106,7 @@ function panel(state: StudyStreamState, onSendMessage: (command: SendMessageComm
       state={state}
       pinnedBlock={null}
       onClearPinnedBlock={() => undefined}
+      onRevealBlock={() => undefined}
       onSendMessage={onSendMessage}
       onActionChip={() => Promise.resolve()}
     />
@@ -174,6 +175,7 @@ test("a lesson chip blocks duplicate activation, reports failure, and allows a r
       state={streamState({ action_chips: [{ kind: "start_first_lesson", label: "Start first lesson", target_id: "topic-1" }] })}
       pinnedBlock={null}
       onClearPinnedBlock={() => undefined}
+      onRevealBlock={() => undefined}
       onSendMessage={() => Promise.resolve()}
       onActionChip={action}
     />,
@@ -786,4 +788,39 @@ test("only the turn that just finished marks its settling, never restored histor
 
   const restored = render(panel(settled));
   expect(mode(restored.container)).toBe("still");
+});
+
+test("a sent message quotes the question it answers and leads back to it", () => {
+  const quiz = {
+    id: "quiz-1",
+    position: 0,
+    type: "quiz" as const,
+    revision: 1,
+    status: "active" as const,
+    semantic_label: "What does training learn",
+    payload: { question: "What does training learn, and what is computed?", quiz_type: "open" },
+    source_refs: [],
+    degraded_from: null,
+  };
+  const reveal = vi.fn();
+  render(
+    <ChatPanel
+      state={streamState({
+        blocks: [quiz],
+        messages: [{ ...message("user", "The weights."), pinned_block_id: "quiz-1" }],
+      })}
+      pinnedBlock={null}
+      onClearPinnedBlock={() => undefined}
+      onRevealBlock={reveal}
+      onSendMessage={() => Promise.resolve()}
+      onActionChip={() => Promise.resolve()}
+    />,
+  );
+
+  fireEvent.click(
+    screen.getByRole("button", {
+      name: "Show on canvas: What does training learn, and what is computed?",
+    }),
+  );
+  expect(reveal).toHaveBeenCalledWith("quiz-1");
 });

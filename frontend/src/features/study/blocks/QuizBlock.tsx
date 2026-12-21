@@ -15,6 +15,7 @@ import { BLOCK_EYEBROW, BlockTitle } from "./typography";
 
 type QuizBlockProps = {
   block: CanvasBlock;
+  discussed?: boolean;
   interaction?: InteractionProjection;
   onPinBlock?: (blockId: string) => void;
   onSubmitInteraction?: (command: SubmitInteractionCommand) => Promise<void>;
@@ -24,6 +25,7 @@ type AnswerMark = "correct" | "chosen" | null;
 
 export function QuizBlock({
   block,
+  discussed = false,
   interaction,
   onPinBlock,
   onSubmitInteraction,
@@ -99,7 +101,7 @@ export function QuizBlock({
           onClick={() => onPinBlock?.(block.id)}
           type="button"
         >
-          Answer in the chat
+          {discussed ? "Continue in the chat" : "Answer in the chat"}
         </button>
       ) : (
         <form onSubmit={commit}>

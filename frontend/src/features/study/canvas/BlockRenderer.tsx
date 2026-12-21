@@ -32,6 +32,8 @@ type BlockRendererProps = {
   block: CanvasBlock;
   /** This revision arrived during the session rather than with the loaded study. */
   arrived?: boolean;
+  /** A learner's message has already been about this block. */
+  discussed?: boolean;
   provenance?: string | null;
   interaction?: InteractionProjection;
   onPinBlock?: (blockId: string) => void;
@@ -66,6 +68,7 @@ export const BlockRenderer = memo(
   function BlockRenderer({
     block,
     arrived = false,
+    discussed = false,
     provenance = null,
     interaction,
     onPinBlock,
@@ -128,6 +131,7 @@ export const BlockRenderer = memo(
         <Renderer
           arrived={arrived}
           block={block}
+          discussed={discussed}
           interaction={interaction}
           onPinBlock={onPinBlock}
           onSubmitInteraction={onSubmitInteraction}
@@ -140,6 +144,7 @@ export const BlockRenderer = memo(
     previous.block.id === next.block.id &&
     previous.block.revision === next.block.revision &&
     previous.arrived === next.arrived &&
+    previous.discussed === next.discussed &&
     previous.provenance === next.provenance &&
     previous.interaction?.event_id === next.interaction?.event_id &&
     previous.interaction?.state === next.interaction?.state &&
