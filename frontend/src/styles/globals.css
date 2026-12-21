@@ -475,7 +475,6 @@ html, body { background: var(--bg-elev); }
 .motion-rise    { animation: motion-rise 520ms var(--motion-enter) backwards; }
 /* The canvas may be scrolling to follow a new block, so the block itself barely moves. */
 .motion-arrive  { animation: motion-arrive 360ms var(--motion-enter) backwards; }
-.motion-fade-in { animation: motion-fade-in 320ms var(--motion-enter) backwards; }
 .motion-roll-in { animation: motion-roll-in 380ms var(--motion-enter) backwards; }
 /* Moves without fading, for text that must be readable from its first frame. */
 .motion-slide-in { animation: motion-slide-in 380ms var(--motion-enter) backwards; }
@@ -495,8 +494,8 @@ html, body { background: var(--bg-elev); }
 /* Height grows from zero through a one-row grid; the child must clip. */
 .motion-grow { display: grid; animation: motion-grow 460ms var(--motion-emph) backwards; }
 .motion-grow > * { min-height: 0; overflow: hidden; }
-/* Streamed words arrive through a soft blur. */
-.stream-word { animation: motion-word 420ms var(--motion-enter) backwards; }
+/* The answer appears once the steps above it have folded; the text itself never animates. */
+.motion-after-fold { animation: motion-after-fold 240ms backwards; }
 /* The frame a drawing lands in: it holds the placeholder's height, then eases to the drawing's. */
 .illustration-frame { position: relative; overflow: hidden; transition: padding-bottom 360ms var(--motion-glide); }
 .illustration-frame > * { position: absolute; inset: 0; }
@@ -558,9 +557,8 @@ html, body { background: var(--bg-elev); }
   from { grid-template-rows: 0fr; }
   to   { grid-template-rows: 1fr; }
 }
-@keyframes motion-word {
-  from { opacity: 0; filter: blur(4px); }
-  to   { opacity: 1; filter: none; }
+@keyframes motion-after-fold {
+  from, to { visibility: hidden; }
 }
 /* Route changes morph what persists between screens: the sheet, the composer, the sidebar,
    the first message and the study title share view-transition names across routes. */

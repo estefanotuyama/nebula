@@ -425,16 +425,19 @@ export function ChatPanel({
           )}
           {!showActiveTurn ? null : (
             <div className="max-w-[92%] space-y-2 leading-relaxed text-fg-secondary">
-              <RunTrace
-                endedMs={activeClock?.ended ?? null}
-                failure={null}
-                phase={activePhase}
-                startedMs={activeClock?.started ?? null}
-                steps={activeSteps}
-              />
+              {/* A finished turn without steps has no trace, so its answer takes the trace's place at once. */}
+              {partialText !== "" && activeSteps.length === 0 ? null : (
+                <RunTrace
+                  endedMs={activeClock?.ended ?? null}
+                  failure={null}
+                  phase={activePhase}
+                  startedMs={activeClock?.started ?? null}
+                  steps={activeSteps}
+                />
+              )}
               {partialText === "" ? null : (
                 // The first words wait out the steps folding above them, so they never move.
-                <div className="motion-fade-in" style={{ animationDelay: activeSteps.length > 1 ? "240ms" : "0ms" }}>
+                <div className={cn(activeSteps.length > 1 && "motion-after-fold")}>
                   <ChatMarkdown streaming>{partialText}</ChatMarkdown>
                 </div>
               )}
