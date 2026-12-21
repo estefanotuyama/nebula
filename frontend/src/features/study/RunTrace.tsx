@@ -80,8 +80,15 @@ export function RunTrace({ steps, phase, failure, startedMs, endedMs, justSettle
   const failed = failure !== null;
   const live = !failed && phase !== null;
   const expandable = failed ? steps.length > 0 : steps.length > 1;
-  const [open, setOpen] = useState(live || failed);
+  // The steps fold away as the answer starts, so nothing above it changes height afterwards.
+  const working = live && phase !== "responding";
+  const [open, setOpen] = useState(working || failed);
   const userToggled = useRef(false);
+  // Settled history stays unmounted until opened; an open list stays mounted so it can fold.
+  const [everOpen, setEverOpen] = useState(open);
+  if (open && !everOpen) {
+    setEverOpen(true);
+  }
   const contentId = useId();
   const elapsedMs = useElapsed(startedMs, endedMs, live);
   const [assembling, setAssembling] = useState(live);
@@ -89,9 +96,9 @@ export function RunTrace({ steps, phase, failure, startedMs, endedMs, justSettle
   useEffect(() => {
     if (!userToggled.current) {
       // Keep failure detail open so the failed step remains visible.
-      setOpen(live || failed);
+      setOpen(working || failed);
     }
-  }, [failed, live]);
+  }, [failed, working]);
 
   if (!live && !failed && steps.length === 0) {
     return null;
@@ -189,9 +196,21 @@ export function RunTrace({ steps, phase, failure, startedMs, endedMs, justSettle
         </div>
       )}
 
-      {expandable && open ? (
-        <div className="motion-grow ml-1 border-l border-edge-faint py-1 pl-3" id={contentId}>
-          <StepList failed={failed} phase={phase} steps={steps} />
+      {expandable && everOpen ? (
+        <div
+          className={cn(
+            "grid transition-[grid-template-rows,visibility] duration-[240ms] ease-emph",
+            open ? "grid-rows-[1fr]" : "grid-rows-[0fr]",
+          )}
+          id={contentId}
+          // Hidden, not unmounted: visibility flips only once the fold has finished.
+          style={{ visibility: open ? "visible" : "hidden" }}
+        >
+          <div className="min-h-0 overflow-hidden">
+            <div className="motion-grow ml-1 border-l border-edge-faint py-1 pl-3">
+              <StepList failed={failed} phase={phase} steps={steps} />
+            </div>
+          </div>
         </div>
       ) : null}
 

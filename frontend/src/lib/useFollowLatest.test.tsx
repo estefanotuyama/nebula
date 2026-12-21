@@ -293,3 +293,100 @@ test("a drawing landing above the tail is neither followed nor announced", () =>
   expect(pane.scrollTop).toBe(600);
   expect(result.current.hasNewBelow).toBe(false);
 });
+
+function segmentPane(pane: Pane) {
+  const element = stubPane(pane);
+  const append = (top: number) => {
+    const node = document.createElement("div");
+    node.setAttribute("data-segment-block", "");
+    Object.defineProperty(node, "offsetTop", { configurable: true, get: () => top });
+    Object.defineProperty(node, "offsetParent", { configurable: true, get: () => element });
+    element.appendChild(node);
+  };
+  return { ref: { current: element }, append };
+}
+
+test("a segment taller than the pane is read from its first block, not its end", async () => {
+  const pane = { scrollHeight: 1300, scrollTop: 600, clientHeight: 700, offsetWidth: 995 };
+  const { ref, append } = segmentPane(pane);
+  append(32);
+  const { result, rerender } = renderHook(() => useFollowLatest(ref, false, "", "run-1"));
+
+  append(1332);
+  pane.scrollHeight = 2600;
+  rerender();
+
+  await waitFor(() => expect(pane.scrollTop).toBe(1300));
+  expect(result.current.hasNewBelow).toBe(false);
+});
+
+test("the rest of a run's segment grows below without moving or alerting its reader", async () => {
+  const pane = { scrollHeight: 700, scrollTop: 0, clientHeight: 700, offsetWidth: 995 };
+  const { ref, append } = segmentPane(pane);
+  const { result, rerender } = renderHook(() => useFollowLatest(ref, false, "", "run-1"));
+
+  append(32);
+  pane.scrollHeight = 900;
+  rerender();
+  append(870);
+  pane.scrollHeight = 1700;
+  rerender();
+  await new Promise((resolve) => setTimeout(resolve, 400));
+
+  expect(pane.scrollTop).toBe(0);
+  expect(result.current.hasNewBelow).toBe(false);
+});
+
+test("a transcript at its latest line stays there when the composer grows", () => {
+  let resized = () => undefined as void;
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      constructor(callback: () => void) {
+        resized = callback;
+      }
+      observe() {}
+      disconnect() {}
+    },
+  );
+  try {
+    const pane = { scrollHeight: 2000, scrollTop: 1300, clientHeight: 700, offsetWidth: 400 };
+    const ref = { current: stubPane(pane) };
+    renderHook(() => useFollowLatest(ref, true));
+    pane.scrollTop = 1300;
+
+    pane.clientHeight = 620;
+    act(() => resized());
+
+    expect(pane.scrollTop).toBeGreaterThanOrEqual(1380);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+test("a run's segment is brought into view from anywhere, unless the reader scrolls first", async () => {
+  const pane = { scrollHeight: 2000, scrollTop: 0, clientHeight: 700, offsetWidth: 995 };
+  const { ref, append } = segmentPane(pane);
+  append(32);
+  const { result, rerender } = renderHook(
+    ({ run }: { run: string | null }) => useFollowLatest(ref, false, "", run),
+    { initialProps: { run: null as string | null } },
+  );
+
+  rerender({ run: "run-1" });
+  append(2024);
+  pane.scrollHeight = 3400;
+  rerender({ run: "run-1" });
+  await waitFor(() => expect(pane.scrollTop).toBe(1992));
+
+  pane.scrollTop = 400;
+  rerender({ run: "run-2" });
+  pane.scrollTop = 600;
+  append(3424);
+  pane.scrollHeight = 4800;
+  rerender({ run: "run-2" });
+  await new Promise((resolve) => setTimeout(resolve, 700));
+
+  expect(pane.scrollTop).toBe(600);
+  expect(result.current.hasNewBelow).toBe(true);
+});

@@ -247,9 +247,9 @@ async def test_fake_model_agents_commit_starter_patches_and_terminal_state(
             "run.started",
             "tool.activity",
             "canvas.patch",
+            "study.updated",
             "canvas.patch",
             "chat.message",
-            "study.updated",
             "run.completed",
         ]
         assert events[2].payload == {

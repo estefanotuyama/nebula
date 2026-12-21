@@ -14,17 +14,21 @@ const BOTTOM_SLACK_PX = 24;
 const ROUNDING_PX = 1;
 const MIN_GLIDE_MS = 320;
 const MAX_GLIDE_MS = 600;
+// Room above a segment's first block, matching the canvas's own top padding.
+const SEGMENT_ROOM_PX = 32;
 
 // Ease-in-out cubic is --motion-glide, cubic-bezier(0.65, 0, 0.35, 1): it never starts at full speed.
 const easeInOutCubic = (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2);
 
-/** Glide to the bottom as it stands now; a reader who scrolls mid-glide takes over. */
-function glideToBottom(element: HTMLElement, frame: { current: number | null }) {
+/** Glide down to a position; a reader who scrolls mid-glide takes over. */
+function glideTo(element: HTMLElement, to: number, frame: { current: number | null }) {
   if (frame.current !== null) {
     cancelAnimationFrame(frame.current);
     frame.current = null;
   }
-  const to = element.scrollHeight - element.clientHeight;
+  if (to <= element.scrollTop) {
+    return;
+  }
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
     element.scrollTop = to;
     return;
@@ -81,6 +85,16 @@ function lastBlock(pane: HTMLElement): HTMLElement | null {
   return last instanceof HTMLElement ? last : null;
 }
 
+type Segment = { run: string | null; first: HTMLElement };
+
+/** Where a segment is read from: its first block near the top, or the bottom when it is shorter. */
+function segmentTop(segment: Segment | null, pane: HTMLElement): number {
+  const bottom = pane.scrollHeight - pane.clientHeight;
+  return segment === null || !pane.contains(segment.first)
+    ? bottom
+    : Math.max(0, Math.min(bottom, layoutY(segment.first, pane) - SEGMENT_ROOM_PX));
+}
+
 function nodeAtFold(pane: HTMLElement): HTMLElement | null {
   const fold = pane.scrollTop + pane.clientHeight;
   let found: HTMLElement | null = null;
@@ -109,11 +123,17 @@ export type FollowLatest = {
   jumpToLatest: () => void;
 };
 
-/** Follow appended content only from the bottom, preserving explicit reading positions. */
+/**
+ * Follow appended content only from the bottom, preserving explicit reading positions.
+ * With `segmentRun`, children marked `data-segment-block` are read from the start: what one run
+ * appends lands with its first block near the top and then grows downward without moving. A run is
+ * something the reader asked for, so its segment is followed from anywhere unless they scroll first.
+ */
 export function useFollowLatest(
   ref: RefObject<HTMLElement | null>,
   openAtBottom: boolean,
   holdToken = "",
+  segmentRun?: string | null,
 ): FollowLatest {
   const [hasNewBelow, setHasNewBelow] = useState(false);
   const measuredHeight = useRef(0);
@@ -125,6 +145,10 @@ export function useFollowLatest(
   const lastBlockIdRef = useRef<string | null>(null);
   const lastBlockTop = useRef(0);
   const glideFrame = useRef<number | null>(null);
+  const measuredView = useRef(0);
+  const segment = useRef<Segment | null>(null);
+  const seenSegmentBlocks = useRef<Set<Element> | null>(null);
+  const asked = useRef<{ run: string; scrollTop: number } | null>(null);
 
   useEffect(
     () => () => {
@@ -154,7 +178,7 @@ export function useFollowLatest(
       return;
     }
     // Background tabs may suspend the frames required by smooth scrolling.
-    element.scrollTop = element.scrollHeight;
+    element.scrollTop = segmentTop(segment.current, element);
     setHasNewBelow(false);
   }, [ref]);
 
@@ -168,6 +192,28 @@ export function useFollowLatest(
     }
   }, [ref]);
 
+  // A composer that grows takes height from the transcript; a reader at the bottom stays there.
+  useEffect(() => {
+    const element = ref.current;
+    if (element === null || !openAtBottom) {
+      return;
+    }
+    const observer = new ResizeObserver(() => {
+      const view = measuredView.current;
+      measuredView.current = element.clientHeight;
+      if (
+        element.clientHeight < view &&
+        glideFrame.current === null &&
+        element.scrollHeight - element.scrollTop - view <= BOTTOM_SLACK_PX
+      ) {
+        element.scrollTop = element.scrollHeight;
+      }
+      measuredHeight.current = element.scrollHeight;
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [openAtBottom, ref]);
+
   // Any render may change scroll height; equal heights terminate the resulting state render.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useLayoutEffect(() => {
@@ -178,6 +224,35 @@ export function useFollowLatest(
     const height = element.scrollHeight;
     const previous = measuredHeight.current;
     measuredHeight.current = height;
+    const view = measuredView.current || element.clientHeight;
+    measuredView.current = element.clientHeight;
+    // A reader mid-glide is still following, so a burst of appends keeps gliding.
+    const atBottom =
+      glideFrame.current !== null || previous - element.scrollTop - view <= BOTTOM_SLACK_PX;
+    let awaited = false;
+    if (typeof segmentRun === "string" && asked.current?.run !== segmentRun) {
+      asked.current = { run: segmentRun, scrollTop: element.scrollTop };
+      holdFollow.current = false;
+    }
+    if (segmentRun !== undefined) {
+      const nodes = element.querySelectorAll<HTMLElement>("[data-segment-block]");
+      const seen = seenSegmentBlocks.current;
+      const first = seen === null ? undefined : [...nodes].find((node) => !seen.has(node));
+      // Blocks present at load are not a segment that just arrived.
+      const current = segment.current;
+      // A reader who already read past the segment's start is brought to its next blocks instead.
+      const readPast =
+        current !== null && atBottom && layoutY(current.first, element) < element.scrollTop;
+      if (first !== undefined && (current?.run !== segmentRun || readPast)) {
+        awaited =
+          asked.current !== null &&
+          asked.current.run === segmentRun &&
+          current?.run !== segmentRun &&
+          asked.current.scrollTop === element.scrollTop;
+        segment.current = { run: segmentRun, first };
+      }
+      seenSegmentBlocks.current = new Set(nodes);
+    }
     // offsetWidth distinguishes pane resizing from content-driven scrollbar changes.
     const width = element.offsetWidth;
     const reflowed = width !== measuredWidth.current;
@@ -201,6 +276,9 @@ export function useFollowLatest(
         if (height < previous) {
           setHasNewBelow(false);
         }
+        if (openAtBottom && element.clientHeight < view && glideFrame.current === null && atBottom) {
+          element.scrollTop = height;
+        }
         return;
       }
       // Growth above an unchanged tail, such as a drawing replacing its placeholder, appended nothing.
@@ -212,17 +290,22 @@ export function useFollowLatest(
       ) {
         return;
       }
-      // A reader mid-glide is still following, so a burst of appends keeps gliding.
-      const atBottom =
-        glideFrame.current !== null ||
-        previous - element.scrollTop - element.clientHeight <= BOTTOM_SLACK_PX;
-      if (atBottom && !holdFollow.current) {
+      if ((atBottom || awaited) && !holdFollow.current) {
+        setHasNewBelow(false);
         // Appended content glides into view; a reflow keeps the reader pinned at once.
         if (reflowed) {
           element.scrollTop = height;
         } else {
-          glideToBottom(element, glideFrame);
+          glideTo(element, segmentTop(segment.current, element), glideFrame);
         }
+        return;
+      }
+      // The rest of a segment arrives below a reader at its start; it is not news to announce.
+      if (
+        segment.current !== null &&
+        !holdFollow.current &&
+        Math.abs(segmentTop(segment.current, element) - element.scrollTop) <= BOTTOM_SLACK_PX
+      ) {
         return;
       }
       // Width reflow is not new content and must not trigger the live announcement.

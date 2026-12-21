@@ -218,6 +218,18 @@ function sequentialStops(): HTMLElement[] {
   );
 }
 
+// jsdom has no layout; place each block's wrapper so the canvas can find where new blocks start.
+function placeBlocks(tops: number[]): void {
+  const place = (node: HTMLElement) =>
+    [...canvasScroller().querySelectorAll("[data-segment-block]")].indexOf(node);
+  vi.spyOn(HTMLElement.prototype, "offsetTop", "get").mockImplementation(function (this: HTMLElement) {
+    return tops[place(this)] ?? 0;
+  });
+  vi.spyOn(HTMLElement.prototype, "offsetParent", "get").mockImplementation(function (this: HTMLElement) {
+    return place(this) < 0 ? null : canvasScroller();
+  });
+}
+
 function stubBlockInView(pane: HTMLElement, blockId: string): void {
   const node = pane.querySelector(`[data-block-id="${CSS.escape(blockId)}"]`);
   if (!(node instanceof HTMLElement)) {
@@ -420,6 +432,7 @@ test("a reader partway through the lesson is left alone, and told the lesson gre
   rerender(shell(streamState([textBlock()])));
   expect(screen.queryByRole("button", { name: "Jump to latest" })).not.toBeInTheDocument();
 
+  placeBlocks([32, 6843]);
   canvas.height = 7448;
   rerender(shell(streamState([textBlock(), groundedBlock()])));
 
@@ -431,6 +444,7 @@ test("the canvas control takes the learner to the new blocks and then stops offe
   const { rerender } = render(shell(streamState([textBlock()])));
   const canvas = stubScroller(canvasScroller(), 750, 6851);
   rerender(shell(streamState([textBlock()])));
+  placeBlocks([32, 6843]);
   canvas.height = 7448;
   rerender(shell(streamState([textBlock(), groundedBlock()])));
 
@@ -731,6 +745,7 @@ test("the canvas opens at the top of the lesson and then follows from its own bo
   expect(canvas.top).toBe(0);
 
   canvas.top = 5029;
+  placeBlocks([32, 5873]);
   canvas.height = 6487;
   rerender(shell(streamState([textBlock(), groundedBlock()])));
 
@@ -889,3 +904,5 @@ test("pinning a block puts the caret in the composer", () => {
 
   expect(composer).toHaveFocus();
 });
+
+afterEach(() => vi.restoreAllMocks());

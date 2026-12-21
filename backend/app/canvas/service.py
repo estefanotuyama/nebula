@@ -34,7 +34,7 @@ from app.core.exceptions import (
 from app.core.wake_channel import StudyWakeChannel
 from app.runs.models import Run, RunEvent
 from app.sources.models import Source, SourcePage
-from app.studies.models import Study
+from app.studies.models import UNTITLED_STUDY_TITLE, Study
 
 QUICK_BLOCK_TYPES = frozenset({"text", "callout", "formula", "code", "table", "quiz", "key_points"})
 QUICK_BLOCK_LIMIT = 2
@@ -244,6 +244,19 @@ async def apply_patch(
                         run_id=command.run_id,
                         kind="canvas.job",
                         payload=job_event,
+                    )
+                )
+            heading = next((block for block in committed if block.type == "heading"), None)
+            if study.title == UNTITLED_STUDY_TITLE and heading is not None:
+                # The learner already sees the lesson's name on the canvas while the run continues.
+                study.title = str(heading.payload["text"])
+                rows.append(
+                    RunEvent(
+                        study_id=study.id,
+                        event_seq=event_seq + 1,
+                        run_id=command.run_id,
+                        kind="study.updated",
+                        payload={"title": study.title},
                     )
                 )
             session.add_all(rows)

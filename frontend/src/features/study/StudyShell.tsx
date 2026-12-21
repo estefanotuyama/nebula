@@ -159,7 +159,7 @@ export function StudyShell() {
   const canvasRef = useRef<HTMLDivElement>(null);
   const resizeCleanupRef = useRef<(() => void) | null>(null);
   const followHoldToken = useFollowHoldToken(canvasRef, state.interactions);
-  const canvasFollow = useFollowLatest(canvasRef, false, followHoldToken);
+  const canvasFollow = useFollowLatest(canvasRef, false, followHoldToken, state.active_run?.id ?? null);
   const [pinFocusSignal, setPinFocusSignal] = useState<number | undefined>(undefined);
   const pinBlockAndFocusComposer = useCallback(
     (blockId: string) => {
@@ -168,6 +168,19 @@ export function StudyShell() {
     },
     [pinBlock],
   );
+
+  const revealBlock = useCallback((blockId: string) => {
+    const node = canvasRef.current?.querySelector(`[data-block-id="${CSS.escape(blockId)}"]`);
+    if (!(node instanceof HTMLElement)) {
+      return;
+    }
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    node.scrollIntoView({ block: "center", behavior: still ? "auto" : "smooth" });
+    // The wash a revision leaves also says "this one".
+    node.classList.remove("motion-revise");
+    void node.offsetWidth;
+    node.classList.add("motion-revise");
+  }, []);
 
   const acceptVisiblePlan = async (planId: string, version: number) => {
     await acceptPlan(planId, version);
@@ -243,6 +256,7 @@ export function StudyShell() {
   // Blocks present at load render at rest; everything that arrives afterwards enters.
   const [loadedBlocks] = useState(state.blocks);
   const parsingSource = state.sources.find(isParsing) ?? null;
+  const discussedBlockIds = new Set(state.messages.map((message) => message.pinned_block_id));
   const groundedSourceCount = citedSourceCount(state.blocks);
 
   return (
@@ -267,6 +281,7 @@ export function StudyShell() {
             composerFocusSignal={pinFocusSignal}
             onActionChip={activateChip}
             onClearPinnedBlock={clearPinnedBlock}
+            onRevealBlock={revealBlock}
             onSendMessage={sendMessage}
             pinnedBlock={pinnedBlock}
             state={state}
@@ -315,6 +330,7 @@ export function StudyShell() {
             ) : (
               <Canvas
                 blocks={state.blocks}
+                discussedBlockIds={discussedBlockIds}
                 loadedBlocks={loadedBlocks}
                 interactions={state.interactions}
                 onAcceptPlan={state.topic === null ? acceptVisiblePlan : undefined}
