@@ -16,6 +16,7 @@ import type {
   RunToolActivity,
   SendMessageCommand,
   SourceStatusView,
+  StudyMessage,
   ToolActivityStep,
 } from "./types";
 
@@ -111,7 +112,14 @@ export function ChatPanel({
   // A background report never holds the composer: a message sent meanwhile replaces it.
   const turnRunId = state.active_run?.trigger === "work_settled" ? null : activeRunId;
   const transcriptRef = useRef<HTMLDivElement>(null);
-  const follow = useFollowLatest(transcriptRef, true);
+  const follow = useFollowLatest(
+    transcriptRef,
+    true,
+    "",
+    undefined,
+    // An answer grows down from the learner's message; following its end would move what they read.
+    state.active_run?.trigger === "message",
+  );
   const nextLabelId = useId();
 
   if (activeRunId !== null && activeRunId !== liveRunId) {
@@ -340,13 +348,116 @@ export function ChatPanel({
     state.run_error === null &&
     state.action_chips.length === 0;
 
+  // A turn opens with the learner's message and holds everything the tutor adds until the next one.
+  const turns: StudyMessage[][] = [];
+  for (const message of state.messages) {
+    // The confirmed copy stays hidden while its pending bubble finishes lifting.
+    if (message === pendingEcho) {
+      continue;
+    }
+    if (message.role === "user" || turns.length === 0) {
+      turns.push([message]);
+    } else {
+      turns[turns.length - 1]?.push(message);
+    }
+  }
+  if (!railEmpty && (showPendingMessage || turns.length === 0)) {
+    turns.push([]);
+  }
+  const turnEnd = (
+    <>
+      {!showPendingMessage ? null : (
+        <article
+          className={cn(USER_BUBBLE, "motion-lift")}
+          onAnimationEnd={(event) => {
+            if (event.target === event.currentTarget) {
+              setPendingMessage((pending) => pending && { ...pending, landed: true });
+            }
+          }}
+        >
+          <MessageReference block={pendingMessage.reference} onReveal={onRevealBlock} />
+          <ChatMarkdown>{pendingMessage.content}</ChatMarkdown>
+        </article>
+      )}
+      {!showActiveTurn ? null : (
+        <div className="max-w-[92%] space-y-2 leading-relaxed text-fg-secondary">
+          {/* A finished turn without steps has no trace, so its answer takes the trace's place at once. */}
+          {partialText !== "" && activeSteps.length === 0 ? null : (
+            <RunTrace
+              endedMs={activeClock?.ended ?? null}
+              failure={null}
+              phase={activePhase}
+              startedMs={activeClock?.started ?? null}
+              steps={activeSteps}
+            />
+          )}
+          {partialText === "" ? null : (
+            // The first words wait out the steps folding above them, so they never move.
+            <div className={cn(activeSteps.length > 1 && "motion-after-fold")}>
+              <ChatMarkdown streaming>{partialText}</ChatMarkdown>
+            </div>
+          )}
+        </div>
+      )}
+      {state.run_error === null ? null : (
+        <div className="max-w-[92%]">
+          <RunTrace
+            endedMs={failedClock?.ended ?? null}
+            failure={state.run_error}
+            phase={null}
+            startedMs={failedClock?.started ?? null}
+            steps={activityForRun(state.tool_activity, state.run_error.run_id)}
+          />
+        </div>
+      )}
+      {state.action_chips.length === 0 ? null : (
+        <div
+          aria-labelledby={nextLabelId}
+          className={cn("border-t border-edge pt-3", !chipsFromLoad && "motion-rise")}
+          role="group"
+        >
+          <p
+            className="mb-1 text-[11px] font-medium tracking-[0.14em] text-fg-faint uppercase"
+            id={nextLabelId}
+          >
+            Next
+          </p>
+          {state.action_chips.map((chip) => {
+            const starting = pendingChip === `${chip.kind}-${chip.target_id}`;
+            return (
+              <button
+                aria-busy={starting}
+                className="group flex min-h-10 w-full items-center gap-2.5 rounded-md bg-transparent px-2 py-2 text-left text-sm text-fg transition-colors hover:bg-surface disabled:cursor-not-allowed disabled:opacity-60"
+                disabled={pendingChip !== null}
+                key={`${chip.kind}-${chip.target_id}`}
+                onClick={() => void activateChip(chip)}
+                type="button"
+              >
+                <CornerDownRight aria-hidden="true" className="shrink-0 text-fg-muted" size={16} />
+                <span className="min-w-0 flex-1">
+                  {starting && chip.kind === "start_first_lesson" ? "Starting…" : chip.label}
+                </span>
+                <ChevronRight
+                  aria-hidden="true"
+                  className="shrink-0 text-fg-muted transition-transform group-hover:translate-x-0.5"
+                  size={14}
+                />
+              </button>
+            );
+          })}
+        </div>
+      )}
+      {chipError === null ? null : <p className="text-sm text-warning" role="alert">{chipError}</p>}
+    </>
+  );
+
   // Flex min-content sizing must not let wide messages expand the rail.
   return (
     <section aria-label="Tutor conversation" className="flex min-h-0 min-w-0 flex-1 flex-col bg-bg-elev">
       <div className="relative flex min-h-0 flex-1 flex-col">
         {/* The transcript scroll region must remain keyboard reachable. */}
         <div
-          className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-6"
+          className="min-h-0 flex-1 space-y-6 overflow-y-auto px-5 py-6 [container-type:size]"
           onScroll={follow.onScroll}
           ref={transcriptRef}
           tabIndex={0}
@@ -361,137 +472,61 @@ export function ChatPanel({
           {state.compaction_markers
             .filter((marker) => marker.after_message_seq === 0)
             .map((marker) => <CompactionMarker key={marker.event_seq} />)}
-          {/* The confirmed copy stays hidden while its pending bubble finishes lifting. */}
-          {state.messages.filter((message) => message !== pendingEcho).map((message) => (
-            <Fragment key={message.id}>
-              {message.role === "user" ? (
-                <article
-                  className={cn(
-                    USER_BUBBLE,
-                    // Home's typed text morphs into this bubble on the route change.
-                    message.id === firstUserMessageId && "[view-transition-name:first-message]",
-                  )}
-                >
-                  <MessageReference
-                    block={state.blocks.find((block) => block.id === message.pinned_block_id)}
-                    onReveal={onRevealBlock}
-                  />
-                  <ChatMarkdown>{message.content}</ChatMarkdown>
-                  {(message.attachments ?? []).length === 0 ? null : (
-                    <ul
-                      aria-label="Message attachments"
-                      className="mt-2 flex flex-wrap gap-1.5"
-                    >
-                      {message.attachments?.map((attachment) => (
-                        <li
-                          className="flex items-center gap-1 rounded-full border border-edge px-2 py-0.5 text-xs text-fg-muted"
-                          key={attachment.id}
-                        >
-                          <FileText aria-hidden="true" size={12} />
-                          <span className="max-w-44 truncate">
-                            {attachment.filename}
-                          </span>
-                          {attachment.removed ? <span>· Removed</span> : null}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </article>
-              ) : (
-                <TutorTurn
-                  clock={runClock.finish(message.run_id)}
-                  content={message.content}
-                  justSettled={message.run_id !== null && message.run_id === liveRunId}
-                  steps={activityForRun(state.tool_activity, message.run_id)}
-                />
-              )}
-              {state.compaction_markers
-                .filter((marker) => marker.after_message_seq === message.seq)
-                .map((marker) => <CompactionMarker key={marker.event_seq} />)}
-            </Fragment>
+          {turns.map((messages, index) => (
+            // The last turn is at least a screen tall: a sent message rises to the top and its
+            // answer fills the room below, so nothing moves while it is read.
+            <div className={cn("space-y-4", index === turns.length - 1 && "min-h-[100cqh]")} key={index}>
+              {messages.map((message) => (
+                  <Fragment key={message.id}>
+                    {message.role === "user" ? (
+                      <article
+                        className={cn(
+                          USER_BUBBLE,
+                          // Home's typed text morphs into this bubble on the route change.
+                          message.id === firstUserMessageId && "[view-transition-name:first-message]",
+                        )}
+                      >
+                        <MessageReference
+                          block={state.blocks.find((block) => block.id === message.pinned_block_id)}
+                          onReveal={onRevealBlock}
+                        />
+                        <ChatMarkdown>{message.content}</ChatMarkdown>
+                        {(message.attachments ?? []).length === 0 ? null : (
+                          <ul
+                            aria-label="Message attachments"
+                            className="mt-2 flex flex-wrap gap-1.5"
+                          >
+                            {message.attachments?.map((attachment) => (
+                              <li
+                                className="flex items-center gap-1 rounded-full border border-edge px-2 py-0.5 text-xs text-fg-muted"
+                                key={attachment.id}
+                              >
+                                <FileText aria-hidden="true" size={12} />
+                                <span className="max-w-44 truncate">
+                                  {attachment.filename}
+                                </span>
+                                {attachment.removed ? <span>· Removed</span> : null}
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </article>
+                    ) : (
+                      <TutorTurn
+                        clock={runClock.finish(message.run_id)}
+                        content={message.content}
+                        justSettled={message.run_id !== null && message.run_id === liveRunId}
+                        steps={activityForRun(state.tool_activity, message.run_id)}
+                      />
+                    )}
+                    {state.compaction_markers
+                      .filter((marker) => marker.after_message_seq === message.seq)
+                      .map((marker) => <CompactionMarker key={marker.event_seq} />)}
+                  </Fragment>
+              ))}
+              {index === turns.length - 1 ? turnEnd : null}
+            </div>
           ))}
-          {!showPendingMessage ? null : (
-            <article
-              className={cn(USER_BUBBLE, "motion-lift")}
-              onAnimationEnd={(event) => {
-                if (event.target === event.currentTarget) {
-                  setPendingMessage((pending) => pending && { ...pending, landed: true });
-                }
-              }}
-            >
-              <MessageReference block={pendingMessage.reference} onReveal={onRevealBlock} />
-              <ChatMarkdown>{pendingMessage.content}</ChatMarkdown>
-            </article>
-          )}
-          {!showActiveTurn ? null : (
-            <div className="max-w-[92%] space-y-2 leading-relaxed text-fg-secondary">
-              {/* A finished turn without steps has no trace, so its answer takes the trace's place at once. */}
-              {partialText !== "" && activeSteps.length === 0 ? null : (
-                <RunTrace
-                  endedMs={activeClock?.ended ?? null}
-                  failure={null}
-                  phase={activePhase}
-                  startedMs={activeClock?.started ?? null}
-                  steps={activeSteps}
-                />
-              )}
-              {partialText === "" ? null : (
-                // The first words wait out the steps folding above them, so they never move.
-                <div className={cn(activeSteps.length > 1 && "motion-after-fold")}>
-                  <ChatMarkdown streaming>{partialText}</ChatMarkdown>
-                </div>
-              )}
-            </div>
-          )}
-          {state.run_error === null ? null : (
-            <div className="max-w-[92%]">
-              <RunTrace
-                endedMs={failedClock?.ended ?? null}
-                failure={state.run_error}
-                phase={null}
-                startedMs={failedClock?.started ?? null}
-                steps={activityForRun(state.tool_activity, state.run_error.run_id)}
-              />
-            </div>
-          )}
-          {state.action_chips.length === 0 ? null : (
-            <div
-              aria-labelledby={nextLabelId}
-              className={cn("border-t border-edge pt-3", !chipsFromLoad && "motion-rise")}
-              role="group"
-            >
-              <p
-                className="mb-1 text-[11px] font-medium tracking-[0.14em] text-fg-faint uppercase"
-                id={nextLabelId}
-              >
-                Next
-              </p>
-              {state.action_chips.map((chip) => {
-                const starting = pendingChip === `${chip.kind}-${chip.target_id}`;
-                return (
-                  <button
-                    aria-busy={starting}
-                    className="group flex min-h-10 w-full items-center gap-2.5 rounded-md bg-transparent px-2 py-2 text-left text-sm text-fg transition-colors hover:bg-surface disabled:cursor-not-allowed disabled:opacity-60"
-                    disabled={pendingChip !== null}
-                    key={`${chip.kind}-${chip.target_id}`}
-                    onClick={() => void activateChip(chip)}
-                    type="button"
-                  >
-                    <CornerDownRight aria-hidden="true" className="shrink-0 text-fg-muted" size={16} />
-                    <span className="min-w-0 flex-1">
-                      {starting && chip.kind === "start_first_lesson" ? "Starting…" : chip.label}
-                    </span>
-                    <ChevronRight
-                      aria-hidden="true"
-                      className="shrink-0 text-fg-muted transition-transform group-hover:translate-x-0.5"
-                      size={14}
-                    />
-                  </button>
-                );
-              })}
-            </div>
-          )}
-          {chipError === null ? null : <p className="text-sm text-warning" role="alert">{chipError}</p>}
         </div>
         <JumpToLatest onClick={follow.jumpToLatest} show={follow.hasNewBelow} />
       </div>

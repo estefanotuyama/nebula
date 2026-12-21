@@ -390,3 +390,15 @@ test("a run's segment is brought into view from anywhere, unless the reader scro
   expect(pane.scrollTop).toBe(600);
   expect(result.current.hasNewBelow).toBe(true);
 });
+
+test("an answer that outgrows its room is announced, never scrolled under its reader", () => {
+  const pane = { scrollHeight: 1200, scrollTop: 500, clientHeight: 700, offsetWidth: 350 };
+  const ref = { current: stubPane(pane) };
+  const { result, rerender } = renderHook(() => useFollowLatest(ref, false, "", undefined, true));
+
+  pane.scrollHeight = 1300;
+  rerender();
+
+  expect(pane.scrollTop).toBe(500);
+  expect(result.current.hasNewBelow).toBe(true);
+});
