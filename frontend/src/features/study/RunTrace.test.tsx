@@ -231,3 +231,12 @@ test("a settled mark pulses only for the turn that just finished", () => {
   view.rerender(trace({ steps: [compose], phase: null }));
   expect(mode()).toBe("still");
 });
+
+test("the steps fold as the answer starts, before the turn settles", () => {
+  const steps = [source, compose];
+  const view = render(trace({ steps, phase: "tool" }));
+  expect(screen.getByRole("button")).toHaveAttribute("aria-expanded", "true");
+
+  view.rerender(trace({ steps, phase: "responding" }));
+  expect(screen.getByRole("button")).toHaveAttribute("aria-expanded", "false");
+});
