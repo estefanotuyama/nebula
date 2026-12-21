@@ -108,6 +108,8 @@ export function ChatPanel({
   const retryRef = useRef<{ signature: string; id: string } | null>(null);
   const runClock = useRunClocks();
   const activeRunId = state.active_run?.id ?? null;
+  // A background report never holds the composer: a message sent meanwhile replaces it.
+  const turnRunId = state.active_run?.trigger === "work_settled" ? null : activeRunId;
   const transcriptRef = useRef<HTMLDivElement>(null);
   const follow = useFollowLatest(transcriptRef, true);
   const nextLabelId = useId();
@@ -186,7 +188,7 @@ export function ChatPanel({
   };
 
   const send = async (content: string) => {
-    if (content === "" || activeRunId !== null) {
+    if (content === "" || turnRunId !== null) {
       return;
     }
     if (sendingRef.current) {
@@ -555,16 +557,16 @@ export function ChatPanel({
           autoFocus={!lessonOnCanvas && state.messages.length === 0}
           busy={isSending}
           chips={chips}
-          disabled={activeRunId !== null}
+          disabled={turnRunId !== null}
           focusSignal={composerFocusSignal}
           error={sendError ?? attachError ?? stopError}
           onAttach={enqueueAttachment}
           multipleAttachments
-          onStop={activeRunId === null ? undefined : () => void stop()}
+          onStop={turnRunId === null ? undefined : () => void stop()}
           onSubmit={send}
           optimistic
           placeholder={
-            activeRunId === null
+            turnRunId === null
               ? "Ask a question or continue the lesson"
               : "Wait for the tutor to finish this turn"
           }

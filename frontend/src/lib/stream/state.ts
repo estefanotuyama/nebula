@@ -241,6 +241,10 @@ function clearCompletedRun(state: StudyStreamState, payload: JsonRecord): StudyS
 }
 
 function applyRunFailed(state: StudyStreamState, payload: JsonRecord): StudyStreamState {
+  // The learner did not ask for a background report, so its failure is not theirs to see.
+  if (payload.trigger === "work_settled") {
+    return clearCompletedRun(state, payload);
+  }
   const error = isRecord(payload.error) ? payload.error : null;
   return {
     ...clearCompletedRun(state, payload),
@@ -441,7 +445,7 @@ function runFromPayload(payload: JsonRecord, current: RunView | null): RunView {
     trigger !== "message" &&
     trigger !== "interaction" &&
     trigger !== "lesson_start" &&
-    trigger !== "source_ready"
+    trigger !== "work_settled"
   ) {
     throw new Error("invalid run trigger");
   }

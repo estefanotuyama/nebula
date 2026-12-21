@@ -824,3 +824,13 @@ test("a sent message quotes the question it answers and leads back to it", () =>
   );
   expect(reveal).toHaveBeenCalledWith("quiz-1");
 });
+
+test("the learner can write and send while the tutor reports background work", async () => {
+  const send = vi.fn(() => Promise.resolve());
+  render(panel(streamState({ active_run: { ...activeRun(), trigger: "work_settled" } }), send));
+
+  typeAndSend("What about long sentences?");
+
+  await waitFor(() => expect(send).toHaveBeenCalled());
+  expect(screen.queryByRole("button", { name: /stop/i })).not.toBeInTheDocument();
+});

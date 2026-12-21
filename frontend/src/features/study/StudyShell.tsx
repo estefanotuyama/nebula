@@ -159,7 +159,13 @@ export function StudyShell() {
   const canvasRef = useRef<HTMLDivElement>(null);
   const resizeCleanupRef = useRef<(() => void) | null>(null);
   const followHoldToken = useFollowHoldToken(canvasRef, state.interactions);
-  const canvasFollow = useFollowLatest(canvasRef, false, followHoldToken, state.active_run?.id ?? null);
+  const canvasFollow = useFollowLatest(
+    canvasRef,
+    false,
+    followHoldToken,
+    // A background report never moves the canvas; only what the learner asked for does.
+    state.active_run === null || state.active_run.trigger === "work_settled" ? null : state.active_run.id,
+  );
   const [pinFocusSignal, setPinFocusSignal] = useState<number | undefined>(undefined);
   const pinBlockAndFocusComposer = useCallback(
     (blockId: string) => {
