@@ -293,6 +293,11 @@ def _sanitize_value(
         if not _ENUM_VALIDATORS[name].match(value.strip()):
             raise SanitizationError(f"{name} has a non-allowlisted value: {value}")
         return value.strip()
+    if name == "aria-labelledby":
+        ids = value.split()
+        if not all(_ID_RE.match(item) for item in ids):
+            raise SanitizationError(f"invalid aria-labelledby value: {value}")
+        return " ".join(f"{prefix}{item}" for item in ids)
     if name == "aria-label":
         return value
     raise SanitizationError(f"attribute {name} is not allowed")
