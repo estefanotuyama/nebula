@@ -125,7 +125,35 @@
     "cancelled": 1,
     "recorded_usage_usd": 0.0858215,
     "estimated_total_usd": 0.17,
-    "note": "Live GPT-6 Luna turns against disposable databases; no provider fallback fired. The first 5 produced the earlier MP4, since removed. The other 25 were prompt trials, library seeding and takes for docs/assets/nebula-demo.gif, which is one continuous take with the waits cut. Illustrator job usage is not recorded per job, hence the estimate. Not part of the evaluation ledger; together they stay within the US$4.50 total."
+    "note": "Live GPT-6 Luna turns against disposable databases; no provider fallback fired. The first 5 produced the earlier MP4, since removed. The other 25 were prompt trials, library seeding and takes for the earlier GIF, since replaced by the film below. Illustrator job usage is not recorded per job, hence the estimate. Not part of the evaluation ledger; together they stay within the US$4.50 total."
+  },
+  "film_recording": {
+    "date": "2026-12-11",
+    "commit": "c3056d9",
+    "runs": 17,
+    "completed": 17,
+    "illustration_jobs": 4,
+    "recorded_usage_usd": 0.03216,
+    "estimated_total_usd": 0.1,
+    "note": "Live GPT-6 Luna turns against a disposable local database. 11 runs kept their recorded usage and their stored messages all name gpt-6-luna: library seeding (3), a superseded first take (2) and the six turns of the filmed study. 6 scouting runs went with a dropped scratch database, and illustration jobs do not record usage, so the total is an estimate. The film and GIF cut from the one filmed study have since been replaced. Not part of the evaluation ledger; with the entries above the total stays within US$4.50."
+  },
+  "hero_recording": {
+    "date": "2026-12-21",
+    "runs": "earlier takes, prompt trials and the recorded session",
+    "estimated_total_usd": 0.49,
+    "recorded_session": {
+      "model": "gpt-6-luna",
+      "model_calls": 22,
+      "usage_priced_usd": 0.0169,
+      "svg_rejections": 0,
+      "scene": "lesson, drawing and quiz; the timeline figure covers this session only"
+    },
+    "note": "Metered spend is at most US$0.11 for earlier takes, since replaced, US$0.18 for prompt trials and a second set of takes, US$0.08 for three takes of an earlier script, and US$0.10 for drawing trials and the takes behind docs/assets/nebula-hero.gif. In that session the question turn was asked again until the Tutor chose an open question; the earlier multiple-choice versions of that turn were discarded. The study plan and PDF sessions, with their trials, cost US$0.02. The GIF is an edited cut: it replays each session's stored run events in the production frontend build on a controlled clock, so every animation frame is captured. Model waits are shortened to about a second per stage. The learner's messages were scripted. Reply text is the stored final text; its word-by-word pacing and the typing rhythm are reconstructed because neither is stored. docs/assets/lesson-timeline.svg is drawn from the same session's call log. Not part of the evaluation ledger. Two leftover test studies were removed from the sidebar shown in the study plan scene.",
+    "other_sessions": {
+      "study_plan": "one plan request, accepted in the app",
+      "pdf_lesson": "one question about a four-page lecture PDF written for this recording",
+      "montage": "three drawings from earlier test lessons: an animal cell and a seesaw in Portuguese, and the water cycle"
+    }
   },
   "browser_final": {
     "commit": "fec76ce",

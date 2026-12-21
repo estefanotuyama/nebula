@@ -4,9 +4,9 @@
 
 **An AI tutor that teaches on a live canvas.** You talk to a tutor; it builds the lesson beside the conversation: explanations, worked examples, practice, tables and generated diagrams that persist and revise in place.
 
-![Nebula demo: a question typed on Home becomes a live lesson on the canvas, with typeset math and a generated drawing](docs/assets/nebula-demo.gif)
+![Nebula in a minute: a question becomes a lesson, a drawing of the learner's example, a quiz with feedback, a study plan for an exam, and a lesson from a PDF with page citations](docs/assets/nebula-hero.gif)
 
-<sub>One continuous take of a real GPT-6 Luna session in the current app. Waiting for the model is cut; nothing is sped up.</sub>
+<sub>Real GPT-6 Luna sessions, replayed in the app. Typing and model waits are shortened; the timeline below shows the real times of the first lesson.</sub>
 
 ## What it does
 
@@ -14,8 +14,15 @@
 - **Keeps one coherent lesson.** Change a premise ("the yard is 10 m, not 8 m") or ask for a different drawing, and the existing blocks and SVG revise in place with the same identity instead of piling up contradictions.
 - **Is subject-general.** Mathematics, computing, natural science, economics, humanities and practical skills were exercised with the same prompts, which contain no subject-specific rules.
 - **Plans when asked.** Turns a goal into a syllabus you accept, starts lessons from it and tracks coverage. Optional PDF/PPTX sources ground a Study with page and slide citations.
+- **Remembers you.** Keeps notes on what clicked, what you struggled with and what you prefer, and uses them in later lessons.
 
 ## How it works
+
+Everything behind the first lesson above, on its real timeline:
+
+![Timeline of the 22 model calls behind the lesson: tutor, composer and illustrator calls across four turns, with the drawing made in the background and the tutor returning when it lands](docs/assets/lesson-timeline.svg)
+
+The drawing took 53 seconds, so it runs in the background and the chat stays free. Once it passes the SVG check, the Tutor gets a turn of its own to say what to look at first.
 
 ```mermaid
 flowchart LR
