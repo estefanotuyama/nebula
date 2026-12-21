@@ -73,20 +73,15 @@ export const BlockRenderer = memo(
     onAcceptPlan,
     pinned = false,
   }: BlockRendererProps) {
-    if (block.status === "pending") {
-      if (block.type === "illustration" && !block.payload.svg) {
-        return <IllustrationBlock block={block} />;
-      }
-      if (block.type !== "illustration") {
-        return (
-          <div
-            aria-busy="true"
-            className="flex h-28 items-center justify-center rounded-lg bg-surface text-fg-muted"
-          >
-            <NebulaMark mode="composing" size={20} />
-          </div>
-        );
-      }
+    if (block.status === "pending" && block.type !== "illustration") {
+      return (
+        <div
+          aria-busy="true"
+          className="flex h-28 items-center justify-center rounded-xl bg-surface text-fg-muted"
+        >
+          <NebulaMark mode="composing" size={20} />
+        </div>
+      );
     }
     if (block.status === "failed") {
       return (
@@ -101,19 +96,23 @@ export const BlockRenderer = memo(
     const Renderer = blockRenderers[block.type];
     if (Renderer === undefined) {
       return (
-        <div className="rounded-lg bg-surface px-4 py-3 text-fg-muted">
+        <div className="rounded-xl bg-surface px-4 py-3 text-fg-muted">
           Unsupported block: {block.type}
         </div>
       );
     }
 
+    // A first drawing keeps this tree when it lands, so its frame can ease to the drawing's height.
+    // Until then there is nothing to ask about.
+    const undrawn = block.status === "pending" && !block.payload.svg;
+
     return (
       <div
         className="contextual-block relative space-y-3 rounded-lg"
-        data-block-id={block.id}
+        data-block-id={undrawn ? undefined : block.id}
         data-pinned={pinned ? "true" : undefined}
       >
-        {onPinBlock === undefined ? null : (
+        {onPinBlock === undefined || undrawn ? null : (
           <BlockActions blockId={block.id} onPinBlock={onPinBlock} />
         )}
         {block.status === "degraded" ? (
@@ -123,7 +122,7 @@ export const BlockRenderer = memo(
               : "Couldn’t produce the illustration — showing a structured fallback."}
           </SystemFailure>
         ) : null}
-        {provenance === null ? null : (
+        {provenance === null || undrawn ? null : (
           <p className="text-xs text-fg-muted">{provenance}</p>
         )}
         <Renderer
@@ -155,7 +154,7 @@ function SystemFailure({ children }: { children: ReactNode }) {
   return (
     <div
       role="alert"
-      className="flex items-start gap-2 rounded-lg border border-edge bg-surface px-4 py-3 text-sm text-fg-secondary"
+      className="flex items-start gap-2 rounded-xl border border-edge bg-surface px-4 py-3 text-sm text-fg-secondary"
     >
       <TriangleAlert aria-hidden="true" className="mt-0.5 shrink-0 text-warning" size={16} />
       <span>{children}</span>

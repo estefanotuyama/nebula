@@ -1,10 +1,7 @@
 import { render, screen } from "@testing-library/react";
-import { MotionGlobalConfig } from "framer-motion";
 
 import { Canvas } from "./Canvas";
 import type { CanvasBlock } from "../types";
-
-MotionGlobalConfig.skipAnimations = true;
 
 function textBlock(overrides: Partial<CanvasBlock> = {}): CanvasBlock {
   return {
@@ -47,7 +44,7 @@ test("a block present when the study loaded renders at rest", () => {
   expect(arrival("A streamed explanation.")).toBeNull();
 });
 
-test("a block rises only on its first appearance; a revision gets the fresh bar without rising again", () => {
+test("a block rises only on its first appearance; a revision gets a wash without rising again", () => {
   const loaded = textBlock();
   const { rerender } = render(canvas([loaded]));
   const streamed = later("block-2", "Arrived later.");
@@ -95,6 +92,34 @@ test("an illustration redraw enters neither while pending nor when its drawing l
   expect(screen.getByRole("img", { name: "Particles spreading out" }).closest("[data-arrival]")).toBeNull();
 });
 
+test("a drawing lands inside the frame its placeholder held, under the same title", () => {
+  const illustration = (revision: number, status: CanvasBlock["status"], svg: string | null): CanvasBlock => ({
+    ...textBlock({ id: "illustration-1", type: "illustration", revision, status }),
+    payload: { title: "Diffusion", alt_text: "Particles spreading out", svg },
+  });
+  const { container, rerender } = render(canvas([]));
+
+  rerender(canvas([illustration(1, "pending", null)]));
+  const title = screen.getByRole("heading", { name: "Diffusion" });
+  const frame = container.querySelector(".illustration-frame");
+  expect(frame).toContainElement(screen.getByRole("status"));
+
+  rerender(
+    canvas([
+      illustration(
+        2,
+        "active",
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10"/></svg>',
+      ),
+    ]),
+  );
+  // The same nodes stay mounted, which is what lets the frame ease instead of jumping.
+  expect(screen.getByRole("heading", { name: "Diffusion" })).toBe(title);
+  expect(container.querySelector(".illustration-frame")).toBe(frame);
+  expect(frame).toContainElement(screen.getByRole("img", { name: "Particles spreading out" }));
+  expect(screen.queryByRole("status")).toBeNull();
+});
+
 test("an arriving block is readable without its entrance animation running", () => {
   const { rerender } = render(canvas([]));
   rerender(canvas([textBlock()]));
@@ -130,12 +155,12 @@ test("blocks arriving together stagger, and a later arrival starts its own batch
   rerender(canvas([loaded, later("block-2", "Second."), later("block-3", "Third.")]));
 
   expect(arrival("Second.")?.style.animationDelay).toBe("0ms");
-  expect(arrival("Third.")?.style.animationDelay).toBe("130ms");
+  expect(arrival("Third.")?.style.animationDelay).toBe("60ms");
 
   rerender(
     canvas([loaded, later("block-2", "Second."), later("block-3", "Third."), later("block-4", "Fourth.")]),
   );
-  expect(arrival("Third.")?.style.animationDelay).toBe("130ms");
+  expect(arrival("Third.")?.style.animationDelay).toBe("60ms");
   expect(arrival("Fourth.")?.style.animationDelay).toBe("0ms");
 });
 

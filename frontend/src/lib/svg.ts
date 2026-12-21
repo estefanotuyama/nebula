@@ -9,12 +9,13 @@ export function sanitizeIllustrationSvg(svg: string): string {
   });
 }
 
-// One authored SVG user unit maps to one CSS pixel; never scale a drawing above its viewBox width.
-export function illustrationCeiling(svg: string): number | null {
-  const viewBox = /viewBox\s*=\s*"\s*[-\d.]+[\s,]+[-\d.]+[\s,]+([\d.]+)[\s,]+[\d.]+\s*"/.exec(svg);
+// One authored SVG user unit maps to one CSS pixel; never scale a drawing above its viewBox size.
+export function illustrationSize(svg: string): { width: number; height: number } | null {
+  const viewBox = /viewBox\s*=\s*"\s*[-\d.]+[\s,]+[-\d.]+[\s,]+([\d.]+)[\s,]+([\d.]+)\s*"/.exec(svg);
   if (viewBox === null) {
     return null;
   }
   const width = Number(viewBox[1]);
-  return Number.isFinite(width) && width > 0 ? width : null;
+  const height = Number(viewBox[2]);
+  return width > 0 && height > 0 ? { width, height } : null;
 }
