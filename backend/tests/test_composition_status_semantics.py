@@ -221,3 +221,6 @@ async def test_a_queued_illustration_counts_toward_the_composition_envelope(
         f"an intuition-heavy segment of three landed blocks is complete: {report.status} / {report.failures}"
     )
     assert all(failure.code != "incomplete_segment" for failure in report.failures)
+    assert report.pending_illustration_view == "blank_placeholder", (
+        "the Tutor must be told that the learner sees no drawing or fallback yet"
+    )

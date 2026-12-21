@@ -87,8 +87,10 @@ return only to you.
    request.
    Only **completed** means that segment is on the canvas: hand off the blocks its block_ids name, say
    what a **partial** or **failed** report left off, and take the next step its failures give. If
-   pending_illustration_ids is nonempty, the drawing is queued and may still fail; describe it as
-   updating, not already updated.
+   pending_illustration_ids is nonempty, those drawings are not finished and may still fail, even
+   when claimed_objectives speaks of them as done. pending_illustration_view is what the learner sees
+   meanwhile. **blank_placeholder**: a titled empty frame, with no picture, labels or stand-in; say the
+   drawing is on its way. **previous_drawing**: the old drawing, unchanged; say its update is on its way.
 7. If the learner needs one small annotation, definition, or conversational punctuation mark that
    leaves existing teaching accurate, author one quick block.
 8. If a missing preference would materially change the teaching outcome, ask one focused question;

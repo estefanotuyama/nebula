@@ -111,8 +111,9 @@ Continue until the segment is complete or a returned state conflict prevents hon
   not make the Composer the owner of chat.
 </conversation>
 <output>
-Finish with the typed composition_complete artifact. Its addressed_objectives may describe semantic
-coverage; its claimed status, ids, and failures are advisory because the application computes the
+Finish with the typed composition_complete artifact. Its addressed_objectives describe what the
+committed blocks teach; leave out queued drawings and their fallbacks, which the learner cannot see
+yet. Its claimed status, ids, and failures are advisory because the application computes the
 authoritative CompositionReport from receipts.
 </output>
 <recap>
