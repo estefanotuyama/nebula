@@ -473,8 +473,8 @@ html, body { background: var(--bg-elev); }
 
 /* Motion vocabulary. Every entrance ends on the element's resting state, so nothing waits on a frame. */
 .motion-rise    { animation: motion-rise 520ms var(--motion-enter) backwards; }
-/* A canvas block is larger than a chip or a word, so it travels further and longer. */
-.motion-arrive  { animation: motion-arrive 600ms var(--motion-enter) backwards; }
+/* The canvas may be scrolling to follow a new block, so the block itself barely moves. */
+.motion-arrive  { animation: motion-arrive 360ms var(--motion-enter) backwards; }
 .motion-fade-in { animation: motion-fade-in 320ms var(--motion-enter) backwards; }
 .motion-roll-in { animation: motion-roll-in 380ms var(--motion-enter) backwards; }
 /* Moves without fading, for text that must be readable from its first frame. */
@@ -484,7 +484,10 @@ html, body { background: var(--bg-elev); }
 .motion-lift    { transform-origin: right bottom; animation: motion-lift 520ms var(--motion-enter) backwards; }
 .motion-shake   { animation: motion-shake 460ms var(--motion-enter); }
 .motion-ping    { animation: motion-ping 900ms var(--motion-enter); }
-.motion-reveal  { animation: motion-reveal 900ms var(--motion-glide) backwards; }
+/* A finished drawing fades in once its frame has mostly settled. */
+.motion-draw    { animation: motion-fade-in 420ms ease-out 200ms backwards; }
+/* A wash marks a block the tutor rewrote, then fades. */
+.motion-revise  { border-radius: 0.125rem; animation: motion-revise 1400ms var(--motion-enter) backwards; }
 /* A row that just arrived slides in on a brief wash, then settles into its normal background. */
 .motion-highlight { animation: motion-highlight 1800ms var(--motion-enter) backwards; }
 /* A progress fill grows from its start the first time it is shown. */
@@ -494,30 +497,16 @@ html, body { background: var(--bg-elev); }
 .motion-grow > * { min-height: 0; overflow: hidden; }
 /* Streamed words arrive through a soft blur. */
 .stream-word { animation: motion-word 420ms var(--motion-enter) backwards; }
-/* A bar at the spine's edge marks a block that just arrived, then fades. */
-.canvas-block-fresh { position: relative; }
-.canvas-block-fresh::before {
-  content: "";
-  position: absolute;
-  left: -1.25rem;
-  top: 0.125rem;
-  bottom: 0.125rem;
-  width: 2px;
-  border-radius: 2px;
-  background: var(--fg);
-  transform-origin: top;
-  opacity: 0;
-  animation: motion-fresh 3.4s var(--motion-enter) backwards;
-  animation-delay: inherit;
-  pointer-events: none;
-}
+/* The frame a drawing lands in: it holds the placeholder's height, then eases to the drawing's. */
+.illustration-frame { position: relative; overflow: hidden; transition: padding-bottom 360ms var(--motion-glide); }
+.illustration-frame > * { position: absolute; inset: 0; }
 
 @keyframes motion-rise {
   from { opacity: 0; transform: translateY(12px); }
   to   { opacity: 1; transform: none; }
 }
 @keyframes motion-arrive {
-  from { opacity: 0; transform: translateY(18px); }
+  from { opacity: 0; transform: translateY(8px); }
   to   { opacity: 1; transform: none; }
 }
 @keyframes motion-fade-in {
@@ -554,9 +543,9 @@ html, body { background: var(--bg-elev); }
   from { box-shadow: 0 0 0 0 var(--nebula-accent-glow); }
   to   { box-shadow: 0 0 0 10px transparent; }
 }
-@keyframes motion-reveal {
-  from { clip-path: inset(0 100% 0 0); }
-  to   { clip-path: inset(0 0 0 0); }
+@keyframes motion-revise {
+  from { background-color: var(--surface-2); box-shadow: 0 0 0 0.625rem var(--surface-2); }
+  to   { background-color: transparent; box-shadow: 0 0 0 0.625rem transparent; }
 }
 @keyframes motion-fill {
   from { transform: scaleX(0); }
@@ -573,13 +562,6 @@ html, body { background: var(--bg-elev); }
   from { opacity: 0; filter: blur(4px); }
   to   { opacity: 1; filter: none; }
 }
-@keyframes motion-fresh {
-  0%   { opacity: 0; transform: scaleY(0); }
-  10%  { opacity: 1; transform: none; }
-  65%  { opacity: 0.8; }
-  100% { opacity: 0; }
-}
-
 /* Route changes morph what persists between screens: the sheet, the composer, the sidebar,
    the first message and the study title share view-transition names across routes. */
 ::view-transition-group(*) {
@@ -659,16 +641,14 @@ html, body { background: var(--bg-elev); }
 /* Code must show the exact characters a learner can retype. */
 code, kbd, pre, samp, .mono { font-variant-ligatures: none; }
 
-/* Visual bodies may break out from the document spine but never exceed the canvas. */
+/* A flow diagram may break out from the document spine but never exceeds the canvas. */
 .lesson-canvas { container-type: inline-size; }
 .canvas-visual-breakout {
   position: relative;
   left: 50%;
-  max-width: 100cqw;
+  width: 100cqw;
   transform: translateX(-50%);
 }
-.canvas-visual-breakout-wide { width: 100cqw; }
-.canvas-visual-breakout-intrinsic { width: max-content; }
 
 .analogy-grid {
   display: grid;

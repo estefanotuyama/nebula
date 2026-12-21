@@ -198,6 +198,21 @@ test("a new hold token does not follow the next growth from the bottom", async (
   await waitFor(() => expect(pane.scrollTop).toBe(6348));
 });
 
+test("a render while a frame above the tail is still easing does not follow it", async () => {
+  const pane = { scrollHeight: 1300, scrollTop: 600, clientHeight: 700, offsetWidth: 995 };
+  const callout = { top: 1000, height: 300, id: "callout" };
+  const ref = { current: stubPane(pane, [callout]) };
+  const { rerender } = renderHook(() => useFollowLatest(ref, false));
+
+  // 4.5px of growth: the scroll height rounds up and the tail's offset rounds down.
+  pane.scrollHeight = 1305;
+  callout.top = 1004;
+  rerender();
+  await new Promise((resolve) => setTimeout(resolve, 400));
+
+  expect(pane.scrollTop).toBe(600);
+});
+
 test("a hold token that arrives with the growth does not follow it", () => {
   const pane = { scrollHeight: 5881, scrollTop: 5029, clientHeight: 852, offsetWidth: 995 };
   const ref = { current: stubPane(pane) };
@@ -240,6 +255,22 @@ test("a hold does not announce the in-place growth that armed it", () => {
 
   expect(pane.scrollTop).toBe(5029);
   expect(result.current.hasNewBelow).toBe(true);
+});
+
+test("a frame that finishes easing to its drawing's height is followed from the bottom", async () => {
+  const pane = { scrollHeight: 5881, scrollTop: 5029, clientHeight: 852, offsetWidth: 995 };
+  const ref = { current: stubPane(pane) };
+  renderHook(() => useFollowLatest(ref, false));
+
+  pane.scrollHeight = 5980;
+  const settled = Object.assign(new Event("transitionend", { bubbles: true }), {
+    propertyName: "padding-bottom",
+  });
+  act(() => {
+    ref.current.dispatchEvent(settled);
+  });
+
+  await waitFor(() => expect(pane.scrollTop).toBe(5128));
 });
 
 test("a drawing landing above the tail is neither followed nor announced", () => {

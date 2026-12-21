@@ -1,11 +1,22 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useReducer,
+  useRef,
+  useState,
+  type RefObject,
+} from "react";
 
 // Browser scroll positions can settle fractionally short of the exact maximum.
 const BOTTOM_SLACK_PX = 24;
-const GLIDE_MS = 500;
+// Heights and offsets round separately while an illustration frame eases through fractional sizes.
+const ROUNDING_PX = 1;
+const MIN_GLIDE_MS = 320;
+const MAX_GLIDE_MS = 600;
 
-// Ease-out quint is --motion-enter, cubic-bezier(0.22, 1, 0.36, 1).
-const easeOutQuint = (t: number) => 1 - (1 - t) ** 5;
+// Ease-in-out cubic is --motion-glide, cubic-bezier(0.65, 0, 0.35, 1): it never starts at full speed.
+const easeInOutCubic = (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2);
 
 /** Glide to the bottom as it stands now; a reader who scrolls mid-glide takes over. */
 function glideToBottom(element: HTMLElement, frame: { current: number | null }) {
@@ -19,6 +30,7 @@ function glideToBottom(element: HTMLElement, frame: { current: number | null }) 
     return;
   }
   const from = element.scrollTop;
+  const duration = Math.min(MIN_GLIDE_MS + (to - from) / 2, MAX_GLIDE_MS);
   let set = from;
   let start: number | null = null;
   const step = (now: number) => {
@@ -27,8 +39,8 @@ function glideToBottom(element: HTMLElement, frame: { current: number | null }) 
       return;
     }
     start ??= now;
-    const t = Math.min((now - start) / GLIDE_MS, 1);
-    element.scrollTop = from + (to - from) * easeOutQuint(t);
+    const t = Math.min((now - start) / duration, 1);
+    element.scrollTop = from + (to - from) * easeInOutCubic(t);
     set = element.scrollTop;
     frame.current = t < 1 ? requestAnimationFrame(step) : null;
   };
@@ -123,6 +135,19 @@ export function useFollowLatest(
     [],
   );
 
+  // An illustration frame eases to its drawing's height after the render that caused it.
+  const [, remeasure] = useReducer((count: number) => count + 1, 0);
+  useEffect(() => {
+    const element = ref.current;
+    const onTransitionEnd = (event: TransitionEvent) => {
+      if (event.propertyName === "padding-bottom") {
+        remeasure();
+      }
+    };
+    element?.addEventListener("transitionend", onTransitionEnd);
+    return () => element?.removeEventListener("transitionend", onTransitionEnd);
+  }, [ref]);
+
   const jumpToLatest = useCallback(() => {
     const element = ref.current;
     if (element === null) {
@@ -183,7 +208,7 @@ export function useFollowLatest(
       if (
         tail !== null &&
         tail.getAttribute("data-block-id") === lastBlockIdRef.current &&
-        layoutY(tail, element) - lastBlockTop.current >= height - previous
+        layoutY(tail, element) - lastBlockTop.current >= height - previous - ROUNDING_PX
       ) {
         return;
       }
@@ -207,7 +232,7 @@ export function useFollowLatest(
       // offsetTop avoids stale FLIP transforms when detecting growth above the fold.
       const anchor = foldNode.current;
       if (anchor !== null && element.contains(anchor)) {
-        if (layoutY(anchor, element) - foldTop.current >= height - previous) {
+        if (layoutY(anchor, element) - foldTop.current >= height - previous - ROUNDING_PX) {
           return;
         }
       }

@@ -1,7 +1,7 @@
 import { PhraseMarkdown } from "@/components/Markdown";
 
 import type { CanvasBlock } from "../types";
-import { BLOCK_CARD_BLEED, VISUAL_BREAKOUT_INTRINSIC } from "./containers";
+import { BLOCK_CARD_BLEED } from "./containers";
 import { optionalString } from "./payload";
 
 type ImageBlockProps = {
@@ -15,7 +15,7 @@ export function ImageBlock({ block }: ImageBlockProps) {
 
   return (
     <figure>
-      <div className={`${VISUAL_BREAKOUT_INTRINSIC} ${BLOCK_CARD_BLEED} overflow-hidden`}>
+      <div className={`${BLOCK_CARD_BLEED} flex justify-center overflow-hidden`}>
         <img
           alt={altText}
           className="max-h-[32rem] max-w-full object-contain"

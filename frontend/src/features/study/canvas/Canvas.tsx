@@ -1,4 +1,3 @@
-import { motion } from "framer-motion";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
@@ -17,7 +16,7 @@ const DOCUMENT_SPINE = "mx-auto w-full max-w-2xl";
 const SIBLING_GAP = "mt-6";
 const SECTION_GAP = "mt-12";
 const HEADING_GAP = "mt-3";
-const ARRIVAL_STAGGER_MS = 130;
+const ARRIVAL_STAGGER_MS = 60;
 
 function revisionKey(block: CanvasBlock): string {
   return `${block.id}-${block.revision}`;
@@ -76,8 +75,8 @@ export function Canvas({
       {blocks.map((block, index) => {
         const key = revisionKey(block);
         const arrived = !loaded.keys.has(key);
-        // A block rises once, on its first appearance; a later revision gets at most the fresh bar,
-        // and an illustration's finished drawing carries its own wipe instead.
+        // A block rises once, on its first appearance; a later revision gets at most a wash,
+        // and an illustration's finished drawing fades in inside its own frame instead.
         const entrance: Entrance =
           !loaded.ids.has(block.id) && !seenIds.current.has(block.id)
             ? "new"
@@ -87,16 +86,14 @@ export function Canvas({
         // Blocks first rendered together enter as a staggered batch.
         const delayMs = entrance === "new" ? arrivals++ * ARRIVAL_STAGGER_MS : 0;
         return (
-          <motion.div
-            className={cn(
-              gapAbove(block, blocks[index - 1]),
-              DOCUMENT_SPINE,
-            )}
-            layout="position"
-            key={block.id}
-            transition={{ duration: 0.24, ease: "easeOut" }}
-          >
-            <BlockEntrance delayMs={delayMs} entrance={entrance} key={key}>
+          <div className={cn(gapAbove(block, blocks[index - 1]), DOCUMENT_SPINE)} key={block.id}>
+            {/* A revision remounts the block to replay its wash; an illustration stays mounted so its
+                frame can ease from the placeholder to the drawing. */}
+            <BlockEntrance
+              delayMs={delayMs}
+              entrance={entrance}
+              key={block.type === "illustration" ? block.id : key}
+            >
               <BlockRenderer
                 arrived={arrived}
                 block={block}
@@ -111,7 +108,7 @@ export function Canvas({
                 pinned={block.id === pinnedBlockId}
               />
             </BlockEntrance>
-          </motion.div>
+          </div>
         );
       })}
     </section>
@@ -136,7 +133,7 @@ function BlockEntrance({
   }
   return (
     <div
-      className={cn(mounted.entrance === "new" && "motion-arrive", "canvas-block-fresh")}
+      className={mounted.entrance === "new" ? "motion-arrive" : "motion-revise"}
       data-arrival={mounted.entrance}
       style={mounted.entrance === "new" ? { animationDelay: `${mounted.delayMs}ms` } : undefined}
     >

@@ -1,7 +1,7 @@
 import { PhraseMarkdown } from "@/components/Markdown";
 
 import type { CanvasBlock } from "../types";
-import { BLOCK_CARD_BLEED, VISUAL_BREAKOUT_INTRINSIC } from "./containers";
+import { BLOCK_CARD_BLEED } from "./containers";
 import { optionalString, records } from "./payload";
 import { BlockTitle } from "./typography";
 
@@ -21,7 +21,7 @@ export function TableBlock({ block }: TableBlockProps) {
   return (
     <section>
       <BlockTitle className="mb-3">{title}</BlockTitle>
-      <div className={`${VISUAL_BREAKOUT_INTRINSIC} ${BLOCK_CARD_BLEED} overflow-x-auto`}>
+      <div className={`${BLOCK_CARD_BLEED} overflow-x-auto`}>
         <table className="w-full wrap-normal border-collapse text-left text-sm">
           <thead className="border-b border-edge bg-surface-2 text-fg">
             <tr>

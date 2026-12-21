@@ -1,9 +1,10 @@
 import { PhraseMarkdown } from "@/components/Markdown";
+import { cn } from "@/lib/utils";
 
 import type { CanvasBlock } from "../types";
-import { VISUAL_BREAKOUT_WIDE } from "./containers";
+import { BLOCK_CARD } from "./containers";
 import { optionalString } from "./payload";
-import { BLOCK_EYEBROW, BLOCK_SUBTITLE, BlockTitle } from "./typography";
+import { BLOCK_EYEBROW, BlockTitle } from "./typography";
 
 type MisconceptionBlockProps = {
   block: CanvasBlock;
@@ -11,12 +12,10 @@ type MisconceptionBlockProps = {
 
 export function MisconceptionBlock({ block }: MisconceptionBlockProps) {
   return (
-    <section>
+    <section className={BLOCK_CARD}>
       <p className={`${BLOCK_EYEBROW} text-study-rose`}>Common misconception</p>
       <BlockTitle className="mt-2">{optionalString(block.payload, "title")}</BlockTitle>
-      <div
-        className={`${VISUAL_BREAKOUT_WIDE} mt-4 grid grid-cols-[repeat(auto-fit,minmax(min(100%,12rem),1fr))] gap-4 rounded-lg border border-study-rose-line bg-study-rose-soft px-5 py-4`}
-      >
+      <div className="mt-4">
         <Explanation
           label="The mistaken belief"
           text={optionalString(block.payload, "wrong")}
@@ -26,6 +25,7 @@ export function MisconceptionBlock({ block }: MisconceptionBlockProps) {
           text={optionalString(block.payload, "why_wrong")}
         />
         <Explanation
+          emphasized
           label="The correct model"
           text={optionalString(block.payload, "correct")}
         />
@@ -35,16 +35,18 @@ export function MisconceptionBlock({ block }: MisconceptionBlockProps) {
 }
 
 function Explanation({
+  emphasized = false,
   label,
   text,
 }: {
+  emphasized?: boolean;
   label: string;
   text: string | undefined;
 }) {
   return (
-    <div>
-      <h4 className={BLOCK_SUBTITLE}>{label}</h4>
-      <p className="mt-1 text-sm leading-relaxed text-fg-secondary">
+    <div className="grid items-baseline gap-x-4 gap-y-1 border-t border-edge-faint py-3 last:pb-0 @md:grid-cols-[9rem_minmax(0,1fr)]">
+      <h4 className="text-sm text-fg-muted">{label}</h4>
+      <p className={cn("leading-relaxed", emphasized ? "text-fg" : "text-fg-secondary")}>
         <PhraseMarkdown>{text}</PhraseMarkdown>
       </p>
     </div>
