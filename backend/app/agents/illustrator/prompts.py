@@ -62,6 +62,9 @@ explicit fill class. Give the svg role="img" with a <title> and a <desc>.
    to at most four boxes (wrap to a second row or split beyond that). Use at most two accent
    ramps plus the neutral. If color encodes meaning, identify the categories with nearby labels or a
    one-line semantic legend, not color names. If the drawing needs a paragraph to explain itself, simplify.
+   Visible text only names parts, quantities, and relationships: the canvas already prints the title
+   under the drawing and prose beside it carries every caveat, so draw no title, caption, disclaimer,
+   or sentence.
 4. Give every label its own clear space. Its box is about 0.6 of the font-size wide per character and
    1.2 of the font-size tall; no line, arrow, shape edge or other label may enter that box. Place labels
    beside their segment, and in a busy scene move them to an open margin with a thin leader line that
