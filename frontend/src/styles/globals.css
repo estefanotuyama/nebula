@@ -568,6 +568,13 @@ html, body { background: var(--bg-elev); }
   animation-duration: var(--motion-morph);
   animation-timing-function: var(--motion-emph);
 }
+/* The old picture clears from above the arriving one, so two texts never dissolve through each other. */
+::view-transition-old(*) { z-index: 1; mix-blend-mode: normal; animation: motion-vt-out 140ms var(--motion-exit) both; }
+::view-transition-new(*) { mix-blend-mode: normal; animation: none; }
+::view-transition-new(*):only-child { animation: motion-vt-in 300ms var(--motion-enter) 180ms both; }
+/* The field and the bubble wrap the message differently, so the bubble takes over at its own size. */
+::view-transition-old(first-message) { animation: none; opacity: 0; }
+::view-transition-new(first-message) { inline-size: auto; }
 ::view-transition-old(root) { animation: motion-vt-out 180ms var(--motion-exit) both; }
 ::view-transition-new(root) { animation: motion-vt-in 360ms var(--motion-enter) 120ms both; }
 ::view-transition-old(sidebar):only-child { animation: motion-vt-slide-out 320ms var(--motion-exit) both; }
