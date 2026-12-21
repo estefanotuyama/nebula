@@ -12,7 +12,7 @@ import {
 } from "@xyflow/react";
 
 import type { CanvasBlock } from "../types";
-import { VISUAL_BREAKOUT_WIDE } from "./containers";
+import { VISUAL_BREAKOUT } from "./containers";
 import { optionalString, records } from "./payload";
 import {
   FRAME_PADDING_EACH_SIDE,
@@ -63,14 +63,14 @@ export function FlowBlock({ block }: FlowBlockProps) {
   return (
     <section>
       <BlockTitle className="mb-3">{title}</BlockTitle>
-      <div className={VISUAL_BREAKOUT_WIDE} ref={frame}>
+      <div className={VISUAL_BREAKOUT} ref={frame}>
         {plan === null || plan.kind === "summary" ? (
-          <div className="mx-auto w-full max-w-lg">
+          <div className="mx-auto w-full max-w-2xl">
             <FlowSummary edges={edges} nodes={nodes} />
           </div>
         ) : (
           <div
-            className="mx-auto max-w-full overflow-hidden rounded-lg border border-edge bg-bg-elev"
+            className="mx-auto max-w-full overflow-hidden rounded-xl border border-edge bg-bg-elev"
             style={{ height: `${plan.frameHeight}px`, width: `${plan.frameWidth}px` }}
           >
             <ReactFlowProvider>
@@ -139,7 +139,7 @@ function FlowSummary({
   return (
     <ul
       aria-label="Flow relationships"
-      className="space-y-2 rounded-lg bg-surface px-4 py-3 text-sm text-fg-secondary"
+      className="space-y-2 rounded-xl bg-surface px-4 py-3 text-sm text-fg-secondary"
     >
       {relations.length === 0
         ? nodes.map((node, index) => (

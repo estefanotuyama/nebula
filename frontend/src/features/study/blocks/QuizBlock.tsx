@@ -81,7 +81,7 @@ export function QuizBlock({
   };
 
   return (
-    <section className="rounded-lg border border-brand-line bg-brand-soft px-5 py-4">
+    <section className="rounded-xl border border-brand-line bg-brand-soft px-5 py-4">
       <p className={`${BLOCK_EYEBROW} text-brand`}>Check yourself</p>
       <BlockTitle className="mt-2" id={`quiz-question-${block.id}`}>
         {question}

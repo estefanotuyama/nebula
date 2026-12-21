@@ -641,16 +641,14 @@ html, body { background: var(--bg-elev); }
 /* Code must show the exact characters a learner can retype. */
 code, kbd, pre, samp, .mono { font-variant-ligatures: none; }
 
-/* Visual bodies may break out from the document spine but never exceed the canvas. */
+/* A flow diagram may break out from the document spine but never exceeds the canvas. */
 .lesson-canvas { container-type: inline-size; }
 .canvas-visual-breakout {
   position: relative;
   left: 50%;
-  max-width: 100cqw;
+  width: 100cqw;
   transform: translateX(-50%);
 }
-.canvas-visual-breakout-wide { width: 100cqw; }
-.canvas-visual-breakout-intrinsic { width: max-content; }
 
 .analogy-grid {
   display: grid;

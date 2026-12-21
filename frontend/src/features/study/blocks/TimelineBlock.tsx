@@ -1,7 +1,7 @@
 import { PhraseMarkdown } from "@/components/Markdown";
 
 import type { CanvasBlock } from "../types";
-import { VISUAL_BREAKOUT_WIDE } from "./containers";
+import { BLOCK_CARD_BLEED } from "./containers";
 import { optionalString, records } from "./payload";
 import { BLOCK_SUBTITLE, BlockTitle } from "./typography";
 
@@ -12,21 +12,22 @@ type TimelineBlockProps = {
 export function TimelineBlock({ block }: TimelineBlockProps) {
   const title = optionalString(block.payload, "title");
   const steps = records(block.payload.steps);
-  const horizontal = block.payload.orientation === "horizontal";
+  // The column fits two steps side by side; more would wrap and break the sequence.
+  const sideBySide = block.payload.orientation === "horizontal" && steps.length === 2;
 
   return (
     <section>
       <BlockTitle className="mb-4">{title}</BlockTitle>
       <ol
         className={
-          horizontal
-            ? `${steps.length > 1 ? VISUAL_BREAKOUT_WIDE : ""} grid grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))] gap-3`
+          sideBySide
+            ? "grid grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))] gap-3"
             : "space-y-3"
         }
       >
         {steps.map((step, index) => (
           <li
-            className="flex gap-3 rounded-lg bg-surface px-4 py-3"
+            className={`${BLOCK_CARD_BLEED} flex gap-3 px-4 py-3`}
             key={index}
           >
             <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-brand-soft text-xs text-brand">

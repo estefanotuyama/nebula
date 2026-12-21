@@ -1,7 +1,7 @@
 import { PhraseMarkdown } from "@/components/Markdown";
 
 import type { CanvasBlock } from "../types";
-import { VISUAL_BREAKOUT_INTRINSIC, VISUAL_BREAKOUT_WIDE } from "./containers";
+import { BLOCK_CARD } from "./containers";
 import { optionalString, records } from "./payload";
 import { BLOCK_EYEBROW, BLOCK_SUBTITLE, BlockTitle } from "./typography";
 
@@ -20,8 +20,8 @@ export function ComparisonBlock({ block }: ComparisonBlockProps) {
       <div
         className={
           cards
-            ? `${columns.length > 1 ? VISUAL_BREAKOUT_WIDE : ""} grid grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))] gap-3`
-            : `${VISUAL_BREAKOUT_INTRINSIC} overflow-x-auto rounded-lg border border-edge`
+            ? "grid grid-cols-[repeat(auto-fit,minmax(min(100%,13rem),1fr))] gap-3"
+            : "overflow-x-auto rounded-xl border border-edge"
         }
       >
         {cards ? (
@@ -38,7 +38,7 @@ export function ComparisonBlock({ block }: ComparisonBlockProps) {
 
 function ComparisonCard({ column }: { column: Record<string, unknown> }) {
   return (
-    <section className="rounded-lg bg-surface px-5 py-4">
+    <section className={BLOCK_CARD}>
       <h4 className={BLOCK_SUBTITLE}>
         <PhraseMarkdown>{optionalString(column, "label")}</PhraseMarkdown>
       </h4>

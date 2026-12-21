@@ -14,7 +14,7 @@ import {
 } from "recharts";
 
 import type { CanvasBlock } from "../types";
-import { BLOCK_CARD, VISUAL_BREAKOUT_WIDE } from "./containers";
+import { BLOCK_CARD } from "./containers";
 import { optionalString, records } from "./payload";
 import { BlockTitle } from "./typography";
 
@@ -70,7 +70,7 @@ export function ChartBlock({ block }: ChartBlockProps) {
     <section>
       <BlockTitle className="mb-3">{title}</BlockTitle>
       {series.length < 2 ? null : <ChartLegend series={series} />}
-      <div className={`${VISUAL_BREAKOUT_WIDE} ${BLOCK_CARD}`}>
+      <div className={BLOCK_CARD}>
         <div className="h-72 min-w-0" role="img" aria-label={title ?? "Chart"}>
           {chartType === "scatter" ? (
             <ScatterSeries series={series} xLabel={xLabel} yLabel={yLabel} />
