@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render } from "@testing-library/react";
 
 import {
   ChatMarkdown,
@@ -59,22 +59,18 @@ test("invalid LaTeX renders an inline error instead of throwing", () => {
   expect(container).toHaveTextContent("math");
 });
 
-test("streamed chat text mounts only newly appended words, leaving code and math intact", () => {
-  const { container, rerender } = render(
-    <ChatMarkdown streaming>{"A lock is `SELECT 1` and \\(x^2\\) here"}</ChatMarkdown>,
-  );
-  const first = screen.getByText("lock");
+test("streamed text never shows markup that the finished text hides", () => {
+  const full = "Close: that is what the **attention weights** tell you. \\(W_Q\\) is `a**b`, so:\n\\[x^2\\]\n**Done** now.";
 
-  rerender(<ChatMarkdown streaming>{"A lock is `SELECT 1` and \\(x^2\\) here, and more"}</ChatMarkdown>);
-
-  expect(screen.getByText("lock")).toBe(first);
-  expect(screen.getByText("more")).toBeInTheDocument();
-  expect(screen.getByText("SELECT 1")).toBeInTheDocument();
-  expect(container.querySelector(".katex")).not.toBeNull();
-});
-
-test("settled chat text is not split into words", () => {
-  render(<ChatMarkdown>{"A lock is a claim"}</ChatMarkdown>);
-
-  expect(screen.getByText("A lock is a claim")).toBeInTheDocument();
+  for (let length = 1; length <= full.length; length += 1) {
+    const { container, unmount } = render(<ChatMarkdown streaming>{full.slice(0, length)}</ChatMarkdown>);
+    const prose = [...container.querySelectorAll("p")].map((p) => {
+      const copy = p.cloneNode(true) as HTMLElement;
+      copy.querySelectorAll("code, .katex").forEach((node) => node.remove());
+      return copy.textContent;
+    });
+    expect(prose.join(" ")).not.toMatch(/\*|\\/);
+    expect(container.querySelector(".katex-error")).toBeNull();
+    unmount();
+  }
 });

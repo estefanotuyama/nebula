@@ -232,7 +232,7 @@ test("renders a GFM table with table semantics", () => {
   expect(screen.getByRole("cell", { name: "Serializable" })).toBeInTheDocument();
 });
 
-test("renders a streaming partial with unterminated emphasis as plain text", () => {
+test("an answer without steps streams where it will rest, with its emphasis already set", () => {
   const { container } = render(
     panel(
       streamState({
@@ -253,8 +253,9 @@ test("renders a streaming partial with unterminated emphasis as plain text", () 
     ),
   );
 
-  expect(container).toHaveTextContent("A transaction is **atomic");
-  expect(container.querySelector("strong")).toBeNull();
+  expect(container).toHaveTextContent("A transaction is atomic");
+  expect(container.querySelector("strong")).toHaveTextContent("atomic");
+  expect(screen.queryByText("Responding")).not.toBeInTheDocument();
 });
 
 test("never loads a remote image from model-authored markdown", () => {

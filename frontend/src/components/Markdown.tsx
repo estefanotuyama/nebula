@@ -1,6 +1,6 @@
 import katex from "katex";
 import "katex/dist/katex.min.css";
-import ReactMarkdown, { type Components, type ExtraProps, type Options } from "react-markdown";
+import ReactMarkdown, { type Components, type Options } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 
@@ -97,41 +97,28 @@ function normalizeMath(markdown: string): string {
     .replace(/\\\(([\s\S]+?)\\\)/g, (_, latex: string) => `$$${latex}$$`);
 }
 
-type HastElement = NonNullable<ExtraProps["node"]>;
-type HastContent = HastElement["children"][number];
-
-// Each prose word becomes its own span so React mounts, and fades in, only newly streamed words.
-// Code and math (rendered from code elements) keep their raw text.
-function rehypeStreamWords() {
-  const wrap = (parent: { children: HastContent[] }) => {
-    parent.children = parent.children.flatMap((child): HastContent[] => {
-      if (child.type === "element") {
-        if (child.tagName !== "code" && child.tagName !== "pre") {
-          wrap(child);
-        }
-        return [child];
-      }
-      if (child.type !== "text" || child.value.trim() === "") {
-        return [child];
-      }
-      return child.value
-        .split(/(\s+)/)
-        .filter((part) => part !== "")
-        .map((part) =>
-          /^\s/.test(part)
-            ? { type: "text", value: part }
-            : {
-                type: "element",
-                tagName: "span",
-                properties: { className: ["stream-word"] },
-                children: [{ type: "text", value: part }],
-              },
-        );
-    });
-  };
-  return wrap;
+/** Half-typed markup would show raw and then jump, so math waits until it is whole; bold and code close early. */
+function closeOpenMarkup(partial: string): string {
+  let text = partial.replace(/\\$/, "");
+  for (const [open, close] of [["\\(", "\\)"], ["\\[", "\\]"]] as const) {
+    const start = text.lastIndexOf(open);
+    if (start > text.lastIndexOf(close)) {
+      text = text.slice(0, start);
+    }
+  }
+  const unfenced = text.replace(/```[\s\S]*?(?:```|$)/g, "");
+  if (unfenced.split("`").length % 2 === 0) {
+    return text.endsWith("`") ? closeOpenMarkup(text.slice(0, -1)) : `${text}\``;
+  }
+  const prose = unfenced.replace(/`[^`]*`/g, "");
+  if (/(?<!\*)\*$/.test(prose)) {
+    return closeOpenMarkup(text.slice(0, -1));
+  }
+  if (prose.split("**").length % 2 === 0) {
+    return text.endsWith("**") ? text.slice(0, -2) : `${text.trimEnd()}**`;
+  }
+  return text;
 }
-const STREAM_PLUGINS: Options["rehypePlugins"] = [rehypeStreamWords];
 
 type InlineMarkdownProps = {
   children: string;
@@ -175,11 +162,10 @@ export function ChatMarkdown({ children, streaming = false }: { children: string
       <ReactMarkdown
         components={CHAT_COMPONENTS}
         disallowedElements={REMOTE_ELEMENTS}
-        rehypePlugins={streaming ? STREAM_PLUGINS : undefined}
         remarkPlugins={REMARK_PLUGINS}
         unwrapDisallowed
       >
-        {normalizeMath(children)}
+        {normalizeMath(streaming ? closeOpenMarkup(children) : children)}
       </ReactMarkdown>
     </div>
   );
