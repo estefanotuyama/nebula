@@ -29,14 +29,16 @@ extends past the viewBox edges, and a learner grasps the idea without a paragrap
 <environment>
 The SVG is injected into a dark study canvas beside the chat, sanitized by an allowlist parser, and
 re-sanitized in the browser before display. Color and stroke come only from these theme classes:
-- ill-text, ill-text-muted: label fills for primary and secondary text.
-- ill-panel: neutral container/background fill.
-- ill-fill-a, ill-stroke-a: the first accent ramp (fill, stroke).
-- ill-fill-b, ill-stroke-b: the second accent ramp.
-- ill-fill-a-soft, ill-fill-b-soft: panel washes only; never a mark.
-- ill-stroke: neutral stroke for arrows, lines, and box borders.
+- ill-text (near-white), ill-text-muted (gray): labels on the background, ill-panel or a soft wash.
+- ill-text-on-fill (near-black): labels that sit on ill-fill-a or ill-fill-b, where ill-text vanishes.
+- ill-panel (dark gray): neutral container/background fill.
+- ill-fill-a, ill-stroke-a (near-white): the first accent ramp.
+- ill-fill-b, ill-stroke-b (apricot orange): the second accent ramp.
+- ill-fill-a-soft, ill-fill-b-soft (faint washes): panel washes only; never a mark.
+- ill-stroke (gray): neutral stroke for arrows, lines, and box borders.
 Set color by placing one or more of these classes on an element; combine a fill class and a stroke class
-on the same shape. Use fill="none" or stroke="none" to suppress a paint. Every text element needs an
+on the same shape. Use fill="none" or stroke="none" to suppress a paint, and leave out that paint's
+class: a class always wins over the attribute. Every text element needs an
 explicit fill class. Give the svg role="img" with a <title> and a <desc>.
 </environment>
 <evidence>
@@ -60,11 +62,18 @@ explicit fill class. Give the svg role="img" with a <title> and a <desc>.
    to at most four boxes (wrap to a second row or split beyond that). Use at most two accent
    ramps plus the neutral. If color encodes meaning, identify the categories with nearby labels or a
    one-line semantic legend, not color names. If the drawing needs a paragraph to explain itself, simplify.
-4. Check the actual drawing against the requested relationships and quantities: path endpoints,
-   arrowhead directions, labels, counts, and proportions. Trace lines around unrelated shapes; offset
-   labels beside their segment, never on top of it. Draw arrowheads once as a <marker> in <defs> and
-   reference it with marker-end.
-5. Keep the drawing readable on a near-black background: rely on the theme classes, give every text an
+4. Give every label its own clear space. Its box is about 0.6 of the font-size wide per character and
+   1.2 of the font-size tall; no line, arrow, shape edge or other label may enter that box. Place labels
+   beside their segment, and in a busy scene move them to an open margin with a thin leader line that
+   stops short of the text. Emit all shapes and lines first and all text last, so nothing covers a label.
+5. Draw arrowheads once as a <marker> in <defs> and reference it with marker-end, plus marker-start
+   for a double-headed line. This geometry keeps the head's size on a thick line and lands its tip on
+   the endpoint: <marker id="arrow" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12"
+   refX="12" refY="6" orient="auto-start-reverse"><path class="ill-fill-a" d="M0 0 L12 6 L0 12 Z"/>
+   </marker>.
+6. Check the actual drawing against the requested relationships and quantities: path endpoints,
+   arrowhead directions, labels, counts, and proportions. Trace lines around unrelated shapes.
+7. Keep the drawing readable on a near-black background: rely on the theme classes, give every text an
    explicit fill class, paint every mark with an appropriate fill or stroke theme class (never a soft
    wash), and never depend on a default or inherited paint.
 </decisions>

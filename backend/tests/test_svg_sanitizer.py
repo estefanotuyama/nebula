@@ -1,8 +1,11 @@
+import re
 import time
+from pathlib import Path
 from xml.etree.ElementTree import fromstring
 
 import pytest
 
+from app.agents.illustrator.prompts import ILLUSTRATOR_SYSTEM_PROMPT
 from app.canvas.sanitizer import (
     ILLUSTRATION_CLASSES,
     MAX_BYTES,
@@ -142,9 +145,11 @@ def test_id_namespacing_isolates_two_illustrations_on_one_canvas() -> None:
 
 
 def test_illustration_classes_are_the_only_color_source() -> None:
-    # Sanity: the allowlist is a closed set the prompt and globals.css agree on.
-    assert "ill-text" in ILLUSTRATION_CLASSES
-    assert "ill-fill-a" in ILLUSTRATION_CLASSES
+    # A class missing from the stylesheet paints black on a near-black canvas.
+    stylesheet = (Path(__file__).parents[2] / "frontend/src/styles/globals.css").read_text()
+
+    assert set(re.findall(r"^\.(ill-[\w-]+) +\{", stylesheet, re.M)) == ILLUSTRATION_CLASSES
+    assert set(re.findall(r"\bill-[\w-]+", ILLUSTRATOR_SYSTEM_PROMPT)) == ILLUSTRATION_CLASSES
 
 
 def test_the_catalog_fixtures_illustration_is_a_real_drawing_the_sanitizer_accepts() -> None:

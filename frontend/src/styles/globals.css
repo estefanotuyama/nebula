@@ -684,6 +684,7 @@ code, kbd, pre, samp, .mono { font-variant-ligatures: none; }
 /* The SVG sanitizer allowlists these token-driven classes. Keep them in sync with the server. */
 .ill-text        { fill: var(--fg); }
 .ill-text-muted  { fill: var(--fg-muted); }
+.ill-text-on-fill { fill: var(--bg-deep); }
 .ill-panel       { fill: var(--surface-2); }
 .ill-fill-a      { fill: var(--nebula-accent); }
 .ill-fill-a-soft { fill: var(--nebula-accent-soft); }
