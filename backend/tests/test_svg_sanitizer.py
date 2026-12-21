@@ -144,6 +144,20 @@ def test_id_namespacing_isolates_two_illustrations_on_one_canvas() -> None:
     assert "n11111111aaaa-arrow" not in second
 
 
+def test_an_accessible_name_reference_follows_its_namespaced_ids() -> None:
+    markup = (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10" role="img" '
+        'aria-labelledby="title desc"><title id="title">Lever</title><desc id="desc">A bar</desc></svg>'
+    )
+
+    root = fromstring(sanitize_svg(markup, namespace="11111111-aaaa"))
+
+    assert root.attrib["aria-labelledby"].split() == [child.attrib["id"] for child in root]
+    assert root.attrib["aria-labelledby"] == "n11111111aaaa-title n11111111aaaa-desc"
+    with pytest.raises(SanitizationError):
+        sanitize_svg(markup.replace('"title desc"', '"url(https://example.com)"'), namespace=NS)
+
+
 def test_illustration_classes_are_the_only_color_source() -> None:
     # A class missing from the stylesheet paints black on a near-black canvas.
     stylesheet = (Path(__file__).parents[2] / "frontend/src/styles/globals.css").read_text()
