@@ -20,6 +20,7 @@ ILLUSTRATION_CLASSES = frozenset(
     {
         "ill-text",
         "ill-text-muted",
+        "ill-text-on-fill",
         "ill-panel",
         "ill-fill-a",
         "ill-fill-a-soft",

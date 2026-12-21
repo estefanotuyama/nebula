@@ -306,7 +306,7 @@ The frontend's visual and interaction contract, as implemented. Tokens live in [
 
 ### Illustration theming
 
-Model SVG may colour only through the `ill-*` classes, which the server sanitizer allowlists and `globals.css` maps to tokens: `ill-text`, `ill-text-muted`, `ill-panel`, `ill-fill-a`/`-a-soft` (ink), `ill-fill-b`/`-b-soft` (apricot), `ill-stroke`, `ill-stroke-a`, `ill-stroke-b`. Strokes carry a 1px `bg-deep` drop-shadow edge so they stay legible across bright fills. Renaming or adding a class requires the same change in [canvas/sanitizer.py](../backend/app/canvas/sanitizer.py) and the Illustrator prompt.
+Model SVG may colour only through the `ill-*` classes, which the server sanitizer allowlists and `globals.css` maps to tokens: `ill-text`, `ill-text-muted`, `ill-text-on-fill` (near-black, for labels on an accent fill), `ill-panel`, `ill-fill-a`/`-a-soft` (ink), `ill-fill-b`/`-b-soft` (apricot), `ill-stroke`, `ill-stroke-a`, `ill-stroke-b`. Strokes carry a 1px `bg-deep` drop-shadow edge so they stay legible across bright fills. Renaming or adding a class requires the same change in [canvas/sanitizer.py](../backend/app/canvas/sanitizer.py) and the Illustrator prompt.
 
 ### Motion
 
