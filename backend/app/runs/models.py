@@ -26,7 +26,7 @@ class Run(UUIDPrimaryKeyMixin, CreatedAtMixin, UpdatedAtMixin, Base):
     __tablename__ = "runs"
     __table_args__ = (
         CheckConstraint(
-            "trigger IN ('message', 'interaction', 'lesson_start', 'source_ready')",
+            "trigger IN ('message', 'interaction', 'lesson_start', 'work_settled')",
             name="runs_trigger_check",
         ),
         CheckConstraint(

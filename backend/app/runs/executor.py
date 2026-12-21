@@ -145,7 +145,7 @@ class PydanticRunExecutor:
             await phase_sink(next_phase)
 
         # Pydantic AI skips a None prompt when history ends in ModelResponse.
-        # Interaction turns have no StudyMessage; "" is not a learner sentence.
+        # Interaction and settled-work turns have no StudyMessage; "" is not a learner sentence.
         async with tutor_agent.run_stream_events(
             "" if context.projection.user_prompt is None else context.projection.user_prompt,
             message_history=context.projection.message_history,
@@ -222,6 +222,12 @@ def fake_model_bindings(delay_seconds: float) -> AgentModelBindings:
         _: AgentInfo,
     ):
         prompt = (_current_user_prompt(messages) or "").casefold()
+        if not prompt and _snapshot_reports_settled_work(messages):
+            for fragment in ("The drawing is in place. ", "Start at the ball and follow it down."):
+                if delay_seconds:
+                    await asyncio.sleep(delay_seconds)
+                yield fragment
+            return
         if "remember preference" in prompt:
             if _tool_return_count(messages, "remember_note") == 0:
                 yield {
@@ -628,6 +634,18 @@ def _snapshot_has_ready_source(messages: list[ModelMessage]) -> bool:
             ):
                 return True
     return False
+
+
+def _snapshot_reports_settled_work(messages: list[ModelMessage]) -> bool:
+    return any(
+        isinstance(part, UserPromptPart)
+        and isinstance(part.content, str)
+        and part.content.startswith("<study_context>")
+        and '"settled_work":[{' in part.content
+        for message in messages
+        if isinstance(message, ModelRequest)
+        for part in message.parts
+    )
 
 
 def _brief_payload(brief_text: str) -> dict[str, object]:

@@ -37,6 +37,7 @@ from app.plans.models import Plan, PlanItemCoverage, PlanVersion
 from app.plans.schemas import PlanSnapshot
 from app.runs.interactions import tutor_interaction_state
 from app.runs.models import InteractionEvent, Run
+from app.runs.settled_work import settled_work
 from app.sources.grounding import build_grounding_pack
 from app.sources.models import Source
 from app.studies.models import Study, StudyMessage
@@ -151,6 +152,7 @@ async def build_study_projection(
         topic=topic,
         canvas_digest=_canvas_digest(digest_rows),
         interaction_signals=interaction_signals,
+        settled_work=await settled_work(session, study_id=study.id, run_seq=run.run_seq),
         pinned_block=pinned_block,
     )
     selected_turns = await _recent_turns(

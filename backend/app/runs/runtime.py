@@ -325,11 +325,16 @@ class RunRuntime:
 
     async def _execute_job(self, job_id: UUID, control: RunControl) -> None:
         await self.illustrations.run_job(job_id, control)
+        run_id = await self.lifecycle.report_settled_job(job_id)
+        if run_id is not None:
+            self.tasks.start(run_id)
 
     async def _execute_ingestion(self, source_id: UUID, control: RunControl) -> None:
         promoted_run_id = await self.source_ingestion.run_ingestion(source_id, control)
         if promoted_run_id is not None:
             self.tasks.start(promoted_run_id)
+        for run_id in await self.lifecycle.report_settled_source(source_id):
+            self.tasks.start(run_id)
 
 
 def assert_single_worker(settings: Settings) -> None:
