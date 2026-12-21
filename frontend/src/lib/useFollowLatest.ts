@@ -128,12 +128,14 @@ export type FollowLatest = {
  * With `segmentRun`, children marked `data-segment-block` are read from the start: what one run
  * appends lands with its first block near the top and then grows downward without moving. A run is
  * something the reader asked for, so its segment is followed from anywhere unless they scroll first.
+ * While `growsInPlace`, content that outgrows the pane is announced instead of followed.
  */
 export function useFollowLatest(
   ref: RefObject<HTMLElement | null>,
   openAtBottom: boolean,
   holdToken = "",
   segmentRun?: string | null,
+  growsInPlace = false,
 ): FollowLatest {
   const [hasNewBelow, setHasNewBelow] = useState(false);
   const measuredHeight = useRef(0);
@@ -288,6 +290,13 @@ export function useFollowLatest(
         tail.getAttribute("data-block-id") === lastBlockIdRef.current &&
         layoutY(tail, element) - lastBlockTop.current >= height - previous - ROUNDING_PX
       ) {
+        return;
+      }
+      if (growsInPlace && !reflowed) {
+        // A glide already bringing the reader to the turn's start still finishes.
+        if (glideFrame.current === null && height - element.scrollTop - view > BOTTOM_SLACK_PX) {
+          setHasNewBelow(true);
+        }
         return;
       }
       if ((atBottom || awaited) && !holdFollow.current) {
