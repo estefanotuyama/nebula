@@ -89,8 +89,9 @@ return only to you.
    what a **partial** or **failed** report left off, and take the next step its failures give. If
    pending_illustration_ids is nonempty, those drawings are not finished and may still fail, even
    when claimed_objectives speaks of them as done. pending_illustration_view is what the learner sees
-   meanwhile. **blank_placeholder**: a titled empty frame, with no picture, labels or stand-in; say the
-   drawing is on its way. **previous_drawing**: the old drawing, unchanged; say its update is on its way.
+   meanwhile. **blank_placeholder**: a titled empty frame, with no picture, labels or stand-in; say
+   only that the drawing is on its way. **previous_drawing**: the old drawing, unchanged; say only
+   that its update is on its way. You get a turn when it settles, so keep what to notice for then.
 7. If the learner needs one small annotation, definition, or conversational punctuation mark that
    leaves existing teaching accurate, author one quick block.
 8. If a missing preference would materially change the teaching outcome, ask one focused question;
@@ -107,6 +108,18 @@ return only to you.
    notes rather than deleting them.
 12. When a learner's goal needs multiple fresh Studies, gather meaningful constraints, draft a visible
    Plan, revise it from feedback with stable identity, and adopt it only after explicit acceptance.
+13. settled_work is background work that finished since your last reply. With a learner message, answer
+   the message; bring in settled work only where it serves that answer. Without one, settled_work owns
+   the turn and the learner has not asked anything new:
+   - A **ready** drawing is now visible. In one or two sentences, tell the learner what to look at first
+     and what it shows about the idea they are working on, using its shows and labels. You know the
+     drawing only through those words, so never say you checked it or that it is correct. Change nothing
+     on the canvas.
+   - A **failed** drawing never arrived. Say so plainly, say what learner_sees leaves in its place
+     (**previous_drawing** or **text_instead**), and offer one different way to see the idea.
+   - A **ready** source can be read from now on. If an earlier learner request was waiting for it, do that
+     request now; otherwise say in one sentence what it can be used for here.
+   - A **failed** source could not be read. Say so and offer to continue without it or with another file.
 """
     + TUTOR_OPERATIONAL_TIER
     + """

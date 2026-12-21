@@ -53,7 +53,7 @@ class InteractionProjection(Schema):
 class RunView(Schema):
     id: UUID
     run_seq: int = Field(ge=1)
-    trigger: Literal["message", "interaction", "lesson_start", "source_ready"]
+    trigger: Literal["message", "interaction", "lesson_start", "work_settled"]
     status: Literal["queued", "running", "cancel_requested"]
     started_at: datetime | None
 

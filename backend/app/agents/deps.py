@@ -78,6 +78,16 @@ class InteractionSignal(SnapshotSchema):
     state: dict[str, object]
 
 
+class SettledWork(SnapshotSchema):
+    kind: Literal["drawing", "source"]
+    outcome: Literal["ready", "failed"]
+    block_id: UUID | None
+    title: str
+    shows: str | None
+    labels: tuple[str, ...]
+    learner_sees: Literal["previous_drawing", "text_instead"] | None
+
+
 class MemoryProjection(SnapshotSchema):
     id: UUID
     concept_key: str
@@ -154,6 +164,7 @@ class StudySnapshot(SnapshotSchema):
     topic: TopicProjection | None
     canvas_digest: tuple[CanvasDigestEntry, ...]
     interaction_signals: tuple[InteractionSignal, ...]
+    settled_work: tuple[SettledWork, ...] = ()
     pinned_block: PinnedBlockPayload | None
 
 

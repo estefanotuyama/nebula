@@ -15,6 +15,7 @@ from app.runs.events import ToolActivityPayload
 from app.runs.interactions import learner_interaction_state
 from app.runs.live_chat import LiveChatHub
 from app.runs.models import InteractionEvent, Run, RunEvent
+from app.runs.settled_work import SETTLED_WORK_TRIGGER
 from app.runs.support import next_event_seq
 from app.sources.models import Source
 from app.sources.service import source_scope
@@ -198,7 +199,10 @@ async def get_study_restore(
                 code=latest_run.error_code or "run_execution_failed",
                 message=latest_run.error_detail or "The run could not be completed.",
             )
-            if latest_run is not None and latest_run.status == "failed"
+            # The learner did not ask for a background report, so its failure is not theirs to see.
+            if latest_run is not None
+            and latest_run.status == "failed"
+            and latest_run.trigger != SETTLED_WORK_TRIGGER
             else None
         )
         activity_rows = tuple(
@@ -341,7 +345,7 @@ def _run_view(row: Run) -> RunView:
     return RunView(
         id=row.id,
         run_seq=row.run_seq,
-        trigger=cast(Literal["message", "interaction", "lesson_start", "source_ready"], row.trigger),
+        trigger=cast(Literal["message", "interaction", "lesson_start", "work_settled"], row.trigger),
         status=cast(Literal["queued", "running", "cancel_requested"], row.status),
         started_at=row.started_at,
     )

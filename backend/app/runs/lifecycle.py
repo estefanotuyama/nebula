@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.agents.deps import AgentServices, CancellationToken
 from app.agents.tutor.prompts import TUTOR_SYSTEM_PROMPT
+from app.canvas.models import IllustrationJob
 from app.canvas.schemas import (
     IllustrationBlock,
     PatchCommand,
@@ -51,6 +52,7 @@ from app.runs.interactions import (
 from app.runs.live_chat import LiveChatHub
 from app.runs.models import InteractionEvent, Run, RunEvent
 from app.runs.schemas import SendMessageCommand, SubmitInteractionCommand
+from app.runs.settled_work import start_settled_work_run
 from app.runs.support import (
     acquired_study_title,
     message_payload,
@@ -280,6 +282,37 @@ class RunLifecycle:
 
     async def undo_memory_event(self, *, user_id: UUID, event_id: int) -> MemoryUndoReceipt:
         return await self._memory.undo_event(user_id=user_id, event_id=event_id)
+
+    async def report_settled_job(self, job_id: UUID) -> UUID | None:
+        async with self._session_factory() as session:
+            study_id = await session.scalar(
+                select(IllustrationJob.study_id).where(IllustrationJob.id == job_id)
+            )
+        return None if study_id is None else await self._report_settled_work(study_id)
+
+    async def report_settled_source(self, source_id: UUID) -> tuple[UUID, ...]:
+        async with self._session_factory() as session:
+            study_ids = (
+                await session.scalars(
+                    select(StudyMessage.study_id)
+                    .where(StudyMessage.source_ids.contains([source_id]))
+                    .distinct()
+                )
+            ).all()
+        started = [await self._report_settled_work(study_id) for study_id in study_ids]
+        return tuple(run_id for run_id in started if run_id is not None)
+
+    async def _report_settled_work(self, study_id: UUID) -> UUID | None:
+        async with self._session_factory() as session, session.begin():
+            study = await session.scalar(
+                select(Study).where(Study.id == study_id, Study.deleted_at.is_(None)).with_for_update()
+            )
+            if study is None:
+                return None
+            run_id = await start_settled_work_run(session, study_id=study_id)
+        if run_id is not None:
+            await self._wake_channel.poke(study_id)
+        return run_id
 
     async def execute_run(
         self,
@@ -627,6 +660,9 @@ class RunLifecycle:
             study.last_activity_at = now
             session.add_all(events)
             changed = True
+            if queued is None and run.status == "completed":
+                await session.flush()
+                promoted_run_id = await start_settled_work_run(session, study_id=study.id)
 
         if changed and study_id is not None:
             await self._wake_channel.poke(study_id)

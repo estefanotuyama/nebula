@@ -80,7 +80,7 @@ export type SendMessageCommand = {
 export type RunView = {
   id: string;
   run_seq: number;
-  trigger: "message" | "interaction" | "lesson_start" | "source_ready";
+  trigger: "message" | "interaction" | "lesson_start" | "work_settled";
   status: "queued" | "running" | "cancel_requested";
   started_at: string | null;
 };
