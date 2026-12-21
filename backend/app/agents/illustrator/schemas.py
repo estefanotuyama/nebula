@@ -36,7 +36,13 @@ class IllustrationRequest(Schema):
     alt_text: NonEmptyText = Field(
         description="Describe labeled entities, relationships, and quantities without guessing theme colors."
     )
-    description: NonEmptyText
+    description: NonEmptyText = Field(
+        description=(
+            "The one idea to show, in subject terms: its parts, the relationships that carry it, and "
+            "their relative strengths or quantities when those are the point. The Illustrator owns the "
+            "picture, so leave out layout, arrow routing, line styles, notes, and any second diagram."
+        )
+    )
     intuition: NonEmptyText = Field(
         description=(
             "The visual meaning to preserve: required relationships, conventional notation or "
@@ -44,7 +50,10 @@ class IllustrationRequest(Schema):
         )
     )
     audience: IllustrationAudience
-    constraints: tuple[NonEmptyText, ...] = ()
+    constraints: tuple[NonEmptyText, ...] = Field(
+        default=(),
+        description="Facts the drawing must not get wrong and choices the learner asked for; never caveats.",
+    )
     source_refs: tuple[SourceRef, ...] = Field(
         default=(),
         description="Source pages whose content the drawing represents; empty for tutor-authored visuals.",

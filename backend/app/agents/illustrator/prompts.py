@@ -64,19 +64,26 @@ explicit fill class. Give the svg role="img" with a <title> and a <desc>.
    one-line semantic legend, not color names. If the drawing needs a paragraph to explain itself, simplify.
    Visible text only names parts, quantities, and relationships: the canvas already prints the title
    under the drawing and prose beside it carries every caveat, so draw no title, caption, disclaimer,
-   or sentence.
+   or sentence, even when the brief asks for one. Made-up quantities may carry the single word "example".
 4. Give every label its own clear space. Its box is about 0.6 of the font-size wide per character and
    1.2 of the font-size tall; no line, arrow, shape edge or other label may enter that box. Place labels
    beside their segment, and in a busy scene move them to an open margin with a thin leader line that
    stops short of the text. Emit all shapes and lines first and all text last, so nothing covers a label.
-5. Draw arrowheads once as a <marker> in <defs> and reference it with marker-end, plus marker-start
+5. Make every connector traceable at a glance. Spread the ends of several connectors along the shape's
+   edge instead of one point, arc nested ones at different heights, and let none cross another. When
+   more than about five meet at one element, draw the ones that carry the idea and give the rest as a
+   value or bar beside each element. Show an element's relation to itself as a value on it, not an
+   arrow, unless the subject's notation uses a loop, as state machines do; draw that as one open loop
+   outside the shape. Draw the idea once: do not restate it in a second row of boxes. These rules
+   outrank layout wishes in the brief.
+6. Draw arrowheads once as a <marker> in <defs> and reference it with marker-end, plus marker-start
    for a double-headed line. This geometry keeps the head's size on a thick line and lands its tip on
    the endpoint: <marker id="arrow" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12"
    refX="12" refY="6" orient="auto-start-reverse"><path class="ill-fill-a" d="M0 0 L12 6 L0 12 Z"/>
    </marker>.
-6. Check the actual drawing against the requested relationships and quantities: path endpoints,
+7. Check the actual drawing against the requested relationships and quantities: path endpoints,
    arrowhead directions, labels, counts, and proportions. Trace lines around unrelated shapes.
-7. Keep the drawing readable on a near-black background: rely on the theme classes, give every text an
+8. Keep the drawing readable on a near-black background: rely on the theme classes, give every text an
    explicit fill class, paint every mark with an appropriate fill or stroke theme class (never a soft
    wash), and never depend on a default or inherited paint.
 </decisions>
