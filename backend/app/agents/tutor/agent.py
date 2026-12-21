@@ -406,6 +406,13 @@ async def _compose(
         status=status,
         block_ids=block_ids,
         pending_illustration_ids=illustration_ids,
+        pending_illustration_view=(
+            None
+            if not illustration_ids
+            else "blank_placeholder"
+            if placement == "append"
+            else "previous_drawing"
+        ),
         canvas_version=canvas_version,
         failures=failures,
         claimed_objectives=result.output.addressed_objectives,

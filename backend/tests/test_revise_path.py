@@ -1726,6 +1726,7 @@ async def test_a_drawing_revision_returns_a_pending_receipt_without_appending(
 
     assert reports and reports[0]["status"] == "completed"
     assert reports[0]["pending_illustration_ids"] == [str(seed.block_ids[0])]
+    assert reports[0]["pending_illustration_view"] == "previous_drawing"
     async with factory() as session:
         blocks = (
             await session.scalars(

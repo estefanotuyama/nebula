@@ -297,6 +297,8 @@ class CompositionReport(Schema):
     status: Literal["completed", "partial", "failed"]
     block_ids: tuple[UUID, ...]
     pending_illustration_ids: tuple[UUID, ...] = ()
+    # What the learner sees where those drawings go until each job finishes.
+    pending_illustration_view: Literal["blank_placeholder", "previous_drawing"] | None = None
     canvas_version: int = Field(ge=0)
     failures: tuple[CompositionFailure, ...]
     # The one ComposerCompletion field the application does not discard, sharing a receipt the Tutor
