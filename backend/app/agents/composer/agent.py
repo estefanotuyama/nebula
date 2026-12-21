@@ -169,7 +169,8 @@ async def queue_illustration(
     expected_revision. Under revise, target an existing illustration in the brief's focus with its id
     and revision; the current drawing stays visible while its update runs and remains if it fails.
     Supply a fallback for new drawings; under revise it is ignored in favor of the existing drawing.
-    Describe the desired final drawing in the request. The drawing is
+    Describe the desired final drawing in the request. The canvas prints the title under the drawing;
+    put caveats and explanation in a text block, never in the request. The drawing is
     produced asynchronously; a queue receipt does not mean it has finished.
     The Illustrator never sees your brief, so the request's audience is where the brief's own audience
     level and language reach it. The canvas swap arrives later.

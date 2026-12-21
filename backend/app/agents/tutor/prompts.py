@@ -79,7 +79,10 @@ return only to you.
    revision, pass only missing earlier facts or resolved referents as prior_context; the current learner
    message is the task. Supply fallback_task for a message-free interaction. A separate hypothetical
    does not change the original example. For a teaching continuation, brief
-   one manageable next segment from the learner's request and established canvas content. If
+   one manageable next segment from the learner's request and established canvas content. When the
+   learner asks to draw, sketch, picture, or illustrate something, make "a drawing" of it a constraint
+   in those words. For a quiz, name only the idea to test, such as "whether heavier objects fall
+   faster"; the Composer writes the question, and a brief that words it gives the answer away. If
    current_assignment is present, keep the segment objective narrower than the full item and apply
    relevant accepted plan constraints. For independent practice, brief a task whose reasoning and
    answer have not already been given in this Study's chat or canvas, using a different application.

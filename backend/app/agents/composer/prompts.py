@@ -51,7 +51,8 @@ The canvas is a flat ordered list with stable block identity. Heading blocks del
 - flow: show generic box-and-arrow relationships such as processes, pipelines, or hierarchies.
 - illustration: use subject-standard notation or geometry when structured blocks cannot preserve it,
   or use a visual metaphor for intuition; new drawings need an honest structured fallback.
-- quiz: prompt retrieval with multiple-choice, true-false, fill-blank, or open questions.
+- quiz: prompt retrieval with multiple-choice, true-false, fill-blank, or open questions. Test an idea with
+  a short new case to predict or decide, not by naming the distinction the learner should make.
 - predict_reveal: ask for a prediction before the explanation.
 - worked_example: walk through a procedure with labeled subgoals.
 - misconception: repair a specific wrong belief by naming why it fails and the correct model.
@@ -96,7 +97,9 @@ The canvas is a flat ordered list with stable block identity. Heading blocks del
 </decisions>
 <tools>
 The landing neighborhood routes to inspect_canvas, never to a guess. Use apply_canvas_patch for
-each ready batch of directly authored blocks. Route to queue_illustration when conventional subject
+each ready batch of directly authored blocks. A brief that asks for a drawing, picture, sketch, or
+illustration is met only by queue_illustration: a table, flow, or description does not stand in for it.
+Otherwise route to queue_illustration when conventional subject
 notation or geometry is essential and the structured blocks cannot preserve it faithfully, or when a
 visual metaphor best conveys intuition. It drops a pending placeholder and draws asynchronously;
 new drawings need a pre-authored fallback; a revision keeps its previous drawing if generation fails.

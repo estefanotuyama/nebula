@@ -16,7 +16,7 @@ export function FormulaBlock({ block }: FormulaBlockProps) {
   const latex = optionalString(block.payload, "latex") ?? "";
   const description = optionalString(block.payload, "description");
   const variables = records(block.payload.variables);
-  const formula = useMemo(() => renderLatex(latex, true), [latex]);
+  const formula = useMemo(() => renderLatex(oneStepPerLine(latex), true), [latex]);
 
   return (
     <section className={BLOCK_CARD}>
@@ -48,6 +48,26 @@ export function FormulaBlock({ block }: FormulaBlockProps) {
       )}
     </section>
   );
+}
+
+/** A chain of formulas separated by `\\qquad` outgrows the column, so each step gets its own line. */
+function oneStepPerLine(latex: string): string {
+  if (!latex.includes("\\qquad") || /\\begin|\\\\/.test(latex)) {
+    return latex;
+  }
+  const steps = [""];
+  let depth = 0;
+  for (const [token] of latex.matchAll(/\\[a-zA-Z]+|\\.|[\s\S]/g)) {
+    if (token === "\\qquad" && depth === 0) {
+      steps.push("");
+      continue;
+    }
+    if (token === "{" || token === "\\left") depth += 1;
+    if (token === "}" || token === "\\right") depth -= 1;
+    steps[steps.length - 1] += token;
+  }
+  const lines = steps.map((step) => step.trim().replace(/[,;]$/, "")).filter((step) => step !== "");
+  return `\\begin{gathered}${lines.join("\\\\[0.9em]")}\\end{gathered}`;
 }
 
 function renderLatex(latex: string, displayMode: boolean): string {
