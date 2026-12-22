@@ -73,7 +73,10 @@ export function TopicPage({ topicId }: TopicPageProps) {
   const nextItem = plan?.items.find((item) => item.id === data.next_plan_item_id) ?? null;
   const covered = plan?.items.filter((item) => item.state === "covered").length ?? 0;
   const total = plan?.items.length ?? 0;
-  const launchingId = launchLesson.isPending ? launchLesson.variables?.itemId : undefined;
+  // Success leaves this page, so a launch keeps its label until the page is gone.
+  const launching = launchLesson.isPending || launchLesson.isSuccess;
+  const creating = createStudy.isPending || createStudy.isSuccess;
+  const launchingId = launching ? launchLesson.variables?.itemId : undefined;
 
   const continueLesson = (item: TopicPlanItem) => {
     if (launchPending.current) return;
@@ -102,7 +105,7 @@ export function TopicPage({ topicId }: TopicPageProps) {
           <div className="flex max-w-full shrink-0 flex-wrap items-center gap-2">
             <button
               className="rounded-full border border-edge px-3.5 py-1.5 text-sm text-fg-secondary transition-colors hover:bg-surface hover:text-fg disabled:cursor-not-allowed disabled:opacity-60"
-              disabled={createStudy.isPending}
+              disabled={creating}
               onClick={() => createStudy.mutate()}
               type="button"
             >
@@ -111,7 +114,7 @@ export function TopicPage({ topicId }: TopicPageProps) {
             {nextItem === null ? null : (
               <Button
                 aria-label={`${launchingId === nextItem.id ? "Starting" : "Continue"}: ${nextItem.title}`}
-                disabled={launchLesson.isPending}
+                disabled={launching}
                 onClick={() => continueLesson(nextItem)}
               >
                 {launchingId === nextItem.id ? "Starting…" : `Continue: ${truncate(nextItem.title, 28)}`}
@@ -146,7 +149,7 @@ export function TopicPage({ topicId }: TopicPageProps) {
                 </p>
                 <button
                   className="mt-4 rounded-full border border-edge px-3.5 py-1.5 text-sm text-fg-secondary transition-colors hover:bg-surface-2 hover:text-fg disabled:cursor-not-allowed disabled:opacity-60"
-                  disabled={createStudy.isPending}
+                  disabled={creating}
                   onClick={() => createStudy.mutate()}
                   type="button"
                 >
@@ -165,7 +168,7 @@ export function TopicPage({ topicId }: TopicPageProps) {
                       item={item}
                       key={item.id}
                       onOpen={() => continueLesson(item)}
-                      disabled={launchLesson.isPending}
+                      disabled={launching}
                       starting={launchingId === item.id}
                     />
                   ))}

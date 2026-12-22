@@ -492,9 +492,7 @@ test("a control inside a block does not also pin it", async () => {
 
   fireEvent.click(screen.getByRole("radio", { name: "Mutex" }));
   fireEvent.click(screen.getByRole("button", { name: "Check" }));
-  await waitFor(() =>
-    expect(screen.queryByText("Submitting answer…")).not.toBeInTheDocument(),
-  );
+  expect(await screen.findByText("Submitting answer…")).toBeInTheDocument();
   expect(pinned).toEqual([]);
 
   rerender(

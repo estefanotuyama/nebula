@@ -34,10 +34,16 @@ export function TopicStrip({ topic, open, onClose }: TopicStripProps) {
       startTopicLesson(topic.id, itemId, requestId),
     onSuccess: (receipt) => {
       launchRequest.current = null;
+      if (receipt.route === window.location.pathname) {
+        launch.reset();
+        return;
+      }
       navigate(receipt.route);
     },
     onSettled: () => { launchPending.current = false; },
   });
+  // Success leaves this Study, so a launch keeps its label until the page is gone.
+  const launching = launch.isPending || launch.isSuccess;
   const plan = dashboard.data?.accepted_plan;
   const panel = useRef<HTMLElement>(null);
 
@@ -132,7 +138,7 @@ export function TopicStrip({ topic, open, onClose }: TopicStripProps) {
                     // This study's plan item is wayfinding, not the topic's next recommendation.
                     const isCurrent = item.id === topic.current_plan_item_id;
                     const studyId = item.study_id !== null && (item.has_canvas || item.state === "covered") ? item.study_id : null;
-                    const starting = launch.isPending && launch.variables?.itemId === item.id;
+                    const starting = launching && launch.variables?.itemId === item.id;
                     return (
                       <li
                         className="motion-roll-in"
@@ -141,7 +147,7 @@ export function TopicStrip({ topic, open, onClose }: TopicStripProps) {
                       >
                         <button
                           className="group flex w-full items-center gap-3 py-3 text-left transition-colors disabled:cursor-default"
-                          disabled={launch.isPending}
+                          disabled={launching}
                           onClick={() => {
                             if (launchPending.current) return;
                             if (studyId === null) startLesson(item.id);

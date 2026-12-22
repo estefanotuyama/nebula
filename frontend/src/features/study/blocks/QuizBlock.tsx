@@ -32,7 +32,8 @@ export function QuizBlock({
 }: QuizBlockProps) {
   const [selected, setSelected] = useState("");
   const [answer, setAnswer] = useState("");
-  const [isPending, setIsPending] = useState(false);
+  // The verdict arrives after the request settles, so only a failure or a new revision frees the block.
+  const [submittedRevision, setSubmittedRevision] = useState<number | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const question = optionalString(block.payload, "question") ?? "";
   const quizType = optionalString(block.payload, "quiz_type") ?? "open";
@@ -46,6 +47,7 @@ export function QuizBlock({
           )
         : [];
   const answered = interaction?.kind === "quiz_answer";
+  const isPending = !answered && submittedRevision === block.revision;
   // A verdict restored with the study renders at rest; only one that lands here animates.
   const [answeredOnMount] = useState(answered);
   const correct = answered && interaction.state.correct === true;
@@ -54,7 +56,7 @@ export function QuizBlock({
   const correctAnswer = answered ? optionalString(interaction.state, "correct_answer") : undefined;
 
   const submit = async (nextAnswer: string) => {
-    setIsPending(true);
+    setSubmittedRevision(block.revision);
     setSubmitError(null);
     try {
       await onSubmitInteraction?.({
@@ -65,9 +67,8 @@ export function QuizBlock({
         payload: { answer: nextAnswer },
       });
     } catch {
+      setSubmittedRevision(null);
       setSubmitError("Your answer could not be submitted. Try again.");
-    } finally {
-      setIsPending(false);
     }
   };
 

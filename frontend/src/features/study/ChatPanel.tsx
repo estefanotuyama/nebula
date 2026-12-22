@@ -279,11 +279,14 @@ export function ChatPanel({
     pendingChipRef.current = true;
     setPendingChip(`${chip.kind}-${chip.target_id}`);
     setChipError(null);
+    const here = window.location.pathname;
     try {
       await onActionChip(chip);
     } catch {
       setChipError("The lesson could not be started. Try again.");
-    } finally {
+    }
+    // A chip that opened another page keeps its label until this one is gone.
+    if (window.location.pathname === here) {
       pendingChipRef.current = false;
       setPendingChip(null);
     }
@@ -582,7 +585,8 @@ export function ChatPanel({
         )}
         <Composer
           autoFocus={!lessonOnCanvas && state.messages.length === 0}
-          busy={isSending}
+          // The turn starts a moment after the send settles; Send stays busy until Stop can take its place.
+          busy={isSending || (pendingMessage !== null && pendingEcho === undefined)}
           chips={chips}
           disabled={turnRunId !== null}
           focusSignal={composerFocusSignal}

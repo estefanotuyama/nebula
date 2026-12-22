@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 
 import type { InteractionProjection, SubmitInteractionCommand } from "../types";
@@ -59,8 +59,19 @@ const planBlock = {
   degraded_from: null,
 };
 
+let response: Promise<unknown> = Promise.resolve();
+
 function submit(command: SubmitInteractionCommand): Promise<void> {
-  return submitStudyInteraction("study-1", command).then(() => undefined);
+  const request = submitStudyInteraction("study-1", command).then(() => undefined);
+  response = request;
+  return request;
+}
+
+/** Waits until the request has settled and the block has rendered what that changed. */
+async function settled() {
+  await act(async () => {
+    await response;
+  });
 }
 
 test("waits for the durable quiz acknowledgement before revealing feedback", async () => {
@@ -84,7 +95,10 @@ test("waits for the durable quiz acknowledgement before revealing feedback", asy
   expect(screen.queryByText("Correct")).not.toBeInTheDocument();
   await waitFor(() => expect(resolveResponse).toBeDefined());
   resolveResponse?.();
-  await waitFor(() => expect(screen.queryByText("Submitting answer…")).not.toBeInTheDocument());
+  await settled();
+  // The verdict is a later event; until it lands the one attempt stays spent.
+  expect(screen.getByRole("button", { name: "Check" })).toBeDisabled();
+  expect(screen.getByText("Submitting answer…")).toBeInTheDocument();
   expect(screen.queryByText("Correct")).not.toBeInTheDocument();
 
   rerender(
@@ -96,6 +110,7 @@ test("waits for the durable quiz acknowledgement before revealing feedback", asy
   );
 
   expect(screen.getByText("Correct")).toBeInTheDocument();
+  expect(screen.queryByText("Submitting answer…")).not.toBeInTheDocument();
   expect(screen.getByText("A mutex has one owner at a time.")).toBeInTheDocument();
 });
 
@@ -113,6 +128,19 @@ test("does not reveal a stale quiz submission", async () => {
 
   expect(await screen.findByRole("alert")).toHaveTextContent("could not be submitted");
   expect(screen.queryByText("Correct")).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Check" })).toBeEnabled();
+});
+
+test("a quiz the tutor rewrote can be answered again", async () => {
+  const send = () => Promise.resolve();
+  const { rerender } = render(<QuizBlock block={quizBlock} onSubmitInteraction={send} />);
+  fireEvent.click(screen.getByRole("radio", { name: "Mutex" }));
+  fireEvent.click(screen.getByRole("button", { name: "Check" }));
+  await act(async () => {});
+
+  rerender(<QuizBlock block={{ ...quizBlock, revision: 2 }} onSubmitInteraction={send} />);
+
+  expect(screen.getByRole("button", { name: "Check" })).toBeEnabled();
 });
 
 test("waits for the durable predict-reveal acknowledgement before showing the answer", async () => {
@@ -125,7 +153,8 @@ test("waits for the durable predict-reveal acknowledgement before showing the an
 
   expect(screen.queryByText("The lock releases.")).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Reveal answer" }));
-  await waitFor(() => expect(screen.queryByText("Revealing answer…")).not.toBeInTheDocument());
+  await settled();
+  expect(screen.getByRole("button", { name: "Reveal answer" })).toBeDisabled();
   expect(screen.queryByText("The lock releases.")).not.toBeInTheDocument();
 
   rerender(

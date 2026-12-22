@@ -133,7 +133,7 @@ export function HomePage() {
           onPointerLeave={() => setAboutToAsk(false)}
         >
           <Composer
-            busy={create.isPending}
+            busy={create.isPending || create.isSuccess}
             canSubmitEmpty={file !== null}
             chips={chips}
             error={create.isError ? errorMessage(create.error) : null}

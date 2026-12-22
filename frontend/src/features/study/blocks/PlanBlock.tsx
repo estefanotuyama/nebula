@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Check } from "lucide-react";
 
 import { PhraseMarkdown } from "@/components/Markdown";
 import { NebulaMark } from "@/components/NebulaMark";
@@ -16,6 +17,7 @@ type PlanBlockProps = {
 
 export function PlanBlock({ block, onAcceptPlan }: PlanBlockProps) {
   const [isAccepting, setIsAccepting] = useState(false);
+  const [acceptedVersion, setAcceptedVersion] = useState<number | null>(null);
   const [acceptError, setAcceptError] = useState<string | null>(null);
   const planId = optionalString(block.payload, "plan_id");
   const version = optionalNumber(block.payload, "version");
@@ -29,6 +31,7 @@ export function PlanBlock({ block, onAcceptPlan }: PlanBlockProps) {
     setAcceptError(null);
     try {
       await onAcceptPlan(planId, version);
+      setAcceptedVersion(version);
     } catch {
       setAcceptError("The plan could not be accepted. Please try again.");
     } finally {
@@ -43,7 +46,13 @@ export function PlanBlock({ block, onAcceptPlan }: PlanBlockProps) {
           <p className={`${BLOCK_EYEBROW} text-brand`}>Learning plan</p>
           <BlockTitle className="mt-2">{optionalString(block.payload, "title")}</BlockTitle>
         </div>
-        {canAccept && onAcceptPlan !== undefined ? (
+        {/* The Study learns about its new Topic later than this, so acceptance settles here. */}
+        {acceptedVersion !== null && acceptedVersion === version ? (
+          <p className="flex h-8 items-center gap-1.5 text-sm font-medium text-fg-secondary" role="status">
+            <Check aria-hidden="true" className="motion-pop-in" size={16} />
+            Accepted
+          </p>
+        ) : canAccept && onAcceptPlan !== undefined ? (
           <Button className="gap-2" disabled={isAccepting} onClick={() => void accept()} surface="canvas">
             {isAccepting ? (
               <>
