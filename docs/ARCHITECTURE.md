@@ -2,6 +2,12 @@
 
 Nebula is a conversational tutor that teaches on a persistent canvas beside the chat. This document describes the system as implemented: components, contracts, invariants and where each one lives. The code is the source of truth. When this document and the code disagree, fix one of them in the same change. Repository conventions, commands and browser QA are in [AGENTS.md](../AGENTS.md); the design system and UX contract is §12.
 
+## Origin
+
+The core pattern (an orchestrator agent with tools and specialist agents, driving a live canvas over SSE) comes from `jacques-api`, the backend of Jacques, a legal research agent. Estéfano Tuyama Gerassi, the author of Nebula, designed and built that backend at Argonautas before starting Nebula v2, and brought the approach here. Nebula's code, domain model and teaching design were written for Nebula.
+
+The early v2 spec in the git history says the architecture was "stolen from `jacques-api`" and calls it "the Jacques pattern". That is the author joking about reusing his own earlier design.
+
 ## 1. System overview
 
 ```mermaid

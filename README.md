@@ -55,6 +55,8 @@ The decisions that matter:
 - **Drawings can fail safely.** Generated SVG is sanitized on the server and again in the browser, and a failed drawing shows a fallback. Whether a drawing is right is judged in the evals, because a sanitizer cannot check it.
 - **Small on purpose.** One backend worker and Postgres, with no queue, vector store or orchestration service. Scaling out would mean changing that, and it is a deliberate tradeoff.
 
+**Where the idea came from.** I first built this pattern, an agent that works on a live canvas while you talk to it, at Argonautas: it is how Jacques, a legal research agent, works. Nebula is my own project and applies it to learning. The approach carried over; the code was written for Nebula. [More on the origin](docs/ARCHITECTURE.md#origin).
+
 Start reading at [the patch service](backend/app/canvas/service.py), [the Tutor's tools](backend/app/agents/tutor/agent.py) and [the SVG sanitizer](backend/app/canvas/sanitizer.py). Their contracts are in the [stream/recovery](backend/tests/seam/test_stream_protocol.py), [revision](backend/tests/test_revise_path.py) and [adversarial SVG](backend/tests/test_svg_sanitizer.py) tests.
 
 ## Does it teach well?
