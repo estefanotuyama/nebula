@@ -72,7 +72,7 @@ Invariants that must never break:
 
 ## 3. Agents
 
-Agents are stateless module-level Pydantic AI singletons. Per-run state (snapshot, services, run id, cancellation, wake channel, canvas run state) arrives through [`AppDeps`](../backend/app/agents/deps.py). Every invocation passes the Study id as `conversation_id`. Model roles are configured in [core/config.py](../backend/app/core/config.py). Each role is a `FallbackModel(primary, *fallback)` built in [agents/models.py](../backend/app/agents/models.py), and only the provider-neutral `thinking` setting is accepted, so settings pass unchanged to the fallback. Pydantic AI is pinned to `2.47.0`.
+Agents are stateless module-level Pydantic AI singletons. Per-run state (snapshot, services, run id, cancellation, wake channel, canvas run state) arrives through [`AppDeps`](../backend/app/agents/deps.py). Every invocation passes the Study id as `conversation_id`. Model roles are configured in [core/config.py](../backend/app/core/config.py). Each role is a `FallbackModel(primary, *fallback)` built in [agents/models.py](../backend/app/agents/models.py), and only the provider-neutral `thinking` setting is accepted, so settings pass unchanged to the fallback. Pydantic AI is pinned to `2.53.0`; for Luna it asks the provider to reuse the reasoning in the replayed turns (`reasoning.context: all_turns`).
 
 | Role | Code | Default model / thinking / fallback | Receives | Returns |
 | --- | --- | --- | --- | --- |

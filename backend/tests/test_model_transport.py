@@ -129,7 +129,7 @@ async def test_role_models_serialize_ids_and_unified_thinking(
     assert primary.model_name == "gpt-6-luna"
     assert fallback.model_name == fallback_id
     assert openai_requests[0]["model"] == "gpt-6-luna"
-    assert openai_requests[0]["reasoning"] == {"effort": effort}
+    assert openai_requests[0]["reasoning"] == {"effort": effort, "context": "all_turns"}
     assert fallback_id in google_urls[0]
     assert google_requests[0]["generationConfig"]["thinkingConfig"]["thinking_level"] == (
         "MINIMAL" if effort == "none" else effort.upper()
