@@ -4,7 +4,7 @@
 
 **An AI tutor that teaches on a live canvas.** Ask about anything you're stuck on, and it builds the lesson beside the chat: explanations, drawings and questions that change as you learn.
 
-Designed and built by Estéfano Tuyama Gerassi with FastAPI, Pydantic AI, PostgreSQL, React 19 and TypeScript.
+Designed and engineered by Estéfano Tuyama Gerassi, working with coding agents, mostly Claude Code. FastAPI, Pydantic AI, PostgreSQL, React 19 and TypeScript.
 
 ![Nebula in a minute: a question becomes a lesson, a drawing of the learner's example, a quiz with feedback, a study plan for an exam, and a lesson from a PDF with page citations](docs/assets/nebula-hero.gif)
 
