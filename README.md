@@ -2,7 +2,9 @@
 
 [![CI](https://github.com/estefanotuyama/nebula/actions/workflows/ci.yml/badge.svg)](https://github.com/estefanotuyama/nebula/actions/workflows/ci.yml)
 
-**An AI tutor that teaches on a live canvas.** You talk to a tutor; it builds the lesson beside the conversation: explanations, worked examples, practice, tables and generated diagrams that persist and revise in place.
+**An AI tutor that teaches on a live canvas.** Ask about anything you're stuck on, and it builds the lesson beside the chat: explanations, drawings and questions that change as you learn.
+
+Designed and built by Estéfano Tuyama Gerassi with FastAPI, Pydantic AI, PostgreSQL, React 19 and TypeScript.
 
 ![Nebula in a minute: a question becomes a lesson, a drawing of the learner's example, a quiz with feedback, a study plan for an exam, and a lesson from a PDF with page citations](docs/assets/nebula-hero.gif)
 
@@ -10,11 +12,15 @@
 
 ## What it does
 
-- **Teaches, then adapts.** Tell it `1/2 + 1/3 = 2/5?` and it repairs that specific misconception, not the textbook definition. Practice stays unanswered until you try; feedback addresses the reasoning you submitted.
-- **Keeps one coherent lesson.** Change a premise ("the yard is 10 m, not 8 m") or ask for a different drawing, and the existing blocks and SVG revise in place with the same identity instead of piling up contradictions.
-- **Is subject-general.** Mathematics, computing, natural science, economics, humanities and practical skills were exercised with the same prompts, which contain no subject-specific rules.
-- **Plans when asked.** Turns a goal into a syllabus you accept, starts lessons from it and tracks coverage. Optional PDF/PPTX sources ground a Study with page and slide citations.
+- **Builds the lesson as you watch.** Text, formulas, tables, code and charts land on the canvas while the chat stays short.
+- **Draws your example.** Ask for a picture of your own sentence or problem, and it draws one with labels.
+- **Tests you, then answers your reasoning.** Answers stay hidden until you try. If you say `1/2 + 1/3 = 2/5`, it works on that mistake instead of repeating the textbook.
+- **Revises instead of piling up.** Change a number or a premise and the lesson updates in place.
+- **Plans for a goal.** Give it an exam and a date, accept the plan, and follow it lesson by lesson.
+- **Teaches from your material.** Add a PDF or slides and see which page each part came from.
 - **Remembers you.** Keeps notes on what clicked, what you struggled with and what you prefer, and uses them in later lessons.
+
+The same prompts teach maths, computing, science, economics, humanities and practical skills. They contain no subject-specific rules.
 
 ## How it works
 
@@ -39,39 +45,31 @@ flowchart LR
     SSE --> UI
 ```
 
-One model owns the conversation. The **Tutor** talks to the learner and delegates through typed tools. The **Composer** authors canvas blocks, the **Illustrator** draws SVG asynchronously and the **Planner** returns a syllabus. Specialists get self-contained briefs, never the transcript, and never speak to the learner.
+The **Tutor** is the only one that talks to the learner. It hands work to three specialists: the **Composer** writes the canvas, the **Illustrator** draws and the **Planner** makes study plans. They get self-contained briefs, never the transcript.
 
-The engineering decisions that matter:
+The decisions that matter:
 
-- **Models propose; services commit.** Agents never hold a database session. A single patch service validates ownership, payload schemas, expected versions and per-turn limits, then commits. Every canvas change is versioned in Postgres *before* it streams, so reconnects replay an ordered event log instead of trusting streamed tokens.
-- **The context window is a projection, rebuilt every turn** from durable state: topic goal, plan constraints, scoped learner memory, a canvas digest, a structured summary and recent turns. Compaction summarizes history without deleting the visible transcript.
-- **Revisions are a protocol, not a prompt.** `revise_canvas` is preview-then-commit: the first call returns the selected blocks and their neighbors without mutating anything, and the second commits an id-preserving rewrite. The learner's own message goes verbatim to the Composer as the objective. This came out of eval traces: the Tutor was inventing near-miss block UUIDs, getting rejected, then narrowing the edit and appending contradicting sections. On canvases of up to 60 blocks, the tool schema now offers the exact live block ids as an enum, so a near-miss id cannot be expressed. In the six closure journeys the Tutor stopped appending contradicting sections: the economics canvas stayed at 7 blocks, where it had grown to 11 before.
-- **Visuals have failure paths.** Generated SVG passes an allowlist sanitizer on the server and again in the browser. A failed illustration shows a fallback instead of silently disappearing. Safety is enforced in code. Drawing faithfulness is judged in the evals, because a sanitizer cannot check it.
-- **Local-first on purpose.** One backend worker, in-process execution and Postgres as the only moving part: no queue, vector store or orchestration service to operate. Scaling out would mean changing those boundaries, and that is a deliberate tradeoff.
+- **Models propose; services commit.** Agents never touch the database. Every canvas change is validated and versioned in Postgres before it streams, so a reload or a dropped connection replays the saved events in order.
+- **Context is rebuilt every turn.** The model sees a projection of saved state (goal, plan, memory, a canvas digest, a summary and recent turns), not an ever-growing chat history.
+- **Fix the tool before the prompt.** The Tutor kept inventing block ids and adding contradicting sections, so the revision tool now offers only ids that exist (on canvases of up to 60 blocks) and shows the current blocks before it changes them. [How the traces led there](docs/EVALUATION.md#the-bug-the-long-journeys-found).
+- **Drawings can fail safely.** Generated SVG is sanitized on the server and again in the browser, and a failed drawing shows a fallback. Whether a drawing is right is judged in the evals, because a sanitizer cannot check it.
+- **Small on purpose.** One backend worker and Postgres, with no queue, vector store or orchestration service. Scaling out would mean changing that, and it is a deliberate tradeoff.
 
 Start reading at [the patch service](backend/app/canvas/service.py), [the Tutor's tools](backend/app/agents/tutor/agent.py) and [the SVG sanitizer](backend/app/canvas/sanitizer.py). Their contracts are in the [stream/recovery](backend/tests/seam/test_stream_protocol.py), [revision](backend/tests/test_revise_path.py) and [adversarial SVG](backend/tests/test_svg_sanitizer.py) tests.
 
-## Evaluation
+## Does it teach well?
 
-Deterministic CI checks contracts: real-Postgres backend tests, frontend interaction tests, generated stream types, lint, types and a production build. CI cannot show whether it teaches well, so that was measured separately with real models, under a hard budget:
+Tests cannot answer that, so I ran it with real models and a hard spending cap.
 
-| Stage | What ran | Result |
-| --- | --- | --- |
-| Short cases | 12 development + 6 held-out conversations across six subject families ([Pydantic Evals dataset](backend/evals/teaching_cases.json)) | Baseline 9/12 → 12/12 development and 6/6 held out after one general refinement (at `b16ab96`, judged by a separate model) |
-| Long journeys | Agent-operated sessions: an agent plays the learner from fixed move briefs (5–9 moves each), seeing only learner-visible output, with real wrong answers, premise changes, visual revisions, reloads and continuation | Six development journeys, then repeated rounds on the hardest (economics). The recurring failure was traced to tool-level causes and fixed with the revision protocol above plus general prompt edits, with no subject-specific rules. An earlier reserved set (SQL, osmosis, poetry), run on a previous candidate, is retained |
-| Reserved final set | Three new journeys (geometry, chemistry, conditional logic), briefs and rubric frozen before the candidate existed, opened only after freezing it | Review by a separate Claude Opus instance against the frozen rubric: **0 major defects (10 minor), all three ready to demonstrate** |
+| What ran | Result |
+| --- | --- |
+| Three final lessons, with the brief and rubric frozen before the final version existed | A separate Claude Opus reviewer found **0 major defects** and 10 minor ones, and judged all three ready to demonstrate |
+| 18 short conversations across six subject families | Judged by a separate model: 12 development cases went from 9 passing to 12, and all 6 held-out cases passed |
+| Cost of all 1,329 model requests | About US$0.67 estimated from usage, or US$3.69 counted conservatively against a US$4.50 cap |
 
-All requests go through the application's real services and a disposable database, with SDK retries off, no provider fallback and no paid judge. A shared ledger reserves a conservative cost before every request and never resets: 1,329 requests in total, **US$3.69 accounted against a US$4.50 ceiling**, including the reserve kept for one request whose charge is unknown. The usage-priced estimate is about US$0.67. Median turn time across the closure runs was 25 s (max 90 s), measured to a settled turn and including specialist and illustration work, which the harness settles sequentially. Learner-visible transcripts, block payloads, the independent review and costs are in [final-validation-2026-09-27.json](backend/evals/artifacts/final-validation-2026-09-27.json); earlier stages are in [real-teaching-2026-09-26.json](backend/evals/artifacts/real-teaching-2026-09-26.json), and setup, migration, browser and dependency checks in the [verification record](docs/assets/verification.json). Failures are kept alongside the passing runs.
+**Known limits:** a revision can drop something you only implied or leave an old heading behind for a turn, and a drawing is occasionally wrong. The samples are small, on one model, with an agent playing the learner, so they do not prove that people learn.
 
-To reproduce, run `cd backend && uv run python -m evals.real_teaching --split development --database-url <disposable-db> --output-dir <dir> --ledger <path-outside-repo>`. It requires `OPENAI_API_KEY`, spends money, refuses provider fallback and only accepts the dedicated evaluation database. `--journey-name`, `--family` and `--initial-message` start an interactive journey whose learner moves are read from stdin.
-
-Known limits, stated plainly:
-
-- **Implicit premises can be dropped.** In the hardest economics case (a partly refundable ticket), a revision kept the correct forward cost but lost the implicit original payment and its sunk share.
-- **Revision polish.** A revision can leave one stale heading or callout for a turn, and revised misconception blocks sometimes paraphrase a claim the learner never made.
-- **Drawings are occasionally wrong.** A generated diagram can have a geometry error: one malformed pie sector in the closure runs, and an incorrect automaton in an earlier stage. The pie was redrawn correctly once the learner pointed it out.
-- **Small samples.** Each journey ran once on one model (GPT-6 Luna). The closure conversations are mostly in Brazilian Portuguese, with one in English.
-- **Agent-operated journeys are bounded evidence** about behavior. They do not prove that people learn.
+[Method, failures and evidence](docs/EVALUATION.md)
 
 ## Run it locally
 
@@ -92,16 +90,13 @@ make fdev                # open http://localhost:5173
 FAKE_MODEL=1 make verify && (cd frontend && npm run build)   # the CI checks
 ```
 
-## Stack
-
-FastAPI · Pydantic AI · PostgreSQL · SQLAlchemy/Alembic · React 19 · Vite · TypeScript · Tailwind · KaTeX · Logfire. Backend code is domain-first under `backend/app/` (`agents/`, `canvas/`, `runs/`, `studies/`, …); the frontend has one SSE client and one renderer per block type.
-
 ## Documentation
 
 - [Architecture](docs/ARCHITECTURE.md): domain model, agents and tools, canvas patch engine, run loop and streaming, context and memory, persistence, and the standard for model-facing surfaces. The prompts themselves live in code.
+- [Evaluation](docs/EVALUATION.md): method, stages, failures, limits and how to reproduce it.
 - [Design system and UX](docs/ARCHITECTURE.md#12-design-system-and-ux): visual rules, motion and experience invariants.
 - [Repository instructions](AGENTS.md): conventions for humans and coding agents.
 
 ## License
 
-[MIT](LICENSE).
+[Apache 2.0](LICENSE).
