@@ -62,27 +62,21 @@ const FALLBACK_ACTIVITY = {
   completed: "Completed a step",
 } as const;
 
-// Reduce clock updates once sub-second precision stops helping the learner.
-const PRECISE_ELAPSED_MS = 5_000;
-
 type StepState = "done" | "running" | "failed";
 
 export type RunTraceProps = {
   steps: ToolActivityStep[];
   phase: RunPhase | null;
   failure: RunError | null;
-  startedMs: number | null;
-  endedMs: number | null;
   justSettled?: boolean;
 };
 
-export function RunTrace({ steps, phase, failure, startedMs, endedMs, justSettled = false }: RunTraceProps) {
+export function RunTrace({ steps, phase, failure, justSettled = false }: RunTraceProps) {
   const failed = failure !== null;
   const live = !failed && phase !== null;
   const expandable = failed ? steps.length > 0 : steps.length > 1;
-  // The steps fold away as the answer starts, so nothing above it changes height afterwards.
-  const working = live && phase !== "responding";
-  const [open, setOpen] = useState(working || failed);
+  // The header names the current step, so the list stays closed: nothing above an answer changes height.
+  const [open, setOpen] = useState(failed);
   const userToggled = useRef(false);
   // Settled history stays unmounted until opened; an open list stays mounted so it can fold.
   const [everOpen, setEverOpen] = useState(open);
@@ -90,15 +84,14 @@ export function RunTrace({ steps, phase, failure, startedMs, endedMs, justSettle
     setEverOpen(true);
   }
   const contentId = useId();
-  const elapsedMs = useElapsed(startedMs, endedMs, live);
   const [assembling, setAssembling] = useState(live);
 
   useEffect(() => {
     if (!userToggled.current) {
       // Keep failure detail open so the failed step remains visible.
-      setOpen(working || failed);
+      setOpen(failed);
     }
-  }, [failed, working]);
+  }, [failed]);
 
   if (!live && !failed && steps.length === 0) {
     return null;
@@ -107,7 +100,6 @@ export function RunTrace({ steps, phase, failure, startedMs, endedMs, justSettle
   const lastStep = steps.length > 0 ? steps[steps.length - 1] : null;
   const label = headerLabel(phase, lastStep, failed);
   const countLabel = !live && steps.length > 1 ? `${steps.length} steps` : null;
-  const elapsedLabel = elapsedMs === null ? null : formatElapsed(elapsedMs, live);
   const accessibleLabel = [label, countLabel, runStateLabel(live, failed)]
     .filter((part) => part !== null)
     .join(", ");
@@ -132,30 +124,7 @@ export function RunTrace({ steps, phase, failure, startedMs, endedMs, justSettle
           />
         </span>
       )}
-      {/* The slide-in and the shimmer each own an animation, so they sit on separate spans. */}
-      <span className={cn("truncate", live && "motion-slide-in")} key={label}>
-        <span className={cn(live && "text-fg", live && phase !== "responding" && "shimmer-text")}>
-          {label}
-        </span>
-      </span>
-      {countLabel === null ? null : (
-        <>
-          <Separator />
-          <span className="shrink-0 whitespace-nowrap">{countLabel}</span>
-        </>
-      )}
-      {elapsedLabel === null ? null : (
-        <>
-          <Separator />
-          {/* Announce duration only after the clock settles. */}
-          <span
-            aria-hidden={live ? "true" : undefined}
-            className="shrink-0 whitespace-nowrap tabular-nums"
-          >
-            {elapsedLabel}
-          </span>
-        </>
-      )}
+      <span className={cn("truncate", live && phase !== "responding" && "text-fg shimmer-text")}>{label}</span>
       {expandable ? (
         <ChevronDown
           aria-hidden="true"
@@ -221,14 +190,6 @@ export function RunTrace({ steps, phase, failure, startedMs, endedMs, justSettle
         </div>
       )}
     </section>
-  );
-}
-
-function Separator() {
-  return (
-    <span aria-hidden="true" className="shrink-0 text-fg-faint">
-      ·
-    </span>
   );
 }
 
@@ -317,7 +278,8 @@ function headerLabel(
   if (failed) {
     return "This turn failed";
   }
-  if (phase === "awaiting" || phase === "thinking") {
+  // Between steps the header keeps the last one, so an answer never opens with a changing label.
+  if (lastStep === null && (phase === "awaiting" || phase === "thinking")) {
     return "Thinking";
   }
   if (phase === "tool") {
@@ -342,36 +304,4 @@ function activityLabel(step: ToolActivityStep, active: boolean): string {
     return active ? definition.active : definition.completed;
   }
   return active ? FALLBACK_ACTIVITY.active : FALLBACK_ACTIVITY.completed;
-}
-
-function useElapsed(
-  startedMs: number | null,
-  endedMs: number | null,
-  live: boolean,
-): number | null {
-  const [now, setNow] = useState(() => Date.now());
-  const running = live && startedMs !== null && endedMs === null;
-  const elapsed = startedMs === null ? null : (endedMs ?? now) - startedMs;
-  const precise = elapsed !== null && elapsed < PRECISE_ELAPSED_MS;
-
-  useEffect(() => {
-    if (!running) {
-      return;
-    }
-    const timer = window.setInterval(() => setNow(Date.now()), precise ? 100 : 1000);
-    return () => window.clearInterval(timer);
-  }, [precise, running]);
-
-  return elapsed;
-}
-
-function formatElapsed(ms: number, live: boolean): string {
-  const seconds = Math.max(ms, 0) / 1000;
-  if (seconds >= 60) {
-    const wholeSeconds = Math.floor(seconds);
-    return `${Math.floor(wholeSeconds / 60)}m ${wholeSeconds % 60}s`;
-  }
-  return !live || ms < PRECISE_ELAPSED_MS
-    ? `${seconds.toFixed(1)}s`
-    : `${Math.min(Math.round(seconds), 59)}s`;
 }

@@ -155,12 +155,12 @@ test("blocks arriving together stagger, and a later arrival starts its own batch
   rerender(canvas([loaded, later("block-2", "Second."), later("block-3", "Third.")]));
 
   expect(arrival("Second.")?.style.animationDelay).toBe("0ms");
-  expect(arrival("Third.")?.style.animationDelay).toBe("60ms");
+  expect(arrival("Third.")?.style.animationDelay).toBe("140ms");
 
   rerender(
     canvas([loaded, later("block-2", "Second."), later("block-3", "Third."), later("block-4", "Fourth.")]),
   );
-  expect(arrival("Third.")?.style.animationDelay).toBe("60ms");
+  expect(arrival("Third.")?.style.animationDelay).toBe("140ms");
   expect(arrival("Fourth.")?.style.animationDelay).toBe("0ms");
 });
 
