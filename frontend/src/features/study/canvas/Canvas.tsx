@@ -16,7 +16,7 @@ const DOCUMENT_SPINE = "mx-auto w-full max-w-2xl";
 const SIBLING_GAP = "mt-6";
 const SECTION_GAP = "mt-12";
 const HEADING_GAP = "mt-3";
-const ARRIVAL_STAGGER_MS = 60;
+const ARRIVAL_STAGGER_MS = 140;
 
 function revisionKey(block: CanvasBlock): string {
   return `${block.id}-${block.revision}`;

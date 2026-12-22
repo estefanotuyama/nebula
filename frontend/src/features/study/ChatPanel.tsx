@@ -107,7 +107,6 @@ export function ChatPanel({
   const pendingRef = useRef<PendingAttachment[]>([]);
   const sendingRef = useRef(false);
   const retryRef = useRef<{ signature: string; id: string } | null>(null);
-  const runClock = useRunClocks();
   const activeRunId = state.active_run?.id ?? null;
   // A background report never holds the composer: a message sent meanwhile replaces it.
   const turnRunId = state.active_run?.trigger === "work_settled" ? null : activeRunId;
@@ -323,8 +322,6 @@ export function ChatPanel({
   const activeSteps = activityForRun(state.tool_activity, activeRunId);
   const activePartial = state.partial_chat?.run_id === activeRunId ? state.partial_chat : null;
   const activePhase = activePartial?.phase ?? "awaiting";
-  const activeClock = runClock.start(activeRunId);
-  const failedClock = runClock.finish(state.run_error?.run_id ?? null);
   const partialText = activePartial?.text ?? "";
   const showActiveTurn =
     activeRunId !== null &&
@@ -384,28 +381,21 @@ export function ChatPanel({
           {/* A finished turn without steps has no trace, so its answer takes the trace's place at once. */}
           {partialText !== "" && activeSteps.length === 0 ? null : (
             <RunTrace
-              endedMs={activeClock?.ended ?? null}
               failure={null}
               phase={activePhase}
-              startedMs={activeClock?.started ?? null}
               steps={activeSteps}
             />
           )}
           {partialText === "" ? null : (
-            // The first words wait out the steps folding above them, so they never move.
-            <div className={cn(activeSteps.length > 1 && "motion-after-fold")}>
-              <ChatMarkdown streaming>{partialText}</ChatMarkdown>
-            </div>
+            <ChatMarkdown streaming>{partialText}</ChatMarkdown>
           )}
         </div>
       )}
       {state.run_error === null ? null : (
         <div className="max-w-[92%]">
           <RunTrace
-            endedMs={failedClock?.ended ?? null}
             failure={state.run_error}
             phase={null}
-            startedMs={failedClock?.started ?? null}
             steps={activityForRun(state.tool_activity, state.run_error.run_id)}
           />
         </div>
@@ -513,7 +503,6 @@ export function ChatPanel({
                       </article>
                     ) : (
                       <TutorTurn
-                        clock={runClock.finish(message.run_id)}
                         content={message.content}
                         justSettled={message.run_id !== null && message.run_id === liveRunId}
                         steps={activityForRun(state.tool_activity, message.run_id)}
@@ -658,12 +647,10 @@ function CompactionMarker() {
 }
 
 function TutorTurn({
-  clock,
   content,
   justSettled,
   steps,
 }: {
-  clock: RunClock | null;
   content: string;
   justSettled: boolean;
   steps: ToolActivityStep[];
@@ -671,41 +658,14 @@ function TutorTurn({
   return (
     <article className="max-w-[92%] space-y-2 leading-relaxed text-fg-secondary">
       <RunTrace
-        endedMs={clock?.ended ?? null}
         failure={null}
         justSettled={justSettled}
         phase={null}
-        startedMs={clock?.started ?? null}
         steps={steps}
       />
       <ChatMarkdown>{content}</ChatMarkdown>
     </article>
   );
-}
-
-type RunClock = { started: number; ended: number | null };
-
-// The client clock measures only runs observed by this browser.
-function useRunClocks() {
-  const clocks = useRef(new Map<string, RunClock>()).current;
-  return {
-    start(runId: string | null): RunClock | null {
-      if (runId === null) {
-        return null;
-      }
-      const clock = clocks.get(runId) ?? { started: Date.now(), ended: null };
-      clocks.set(runId, clock);
-      return clock;
-    },
-    finish(runId: string | null): RunClock | null {
-      const clock = runId === null ? undefined : clocks.get(runId);
-      if (clock === undefined) {
-        return null;
-      }
-      clock.ended ??= Date.now();
-      return clock;
-    },
-  };
 }
 
 function activityForRun(activity: RunToolActivity[], runId: string | null): ToolActivityStep[] {
