@@ -24,20 +24,22 @@ export function PredictRevealBlock({
   interaction,
   onSubmitInteraction,
 }: PredictRevealBlockProps) {
-  const [isPending, setIsPending] = useState(false);
+  // The reveal arrives after the request settles, so only a failure or a new revision frees the block.
+  const [submittedRevision, setSubmittedRevision] = useState<number | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const question = optionalString(block.payload, "question") ?? "";
   const hint = optionalString(block.payload, "hint");
   const answer = optionalString(block.payload, "answer") ?? "";
   const revealed = interaction?.kind === "predict_reveal_flip" && interaction.state.revealed === true;
   const [revealedOnMount] = useState(revealed);
+  const isPending = !revealed && submittedRevision === block.revision;
 
   const reveal = async (event: MouseEvent<HTMLButtonElement>) => {
     event.stopPropagation();
     if (isPending || onSubmitInteraction === undefined) {
       return;
     }
-    setIsPending(true);
+    setSubmittedRevision(block.revision);
     setSubmitError(null);
     try {
       await onSubmitInteraction({
@@ -48,9 +50,8 @@ export function PredictRevealBlock({
         payload: {},
       });
     } catch {
+      setSubmittedRevision(null);
       setSubmitError("The answer could not be revealed. Try again.");
-    } finally {
-      setIsPending(false);
     }
   };
 

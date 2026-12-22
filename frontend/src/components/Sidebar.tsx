@@ -249,6 +249,8 @@ function SidebarRow({
 }: SidebarRowProps) {
   const [draft, setDraft] = useState<string | null>(null);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  // The new name shows at once and holds until the library has it, or the rename fails.
+  const [renamedTo, setRenamedTo] = useState<string | null>(null);
   // A keyboard exit can be followed by blur, so cancellation must survive the re-render.
   const keep = useRef(true);
 
@@ -258,7 +260,8 @@ function SidebarRow({
     keep.current = true;
     setDraft(null);
     if (commit && next !== "" && next !== label) {
-      void onRename?.(next);
+      setRenamedTo(next);
+      void onRename?.(next).finally(() => setRenamedTo(null));
     }
   };
 
@@ -342,7 +345,7 @@ function SidebarRow({
         title={label}
         type="button"
       >
-        <span className="block truncate">{label}</span>
+        <span className="block truncate">{renamedTo ?? label}</span>
       </button>
       {actions}
     </motion.li>

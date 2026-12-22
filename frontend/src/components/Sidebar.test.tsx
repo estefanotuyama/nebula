@@ -265,6 +265,7 @@ test("a study can be renamed from the row it lives on, and Escape abandons it", 
   fireEvent.keyDown(field, { key: "Enter" });
   fireEvent.blur(field);
 
+  expect(screen.getByText("Merge sort")).toBeInTheDocument();
   await waitFor(() => expect(renamed).toBe("Merge sort"));
 });
 
